@@ -168,6 +168,62 @@ function DataStoreAdapter.limit(
 	}
 end
 
+-- ■ 2b단계 추가(docs/stages/stage-2b.md §3.6, D-048): 프로필 저장소와 클랜 저장소가 DataStore 요청 큐(종류별 30)를 함께 쓰므로 동시 요청 제한을 **공유**해야 한다.
+--   limit() 은 호출마다 새 카운터를 만들어서 공유할 수 없다 → 카운터(Gate)를 따로 만들어 여러 어댑터에 씌운다. limit() 은 그대로 둔다(2a 스펙·동작 불변).
+--   newGate(maxConcurrent, sleep, pollInterval): Gate. maxConcurrent 는 1 이상(아니면 assert). 상태 = 현재 사용 중인 개수.
+--   gated(adapter, gate): Adapter. limit() 과 같은 규칙(update/get 호출 전에 gate 자리가 날 때까지 sleep(pollInterval) 반복 후 자리 차지, 끝나면 성공·실패·오류와 무관하게 반납,
+--     안쪽이 오류를 던져도 (false, 오류) 로 바꾼다)이되 카운터를 gate 와 공유한다. 같은 gate 를 씌운 어댑터들의 동시 호출 합이 maxConcurrent 를 넘지 않는다.
+export type Gate = { inFlight: () -> number, acquire: () -> (), release: () -> () }
+
+function DataStoreAdapter.newGate(maxConcurrent: number, sleep: (seconds: number) -> (), pollInterval: number): Gate
+	assert(
+		type(maxConcurrent) == "number" and maxConcurrent >= 1,
+		"DataStoreAdapter.newGate: maxConcurrent 는 1 이상이어야 한다"
+	)
+	local inFlight = 0
+	return {
+		inFlight = function(): number
+			return inFlight
+		end,
+		acquire = function()
+			while inFlight >= maxConcurrent do
+				sleep(pollInterval)
+			end
+			inFlight += 1
+		end,
+		release = function()
+			assert(inFlight > 0, "DataStoreAdapter.gate: acquire 하지 않은 자리를 반납했다")
+			inFlight -= 1
+		end,
+	}
+end
+
+function DataStoreAdapter.gated(adapter: Adapter, gate: Gate): Adapter
+	-- 안쪽 어댑터를 부르고 자리를 반납한다(안쪽이 오류를 던져도 반납하고 (false, 오류)로 바꾼다)
+	local function through(call: () -> (boolean, any)): (boolean, any)
+		gate.acquire()
+		local ok, first, second = pcall(call)
+		gate.release()
+		if not ok then
+			return false, first
+		end
+		return first, second
+	end
+
+	return {
+		update = function(key, transform, userIds)
+			return through(function()
+				return adapter.update(key, transform, userIds)
+			end)
+		end,
+		get = function(key)
+			return through(function()
+				return adapter.get(key)
+			end)
+		end,
+	}
+end
+
 -- 메모리 저장소: GlobalDataStore 의 필요한 부분(GetAsync/SetAsync/UpdateAsync/RemoveAsync, 같은 의미)을 흉내 내는 객체.
 -- Studio 에서 DataStore API 접근이 막혀 있을 때만(DataService 가 판단) 대체용으로 쓴다. 값은 저장/조회 때 깊은 복사한다(참조 공유 금지).
 --   UpdateAsync(key, transform): transform(현재값 또는 nil, keyInfo 또는 nil) 을 한 번 부른다. nil 반환 = 취소(저장소 그대로, 반환 nil, nil). 아니면 저장하고 (새 값, keyInfo) 반환.

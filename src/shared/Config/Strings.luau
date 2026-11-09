@@ -133,4 +133,68 @@ return {
 		DetectionRange = { Name = "감지 범위", Desc = "인간을 감지하는 거리를 늘린다" },
 		Regen = { Name = "재생력", Desc = "체력 재생 속도를 높인다" },
 	},
+
+	----------------------------------------------------------------------
+	-- 2b단계: 클랜 (docs/stages/stage-2b.md). 진영 탭 이름은 위의 Faction 을 쓴다.
+	----------------------------------------------------------------------
+	Clan = {
+		OpenButton = "클랜",
+		Title = "클랜",
+		Close = "닫기",
+		Loading = "불러오는 중...",
+		Verifying = "클랜 정보를 확인하는 중...", -- 슬롯 포인터를 클랜 레코드와 대조하는 동안(D-042)
+		CurrentMarker = "현재 진영", -- 탭 위 표시: 지금 이 진영의 클랜이 적용 중
+		NoClan = "가입한 클랜이 없습니다",
+		MemberCount = "멤버 %d/%d", -- 현재 / 최대(Config.Clan.MaxMembers)
+		OwnerBadge = "클랜장",
+		MemberBadge = "멤버",
+		Leave = "탈퇴",
+		Delete = "클랜 삭제",
+		DeleteConfirm = "정말 삭제? 한 번 더 누르세요", -- 삭제 버튼 확인 단계 문구(Config.Ui.Clan.ConfirmSeconds 뒤 원래대로)
+		CreateHeader = "클랜 만들기",
+		CreateButton = "만들기",
+		JoinHeader = "이름으로 가입",
+		JoinButton = "가입",
+		NamePlaceholder = "클랜 이름",
+		NameHint = "%d~%d자, 한글·영문·숫자·공백·-·_", -- 최소 / 최대(Config.Clan.Name)
+		ListHeader = "이 서버의 클랜",
+		ListEmpty = "이 서버에 표시할 클랜이 없습니다",
+		ListMembers = "멤버 %d/%d · 접속 %d명", -- 멤버 수 / 최대 / 이 서버 접속 인원
+		ListFull = "가득 참",
+		ChannelsHeader = "무전 하위 채널",
+		ChannelsEmpty = "만든 채널이 없습니다",
+		ChannelsCount = "%d/%d", -- 현재 / 최대(Config.Clan.MaxChannels)
+		ChannelAddPlaceholder = "채널 이름",
+		ChannelAddButton = "추가",
+		ChannelDeleteButton = "삭제",
+		ChannelNotSupported = "괴수 클랜은 무전 채널이 없습니다",
+		-- 결과 메시지. 키는 Logic/ClanRules.Code 전부 + Throttled(서버 응답 없음, 클라이언트가 쓴다).
+		Result = {
+			Ok = "완료했습니다",
+			Invalid = "잘못된 요청입니다",
+			NotLoaded = "데이터를 불러오는 중입니다. 잠시 후 다시 시도하세요",
+			Busy = "이전 요청을 처리하는 중입니다",
+			Cooldown = "잠시 후에 클랜을 만들 수 있습니다",
+			NotFound = "존재하지 않는 클랜입니다",
+			Full = "클랜 인원이 가득 찼습니다",
+			NotOwner = "클랜장만 할 수 있습니다",
+			NotMember = "클랜 멤버가 아닙니다",
+			WrongFaction = "다른 진영의 클랜입니다",
+			AlreadyInClan = "이 진영에서는 이미 클랜에 가입했습니다. 먼저 탈퇴하세요",
+			NotInClan = "이 진영에서 가입한 클랜이 없습니다",
+			NameTaken = "이미 사용 중인 이름입니다",
+			NameUnavailable = "사용할 수 없는 이름입니다",
+			NameFiltered = "사용할 수 없는 문구가 포함되어 있습니다",
+			NameEmpty = "이름을 입력하세요",
+			NameTooShort = "이름이 너무 짧습니다",
+			NameTooLong = "이름이 너무 깁니다",
+			NameBadChar = "사용할 수 없는 문자가 있습니다",
+			ChannelsFull = "채널을 더 만들 수 없습니다",
+			ChannelNameTaken = "이미 있는 채널 이름입니다",
+			ChannelNotFound = "존재하지 않는 채널입니다",
+			Unsupported = "이 진영의 클랜은 할 수 없는 일입니다",
+			StoreError = "저장소 문제로 처리하지 못했습니다. 잠시 후 다시 시도하세요",
+			Throttled = "잠시 후 다시 시도하세요",
+		},
+	},
 }

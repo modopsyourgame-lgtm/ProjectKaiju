@@ -17,6 +17,8 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local FakeDataStore = require("./FakeDataStore")
+local FakeMessagingService = require("./FakeMessagingService")
+local FakeTextService = require("./FakeTextService")
 
 local ServiceWorld = {}
 
@@ -146,6 +148,17 @@ function ServiceWorld.newClock(clockOpts)
 	return timeline
 end
 
+-- 시간선에 맞춰 fn 을 seconds 뒤 별도 스레드로 실행하는 함수(FakeMessagingService.newHub({ schedule = ... }) 용).
+-- 서버 여러 대가 공유하는 허브는 공유 시간선으로 만든다:  newHub({ schedule = ServiceWorld.clockScheduler(clock) })
+-- 도래한 스레드는 ServiceWorld.stepAll / world.advance(scheduler 모드)가 깨운다. 오류는 timeline.errors 에 모인다.
+function ServiceWorld.clockScheduler(timeline)
+	return function(seconds, fn)
+		local thread = coroutine.create(fn)
+		timeline.owners[thread] = timeline.errors
+		timeline.schedule(thread, seconds, { n = 0 })
+	end
+end
+
 -- 서버 여러 대(세계 여러 개)를 같은 걸음으로 흘린다. 시간선을 공유하면 한 번만 흐르고, 걸음마다 모든 시간선의 대기 스레드를
 -- 깨운 뒤 모든 세계의 Heartbeat 를 발화한다. seconds 는 총 시간, step 은 걸음(기본 0.25).
 function ServiceWorld.stepAll(worlds, seconds, step)
@@ -215,6 +228,17 @@ end
 -- opts.sharedClock = ServiceWorld.newClock(...)   여러 세계가 같은 시간(os.clock · 서버 시간 · epoch)과 대기 목록을 공유한다.
 --     ServiceWorld.stepAll({ worldA, worldB }, 초, 걸음) 으로 같은 걸음씩 흘린다.
 -- 같은 세계에서 1단계 서비스(world.select)와 함께 돌릴 수 있다.
+--
+-- ■ 2b단계 확장(전부 추가 옵션, 기본 동작은 2a 그대로다. 계약: docs/stages/stage-2b.md §9.1)
+-- opts.messagingHub = FakeMessagingService.newHub(...)   서버들이 공유하는 가짜 메시징 허브(생략하면 이 세계 전용 허브: 지연은 이 세계의 시간선, 자기 수신 켜짐).
+--     game:GetService("MessagingService") = hub:connect(serverName) = world.messaging, 허브는 world.messagingHub.
+-- opts.textService = FakeTextService.new(...)   가짜 TextService(생략하면 세계 전용 기본: 작성자 presence = 이 세계의 Players, 지연은 시간선). world.text.
+--     game:GetService("TextService") = world.text. 전역 Enum.TextFilterContext = FakeTextService.TextFilterContext(PublicChat/PrivateChat, { Name, Value }).
+-- world.clanCall(player, remoteName, ...) → 서버 콜백의 반환값들. remoteName 은 "Clan.Create" · "ClanCreate" · "Create" 모두 된다.
+--     콜백이 도중에 멈추면(저장소·필터 대기) scheduler 모드에서 world.driveWorlds(기본 { world })를 걸음마다 흘려 끝낼 때까지 기다린다(world.callBudget 초, 기본 60 —
+--     넘으면 오류). scheduler 가 아니면 멈춘 콜백은 오류. "Clan.GetState" 는 메모리만 읽는 동기 구간이라 멈추면 오류(world.invoke 와 같은 규약).
+-- world.clanCallAsync(player, remoteName, ...) → { done, results(table.pack), error } 호출을 시작만 한다(경쟁 시험용, 시간은 시험이 흘린다).
+-- world.clanState(player) = clanCall(player, "Clan.GetState") / world.clanStates(player) = Clan.StateChanged 로 본인에게 간 상태들(순서대로)
 function ServiceWorld.new(opts)
 	opts = opts or {}
 	local world = {}
@@ -544,12 +568,35 @@ function ServiceWorld.new(opts)
 		return getBackend():connect(world.serverName, name)
 	end
 
+	-- 가짜 MessagingService / TextService(2b). 지정하지 않으면 이 세계 전용을 만든다.
+	world.messagingHub = opts.messagingHub
+		or FakeMessagingService.newHub({
+			schedule = ServiceWorld.clockScheduler(timeline),
+			now = timeline.now,
+			spawn = function(fn, ...)
+				return world.task.spawn(fn, ...)
+			end,
+		})
+	world.messaging = world.messagingHub:connect(world.serverName)
+	world.text = opts.textService
+		or FakeTextService.new({
+			presence = function(userId)
+				return world.Players:GetPlayerByUserId(userId) ~= nil
+			end,
+			sleep = function(seconds)
+				return timeline.wait(seconds)
+			end,
+		})
+	world.Enum = { TextFilterContext = FakeTextService.TextFilterContext }
+
 	local services = {
 		Players = world.Players,
 		RunService = world.RunService,
 		ReplicatedStorage = world.ReplicatedStorage,
 		HttpService = world.HttpService,
 		DataStoreService = world.DataStoreService,
+		MessagingService = world.messaging,
+		TextService = world.text,
 	}
 	world.game = {
 		JobId = world.jobId,
@@ -619,6 +666,7 @@ function ServiceWorld.new(opts)
 			end,
 			task = world.task,
 			Instance = world.InstanceLib,
+			Enum = world.Enum,
 			os = setmetatable({
 				clock = function()
 					return world.clock
@@ -638,6 +686,13 @@ function ServiceWorld.new(opts)
 				table.insert(world.warnings, joinArgs(...))
 			end,
 		}
+	end
+
+	-- 소스 문자열을 서비스와 같은 가짜 환경에서 실행해 반환값을 돌려준다(환경 주입 확인용, 2b)
+	function world.runSource(source)
+		local scriptInstance = world.newInstance("ModuleScript", "RunSource")
+		local chunk = luau.load(source, { environment = makeEnvironment(scriptInstance), debugName = "runSource" })
+		return chunk()
 	end
 
 	function world.require(target)
@@ -809,6 +864,87 @@ function ServiceWorld.new(opts)
 			error("서버 콜백이 yield 했다(동기 구간 위반): " .. remoteName, 2)
 		end
 		return table.unpack(packed, 2, packed.n)
+	end
+
+	-- 2b단계 클랜 리모트. 이름은 "Clan.Create" · "ClanCreate" · "Create" 모두 받는다.
+	local function clanRemoteName(name)
+		local candidates = { name, "Clan." .. name }
+		if string.sub(name, 1, 4) == "Clan" then
+			table.insert(candidates, "Clan." .. string.sub(name, 5))
+		end
+		for _, candidate in candidates do
+			if world.remote(candidate) ~= nil then
+				return candidate
+			end
+		end
+		error("원격 호출 대상 없음: " .. name, 3)
+	end
+
+	world.driveWorlds = { world } -- clanCall 이 기다릴 때 함께 흘릴 세계들(서버 여러 대면 시험이 바꾼다)
+	world.callBudget = 60 -- clanCall 이 기다리는 최대 시간(초, 시험 안전장치)
+
+	function world.clanCallAsync(player, remoteName, ...)
+		local name = clanRemoteName(remoteName)
+		local callback = world.remote(name).OnServerInvoke
+		if callback == nil then
+			error("OnServerInvoke 가 설정되지 않았다: " .. name, 2)
+		end
+		local call = { done = false, name = name }
+		world.task.spawn(function(...)
+			local packed = table.pack(pcall(callback, player, ...))
+			if packed[1] then
+				call.results = table.pack(table.unpack(packed, 2, packed.n))
+			else
+				call.error = tostring(packed[2])
+				call.results = { n = 0 }
+			end
+			call.done = true
+		end, ...)
+		return call
+	end
+
+	function world.clanCall(player, remoteName, ...)
+		local call = world.clanCallAsync(player, remoteName, ...)
+		if not call.done then
+			if call.name == "Clan.GetState" then
+				error("서버 콜백이 yield 했다(동기 구간 위반): " .. call.name, 2)
+			end
+			if not world.scheduler then
+				error(
+					"서버 콜백이 멈췄다: scheduler 모드(opts.scheduler = true)가 아니면 기다릴 수 없다: "
+						.. call.name,
+					2
+				)
+			end
+			local waited = 0
+			while not call.done and waited < world.callBudget - TIME_EPSILON do
+				ServiceWorld.stepAll(world.driveWorlds, world.step, world.step)
+				waited += world.step
+			end
+			if not call.done then
+				error(
+					string.format("서버 콜백이 %d초 안에 끝나지 않았다: %s", world.callBudget, call.name),
+					2
+				)
+			end
+		end
+		if call.error ~= nil then
+			error("서버 콜백 오류: " .. call.error, 2)
+		end
+		return table.unpack(call.results, 1, call.results.n)
+	end
+
+	function world.clanState(player)
+		return world.clanCall(player, "Clan.GetState")
+	end
+
+	-- Clan.StateChanged 로 그 플레이어에게 간 상태 테이블들(보낸 순서)
+	function world.clanStates(player)
+		local list = {}
+		for _, record in world.firedTo(player, "Clan.StateChanged") do
+			table.insert(list, record.args[1])
+		end
+		return list
 	end
 
 	function world.select(player, faction)

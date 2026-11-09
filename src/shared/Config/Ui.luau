@@ -91,4 +91,50 @@ return {
 		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
 		ProfileRetrySeconds = 2, -- 임시값 (초): 프로필 보기 조회 실패(서버 미로드) 뒤 재시도 간격(서버 호출 제한 1/초보다 길게)
 	},
+
+	-- 2b단계: 클랜 열기 버튼 + 클랜 패널 (docs/stages/stage-2b.md §3.8).
+	-- 배치: '클랜' 열기 버튼은 2a 상점 버튼 바로 아래에 쌓는다(왼쪽 가운데). 세로 위치(px, UiScale 적용 전) =
+	--   화면높이 × PointsHud.AnchorY + PointsHud.Size[2] + Shop.OpenButtonGap + Shop.OpenButtonSize[2] + Clan.OpenButtonGap
+	-- 가로는 PointsHud.Margin. 패널은 화면 가운데(막 포함, 바깥을 누르면 닫힘), 화면보다 크면 스크롤. 최종 점검은 12단계.
+	Clan = {
+		DisplayOrder = 46, -- 임시값: 패널·막 ScreenGui.DisplayOrder (상점 45 보다 위, 진영 선택 화면 50 보다 아래: 클랜 패널이 열리면 막이 상점 열기 버튼을 덮는다)
+		OpenButtonDisplayOrder = 44, -- 임시값: '클랜' 열기 버튼 전용 ScreenGui.DisplayOrder (포인트 HUD 40 보다 위, 상점 45 보다 아래: 상점 모달이 열리면 그 막 뒤로 가서 열기 버튼이 뚫고 나오지 않는다)
+		OpenButtonSize = { 190, 64 }, -- 임시값 (px): '클랜' 열기 버튼(터치 친화적)
+		OpenButtonGap = 10, -- 임시값 (px): 상점 버튼과 이 버튼 사이 간격
+		PanelWidth = 640, -- 임시값 (px): 패널 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 패널 최대 높이. 넘으면 안쪽이 스크롤한다
+		Padding = 14, -- 임시값 (px): 패널 안쪽·행 사이 여백
+		TitleHeight = 56, -- 임시값 (px)
+		TabHeight = 64, -- 임시값 (px): 진영 탭(터치 친화적)
+		HeaderHeight = 40, -- 임시값 (px): 구역 제목 줄
+		RowHeight = 84, -- 임시값 (px): 클랜 목록·채널 행
+		ButtonSize = { 150, 64 }, -- 임시값 (px): 가입·탈퇴·삭제·만들기·추가 버튼(터치로 누르기 충분한 크기)
+		InputHeight = 64, -- 임시값 (px): 이름 입력 칸 높이
+		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
+		MessageClearSeconds = 3, -- 임시값 (초): 결과 메시지를 지우는 시간
+		ConfirmSeconds = 4, -- 임시값 (초): 클랜 삭제 확인 단계를 유지하는 시간(지나면 원래 버튼으로 돌아간다)
+		CornerRadius = 10, -- 임시값 (px)
+		TitleTextSize = 30, -- 임시값
+		HeaderTextSize = 24, -- 임시값
+		NameTextSize = 26, -- 임시값
+		DescTextSize = 20, -- 임시값
+		ButtonTextSize = 24, -- 임시값
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		ScrollBarThickness = 8, -- 임시값 (px)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 40, 44, 54 }, -- 임시값
+		TabColor = { 52, 58, 72 }, -- 임시값
+		TabSelectedColor = { 46, 96, 150 }, -- 임시값
+		TabCurrentOutlineColor = { 255, 226, 120 }, -- 임시값: 현재 진영 탭 강조
+		TabOutlineThickness = 3, -- 임시값 (px): 현재 진영 탭 외곽선 굵기
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDangerColor = { 150, 60, 52 }, -- 임시값: 탈퇴·삭제
+		ButtonDisabledColor = { 52, 54, 60 }, -- 임시값
+		InputColor = { 30, 33, 41 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		OwnerColor = { 255, 226, 120 }, -- 임시값: 클랜장 표시
+		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
+		StateRetrySeconds = 2, -- 임시값 (초): 클랜 상태 조회 실패(서버 미로드) 뒤 재시도 간격(서버 호출 제한 1/초보다 길게)
+	},
 }

@@ -287,26 +287,18 @@ if (!integ.passed) {
 // ───────────────────────── 4) 리뷰 ─────────────────────────
 phase('Review')
 
+// 기본 관점은 3개로 합쳤다(2a 실측: 관점 7개 리뷰가 구현 단계보다 많은 사용량을 썼고 확정된 지적은 전부 중간·낮음이었다).
+// 더 깊게 볼 단계는 extraLenses 로 단계 전용 관점을 더한다.
 const DEFAULT_LENSES = [
   {
-    key: 'spec',
+    key: 'spec-tests',
     prompt:
-      '사양 준수 리뷰. docs/SPEC.md 의 [' + SPEC_SECTIONS + '] 와 "단계 ' + S + '" 의 **모든 문장·항목**을 하나씩 뽑아 구현(코드 위치)과 테스트가 있는지 대조한다. 누락, 불일치, 사양에 없는 과잉 구현, 수치 하드코딩(Config 위반), 디자인 추측(플레이스홀더 규칙 위반)을 지적한다.',
+      '사양 준수 + 테스트 품질 리뷰. (1) docs/SPEC.md 의 [' + SPEC_SECTIONS + '] 와 "단계 ' + S + '" 의 **모든 문장·항목**을 하나씩 뽑아 구현(코드 위치)과 테스트가 있는지 대조한다. 누락, 불일치, 사양에 없는 과잉 구현, 수치 하드코딩(Config 위반), 디자인 추측(플레이스홀더 규칙 위반)을 지적한다. (2) 연결부(Services/Controllers)에 남은 "규칙"이 Logic 으로 빠져야 하는지, 순수 모듈이 require/Roblox 전역을 쓰지 않는지, 경계값·오류 경로 테스트가 있는지, 항상 통과하는 의미 없는 단언이 없는지 점검한다. 필요하면 lune run tests/run 으로 실행해 확인한다.',
   },
   {
-    key: 'roblox',
+    key: 'roblox-security',
     prompt:
-      'Roblox API/Luau 정확성 리뷰. 존재하지 않는 API·잘못된 시그니처/인자 순서·읽기 전용 속성 쓰기·yield 불가 위치에서의 대기·RemoteEvent 사용 오류·복제/스트리밍(StreamingEnabled)·Humanoid/물리/네트워크 소유권 함정·UI 레이아웃(ScreenGui, ZIndex, 터치 입력)·Heartbeat/PlayerAdded 레이스(이미 접속한 플레이어 처리)를 점검한다. 의심되는 API 는 roblox.yml 또는 공식 문서(WebFetch)로 확인한 뒤 지적한다.',
-  },
-  {
-    key: 'security',
-    prompt:
-      '서버 권한·악용 리뷰. 모든 리모트 핸들러에서 인자 검증(타입·유한수·범위·길이)과 권한·쿨타임·소유권·거리 검증이 있는지, 클라이언트가 결과/수치를 정하게 두는 곳이 없는지, 중복·스팸 요청, 경쟁 상태(동시 선택으로 상한 초과 등), 플레이어 이탈 시 정리, 연결/메모리 누수(Janitor/Disconnect), 오류 시 상태 불일치를 점검한다.',
-  },
-  {
-    key: 'tests',
-    prompt:
-      '순수 로직 분리와 테스트 품질 리뷰. 연결부(Services/Controllers)에 남아 있는 "규칙"이 있으면 Logic 으로 빼야 하는지, 순수 모듈이 require/Roblox 전역을 쓰지 않는지, 경계값·오류 경로·사양 문장 대응 테스트가 충분한지, 테스트가 실제로 의미 있는 단언을 하는지(항상 통과하는 테스트 금지), Config 하드코딩·임시값 누락을 점검한다. 필요하면 lune run tests/run 으로 실행해 확인한다.',
+      'Roblox API 정확성 + 서버 권한·악용 리뷰. (1) 존재하지 않는 API·잘못된 시그니처/인자 순서·읽기 전용 속성 쓰기·yield 불가 위치에서의 대기·RemoteEvent 사용 오류·복제/스트리밍(StreamingEnabled)·Humanoid/물리/네트워크 소유권 함정·UI 레이아웃(ScreenGui, ZIndex, 터치 입력)·Heartbeat/PlayerAdded 레이스(이미 접속한 플레이어 처리)를 점검한다. 의심되는 API 는 roblox.yml 또는 공식 문서(WebFetch)로 확인한 뒤 지적한다. (2) 모든 리모트 핸들러에서 인자 검증(타입·유한수·범위·길이)과 권한·쿨타임·소유권·거리 검증이 있는지, 클라이언트가 결과/수치를 정하게 두는 곳이 없는지, 중복·스팸 요청, 경쟁 상태, 플레이어 이탈 시 정리, 연결/메모리 누수(Janitor/Disconnect), 오류 시 상태 불일치를 점검한다.',
   },
   {
     key: 'integration',
@@ -328,6 +320,7 @@ const reviewPrompt = (lens) =>
     '[대상] 설계 계약 ' + plan.contractDoc + ' 와 이번 단계 파일: ' + changedFiles.join(', '),
     plan.reviewFocus && plan.reviewFocus.length ? '[설계자가 특히 봐 달라고 한 것] ' + plan.reviewFocus.join(' / ') : '',
     '',
+    '[효율] 도구 호출은 60회 안팎으로 끝낸다. 통합 단계가 전체 게이트(포맷·린트·테스트·빌드)를 이미 통과시켰으니 다시 돌리지 말고, 큰 파일은 필요한 부분만 읽고(검색으로 위치를 찾은 뒤), 의심되는 줄만 lune 으로 확인한다.',
     '[규칙] 코드를 수정하지 않는다(읽기·실행만). 실제로 존재하는 결함만 지적하고, 각 지적에는 파일·줄·구체적인 실패 시나리오(어떤 입력/상태에서 무엇이 잘못되는지)를 적는다. 취향·사소한 스타일은 제외. 추측이 아니라 코드를 읽고 확인한 것만. 문제가 없으면 findings 를 빈 배열로.',
     '반환: JSON(findings[{severity(high/medium/low), file, line, title, detail, suggestion}], notes).',
   ]
@@ -381,7 +374,7 @@ const verifyPrompt = (f, angle) =>
 
 const verdicts = await parallel(
   toVerify.map((f) => async () => {
-    const angles = f.severity === 'low' ? ['코드 읽기로 재현 시나리오 확인'] : ['코드 읽기로 재현 시나리오 확인', 'Roblox 공식 문서/동작 기준 확인']
+    const angles = f.severity === 'high' ? ['코드 읽기로 재현 시나리오 확인', 'Roblox 공식 문서/동작 기준 확인'] : ['코드 읽기로 재현 시나리오 확인']
     const votes = await parallel(angles.map((angle) => () => agent(verifyPrompt(f, angle), { schema: VERDICT_SCHEMA, label: 'verify:' + f.file.split('/').pop() + ':' + f.title.slice(0, 24), phase: 'Verify', effort: 'high' })))
     const valid = votes.filter(Boolean)
     // 검증 에이전트가 전부 실패하면(API 오류 등) 지적을 조용히 버리지 않고 보수적으로 확정 처리한다.

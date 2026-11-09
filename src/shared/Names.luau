@@ -17,6 +17,8 @@ return {
 		SpawnPhase = "SpawnPhase", -- Player: 스폰 단계(string, Logic/SpawnFlow.Phase 값). 서버만 설정, 클라이언트는 읽기만
 		SpawnAt = "SpawnAt", -- Player: 스폰 가능 시각(number, workspace:GetServerTimeNow() 기준). 대기 중이 아니면 0
 		OwnerUserId = "OwnerUserId", -- 플레이어 소유 Instance(차량·건설물 등)의 소유자 UserId(number). 10단계 파밍 정리가 사용
+		ClanId = "ClanId", -- Player: 활성 클랜 ID(string, 현재 진영의 슬롯 클랜 — 검증된 것만). 없으면 설정되지 않는다(nil). 서버만 설정(2b, 공개 정보)
+		ClanName = "ClanName", -- Player: 활성 클랜 이름(string, 필터 통과본). ClanId 와 함께 설정·삭제된다(2b, 공개 정보)
 	},
 
 	-- CollectionService 태그
@@ -33,6 +35,15 @@ return {
 		ShopUpgrade = "Shop.Upgrade", -- RemoteFunction, 클라이언트→서버: 괴수 업그레이드 요청 (monsterId, upgradeId) → (ok, code)
 		DataGetProfile = "Data.GetProfile", -- RemoteFunction, 클라이언트→서버: 내 프로필 보기(ClientView) 조회. 로드 전이면 nil
 		DataProfileChanged = "Data.ProfileChanged", -- RemoteEvent, 서버→해당 본인 클라이언트만: 프로필 보기 갱신(ClientView)
+		ClanGetState = "Clan.GetState", -- RemoteFunction, 클라이언트→서버: 내 클랜 상태(ClanState) 조회. 로드 전이면 nil
+		ClanStateChanged = "Clan.StateChanged", -- RemoteEvent, 서버→해당 본인 클라이언트만: 클랜 상태 갱신(ClanState, Seq)
+		ClanCreate = "Clan.Create", -- RemoteFunction, 클라이언트→서버: (faction, name) → (ok, code)
+		ClanJoin = "Clan.Join", -- RemoteFunction, 클라이언트→서버: (faction, clanId) → (ok, code)
+		ClanJoinByName = "Clan.JoinByName", -- RemoteFunction, 클라이언트→서버: (faction, name) → (ok, code)
+		ClanLeave = "Clan.Leave", -- RemoteFunction, 클라이언트→서버: (faction) → (ok, code)
+		ClanDelete = "Clan.Delete", -- RemoteFunction, 클라이언트→서버: (faction) → (ok, code). 클랜장만
+		ClanAddChannel = "Clan.AddChannel", -- RemoteFunction, 클라이언트→서버: (faction, name) → (ok, code)
+		ClanRemoveChannel = "Clan.RemoveChannel", -- RemoteFunction, 클라이언트→서버: (faction, channelId) → (ok, code)
 	},
 
 	-- Workspace 등에 만드는 폴더 이름

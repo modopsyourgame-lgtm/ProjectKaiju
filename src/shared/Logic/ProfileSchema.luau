@@ -784,6 +784,36 @@ function ProfileSchema.spendPoints(profile: Profile, amount: number): boolean
 end
 
 ----------------------------------------------------------------------
+-- 클랜 포인터 창구(2b단계, docs/stages/stage-2b.md §3.5, D-042)
+----------------------------------------------------------------------
+
+-- profile.ClanIds[faction] 의 유일한 수정 함수(서비스가 DataService.mutate 안에서 부른다. 필드를 직접 대입하지 않는다).
+-- 비교 후 교체(CAS): 현재 값이 expected 와 같을 때만 new 로 바꾼다(expected/new 가 nil 이면 "비어 있음"/"지움").
+--   faction 은 길이 1 이상의 올바른 UTF-8 문자열, new 는 nil 이거나 올바른 키 문자열(sanitize 의 isGoodKey 와 같은 기준)이어야 한다. 아니면 아무것도 바꾸지 않고 false.
+--   현재 값 ≠ expected 면 false(바꾸지 않음). 현재 값 == new 면 true 지만 바꾼 것이 없다(두 번째 반환값 changed == false).
+-- 반환: (성공 여부, 실제로 바뀌었는가). 알 수 없는 진영 키도 형식이 맞으면 다룬다(D-032 보존 원칙과 같다 — 진영 3값 검증은 서비스가 한다).
+function ProfileSchema.setClanId(profile: Profile, faction: string, expected: string?, new: string?): (boolean, boolean)
+	if type(profile) ~= "table" or type(profile.ClanIds) ~= "table" then
+		return false, false
+	end
+	if not isGoodKey(faction) then
+		return false, false
+	end
+	if (expected ~= nil and type(expected) ~= "string") or (new ~= nil and not isGoodKey(new)) then
+		return false, false
+	end
+	local current = profile.ClanIds[faction]
+	if current ~= expected then
+		return false, false
+	end
+	if current == new then
+		return true, false
+	end
+	profile.ClanIds[faction] = new
+	return true, true
+end
+
+----------------------------------------------------------------------
 -- 클라이언트 보기
 ----------------------------------------------------------------------
 

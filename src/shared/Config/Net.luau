@@ -18,5 +18,13 @@ return {
 		["Shop.Purchase"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 상품 구매(클릭 연타·잘못된 반복 요청 방지)
 		["Shop.Upgrade"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 괴수 업그레이드
 		["Data.GetProfile"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 접속 시 프로필 보기 조회
+		["Clan.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 클랜 상태 조회
+		["Clan.Create"] = { PerSecond = 1, Burst = 2 }, -- 임시값: 클랜 만들기(실제 간격은 Config.Clan.CreateCooldown 이 더 강하게 막는다)
+		["Clan.Join"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 목록에서 가입
+		["Clan.JoinByName"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 이름으로 가입
+		["Clan.Leave"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 탈퇴
+		["Clan.Delete"] = { PerSecond = 1, Burst = 2 }, -- 임시값: 클랜 삭제
+		["Clan.AddChannel"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 무전 하위 채널 추가
+		["Clan.RemoveChannel"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 무전 하위 채널 삭제
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

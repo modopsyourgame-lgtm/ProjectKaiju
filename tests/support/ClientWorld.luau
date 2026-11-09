@@ -280,6 +280,10 @@ function ClientWorld.new(opts)
 		TextLabel = guiObjectDefaults,
 		TextButton = guiObjectDefaults,
 		ScrollingFrame = guiObjectDefaults,
+		-- 2b: 클랜 이름 입력 칸. 사용자가 글자를 치는 것은 box.Text = "..." 로 흉내 낸다(GetPropertyChangedSignal("Text") 가 나간다).
+		TextBox = function()
+			return { Visible = true, LayoutOrder = 0, Text = "" }
+		end,
 	}
 
 	local function setParent(instance, newParent)
@@ -650,6 +654,11 @@ function ClientWorld.new(opts)
 	-- 공용 모듈 하나를 (필요하면 읽어서) 돌려준다. 예) world.loadShared("Logic/ShopUiState")
 	function world.loadShared(name)
 		return requireModule(SHARED_PREFIX .. name)
+	end
+
+	-- 클라이언트 모듈(View 등) 하나를 (필요하면 읽어서) 돌려준다. 예) world.loadClient("Ui/ShopView") — 컨트롤러 없이 View 만 같은 세계에 만들 때(2b: 상점 버튼과의 겹침 시험)
+	function world.loadClient(name)
+		return requireModule(CLIENT_PREFIX .. name)
 	end
 
 	registry[SHARED_PREFIX .. "Net"] = world.net

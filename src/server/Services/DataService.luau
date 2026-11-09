@@ -10,6 +10,8 @@
 --   3) 상태가 Loaded 가 아닌 세션은 어떤 쓰기도 하지 않는다(불러오기 실패 · 잠금 상실 때 기존 데이터를 기본값으로 덮어쓰지 않으려고, D-031).
 --   4) 라이브 서버에서는 어떤 경우에도 메모리 저장소로 대체하지 않는다. 대체는 Studio 에서 DataStore API 접근이 막혔을 때만이다(D-033).
 --   5) Init 에는 yield 가 없다. 저장소 준비(Studio 프로브)와 이미 접속한 플레이어 불러오기는 Start 에서 한다.
+--   6) DataStore 요청 큐(종류별 30)는 프로필 저장소와 다른 저장소(2b: 클랜)가 함께 쓰므로 동시 요청 제한(gate)을 하나로 공유한다.
+--      다른 서비스가 저장소가 필요하면 DataStoreService 를 직접 만지지 않고 DataService.openStore 로 얻는다(D-048).
 --
 -- DataStore 는 이 서비스(+ 어댑터)만 부른다. 다른 서비스가 프로필을 직접 고치거나 저장소를 부르지 않는지는
 -- tests/unit/data/profile_write_window.spec 이 소스 텍스트로 검사한다.
@@ -96,6 +98,8 @@ local records: { [Player]: Record } = {}
 local activeByUser: { [number]: Record } = {} -- UserId → 가장 최근 기록(재접속이 이전 해제를 기다리는 데 쓴다)
 local adapter: DataSession.Adapter? = nil
 local storeMode = STORE_PENDING
+local openedStores: { [string]: DataSession.Adapter } = {} -- 저장소 이름(접미사 포함) → 어댑터(openStore 캐시)
+local memoryStores: { [string]: any } = {} -- Studio 메모리 대체 모드에서 이름별로 한 번 만든 메모리 저장소
 local cachedJobId: string? = nil
 local tickElapsed = 0
 local bindToCloseRegistered = false
@@ -108,6 +112,9 @@ local janitor = Janitor.new() -- 서비스 수명 동안 유지되는 연결(Ini
 local function sleep(seconds: number)
 	task.wait(seconds)
 end
+
+-- 프로필 저장소와 openStore 가 연 모든 저장소가 함께 쓰는 동시 요청 제한(D-048). 모듈 로드 때 한 번 만든다.
+local gate = DataStoreAdapter.newGate(cfg.MaxConcurrentRequests, sleep, cfg.BusyPollInterval)
 
 -- 저장 시계(epoch 초). 서버 간 비교가 가능해야 하는 잠금 시각에만 쓴다.
 local function nowEpoch(): number
@@ -219,9 +226,9 @@ local function unavailableAdapter(message: string): DataSession.Adapter
 	}
 end
 
+-- 공유 gate 로 감싼다(프로필 어댑터·openStore 어댑터가 같은 동시 요청 제한을 쓴다).
 local function limited(base: DataSession.Adapter): DataSession.Adapter
-	local result = DataStoreAdapter.limit(base, cfg.MaxConcurrentRequests, sleep, cfg.BusyPollInterval)
-	return result
+	return DataStoreAdapter.gated(base, gate)
 end
 
 local function prepareStore()
@@ -276,7 +283,55 @@ local function prepareStore()
 
 	adapter = active
 	storeMode = mode
+	if gotStore then
+		openedStores[storeName] = active -- 같은 이름을 openStore 로 다시 열면 이 어댑터를 그대로 돌려준다
+	end
 	Log.info("Data", "저장소 준비 완료: %s (이름 %s)", mode, storeName)
+end
+
+-- 다른 서비스(2b: ClanService)가 쓸 저장소를 연다(yield 가능). 프로필 저장소와 같은 공유 gate 를 씌워 동시 요청 합계가 MaxConcurrentRequests 를 넘지 않게 한다(D-048).
+--   · prepareStore(Studio 프로브)가 끝날 때까지(getStoreMode() ~= "Pending") 기다린다.
+--   · 이름 = baseName .. (Studio 면 studioSuffix). 같은 이름은 한 번만 열고 캐시한다.
+--   · 모드 "DataStore": 진짜 DataStore. GetDataStore 가 오류를 던지면 모든 호출이 같은 오류로 실패하는 어댑터를 돌려준다(라이브에서는 메모리로 대체하지 않는다, 캐시하지 않아 다음 호출이 다시 시도한다).
+--   · 모드 "Memory": Studio 에서 DataStore API 접근이 막혀 프로필 저장소가 메모리로 대체된 경우에만. 이름별로 메모리 저장소를 한 번 만든다.
+-- 반환: (어댑터, "DataStore" | "Memory")
+function DataService.openStore(baseName: string, studioSuffix: string): (DataSession.Adapter, string)
+	while storeMode == STORE_PENDING do
+		task.wait(cfg.BusyPollInterval)
+	end
+	local mode = storeMode
+	local name: string = baseName .. (if RunService:IsStudio() then studioSuffix else "")
+	local existing = openedStores[name]
+	if existing ~= nil then
+		return existing, mode
+	end
+
+	local opened: DataSession.Adapter
+	if mode == STORE_MEMORY then
+		local memory = memoryStores[name]
+		if memory == nil then
+			memory = DataStoreAdapter.memory()
+			memoryStores[name] = memory
+		end
+		opened = limited(DataStoreAdapter.wrap(memory))
+	else
+		local gotStore, storeOrError = pcall(function()
+			return game:GetService("DataStoreService"):GetDataStore(name)
+		end)
+		if not gotStore then
+			Log.error(
+				"Data",
+				"저장소 %s 를 열지 못했다(모든 호출이 실패한다): %s",
+				name,
+				tostring(storeOrError)
+			)
+			return unavailableAdapter(tostring(storeOrError)), mode
+		end
+		opened = limited(DataStoreAdapter.wrap(storeOrError))
+	end
+	openedStores[name] = opened
+	Log.info("Data", "저장소 열림: %s (%s)", name, mode)
+	return opened, mode
 end
 
 ----------------------------------------------------------------------

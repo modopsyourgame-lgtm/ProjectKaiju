@@ -1,0 +1,763 @@
+--!nonstrict
+-- 클라이언트 컨트롤러·View 시험용 가짜 Roblox 세계(Lune 전용). 스펙이 아니라 도우미 모듈이라 tests/unit 밖에 둔다.
+-- tests/unit/faction/client_ui_sim.spec.luau 의 가짜 GUI 세계를 복사·일반화한 것이다(원본 스펙은 그대로 둔다).
+--
+-- Roblox 의 필요한 일부(Instance 와 GUI 속성·이벤트, Enum, UDim2/Color3/Vector2, UserInputService, RunService.Heartbeat, task,
+-- Players.LocalPlayer, Net)를 가짜로 만들고, 진짜 컨트롤러·View·공용 모듈의 소스를 luau.load 로 읽어 같은 가짜 환경에서 실행한다.
+-- 시간은 가짜 시계(world.step)로 흘리므로 결정적이다. 실제 렌더링(글자 모양·겹침·색)·실제 터치·복제 타이밍은 흉내 내지 못한다.
+--
+-- 사용(프로젝트 루트에서 실행. 스펙 파일 기준 상대 경로):
+--     local ClientWorld = require("../../support/ClientWorld")
+--     local world = ClientWorld.new({
+--         controllers = { "DataController", "ShopController" },      -- src/client/Controllers/<이름>.luau (부트스트랩처럼 Priority 순으로 Init/Start)
+--         screen = { 1280, 720 }, touchOnly = false, noPlayerGui = false,
+--         config = function(config) end,                              -- 섹션 표(Config.Ui 등)를 고쳐서 경계값을 시험한다(얼리지 않은 새 사본)
+--         overrides = function(world) return { ["UnlockCatalog"] = ... } end, -- 공용 모듈 대신 쓸 값(이름 = src/shared 아래 경로, 확장자 없이)
+--     })
+--     world.server["Shop.Purchase"] = function(itemId) return true, "Ok" end -- 서버 흉내(Net.invokeServer 의 응답)
+--     world.boot(); world.click(world.get("Shop", "Backdrop.Panel.Close"))
+--
+-- 모듈은 처음 require 될 때 읽는다: "RS/Shared/<경로>" = src/shared/<경로>.luau, "Client/<경로>" = src/client/<경로>.luau.
+
+local fs = require("@lune/fs")
+local luau = require("@lune/luau")
+
+local ClientWorld = {}
+
+local SERVER_TIME_BASE = 5000 -- workspace:GetServerTimeNow() 의 기준점(가짜 시계 0 일 때의 값)
+local DEFAULT_TICK = 0.1 -- world.step 의 걸음(초)
+local DEFAULT_PRIORITY = 100 -- 컨트롤러에 Priority 가 없을 때(부트스트랩 규칙)
+local DEFAULT_SCREEN = { 1280, 720 }
+local TIME_EPSILON = 1e-9
+local SHARED_PREFIX = "RS/Shared/"
+local CLIENT_PREFIX = "Client/"
+local CONFIG_DIR = "src/shared/Config"
+
+-- 서버 응답을 기다리는 중임을 나타내는 yield 표식(world.server 핸들러가 coroutine.yield(ClientWorld.PENDING) 하면 world.respond 가 깨운다)
+local PENDING = {}
+ClientWorld.PENDING = PENDING
+
+local function joinArgs(...)
+	local parts = {}
+	for index = 1, select("#", ...) do
+		table.insert(parts, tostring((select(index, ...))))
+	end
+	return table.concat(parts, " ")
+end
+
+function ClientWorld.new(opts)
+	opts = opts or {}
+	local screen = opts.screen or DEFAULT_SCREEN
+	local world = {
+		now = 0, -- 가짜 시계(초)
+		errors = {}, -- 가짜 스레드에서 난 처리되지 않은 오류
+		warns = {}, -- 전역 warn 호출
+		logs = {}, -- Util/Log 출력 { level, message }
+		requests = {}, -- Net.invokeServer 호출 기록 { name, args }
+		pending = {}, -- 서버 응답을 기다리며 멈춘 스레드
+		deferCalls = 0, -- task.defer 호출 횟수(같은 프레임의 갱신이 합쳐지는지 본다)
+		server = {}, -- 서버 흉내: 리모트 이름 → 함수(인자 → 반환값들)
+		clientEvents = {}, -- 서버→클라이언트 이벤트: 리모트 이름 → 가짜 시그널
+		screen = screen, -- ScreenGui.AbsoluteSize 기본값
+		controllers = {}, -- 이름 → 컨트롤러 모듈
+	}
+	local sleepers = {} -- { co, wake, args }
+	local deferred = {} -- task.defer 로 예약된 함수(프레임 끝에 실행)
+
+	----- 스케줄러(코루틴 + 가짜 시계) -----
+	local function runCo(co, ...)
+		local ok, result = coroutine.resume(co, ...)
+		if not ok then
+			table.insert(world.errors, debug.traceback(co, tostring(result)))
+		elseif coroutine.status(co) == "suspended" then
+			if result == PENDING then
+				table.insert(world.pending, co)
+			else
+				-- task.wait(초) 가 yield 한 값 = 대기 시간. 깨울 때 넘길 인자는 없다.
+				table.insert(sleepers, { co = co, wake = world.now + (tonumber(result) or 0), args = { n = 0 } })
+			end
+		end
+	end
+
+	local fakeTask = {
+		spawn = function(fn, ...)
+			local co = coroutine.create(fn)
+			runCo(co, ...)
+			return co
+		end,
+		defer = function(fn, ...)
+			world.deferCalls += 1
+			table.insert(deferred, { fn = fn, args = table.pack(...) })
+		end,
+		delay = function(seconds, fn, ...)
+			table.insert(sleepers, { co = coroutine.create(fn), wake = world.now + seconds, args = table.pack(...) })
+		end,
+		wait = function(seconds)
+			coroutine.yield(seconds or 0)
+			return seconds or 0
+		end,
+	}
+
+	-- 예약된 task.defer 함수를 모두 실행한다(같은 프레임에 모아 둔 갱신)
+	function world.flush()
+		while #deferred > 0 do
+			local item = table.remove(deferred, 1)
+			runCo(coroutine.create(item.fn), table.unpack(item.args, 1, item.args.n))
+		end
+	end
+
+	----- 시그널(RBXScriptSignal 흉내: 핸들러는 새 스레드에서 즉시 실행) -----
+	local connMeta = { __rbxtype = "RBXScriptConnection" }
+	connMeta.__index = connMeta
+	local sigMeta = {}
+	sigMeta.__index = sigMeta
+
+	local function newSignal()
+		return setmetatable({ handlers = {} }, sigMeta)
+	end
+
+	function sigMeta.Connect(self, fn)
+		local connection = setmetatable({ Connected = true, fn = fn, owner = self }, connMeta)
+		table.insert(self.handlers, connection)
+		return connection
+	end
+
+	function connMeta.Disconnect(self)
+		self.Connected = false
+		local index = table.find(self.owner.handlers, self)
+		if index ~= nil then
+			table.remove(self.owner.handlers, index)
+		end
+	end
+
+	function sigMeta.Fire(self, ...)
+		local args = table.pack(...)
+		for _, connection in table.clone(self.handlers) do
+			if connection.Connected then
+				runCo(coroutine.create(connection.fn), table.unpack(args, 1, args.n))
+			end
+		end
+	end
+
+	function sigMeta.DisconnectAll(self)
+		for _, connection in table.clone(self.handlers) do
+			connection.Connected = false
+		end
+		self.handlers = {}
+	end
+
+	function sigMeta.Count(self)
+		return #self.handlers
+	end
+
+	world.heartbeat = newSignal()
+
+	-- 가짜 시계를 total 초 흘린다. 틱마다 잠든 스레드를 깨우고 지연 호출을 처리하고 Heartbeat 를 쏜다.
+	function world.step(total, tick)
+		tick = tick or DEFAULT_TICK
+		local elapsed = 0
+		while elapsed < total - TIME_EPSILON do
+			local dt = math.min(tick, total - elapsed)
+			world.now += dt
+			elapsed += dt
+			local due, keep = {}, {}
+			for _, sleeper in sleepers do
+				if sleeper.wake <= world.now + TIME_EPSILON then
+					table.insert(due, sleeper)
+				else
+					table.insert(keep, sleeper)
+				end
+			end
+			sleepers = keep
+			table.sort(due, function(a, b)
+				return a.wake < b.wake
+			end)
+			for _, sleeper in due do
+				runCo(sleeper.co, table.unpack(sleeper.args, 1, sleeper.args.n))
+			end
+			world.flush()
+			world.heartbeat:Fire(dt)
+			world.flush()
+		end
+	end
+
+	function world.serverTime()
+		return SERVER_TIME_BASE + world.now
+	end
+
+	----- 자료형(비교는 값으로) -----
+	local dataMeta = {
+		__eq = function(a, b)
+			for key, value in a do
+				if b[key] ~= value then
+					return false
+				end
+			end
+			for key in b do
+				if a[key] == nil then
+					return false
+				end
+			end
+			return true
+		end,
+	}
+
+	local function data(fields)
+		return setmetatable(fields, dataMeta)
+	end
+
+	local fakeVector2 = {
+		new = function(x, y)
+			return data({ X = x or 0, Y = y or 0 })
+		end,
+	}
+	world.Vector2 = fakeVector2
+	local fakeUDim = {
+		new = function(scale, offset)
+			return data({ Scale = scale or 0, Offset = offset or 0 })
+		end,
+	}
+	local fakeUDim2 = {
+		new = function(xScale, xOffset, yScale, yOffset)
+			return data({ XScale = xScale, XOffset = xOffset, YScale = yScale, YOffset = yOffset })
+		end,
+		fromOffset = function(x, y)
+			return data({ XScale = 0, XOffset = x, YScale = 0, YOffset = y })
+		end,
+		fromScale = function(x, y)
+			return data({ XScale = x, XOffset = 0, YScale = y, YOffset = 0 })
+		end,
+	}
+	local fakeColor3 = {
+		fromRGB = function(r, g, b)
+			return data({ R = r, G = g, B = b })
+		end,
+		new = function(r, g, b)
+			return data({ R = r, G = g, B = b })
+		end,
+	}
+
+	-- Enum.Font.GothamBold 처럼 어떤 이름이든 "Font.GothamBold" 문자열로 돌려준다(값의 종류만 구별하면 된다)
+	local fakeEnum = setmetatable({}, {
+		__index = function(_, enumName)
+			return setmetatable({}, {
+				__index = function(_, itemName)
+					return enumName .. "." .. itemName
+				end,
+			})
+		end,
+	})
+
+	local function fakeTypeof(value)
+		if type(value) == "table" then
+			local meta = getmetatable(value)
+			if meta ~= nil and meta.__rbxtype ~= nil then
+				return meta.__rbxtype
+			end
+		end
+		return type(value)
+	end
+
+	----- Instance (이름·부모·자식·속성·이벤트·Attribute) -----
+	local instanceData = setmetatable({}, { __mode = "k" })
+	local instanceMethods = {}
+	local instanceMeta = { __rbxtype = "Instance" }
+	-- 이벤트처럼 읽히는 이름(처음 읽을 때 가짜 시그널을 만든다)
+	local EVENT_NAMES = { Activated = true, Destroying = true, AncestryChanged = true }
+	-- 실제 엔진처럼 GuiObject 는 기본으로 보인다(Visible = true)
+	local function guiObjectDefaults()
+		return { Visible = true, LayoutOrder = 0 }
+	end
+	-- 클래스별 기본값(엔진이 계산해 주는 값을 시험이 정한다)
+	local classDefaults = {
+		ScreenGui = function()
+			return { AbsoluteSize = fakeVector2.new(world.screen[1], world.screen[2]) }
+		end,
+		UIListLayout = function()
+			return { AbsoluteContentSize = fakeVector2.new(0, 0) }
+		end,
+		Frame = guiObjectDefaults,
+		TextLabel = guiObjectDefaults,
+		TextButton = guiObjectDefaults,
+		ScrollingFrame = guiObjectDefaults,
+	}
+
+	local function setParent(instance, newParent)
+		local info = instanceData[instance]
+		if info.parent == newParent then
+			return
+		end
+		if info.parent ~= nil then
+			local siblings = instanceData[info.parent].children
+			table.remove(siblings, table.find(siblings, instance))
+		end
+		info.parent = newParent
+		if newParent ~= nil then
+			table.insert(instanceData[newParent].children, instance)
+		end
+	end
+
+	local function newInstance(className)
+		local instance = {}
+		local info = {
+			ClassName = className,
+			parent = nil,
+			children = {},
+			props = { Name = className },
+			signals = {}, -- 이벤트 이름 → 시그널
+			propSignals = {}, -- 속성 이름 → 시그널
+			attrs = {},
+			attrSignals = {},
+			destroyed = false,
+		}
+		local defaults = classDefaults[className]
+		if defaults ~= nil then
+			for key, value in defaults() do
+				info.props[key] = value
+			end
+		end
+		instanceData[instance] = info
+		return setmetatable(instance, instanceMeta)
+	end
+	world.newInstance = newInstance
+
+	local function lazySignal(map, key)
+		local signal = map[key]
+		if signal == nil then
+			signal = newSignal()
+			map[key] = signal
+		end
+		return signal
+	end
+
+	function instanceMeta.__index(self, key)
+		local info = instanceData[self]
+		if key == "ClassName" then
+			return info.ClassName
+		elseif key == "Parent" then
+			return info.parent
+		elseif EVENT_NAMES[key] then
+			return lazySignal(info.signals, key)
+		end
+		local method = instanceMethods[key]
+		if method ~= nil then
+			return method
+		end
+		local value = info.props[key]
+		if value ~= nil then
+			return value
+		end
+		-- 실제 엔진처럼 속성이 아니면 같은 이름의 자식을 돌려준다(button.Count)
+		return instanceMethods.FindFirstChild(self, key)
+	end
+
+	function instanceMeta.__newindex(self, key, value)
+		local info = instanceData[self]
+		if key == "Parent" then
+			setParent(self, value)
+			return
+		end
+		local old = info.props[key]
+		info.props[key] = value
+		if old ~= value and info.propSignals[key] ~= nil then
+			info.propSignals[key]:Fire()
+		end
+	end
+
+	function instanceMethods.Destroy(self)
+		local info = instanceData[self]
+		if info.destroyed then
+			return
+		end
+		info.destroyed = true
+		if info.signals.Destroying ~= nil then
+			info.signals.Destroying:Fire()
+		end
+		setParent(self, nil)
+		for _, child in table.clone(info.children) do
+			child:Destroy()
+		end
+		for _, signal in info.signals do
+			signal:DisconnectAll()
+		end
+		for _, signal in info.propSignals do
+			signal:DisconnectAll()
+		end
+	end
+
+	function instanceMethods.FindFirstChild(self, name)
+		for _, child in instanceData[self].children do
+			if child.Name == name then
+				return child
+			end
+		end
+		return nil
+	end
+
+	function instanceMethods.FindFirstChildOfClass(self, className)
+		for _, child in instanceData[self].children do
+			if child.ClassName == className then
+				return child
+			end
+		end
+		return nil
+	end
+
+	-- 실제 엔진처럼 시간이 지나도 없으면 nil(timeout 이 있을 때). 시험에서는 가짜 시계로 기다린다.
+	function instanceMethods.WaitForChild(self, name, timeout)
+		local waited = 0
+		while true do
+			local found = instanceMethods.FindFirstChild(self, name)
+			if found ~= nil then
+				return found
+			end
+			if timeout == nil then
+				error("무한히 기다릴 WaitForChild: " .. name, 2)
+			end
+			if waited >= timeout - TIME_EPSILON then
+				return nil
+			end
+			coroutine.yield(DEFAULT_TICK)
+			waited += DEFAULT_TICK
+		end
+	end
+
+	function instanceMethods.GetChildren(self)
+		return table.clone(instanceData[self].children)
+	end
+
+	function instanceMethods.GetDescendants(self)
+		local out = {}
+		local function walk(instance)
+			for _, child in instanceData[instance].children do
+				table.insert(out, child)
+				walk(child)
+			end
+		end
+		walk(self)
+		return out
+	end
+
+	function instanceMethods.IsA(self, className)
+		return instanceData[self].ClassName == className or className == "Instance"
+	end
+
+	function instanceMethods.GetPropertyChangedSignal(self, property)
+		return lazySignal(instanceData[self].propSignals, property)
+	end
+
+	function instanceMethods.SetAttribute(self, name, value)
+		local info = instanceData[self]
+		local old = info.attrs[name]
+		info.attrs[name] = value
+		if old ~= value and info.attrSignals[name] ~= nil then
+			info.attrSignals[name]:Fire()
+		end
+	end
+
+	function instanceMethods.GetAttribute(self, name)
+		return instanceData[self].attrs[name]
+	end
+
+	function instanceMethods.GetAttributeChangedSignal(self, name)
+		return lazySignal(instanceData[self].attrSignals, name)
+	end
+
+	local fakeInstance = {
+		new = function(className, parent)
+			if parent ~= nil then
+				error("Instance.new 의 두 번째 인자는 금지다(프로젝트 규칙)", 2)
+			end
+			return newInstance(className)
+		end,
+	}
+
+	function world.isDestroyed(instance)
+		return instanceData[instance].destroyed
+	end
+
+	----- 서비스 -----
+	world.player = newInstance("Player")
+	world.player.Name = "Me"
+	world.playerGui = newInstance("PlayerGui")
+	if not opts.noPlayerGui then
+		world.playerGui.Parent = world.player
+	end
+
+	world.uis = { TouchEnabled = opts.touchOnly == true, KeyboardEnabled = opts.touchOnly ~= true }
+	local fakeWorkspace = {
+		GetServerTimeNow = function()
+			return world.serverTime()
+		end,
+	}
+
+	-- script.Parent.Parent:WaitForChild("Ui") 같은 경로 표현을 따라가는 가짜 노드(경로 문자열이 곧 모듈 식별자)
+	local function node(path)
+		return setmetatable({ __path = path }, {
+			__index = function(_, key)
+				if key == "Parent" then
+					local parentPath = string.match(path, "^(.*)/[^/]+$")
+					if parentPath == nil then
+						return nil
+					end
+					return node(parentPath)
+				elseif key == "WaitForChild" or key == "FindFirstChild" then
+					return function(_self, name)
+						return node(path .. "/" .. name)
+					end
+				end
+				return nil
+			end,
+		})
+	end
+
+	local services = {
+		Players = { LocalPlayer = world.player },
+		ReplicatedStorage = node("RS"),
+		RunService = { Heartbeat = world.heartbeat },
+		UserInputService = world.uis,
+	}
+	local fakeGame = {
+		GetService = function(_self, name)
+			local service = services[name]
+			if service == nil then
+				error("가짜 game:GetService 에 없는 서비스: " .. tostring(name), 2)
+			end
+			return service
+		end,
+	}
+
+	----- Net 가짜: 서버 흉내는 world.server[리모트 이름] 에 함수를 넣어서 정한다 -----
+	world.net = {
+		invokeServer = function(name, ...)
+			local args = table.pack(...)
+			table.insert(world.requests, { name = name, args = args })
+			local handler = world.server[name]
+			if handler == nil then
+				error("서버 핸들러가 없다: " .. tostring(name))
+			end
+			return handler(table.unpack(args, 1, args.n))
+		end,
+		onClientEvent = function(name, handler)
+			return lazySignal(world.clientEvents, name):Connect(handler)
+		end,
+	}
+
+	-- 서버가 (본인에게) 이벤트를 쏜다. 아직 구독하지 않았다면 시험 오류.
+	function world.fire(name, ...)
+		local signal = world.clientEvents[name]
+		if signal == nil then
+			error("아직 구독하지 않은 이벤트: " .. tostring(name), 2)
+		end
+		signal:Fire(...)
+		world.flush()
+	end
+
+	-- 대기 중인(world.server 핸들러가 PENDING 으로 멈춘) 요청에 응답한다
+	function world.respond(...)
+		local co = table.remove(world.pending, 1)
+		assert(co ~= nil, "응답을 기다리는 요청이 없다")
+		runCo(co, ...)
+		world.flush()
+	end
+
+	-- 지정한 이름의 요청 기록만 모은다
+	function world.requestsTo(name)
+		local out = {}
+		for _, request in world.requests do
+			if request.name == name then
+				table.insert(out, request)
+			end
+		end
+		return out
+	end
+
+	----- 진짜 모듈 로딩(처음 require 될 때 읽는다) -----
+	local function loadChunk(path, env)
+		local chunk = luau.load(fs.readFile(path), { debugName = "@" .. path, environment = env })
+		return chunk()
+	end
+
+	-- Config 섹션 표: 파일마다 새로 읽으므로 시험이 마음대로 고쳐도 다른 세계에 영향이 없다(집계 Config 는 얼리지만 여기서는 얼리지 않는다)
+	world.config = {}
+	for _, fileName in fs.readDir(CONFIG_DIR) do
+		local section = string.match(fileName, "^(.+)%.luau$")
+		if section ~= nil and section ~= "init" then
+			world.config[section] = loadChunk(CONFIG_DIR .. "/" .. fileName, {})
+		end
+	end
+	if opts.config ~= nil then
+		opts.config(world.config)
+	end
+
+	local registry = {}
+	local overrides = {}
+	local makeEnv
+
+	local function resolvePath(requestedPath)
+		local relative = string.match(requestedPath, "^" .. SHARED_PREFIX .. "(.+)$")
+		if relative ~= nil then
+			return "src/shared/" .. relative .. ".luau"
+		end
+		relative = string.match(requestedPath, "^" .. CLIENT_PREFIX .. "(.+)$")
+		if relative ~= nil then
+			return "src/client/" .. relative .. ".luau"
+		end
+		return nil
+	end
+
+	local function requireModule(requestedPath)
+		local found = registry[requestedPath]
+		if found ~= nil then
+			return found
+		end
+		local override = overrides[requestedPath]
+		if override ~= nil then
+			registry[requestedPath] = override
+			return override
+		end
+		local filePath = resolvePath(requestedPath)
+		if filePath == nil or not fs.isFile(filePath) then
+			error("알 수 없는 모듈: " .. tostring(requestedPath), 3)
+		end
+		local loaded = loadChunk(filePath, makeEnv(requestedPath))
+		registry[requestedPath] = loaded
+		return loaded
+	end
+
+	function makeEnv(scriptPath)
+		return {
+			typeof = fakeTypeof,
+			task = fakeTask,
+			game = fakeGame,
+			workspace = fakeWorkspace,
+			script = node(scriptPath),
+			Instance = fakeInstance,
+			Enum = fakeEnum,
+			UDim = fakeUDim,
+			UDim2 = fakeUDim2,
+			Vector2 = fakeVector2,
+			Color3 = fakeColor3,
+			warn = function(...)
+				table.insert(world.warns, joinArgs(...))
+			end,
+			require = function(requested)
+				return requireModule(requested.__path)
+			end,
+		}
+	end
+
+	-- 공용 모듈 하나를 (필요하면 읽어서) 돌려준다. 예) world.loadShared("Logic/ShopUiState")
+	function world.loadShared(name)
+		return requireModule(SHARED_PREFIX .. name)
+	end
+
+	registry[SHARED_PREFIX .. "Net"] = world.net
+	if opts.overrides ~= nil then
+		for name, value in opts.overrides(world) do
+			overrides[SHARED_PREFIX .. name] = value
+		end
+	end
+
+	local log = world.loadShared("Util/Log")
+	log.setLevel("Debug")
+	log.setSink(function(level, message)
+		table.insert(world.logs, { level = level, message = message })
+	end)
+
+	-- 컨트롤러: 부트스트랩(init.client.luau)처럼 Priority 오름차순(같으면 이름순)으로 Init → Start
+	local order = {}
+	for _, name in opts.controllers or {} do
+		local controller = requireModule(CLIENT_PREFIX .. "Controllers/" .. name)
+		world.controllers[controller.Name or name] = controller
+		table.insert(order, { name = controller.Name or name, priority = controller.Priority or DEFAULT_PRIORITY })
+	end
+	table.sort(order, function(a, b)
+		if a.priority ~= b.priority then
+			return a.priority < b.priority
+		end
+		return a.name < b.name
+	end)
+
+	----- 수명주기와 조회 도우미 -----
+	-- Init 은 그 자리에서(대기 금지), Start 는 컨트롤러마다 별도 스레드에서
+	function world.init()
+		world.ctx = { Config = world.config, Controllers = world.controllers }
+		for _, entry in order do
+			world.controllers[entry.name].Init(world.ctx)
+		end
+		world.flush()
+	end
+
+	function world.start()
+		for _, entry in order do
+			fakeTask.spawn(world.controllers[entry.name].Start, world.ctx)
+		end
+		world.flush()
+	end
+
+	-- Init + Start 를 한 번에
+	function world.boot()
+		world.init()
+		world.start()
+	end
+
+	function world.gui(guiName)
+		return world.playerGui:FindFirstChild(guiName)
+	end
+
+	-- 화면(ScreenGui guiName) 안의 요소를 "Backdrop.Panel.Scroll.Row_X.Button" 처럼 이름 경로로 찾는다.
+	-- 직계 자식에 없으면 후손에서 이름으로 찾는다(예: "OpenButton" 은 Hud 틀 안에 있어도 그 이름만으로 찾는다).
+	function world.get(guiName, path)
+		local current = world.gui(guiName)
+		if current == nil then
+			error("화면(ScreenGui)이 없다: " .. guiName, 2)
+		end
+		for part in string.gmatch(path, "[^%.]+") do
+			local found = current:FindFirstChild(part)
+			if found == nil then
+				for _, descendant in current:GetDescendants() do
+					if descendant.Name == part then
+						found = descendant
+						break
+					end
+				end
+			end
+			current = found
+			if current == nil then
+				error("화면에 없는 요소: " .. guiName .. "." .. path, 2)
+			end
+		end
+		return current
+	end
+
+	-- 내 Player Attribute 를 서버가 바꾼 것처럼 설정하고 같은 프레임의 갱신까지 처리한다
+	function world.setAttr(name, value)
+		world.player:SetAttribute(name, value)
+		world.flush()
+	end
+
+	-- 버튼을 누른다(Activated). 같은 프레임의 갱신까지 처리한다.
+	function world.click(instance)
+		instance.Activated:Fire()
+		world.flush()
+	end
+
+	function world.heartbeatCount()
+		return world.heartbeat:Count()
+	end
+
+	function world.logCount(level, text)
+		local count = 0
+		for _, entry in world.logs do
+			if (level == nil or entry.level == level) and string.find(entry.message, text, 1, true) ~= nil then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	return world
+end
+
+return ClientWorld

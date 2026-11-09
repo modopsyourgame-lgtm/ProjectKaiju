@@ -1,7 +1,7 @@
 export const meta = {
   name: 'kaiju-stage',
   description: 'ProjectKaiju 한 단계 수행: 설계 → 병렬 구현 → 통합 검증 → 다각 리뷰 → 반박 검증 → 수정 → 최종 게이트·문서·git 커밋',
-  whenToUse: 'ProjectKaiju 의 N단계를 구현할 때. args: {stage, title, specSections[], focus, extraPackages[], commitMessage, reviewLenses?, maxVerify?}',
+  whenToUse: 'ProjectKaiju 의 N단계를 구현할 때. args: {stage, title, specSections[], focus, extraPackages[], commitMessage, reviewLenses? (기본 5개 대체), extraLenses? (기본 5개에 추가: [{key, prompt}]), finalNotes? (마무리 담당 추가 지침), maxVerify?}',
   phases: [
     { title: 'Design', detail: '설계 계약 문서, 스캐폴딩, 작업 패키지 분할' },
     { title: 'Implement', detail: '패키지별 병렬 구현(파일 소유권 분리)' },
@@ -173,12 +173,24 @@ log('설계 완료: 패키지 ' + plan.packages.length + '개 — ' + plan.packa
 // ───────────────────────── 2) 구현 ─────────────────────────
 phase('Implement')
 
-const implPrompt = (pkg) =>
+// 재개·순서 제어용 선택 인자: resumeNote(중단 후 재개 안내), firstWaveIds(먼저 끝내야 하는 패키지 id), effortByPackage({id: effort})
+const RESUME_NOTE = args.resumeNote || ''
+const FIRST_IDS = args.firstWaveIds || []
+const EFFORT_BY_PKG = args.effortByPackage || {}
+const FIRST_PKGS = plan.packages.filter((p) => FIRST_IDS.indexOf(p.id) >= 0)
+const REST_PKGS = plan.packages.filter((p) => FIRST_IDS.indexOf(p.id) < 0)
+
+const implPrompt = (pkg, firstDone) =>
   [
     COMMON,
     '',
     '당신은 ProjectKaiju ' + S + '단계 **구현자**다. 담당 패키지: [' + pkg.id + '] ' + pkg.title,
     '[설계 계약] ' + plan.contractDoc + ' 를 먼저 정독하고, 그 안의 시그니처·이름·리모트 프로토콜·Config 키를 **정확히** 따른다(다른 패키지가 같은 계약을 보고 동시에 작업 중이다).',
+    '[읽기 범위] 구현자는 CLAUDE.md, 위 계약 문서(길다: 목차를 보고 자기 패키지와 관련된 절 — 공개 API·Config·리모트·테스트 계획 — 을 정독하고 나머지는 필요할 때 검색), 소유 파일, 계약이 가리키는 기존 코드만 읽는다. docs/SPEC.md·docs/DECISIONS.md·PROGRESS.md 는 전체 정독을 생략하고 필요한 항목만 검색해서 읽는다(앞의 [필독] 보다 이 줄이 우선한다).',
+    RESUME_NOTE ? '[재개 안내] ' + RESUME_NOTE : '',
+    firstDone
+      ? '[선행 패키지 완료] ' + FIRST_PKGS.map((p) => p.id).join(', ') + ' 는 이미 끝났다. 그 파일(' + FIRST_PKGS.flatMap((p) => p.files).join(', ') + ')은 읽고 그대로 사용하며 수정하지 않는다(필요한 변경은 requestsToOthers 에 적는다).'
+      : '',
     '[소유 파일] (이 파일들만 만들고 수정한다)\n' + pkg.files.map((f) => '  - ' + f).join('\n'),
     '[작업 내용]',
     pkg.description,
@@ -189,14 +201,38 @@ const implPrompt = (pkg) =>
     '- Config 값은 계약의 키를 사용(코드에 게임플레이 숫자 직접 기입 금지). 누락된 키가 있으면 본인 소유 Config 섹션에만 추가하고 보고에 적는다.',
     '- 작업 후 본인 파일에 stylua <파일> 과 selene <파일> 을 실행해 통과시키고, 본인 스펙을 lune run tests/run <필터> 로 통과시킨다. 다른 패키지 미완성 때문에 실행이 안 되면 통합 단계에서 확인되므로 보고에 적는다.',
     '- 계약과 다르게 만들 수밖에 없으면 임의로 바꾸지 말고 notes/requestsToOthers 에 구체적으로 적는다.',
+    '- [테스트 분량] 스펙은 사양 문장·경계값·오류 경로와 변이 시험으로 확인한 핵심 규칙에 집중한다. 중복 케이스를 늘리지 말고(표 기반 반복으로 묶기) 스펙 파일 하나가 800줄을 넘기지 않게 한다. 목표는 "많은 테스트"가 아니라 "규칙을 깨면 실패하는 테스트"다.',
     '',
     '반환: JSON(done, filesTouched[], testsAdded, notes, requestsToOthers[]).',
   ].join('\n')
 
-const implResults = await parallel(
-  plan.packages.map((pkg) => () => agent(implPrompt(pkg), { schema: IMPL_SCHEMA, label: 'impl:' + pkg.id, phase: 'Implement' }))
-)
-const impls = implResults.map((r, i) => ({ pkg: plan.packages[i], result: r }))
+const runImpl = (pkgs, firstDone) =>
+  parallel(
+    pkgs.map((pkg) => () =>
+      agent(implPrompt(pkg, firstDone), {
+        schema: IMPL_SCHEMA,
+        label: 'impl:' + pkg.id,
+        phase: 'Implement',
+        effort: EFFORT_BY_PKG[pkg.id] || args.implEffort || 'high',
+      })
+    )
+  )
+
+// 선행 패키지(예: 테스트 지원 도구)를 먼저 끝낸 뒤 나머지를 병렬로 실행한다.
+const firstResults = FIRST_PKGS.length ? await runImpl(FIRST_PKGS, false) : []
+if (FIRST_PKGS.length) {
+  if (firstResults.every((r) => !r)) {
+    throw new Error('선행 패키지가 전부 실패했다(API 사용량 한도/오류 가능성). 해제 후 resumeFromRunId 로 재개한다')
+  }
+  log('선행 패키지 완료: ' + FIRST_PKGS.map((p) => p.id).join(', '))
+}
+const restResults = await runImpl(REST_PKGS, FIRST_PKGS.length > 0)
+const ORDERED_PKGS = FIRST_PKGS.concat(REST_PKGS)
+const implResults = firstResults.concat(restResults)
+const impls = implResults.map((r, i) => ({ pkg: ORDERED_PKGS[i], result: r }))
+if (impls.every((x) => !x.result)) {
+  throw new Error('구현 패키지가 전부 실패했다(API 사용량 한도/오류 가능성). 해제 후 resumeFromRunId 로 재개한다')
+}
 const failedImpl = impls.filter((x) => !x.result || !x.result.done)
 if (failedImpl.length) {
   log('주의: 미완료 패키지 ' + failedImpl.map((x) => x.pkg.id).join(', ') + ' (통합 단계에서 마무리)')
@@ -237,18 +273,21 @@ const integratePrompt = (attempt, previous) =>
 
 let integ = null
 for (let attempt = 0; attempt < 4; attempt++) {
-  integ = await agent(integratePrompt(attempt, integ), { schema: INTEGRATE_SCHEMA, label: 'integrate#' + (attempt + 1), phase: 'Integrate' })
+  integ = await agent(integratePrompt(attempt, integ), { schema: INTEGRATE_SCHEMA, label: 'integrate#' + (attempt + 1), phase: 'Integrate', effort: args.integrateEffort || 'high' })
   if (integ && integ.passed) break
   log('통합 시도 ' + (attempt + 1) + ' 미통과: ' + (integ ? (integ.remainingProblems || []).slice(0, 3).join(' / ') : '에이전트 실패'))
 }
-if (!integ || !integ.passed) {
+if (!integ) {
+  throw new Error('통합 에이전트가 실패했다(API 사용량 한도/오류 가능성). 해제 후 resumeFromRunId 로 재개한다')
+}
+if (!integ.passed) {
   log('경고: 통합 게이트가 4회 시도 후에도 통과하지 못했다. 이후 단계에서 계속 시도한다.')
 }
 
 // ───────────────────────── 4) 리뷰 ─────────────────────────
 phase('Review')
 
-const LENSES = args.reviewLenses || [
+const DEFAULT_LENSES = [
   {
     key: 'spec',
     prompt:
@@ -276,6 +315,9 @@ const LENSES = args.reviewLenses || [
   },
 ]
 
+// 단계마다 위험이 다르므로 기본 관점 5개에 단계 전용 관점(extraLenses)을 더할 수 있다.
+const LENSES = (args.reviewLenses || DEFAULT_LENSES).concat(args.extraLenses || [])
+
 const reviewPrompt = (lens) =>
   [
     COMMON,
@@ -293,8 +335,11 @@ const reviewPrompt = (lens) =>
     .join('\n')
 
 const reviewResults = await parallel(
-  LENSES.map((lens) => () => agent(reviewPrompt(lens), { schema: FINDINGS_SCHEMA, label: 'review:' + lens.key, phase: 'Review', effort: 'high' }))
+  LENSES.map((lens) => () => agent(reviewPrompt(lens), { schema: FINDINGS_SCHEMA, label: 'review:' + lens.key, phase: 'Review', effort: lens.effort || 'high' }))
 )
+if (reviewResults.every((r) => !r)) {
+  throw new Error('리뷰어가 전부 실패했다(API 사용량 한도/오류 가능성). 해제 후 resumeFromRunId 로 재개한다')
+}
 
 const rawFindings = []
 reviewResults.forEach((r, i) => {
@@ -337,8 +382,12 @@ const verifyPrompt = (f, angle) =>
 const verdicts = await parallel(
   toVerify.map((f) => async () => {
     const angles = f.severity === 'low' ? ['코드 읽기로 재현 시나리오 확인'] : ['코드 읽기로 재현 시나리오 확인', 'Roblox 공식 문서/동작 기준 확인']
-    const votes = await parallel(angles.map((angle) => () => agent(verifyPrompt(f, angle), { schema: VERDICT_SCHEMA, label: 'verify:' + f.file.split('/').pop() + ':' + f.title.slice(0, 24), phase: 'Verify' })))
+    const votes = await parallel(angles.map((angle) => () => agent(verifyPrompt(f, angle), { schema: VERDICT_SCHEMA, label: 'verify:' + f.file.split('/').pop() + ':' + f.title.slice(0, 24), phase: 'Verify', effort: 'high' })))
     const valid = votes.filter(Boolean)
+    // 검증 에이전트가 전부 실패하면(API 오류 등) 지적을 조용히 버리지 않고 보수적으로 확정 처리한다.
+    if (valid.length === 0) {
+      return Object.assign({}, f, { confirmed: true, verifyNotes: '(검증 에이전트 실패 — 보수적으로 확정 처리)' })
+    }
     const anyReal = valid.some((v) => v.real)
     return Object.assign({}, f, { confirmed: anyReal, verifyNotes: valid.map((v) => v.reason).join(' | ') })
   })
@@ -379,7 +428,7 @@ if (confirmed.length > 0) {
       '반환: JSON(fixed[고친 지적 제목], skipped[{title, reason}]).',
     ].join('\n')
 
-  fixReports = await parallel(groups.map((g, idx) => () => agent(fixPrompt(g, idx), { schema: FIX_SCHEMA, label: 'fix#' + (idx + 1), phase: 'Fix' })))
+  fixReports = await parallel(groups.map((g, idx) => () => agent(fixPrompt(g, idx), { schema: FIX_SCHEMA, label: 'fix#' + (idx + 1), phase: 'Fix', effort: 'high' })))
   log('수정 완료: ' + fixReports.filter(Boolean).reduce((n, r) => n + r.fixed.length, 0) + '건 수정, ' + fixReports.filter(Boolean).reduce((n, r) => n + (r.skipped ? r.skipped.length : 0), 0) + '건 보류')
 } else {
   log('확정된 지적이 없어 수정 단계를 건너뜀')
@@ -398,12 +447,13 @@ const finalPrompt = [
   '1. lune run scripts/check fix 실행. 실패하면 원인을 고치고 다시 실행(최대 3회). 마지막에 **전부 통과**해야 커밋한다. 통과하지 못하면 커밋하지 말고 passed=false 로 이유를 보고.',
   '2. 문서 갱신: (a) ' + plan.contractDoc + ' 끝에 "## 결과" 섹션 추가(실제 구현된 공개 API 요약, 테스트 수, 알려진 한계, 다음 단계에 주는 인수인계) (b) docs/DECISIONS.md 에 이번 단계에서 내린 결정을 번호 이어서 추가(D-0xx) (c) PROGRESS.md: 단계 진행표에서 ' + S + '단계를 "✅ 완료"로, 다음 단계를 "🔄 진행 중"으로, [현재 상태]의 현재 단계/마지막 완료 단계/마지막 검증(테스트 개수)을 갱신, [알려진 문제]에 남은 문제 추가, [사용자 직접 확인 목록]에 **사람만 확인할 수 있는 것**(육안·조작감·게시 후 설정 등)만 추가(로그/테스트로 확인 가능한 것은 넣지 않는다), [다음 할 일]을 다음 단계로 갱신, [작업 기록]에 이번 단계 요약 2~3줄 추가.',
   '3. 이 단계의 리뷰에서 보류된 항목/알려진 한계가 있으면 PROGRESS.md [알려진 문제] 에 적는다. 보류 목록: ' + JSON.stringify(fixReports.filter(Boolean).flatMap((r) => r.skipped || []).slice(0, 12)),
+  args.finalNotes ? '[이번 단계 추가 지침] ' + args.finalNotes : '',
   '4. git 커밋(이 단계에서 유일하게 git 을 쓴다): git add -A 후 아래 메시지로 커밋. 메시지 첫 줄은 정확히 "' + COMMIT_MSG + '" 이고, 본문에 주요 변경 3~6줄을 적고, 마지막 줄에 "Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>" 를 붙인다. Bash 에서는 git commit -F - <<\'EOF\' ... EOF 형식 사용. 커밋 후 git log --oneline -1 로 해시를 확인.',
   '',
   '반환: JSON(passed, commit=해시, testCount, summary=사용자에게 보여줄 한국어 요약 5~8줄(무엇이 만들어졌고 어떻게 검증했는지), userChecks[]=사람만 확인할 것, decisions[]=이번 단계 결정 요약, knownIssues[]).',
 ].join('\n')
 
-const final = await agent(finalPrompt, { schema: FINAL_SCHEMA, label: 'final', phase: 'Final' })
+const final = await agent(finalPrompt, { schema: FINAL_SCHEMA, label: 'final', phase: 'Final', effort: 'high' })
 if (!final) {
   throw new Error('최종 단계 에이전트가 실패했다')
 }

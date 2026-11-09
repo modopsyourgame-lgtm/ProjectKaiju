@@ -16,8 +16,16 @@
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local FakeDataStore = require("./FakeDataStore")
 
 local ServiceWorld = {}
+
+local realOsTime = os.time
+local DEFAULT_EPOCH = 1700000000 -- 시험용 시작 epoch 초(임의 값, 게임 수치 아님)
+local DEFAULT_STEP = 0.25 -- 스케줄러가 시간을 흘리는 걸음(초)
+local TIME_EPSILON = 1e-9
+local DEFAULT_PRIORITY = 100 -- 서비스에 Priority 가 없을 때(부트스트랩 규칙)
+local DEFAULT_SHUTDOWN_BUDGET = 30 -- 실제 Roblox 가 BindToClose 를 기다리는 최대 시간(초, 고정 한도)
 
 local function joinArgs(...)
 	local parts = {}
@@ -27,22 +35,227 @@ local function joinArgs(...)
 	return table.concat(parts, " ")
 end
 
+----------------------------------------------------------------------
+-- 가짜 시간선(os.clock · GetServerTimeNow · epoch 초 · 대기 스레드 목록)
+-- 세계 하나가 하나씩 갖는다. 서버 여러 대를 같은 시간 위에서 돌리려면 하나를 만들어서 opts.sharedClock 으로 모두에게 넘긴다.
+-- 이 시간선의 wait/now 를 FakeDataStore.newBackend({ now = timeline.now, sleep = timeline.wait }) 에 넘기면 저장소 지연이 같은 시계로 흐른다.
+----------------------------------------------------------------------
+function ServiceWorld.newClock(clockOpts)
+	clockOpts = clockOpts or {}
+	local timeline = {
+		osClock = 1000, -- os.clock() 가짜
+		serverTime = 5000, -- workspace:GetServerTimeNow() 가짜
+		epoch = clockOpts.epoch or DEFAULT_EPOCH, -- os.time() 가짜(소수 가능)
+		waiters = {}, -- 기다리는 스레드: { thread, due, seq, startedAt, args?, cancelled? }
+		errors = {}, -- 주인을 알 수 없는 스레드의 오류
+		owners = setmetatable({}, { __mode = "k" }), -- 스레드 → 오류를 모을 목록(세계의 taskErrors)
+		seq = 0,
+	}
+
+	function timeline.now()
+		return timeline.epoch
+	end
+
+	-- 시간만 흘린다(대기 스레드는 깨우지 않는다)
+	function timeline.shift(seconds)
+		timeline.osClock += seconds
+		timeline.serverTime += seconds
+		timeline.epoch += seconds
+	end
+
+	-- 스레드 하나를 seconds 뒤에 깨우도록 등록한다(args 가 있으면 처음 시작하는 스레드, 없으면 wait 중인 스레드)
+	function timeline.schedule(thread, seconds, args)
+		timeline.seq += 1
+		table.insert(timeline.waiters, {
+			thread = thread,
+			due = timeline.epoch + math.max(seconds or 0, 0),
+			seq = timeline.seq,
+			startedAt = timeline.epoch,
+			args = args,
+		})
+	end
+
+	-- 호출한 스레드를 seconds 뒤(시간선 기준)에 깨운다. 돌려주는 값은 실제로 흐른 시간.
+	-- 안전장치: Lune 의 메인 스레드도 yield 가 가능해서, 메인에서 기다리면 아무 출력 없이 프로세스가 끝나 버린다.
+	-- 그래서 world.task.spawn / world.task.delay / timeline.spawn 으로 시작한(=등록된) 스레드에서만 기다릴 수 있게 한다.
+	function timeline.wait(seconds)
+		local thread = coroutine.running()
+		if timeline.owners[thread] == nil then
+			error(
+				"timeline.wait: 기다릴 수 없는 스레드다(메인 스레드 등). world.task.spawn(fn) 또는 timeline.spawn(fn) 으로 시작한 스레드 안에서 불러야 한다",
+				2
+			)
+		end
+		timeline.schedule(thread, seconds, nil)
+		return coroutine.yield()
+	end
+
+	-- 새 스레드로 fn 을 시작한다(첫 대기까지 즉시 실행). 오류는 timeline.errors 에 모은다(world.task.spawn 은 세계의 taskErrors 에 모은다).
+	function timeline.spawn(fn, ...)
+		local thread = coroutine.create(fn)
+		timeline.owners[thread] = timeline.errors
+		local ok, err = coroutine.resume(thread, ...)
+		if not ok then
+			table.insert(timeline.errors, tostring(err))
+		end
+		return thread
+	end
+
+	function timeline.pending()
+		local count = 0
+		for _, waiter in timeline.waiters do
+			if not waiter.cancelled then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	-- 도래한 대기 스레드를 (도래 시각, 등록 순서)대로 깨운다. 깨우는 도중 새로 등록된 대기는 다음 걸음에 처리한다(wait(0) 무한 루프 방지).
+	function timeline.wake()
+		local due, rest = {}, {}
+		for _, waiter in timeline.waiters do
+			if waiter.due <= timeline.epoch + TIME_EPSILON then
+				table.insert(due, waiter)
+			else
+				table.insert(rest, waiter)
+			end
+		end
+		timeline.waiters = rest
+		table.sort(due, function(a, b)
+			if a.due ~= b.due then
+				return a.due < b.due
+			end
+			return a.seq < b.seq
+		end)
+		for _, waiter in due do
+			if not waiter.cancelled then
+				local ok, err
+				if waiter.args ~= nil then
+					ok, err = coroutine.resume(waiter.thread, table.unpack(waiter.args, 1, waiter.args.n))
+				else
+					ok, err = coroutine.resume(waiter.thread, timeline.epoch - waiter.startedAt)
+				end
+				if not ok then
+					table.insert(timeline.owners[waiter.thread] or timeline.errors, tostring(err))
+				end
+			end
+		end
+	end
+
+	return timeline
+end
+
+-- 서버 여러 대(세계 여러 개)를 같은 걸음으로 흘린다. 시간선을 공유하면 한 번만 흐르고, 걸음마다 모든 시간선의 대기 스레드를
+-- 깨운 뒤 모든 세계의 Heartbeat 를 발화한다. seconds 는 총 시간, step 은 걸음(기본 0.25).
+function ServiceWorld.stepAll(worlds, seconds, step)
+	step = step or DEFAULT_STEP
+	local remaining = seconds
+	while remaining > TIME_EPSILON do
+		local dt = math.min(step, remaining)
+		remaining -= dt
+		local shifted = {}
+		for _, world in worlds do
+			if not shifted[world.timeline] then
+				shifted[world.timeline] = true
+				world.timeline.shift(dt)
+			end
+		end
+		local woken = {}
+		for _, world in worlds do
+			if not woken[world.timeline] then
+				woken[world.timeline] = true
+				world.timeline.wake()
+			end
+		end
+		for _, world in worlds do
+			world.heartbeat(dt)
+		end
+	end
+end
+
+-- 시험용 가짜 Random(Roblox 의 Random.new). 같은 시드는 같은 수열.
+local function newFakeRandom(seed)
+	local state = (seed or 1) % 2147483647
+	if state <= 0 then
+		state += 2147483646
+	end
+	local random = {}
+	function random.NextNumber(_self, minimum, maximum)
+		state = (state * 48271) % 2147483647
+		local unit = (state - 1) / 2147483646
+		if minimum == nil then
+			return unit
+		end
+		return minimum + (maximum - minimum) * unit
+	end
+	function random.NextInteger(self, minimum, maximum)
+		return minimum + math.floor(random.NextNumber(self) * (maximum - minimum + 1))
+	end
+	return random
+end
+
 -- opts.config: { [섹션이름] = function(section) ... end }
 --   설정을 바꿔서 경계값을 시험할 때(예: 최대 인원 4, 괴수 상한 1). 섹션 파일이 반환한 테이블을 Config 집계가 얼리기 직전에
 --   함수가 직접 고친다(소스 문자열을 건드리지 않으므로 값이나 서식이 바뀌어도 깨지지 않는다). 없는 섹션 이름이면 오류.
 -- opts.omitFactionServiceInCtx: true 면 ctx.Services 에서 FactionService 를 뺀다(RelationService.Init 실패 시험)
+--
+-- ■ 2a단계 확장(전부 추가 옵션이고 기본 동작은 1단계 그대로다)
+-- opts.services = { "DataService", ... }  로드할 서비스 이름 목록(기본 { "FactionService", "RelationService" }). world.Services[이름] 으로 접근하고
+--     world.ctx.Services 에 들어가며 world.init() 은 Priority(같으면 이름) 순서로 Init 한다. world.Faction / world.Relation 별칭은 로드했을 때만 있다.
+--     world.start() 는 부트스트랩처럼 Init 에 성공한 서비스의 Start 를 각각 별도 스레드로 돌린다(실패 문자열 또는 nil).
+-- opts.dataBackend = FakeDataStore.newBackend(...)   서버 여러 대가 공유하는 가짜 저장소(생략하면 이 세계 전용을 자동으로 만든다: world.dataBackend)
+-- opts.serverName = "A", opts.jobId = "JOB-A"(기본 "JOB-" .. serverName, 빈 문자열도 가능), opts.isStudio = false, opts.epoch = 시작 epoch 초
+--     → game:GetService("DataStoreService"):GetDataStore(이름) = backend:connect(serverName, 이름), HttpService:GenerateGUID(wrap)(결정적 "GUID-서버-n"),
+--       RunService:IsStudio(), game.JobId, game:BindToClose(fn)(world.bindToCloseCallbacks, world.shutdown(예산초)),
+--       Players:GetPlayerByUserId, Player:Kick(메시지)(world.kicks = { { player, message } }), os.time()(= floor(world.epoch)), Random.new(시드)
+-- opts.scheduler = true   task.wait/delay 가 가짜 시계로 동작한다. world.advance(초) 가 시계를 걸음(opts.step, 기본 0.25초)마다 흘리며
+--     도래한 대기 스레드를 깨우고 Heartbeat 를 발화한다. 대기는 world.task.spawn 으로 시작한 스레드 안에서만 가능하다.
+--     생략하면 1단계 동작(task.wait 는 스레드를 영원히 멈추고, advance 는 시간만 더한다).
+-- opts.sharedClock = ServiceWorld.newClock(...)   여러 세계가 같은 시간(os.clock · 서버 시간 · epoch)과 대기 목록을 공유한다.
+--     ServiceWorld.stepAll({ worldA, worldB }, 초, 걸음) 으로 같은 걸음씩 흘린다.
+-- 같은 세계에서 1단계 서비스(world.select)와 함께 돌릴 수 있다.
 function ServiceWorld.new(opts)
 	opts = opts or {}
 	local world = {}
 
-	world.clock = 1000 -- os.clock() 가짜
-	world.serverTime = 5000 -- workspace:GetServerTimeNow() 가짜(레이트 리미터가 쓴다)
+	-- 시간은 시간선(timeline)이 갖고, world.clock / world.serverTime / world.epoch 는 그 값을 읽고 쓴다(시간선을 공유하는 세계들이 같은 값을 본다)
+	local timeline = opts.sharedClock or ServiceWorld.newClock({ epoch = opts.epoch })
+	world.timeline = timeline
+	local timeFields = { clock = "osClock", serverTime = "serverTime", epoch = "epoch" }
+	setmetatable(world, {
+		__index = function(_, key)
+			local field = timeFields[key]
+			if field ~= nil then
+				return timeline[field]
+			end
+			return nil
+		end,
+		__newindex = function(self, key, value)
+			local field = timeFields[key]
+			if field ~= nil then
+				timeline[field] = value
+			else
+				rawset(self, key, value)
+			end
+		end,
+	})
+
 	world.logs = {} -- print 출력(Log.info/debug)
 	world.warnings = {} -- warn 출력(Log.warn/error)
 	world.taskErrors = {} -- task.spawn 으로 실행된 함수의 오류(실제 Roblox 에서는 출력창에만 찍힌다)
 	world.fired = {} -- RemoteEvent:FireAllClients / FireClient 기록
 	world.yieldAttempts = 0 -- 가짜 task.wait 가 불린 횟수
 	world.nextUserId = 100
+	world.kicks = {} -- Player:Kick 기록: { { player = Player, message = 문자열 }, ... }
+	world.bindToCloseCallbacks = {} -- game:BindToClose 로 등록된 함수들
+	world.scheduler = opts.scheduler == true
+	world.step = opts.step or DEFAULT_STEP
+	world.serverName = opts.serverName or "A"
+	world.jobId = opts.jobId or ("JOB-" .. world.serverName)
+	world.isStudio = opts.isStudio == true -- 시험이 도중에 바꿔도 된다(RunService:IsStudio 가 읽는다)
+	world.dataBackend = opts.dataBackend -- nil 이면 처음 쓸 때 만든다
+	world.guidCount = 0
 
 	local instanceData = setmetatable({}, { __mode = "k" })
 
@@ -56,6 +269,9 @@ function ServiceWorld.new(opts)
 		if type(fnOrThread) == "function" then
 			thread = coroutine.create(fnOrThread)
 		end
+		if timeline.owners[thread] == nil then
+			timeline.owners[thread] = world.taskErrors
+		end
 		local ok, err = coroutine.resume(thread, ...)
 		if not ok then
 			table.insert(world.taskErrors, tostring(err))
@@ -67,15 +283,42 @@ function ServiceWorld.new(opts)
 		return world.task.spawn(fn, ...)
 	end
 
-	function world.task.delay(_seconds, fn, ...)
-		return world.task.spawn(fn, ...)
+	-- 스레드를 멈추고 대기 목록에서도 뺀다(scheduler 모드에서 의미가 있다)
+	function world.task.cancel(thread)
+		for _, waiter in timeline.waiters do
+			if waiter.thread == thread then
+				waiter.cancelled = true
+			end
+		end
+		if coroutine.status(thread) == "suspended" then
+			coroutine.close(thread)
+		end
 	end
 
-	-- 호출한 스레드를 멈춘다(재개하지 않는다). 동기 구간 안에서 불리면 world.invoke 가 잡아낸다.
-	function world.task.wait(_seconds)
-		world.yieldAttempts += 1
-		coroutine.yield()
-		return 0
+	if world.scheduler then
+		-- 시간선 기반: 대기한 스레드는 world.advance 가 흘린 시간이 지나면 깨어난다
+		function world.task.delay(seconds, fn, ...)
+			local thread = coroutine.create(fn)
+			timeline.owners[thread] = world.taskErrors
+			timeline.schedule(thread, seconds, table.pack(...))
+			return thread
+		end
+
+		function world.task.wait(seconds)
+			world.yieldAttempts += 1
+			return timeline.wait(seconds)
+		end
+	else
+		function world.task.delay(_seconds, fn, ...)
+			return world.task.spawn(fn, ...)
+		end
+
+		-- 호출한 스레드를 멈춘다(재개하지 않는다). 동기 구간 안에서 불리면 world.invoke 가 잡아낸다.
+		function world.task.wait(_seconds)
+			world.yieldAttempts += 1
+			coroutine.yield()
+			return 0
+		end
 	end
 
 	----------------------------------------------------------------
@@ -158,6 +401,11 @@ function ServiceWorld.new(opts)
 
 	function methods.Destroy(self)
 		self.Parent = nil
+	end
+
+	-- Player:Kick(메시지): 실제로 내보내지는 않고 기록만 한다(내보내는 것까지 보려면 시험이 world.removePlayer 를 부른다)
+	function methods.Kick(self, message)
+		table.insert(world.kicks, { player = self, message = message })
 	end
 
 	function world.newInstance(className, name)
@@ -255,21 +503,65 @@ function ServiceWorld.new(opts)
 	world.RunService.IsClient = function()
 		return false
 	end
+	world.RunService.IsStudio = function()
+		return world.isStudio
+	end
+
+	world.Players.GetPlayerByUserId = function(self, userId)
+		for _, player in world.Players.GetPlayers(self) do
+			if player.UserId == userId then
+				return player
+			end
+		end
+		return nil
+	end
 
 	world.ReplicatedStorage = world.newInstance("ReplicatedStorage")
+
+	-- 가짜 HttpService: 결정적 GUID("GUID-서버-n", wrap 이 false 가 아니면 중괄호로 감싼다)
+	world.HttpService = world.newInstance("HttpService")
+	world.HttpService.GenerateGUID = function(_self, wrap)
+		world.guidCount += 1
+		local guid = string.format("GUID-%s-%d", world.serverName, world.guidCount)
+		if wrap ~= false then
+			return "{" .. guid .. "}"
+		end
+		return guid
+	end
+
+	-- 가짜 DataStoreService: 이 서버(serverName)가 보는 저장소. 저장소 본체(backend)는 서버끼리 공유할 수 있다.
+	local function getBackend()
+		if world.dataBackend == nil then
+			world.dataBackend = FakeDataStore.newBackend({ now = timeline.now, sleep = timeline.wait })
+		end
+		return world.dataBackend
+	end
+	world.DataStoreService = world.newInstance("DataStoreService")
+	world.DataStoreService.GetDataStore = function(_self, name, _scope)
+		if type(name) ~= "string" or name == "" then
+			error("GetDataStore: 이름은 비어 있지 않은 문자열이어야 한다", 2)
+		end
+		return getBackend():connect(world.serverName, name)
+	end
 
 	local services = {
 		Players = world.Players,
 		RunService = world.RunService,
 		ReplicatedStorage = world.ReplicatedStorage,
+		HttpService = world.HttpService,
+		DataStoreService = world.DataStoreService,
 	}
 	world.game = {
+		JobId = world.jobId,
 		GetService = function(_self, name)
 			local service = services[name]
 			if service == nil then
 				error("가짜 game:GetService 에 없는 서비스: " .. tostring(name), 2)
 			end
 			return service
+		end,
+		BindToClose = function(_self, fn)
+			table.insert(world.bindToCloseCallbacks, fn)
 		end,
 	}
 	world.workspace = {
@@ -331,7 +623,14 @@ function ServiceWorld.new(opts)
 				clock = function()
 					return world.clock
 				end,
+				time = function(dateTable)
+					if dateTable ~= nil then
+						return realOsTime(dateTable)
+					end
+					return math.floor(world.epoch)
+				end,
 			}, { __index = os }),
+			Random = { new = newFakeRandom },
 			print = function(...)
 				table.insert(world.logs, joinArgs(...))
 			end,
@@ -381,28 +680,56 @@ function ServiceWorld.new(opts)
 			error("opts.config 에 없는 Config 섹션: " .. sectionName, 2)
 		end
 	end
-	world.Faction = world.require(world.servicesFolder:FindFirstChild("FactionService"))
-	world.Relation = world.require(world.servicesFolder:FindFirstChild("RelationService"))
+
+	-- 서비스 로드(opts.services 순서대로 require). 부트스트랩처럼 서비스 이름 = 모듈의 Name 또는 파일 이름.
+	world.Services = {}
+	local serviceEntries = {} -- { name, service }
+	for _, moduleName in opts.services or { "FactionService", "RelationService" } do
+		local module = world.servicesFolder:FindFirstChild(moduleName)
+		if module == nil then
+			error("opts.services 에 있는 서비스 파일이 없다: " .. tostring(moduleName), 2)
+		end
+		local service = world.require(module)
+		local name = service.Name or moduleName
+		world.Services[name] = service
+		table.insert(serviceEntries, { name = name, service = service })
+	end
+	world.Faction = world.Services.FactionService -- 1단계 별칭(로드했을 때만)
+	world.Relation = world.Services.RelationService
 
 	world.ctx = {
 		Config = world.Config,
-		Services = { FactionService = world.Faction, RelationService = world.Relation },
+		Services = table.clone(world.Services),
 	}
 	if opts.omitFactionServiceInCtx then
 		world.ctx.Services.FactionService = nil
 	end
 
+	-- Priority 오름차순(같으면 이름순)
+	table.sort(serviceEntries, function(a, b)
+		local pa, pb = a.service.Priority or DEFAULT_PRIORITY, b.service.Priority or DEFAULT_PRIORITY
+		if pa ~= pb then
+			return pa < pb
+		end
+		return a.name < b.name
+	end)
+
 	-- 부트스트랩(init.server.luau)과 같은 순서(Priority 오름차순)로 Init. 실패하면 오류 문자열을, 성공이면 nil 을 돌려준다.
+	local initialized = {}
 	function world.init()
-		local order = { world.Faction, world.Relation }
-		table.sort(order, function(a, b)
-			return a.Priority < b.Priority
-		end)
 		local failures = {}
-		for _, service in order do
-			local ok, err = xpcall(service.Init, debug.traceback, world.ctx)
-			if not ok then
-				table.insert(failures, service.Name .. ": " .. tostring(err))
+		initialized = {}
+		for _, entry in serviceEntries do
+			local init = entry.service.Init
+			if init == nil then
+				table.insert(initialized, entry)
+			else
+				local ok, err = xpcall(init, debug.traceback, world.ctx)
+				if ok then
+					table.insert(initialized, entry)
+				else
+					table.insert(failures, entry.name .. ": " .. tostring(err))
+				end
 			end
 		end
 		if #failures > 0 then
@@ -411,13 +738,38 @@ function ServiceWorld.new(opts)
 		return nil
 	end
 
+	-- Init 에 성공한 서비스의 Start 를 Priority 순서로, 서비스마다 별도 스레드로 시작한다(부트스트랩과 같다).
+	-- Start 가 중간에 대기하면 scheduler 모드에서 world.advance 로 시간을 흘려 진행시킨다. 첫 대기 전에 실패한 Start 의 오류 문자열(없으면 nil)을 돌려준다.
+	world.startFailures = {}
+	function world.start()
+		for _, entry in initialized do
+			local start = entry.service.Start
+			if start ~= nil then
+				world.task.spawn(function()
+					local ok, err = xpcall(start, debug.traceback, world.ctx)
+					if not ok then
+						table.insert(world.startFailures, entry.name .. ": " .. tostring(err))
+					end
+				end)
+			end
+		end
+		if #world.startFailures > 0 then
+			return table.concat(world.startFailures, "\n")
+		end
+		return nil
+	end
+
 	----------------------------------------------------------------
 	-- 조작 도우미
 	----------------------------------------------------------------
-	function world.addPlayer(name)
-		world.nextUserId += 1
+	-- userId 를 생략하면 새 번호를 준다(같은 사용자의 재접속 시험은 같은 userId 를 넘긴다)
+	function world.addPlayer(name, userId)
 		local player = world.newInstance("Player", name)
-		player.UserId = world.nextUserId
+		if userId == nil then
+			world.nextUserId += 1
+			userId = world.nextUserId
+		end
+		player.UserId = userId
 		player.Parent = world.Players
 		world.Players.PlayerAdded:Fire(player)
 		return player
@@ -463,6 +815,30 @@ function ServiceWorld.new(opts)
 		return world.invoke(player, "Faction.Select", faction)
 	end
 
+	-- 2a단계 리모트(전부 world.invoke 라서 서버 콜백이 yield 하면 오류로 드러난다)
+	function world.shopPurchase(player, itemId)
+		return world.invoke(player, "Shop.Purchase", itemId)
+	end
+
+	function world.shopUpgrade(player, monsterId, upgradeId)
+		return world.invoke(player, "Shop.Upgrade", monsterId, upgradeId)
+	end
+
+	function world.getProfile(player)
+		return world.invoke(player, "Data.GetProfile")
+	end
+
+	-- 그 플레이어 본인에게(FireClient) 간 이벤트 기록: { { remote, player, args }, ... }. remoteName 을 생략하면 모든 리모트.
+	function world.firedTo(player, remoteName)
+		local list = {}
+		for _, record in world.fired do
+			if record.player == player and (remoteName == nil or record.remote == remoteName) then
+				table.insert(list, record)
+			end
+		end
+		return list
+	end
+
 	-- Heartbeat 한 번. deltaTime 을 생략하면 직전 Heartbeat 이후 advance 로 흐른 시간을 넣는다(프레임 사이에 흐른 시간).
 	world.lastHeartbeatClock = world.clock
 	function world.heartbeat(deltaTime)
@@ -471,10 +847,46 @@ function ServiceWorld.new(opts)
 		world.RunService.Heartbeat:Fire(elapsed)
 	end
 
-	-- 시간을 흘린다(os.clock 과 서버 시간 모두)
+	-- 시간을 흘린다(os.clock · 서버 시간 · epoch 모두).
+	-- scheduler 모드: 걸음(world.step)마다 시간을 흘리고 도래한 대기 스레드를 깨운 뒤 Heartbeat 를 발화한다. 그 외: 시간만 더한다(1단계 동작).
 	function world.advance(seconds)
-		world.clock += seconds
-		world.serverTime += seconds
+		if not world.scheduler then
+			timeline.shift(seconds)
+			return
+		end
+		ServiceWorld.stepAll({ world }, seconds, world.step)
+	end
+
+	-- 기다리고 있는 스레드 수(scheduler 모드)
+	function world.waiting()
+		return timeline.pending()
+	end
+
+	-- 서버 종료: 등록된 BindToClose 함수를 전부 별도 스레드로 동시에 시작하고, scheduler 모드에서는 budgetSeconds(기본 30, 실제 Roblox 한도)
+	-- 안에서 시간을 흘려 끝나길 기다린다. 돌려주는 값: { finished = 모두 끝났는가, pending = 안 끝난 함수 수, elapsed = 흐른 시간(초) }
+	function world.shutdown(budgetSeconds)
+		local budget = budgetSeconds or DEFAULT_SHUTDOWN_BUDGET
+		local threads = {}
+		for _, callback in world.bindToCloseCallbacks do
+			table.insert(threads, world.task.spawn(callback))
+		end
+		local function pending()
+			local count = 0
+			for _, thread in threads do
+				if coroutine.status(thread) ~= "dead" then
+					count += 1
+				end
+			end
+			return count
+		end
+		local startedAt = timeline.epoch
+		if world.scheduler then
+			while pending() > 0 and timeline.epoch - startedAt < budget - TIME_EPSILON do
+				ServiceWorld.stepAll({ world }, math.min(world.step, budget - (timeline.epoch - startedAt)), world.step)
+			end
+		end
+		local left = pending()
+		return { finished = left == 0, pending = left, elapsed = timeline.epoch - startedAt }
 	end
 
 	-- Attribute 를 쓴 순서 기록: { { 이름, 값 }, ... }

@@ -11,6 +11,7 @@ return {
 	},
 
 	-- Player / Character / Instance 에 설정하는 Attribute 이름
+	-- (포인트·해금·업그레이드는 Attribute 로 복제하지 않는다: 다른 플레이어에게도 보인다. 2a단계 D-035)
 	Attr = {
 		Faction = "Faction", -- Player, Character: 현재 진영(string). 진영 미선택이면 Player 에는 설정되지 않는다(nil)
 		SpawnPhase = "SpawnPhase", -- Player: 스폰 단계(string, Logic/SpawnFlow.Phase 값). 서버만 설정, 클라이언트는 읽기만
@@ -28,10 +29,46 @@ return {
 		FactionSelect = "Faction.Select", -- RemoteFunction, 클라이언트→서버: 진영 선택/전환 요청
 		FactionGetState = "Faction.GetState", -- RemoteFunction, 클라이언트→서버: 인원 집계 초기 상태 조회
 		FactionCountsChanged = "Faction.CountsChanged", -- RemoteEvent, 서버→모든 클라이언트: 인원 집계 방송
+		ShopPurchase = "Shop.Purchase", -- RemoteFunction, 클라이언트→서버: 상품 구매 요청 (itemId) → (ok, code)
+		ShopUpgrade = "Shop.Upgrade", -- RemoteFunction, 클라이언트→서버: 괴수 업그레이드 요청 (monsterId, upgradeId) → (ok, code)
+		DataGetProfile = "Data.GetProfile", -- RemoteFunction, 클라이언트→서버: 내 프로필 보기(ClientView) 조회. 로드 전이면 nil
+		DataProfileChanged = "Data.ProfileChanged", -- RemoteEvent, 서버→해당 본인 클라이언트만: 프로필 보기 갱신(ClientView)
 	},
 
 	-- Workspace 등에 만드는 폴더 이름
 	Folder = {
 		SpawnPads = "SpawnPads", -- Workspace: 임시 스폰 패드(SpawnService 가 생성)
+	},
+
+	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다
+	-- (tests/unit/data/stage2a_consistency.spec 가 검사). 괴수 ID 는 임시 ID 만(기존 작품 이름 금지).
+	Item = {
+		Bio_Land_T1 = "Bio_Land_T1", -- 괴수 생물형 육지 Tier1 (기본 해금)
+		Bio_Sea_T1 = "Bio_Sea_T1", -- 괴수 생물형 바다 Tier1 (기본 해금)
+		Bio_Air_T1 = "Bio_Air_T1", -- 괴수 생물형 항공 Tier1 (기본 해금)
+		NonBio_Land_T1 = "NonBio_Land_T1", -- 괴수 비생물형 육지 Tier1 (포인트 구매)
+		NonBio_Sea_T1 = "NonBio_Sea_T1", -- 괴수 비생물형 바다 Tier1 (포인트 구매)
+		NonBio_Air_T1 = "NonBio_Air_T1", -- 괴수 비생물형 항공 Tier1 (포인트 구매)
+		Mil_Tank_T1 = "Mil_Tank_T1", -- 군: 전차
+		Mil_Fighter_T1 = "Mil_Fighter_T1", -- 군: 전투기
+		Mil_Heli_T1 = "Mil_Heli_T1", -- 군: 헬리콥터
+		Mil_MissileLauncher_T1 = "Mil_MissileLauncher_T1", -- 군: 미사일 발사기
+		Mil_Destroyer_T1 = "Mil_Destroyer_T1", -- 군: 구축함
+		Mil_Battleship_T1 = "Mil_Battleship_T1", -- 군: 전함
+		Mil_Carrier_T1 = "Mil_Carrier_T1", -- 군: 항공모함
+		Civ_Vehicle_1 = "Civ_Vehicle_1", -- 민간 차량(임시 2종) 1
+		Civ_Vehicle_2 = "Civ_Vehicle_2", -- 민간 차량(임시 2종) 2
+		Mod_Health = "Mod_Health", -- 개조 부품: 체력 증가
+		Mod_Speed = "Mod_Speed", -- 개조 부품: 속도 증가
+		Mod_WeaponMount = "Mod_WeaponMount", -- 개조 부품: 차량 위 무기 거치
+		Mod_Reflector = "Mod_Reflector", -- 개조 부품: 반사판
+		Mod_Camo = "Mod_Camo", -- 개조 부품: 위장막
+	},
+
+	-- 괴수 업그레이드 3종의 식별자(종류·최대 레벨·비용 곡선은 Config.Shop.Upgrades)
+	Upgrade = {
+		MaxHealth = "MaxHealth", -- 최대 체력
+		DetectionRange = "DetectionRange", -- 감지 범위
+		Regen = "Regen", -- 재생력
 	},
 }

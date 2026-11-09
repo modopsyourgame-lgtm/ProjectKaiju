@@ -42,4 +42,53 @@ return {
 		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
 		StateRetrySeconds = 2, -- 임시값 (초): 인원 집계 조회 실패 뒤 재시도 간격(서버 호출 제한 1/초보다 길게)
 	},
+
+	-- 2a단계: 포인트 HUD + 상점 열기 버튼 + 상점 패널 (docs/stages/stage-2a.md §3.12).
+	-- 배치 원칙(겹침 방지): 위쪽 가운데는 1단계 '진영 변경'+카운트다운이 쓰고, 우상단은 Roblox 기본 플레이어 목록, 좌상단은 메뉴·채팅,
+	-- 모바일 좌하단은 이동 스틱·우하단은 점프, 아래 가운데는 핫바다 → 포인트 HUD 와 상점 버튼은 **왼쪽 가운데**(세로 위치 비율 HudAnchorY)에
+	-- 위아래로 쌓고, 상점 패널은 화면 가운데에 연다. 모든 ScreenGui 는 ResetOnSpawn=false, ScreenInsets=CoreUISafeInsets, UIScale(Config.Platform) 적용.
+	PointsHud = {
+		DisplayOrder = 40, -- 임시값: ScreenGui.DisplayOrder
+		Size = { 190, 48 }, -- 임시값 (px): 포인트 알약 크기
+		Margin = 12, -- 임시값 (px): 화면 왼쪽 가장자리 여백
+		AnchorY = 0.42, -- 임시값 (화면 높이 비율): 포인트 알약의 세로 위치(좌상단 채팅보다 아래, 좌하단 이동 스틱보다 위)
+		TextSize = 24, -- 임시값
+		BackgroundTransparency = 0.35, -- 임시값 (0~1)
+		CornerRadius = 10, -- 임시값 (px)
+		BackgroundColor = { 24, 26, 32 }, -- 임시값
+		TextColor = { 255, 226, 120 }, -- 임시값
+	},
+
+	Shop = {
+		DisplayOrder = 45, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 보다 위, 진영 선택 화면 50 보다 아래: 모달 뒤로 가서 진영 패널·막 위로 열기 버튼이 뚫고 나오지 않는다)
+		OpenButtonSize = { 190, 64 }, -- 임시값 (px): '상점' 열기 버튼(포인트 알약 바로 아래, 터치로 누르기 충분한 크기)
+		OpenButtonGap = 10, -- 임시값 (px): 포인트 알약과 열기 버튼 사이 간격
+		PanelWidth = 620, -- 임시값 (px): 상점 패널 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.85, -- 임시값 (화면 높이 비율): 패널 최대 높이. 넘으면 안쪽이 스크롤한다
+		Padding = 14, -- 임시값 (px): 패널 안쪽·행 사이 여백
+		TitleHeight = 56, -- 임시값 (px)
+		HeaderHeight = 40, -- 임시값 (px): '상품' / '괴수 업그레이드' 구역 제목 줄
+		RowHeight = 100, -- 임시값 (px): 상품 행(터치 친화적)
+		UpgradeRowHeight = 72, -- 임시값 (px): 업그레이드 행
+		BuyButtonSize = { 150, 64 }, -- 임시값 (px): 행 오른쪽 구매/강화 버튼
+		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
+		MessageClearSeconds = 3, -- 임시값 (초): 결과 메시지를 지우는 시간
+		CornerRadius = 10, -- 임시값 (px)
+		TitleTextSize = 30, -- 임시값
+		HeaderTextSize = 24, -- 임시값
+		NameTextSize = 26, -- 임시값: 상품 이름
+		DescTextSize = 20, -- 임시값: 설명·가격·레벨·메시지
+		ButtonTextSize = 24, -- 임시값
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		ScrollBarThickness = 8, -- 임시값 (px)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 40, 44, 54 }, -- 임시값
+		ButtonColor = { 46, 96, 150 }, -- 임시값: 누를 수 있는 구매 버튼
+		ButtonDisabledColor = { 52, 54, 60 }, -- 임시값: 보유 중·포인트 부족·잠김
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		PriceColor = { 255, 226, 120 }, -- 임시값
+		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
+		ProfileRetrySeconds = 2, -- 임시값 (초): 프로필 보기 조회 실패(서버 미로드) 뒤 재시도 간격(서버 호출 제한 1/초보다 길게)
+	},
 }

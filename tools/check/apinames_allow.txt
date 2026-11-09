@@ -37,3 +37,11 @@ n  # table.pack(...) 이 돌려주는 테이블의 요소 수 필드(예: result
 LoadCharacterAsync  # Player:LoadCharacterAsync() 기본 휴머노이드 스폰(yield). 구 Player:LoadCharacter 는 문서에서 Deprecated — https://create.roblox.com/docs/reference/engine/classes/Player
 RequestStreamAroundAsync  # Player:RequestStreamAroundAsync(position: Vector3, timeOut: number) StreamingEnabled 스트리밍 요청(yield) — 같은 문서
 NextNumber  # Random:NextNumber([min, max]) 스폰 위치 흩어짐 난수 — https://create.roblox.com/docs/reference/engine/datatypes/Random
+
+# --- 2a단계 데이터 저장·상점 (docs/stages/stage-2a.md) — 설계자가 공식 문서(2026-11-09)로 실재를 확인하고 미리 등재 ---
+GetDataStore  # DataStoreService:GetDataStore(name, scope?, options?) — https://create.roblox.com/docs/reference/engine/classes/DataStoreService
+SetAsync  # GlobalDataStore:SetAsync(key, value, userIds?, options?) (FakeDataStore 의미 확인용, 게임 코드는 UpdateAsync 만 쓴다) — 같은 문서
+RemoveAsync  # GlobalDataStore:RemoveAsync(key) — 같은 문서
+GetUserIds  # DataStoreKeyInfo:GetUserIds() 키에 붙은 UserIds 배열 — https://create.roblox.com/docs/reference/engine/classes/DataStoreKeyInfo
+GetMetadata  # DataStoreKeyInfo:GetMetadata() 키의 메타데이터 — 같은 문서
+GenerateGUID  # HttpService:GenerateGUID(wrapInCurlyBraces?: boolean): string — https://create.roblox.com/docs/reference/engine/classes/HttpService

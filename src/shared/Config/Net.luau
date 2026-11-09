@@ -15,5 +15,8 @@ return {
 	RateLimitOverrides = {
 		["Faction.Select"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 진영 선택/전환 요청(전환마다 캐릭터가 제거되므로 낮게)
 		["Faction.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 접속 시 초기 상태 조회
+		["Shop.Purchase"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 상품 구매(클릭 연타·잘못된 반복 요청 방지)
+		["Shop.Upgrade"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 괴수 업그레이드
+		["Data.GetProfile"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 접속 시 프로필 보기 조회
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

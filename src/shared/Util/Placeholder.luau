@@ -1,0 +1,138 @@
+--!strict
+-- [Roblox] 플레이스홀더 생성기: 명세(Spec)대로 회색 박스/원기둥 + 이름표(BillboardGui)를 만든다.
+-- 명세에 없는 모양이나 디자인은 만들지 않는다. 실제 모델 교체 방법은 docs/ASSET_GUIDE.md 참고.
+--
+-- 만들어지는 구조:  Model(이름 = 에셋 ID, PrimaryPart = Body)
+--   ├ Body (Part)  ── Nameplate(BillboardGui) / Attachment 들
+--   └ Spec.Parts 에 적힌 하위 파트들(Body 에 WeldConstraint 로 고정)
+-- 파트는 앵커되지 않은 상태로 반환한다(앵커/물리 설정은 호출한 쪽 책임).
+
+local AssetSpec = require(script.Parent.Parent:WaitForChild("Logic"):WaitForChild("AssetSpec"))
+
+type Spec = AssetSpec.Spec
+type PartSpec = AssetSpec.PartSpec
+
+export type Options = {
+	Labels: boolean?, -- 이름표 표시(기본 true)
+	LabelMaxDistance: number?, -- 이름표가 보이는 최대 거리(studs)
+}
+
+local Placeholder = {}
+
+local DEFAULT_COLOR = { 128, 128, 128 }
+local DEFAULT_PART_SIZE = Vector3.new(2, 1, 2)
+local LABEL_MARGIN = 3 -- 이름표를 몸체 위쪽에 띄우는 여유(studs)
+local LABEL_DEFAULT_DISTANCE = 400
+
+local function toVector3(t: { number }): Vector3
+	return Vector3.new(t[1], t[2], t[3])
+end
+
+local function toColor3(t: { number }?): Color3
+	local c = t or DEFAULT_COLOR
+	return Color3.fromRGB(c[1], c[2], c[3])
+end
+
+local function styleBase(part: BasePart, color: Color3)
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+end
+
+-- 몸체. 원기둥은 Roblox 원기둥(X축이 길이)을 세워서 만들고, PivotOffset 으로 "세워진 좌표계"가 모델 기준이 되게 한다.
+-- (그래서 model:PivotTo(CFrame.new(위치)) 만 해도 원기둥이 똑바로 선다.)
+local function makeBody(spec: Spec): Part
+	local body = Instance.new("Part")
+	body.Name = "Body"
+	styleBase(body, toColor3(spec.Color))
+	if spec.Shape == "Cylinder" then
+		body.Shape = Enum.PartType.Cylinder
+		body.Size = Vector3.new(spec.Size[2], spec.Size[1], spec.Size[3])
+		body.CFrame = CFrame.Angles(0, 0, math.rad(90))
+		body.PivotOffset = CFrame.Angles(0, 0, -math.rad(90))
+	else
+		body.Shape = Enum.PartType.Block
+		body.Size = toVector3(spec.Size)
+	end
+	return body
+end
+
+local function makeNameplate(label: string, bodyHeight: number, maxDistance: number): BillboardGui
+	local gui = Instance.new("BillboardGui")
+	gui.Name = "Nameplate"
+	gui.Size = UDim2.fromOffset(220, 48)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, bodyHeight / 2 + LABEL_MARGIN, 0)
+	gui.AlwaysOnTop = true
+	gui.MaxDistance = maxDistance
+	gui.LightInfluence = 0
+
+	local text = Instance.new("TextLabel")
+	text.Name = "Text"
+	text.Size = UDim2.fromScale(1, 1)
+	text.BackgroundColor3 = Color3.new(0, 0, 0)
+	text.BackgroundTransparency = 0.45
+	text.TextColor3 = Color3.new(1, 1, 1)
+	text.TextScaled = true
+	text.Text = label
+	text.Parent = gui
+	return gui
+end
+
+local function addExtraPart(model: Model, body: Part, partSpec: PartSpec)
+	-- Offset 은 "세워진 좌표계(= 모델 피벗)" 기준이다.
+	local worldCFrame = body:GetPivot() * CFrame.new(toVector3(partSpec.Offset))
+
+	if partSpec.Kind == "Attachment" then
+		local attachment = Instance.new("Attachment")
+		attachment.Name = partSpec.Name
+		attachment.CFrame = body.CFrame:ToObjectSpace(worldCFrame)
+		attachment.Parent = body
+		return
+	end
+
+	local part: BasePart
+	if partSpec.Kind == "Seat" then
+		part = Instance.new("Seat")
+	elseif partSpec.Kind == "VehicleSeat" then
+		part = Instance.new("VehicleSeat")
+	else
+		part = Instance.new("Part")
+	end
+	part.Name = partSpec.Name
+	part.Size = if partSpec.Size then toVector3(partSpec.Size) else DEFAULT_PART_SIZE
+	part.CFrame = worldCFrame
+	styleBase(part, toColor3(nil))
+	part.Parent = model
+
+	local weld = Instance.new("WeldConstraint")
+	weld.Part0 = body
+	weld.Part1 = part
+	weld.Parent = part
+end
+
+function Placeholder.build(id: string, spec: Spec, options: Options?): Model
+	local opts = options or {}
+	local model = Instance.new("Model")
+	model.Name = id
+
+	local body = makeBody(spec)
+	body.Parent = model
+	model.PrimaryPart = body
+
+	for _, partSpec in spec.Parts or {} do
+		addExtraPart(model, body, partSpec)
+	end
+
+	if opts.Labels ~= false then
+		local nameplate = makeNameplate(spec.Label, spec.Size[2], opts.LabelMaxDistance or LABEL_DEFAULT_DISTANCE)
+		nameplate.Adornee = body
+		nameplate.Parent = body
+	end
+
+	model:SetAttribute("AssetId", id)
+	model:SetAttribute("IsPlaceholder", true)
+	return model
+end
+
+return Placeholder

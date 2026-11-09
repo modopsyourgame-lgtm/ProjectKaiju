@@ -1,0 +1,23 @@
+# Rojo 빌드 산출물
+/build/
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+
+# selene generate-roblox-std 로 언제든 다시 만들 수 있는 표준 라이브러리 (scripts/check 가 없으면 자동 생성)
+/roblox.yml
+
+# 임시 파일 / 에디터 / OS
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Blender 백업 / 조각 분할 도구 중간 산출물
+*.blend1
+/tools/fracture/out/
+
+# Claude Code 로컬 설정
+/.claude/settings.local.json

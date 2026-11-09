@@ -1,7 +1,7 @@
 export const meta = {
   name: 'kaiju-stage',
   description: 'ProjectKaiju 한 단계 수행: 설계 → 병렬 구현 → 통합 검증 → 다각 리뷰 → 반박 검증 → 수정 → 최종 게이트·문서·git 커밋',
-  whenToUse: 'ProjectKaiju 의 N단계를 구현할 때. args: {stage, title, specSections[], focus, extraPackages[], commitMessage, reviewLenses? (기본 5개 대체), extraLenses? (기본 5개에 추가: [{key, prompt}]), finalNotes? (마무리 담당 추가 지침), maxVerify?}',
+  whenToUse: 'ProjectKaiju 의 N단계를 구현할 때. args: {stage, title, specSections[], focus, extraPackages[], commitMessage, reviewLenses? (기본 5개 대체), extraLenses? (기본 5개에 추가: [{key, prompt}]), finalNotes? (마무리 담당 추가 지침), maxVerify?, designOnly? (true 면 설계까지만 수행하고 멈춤 — 계약 검토 후 designOnly 를 빼고 resumeFromRunId 로 이어 실행), firstWaveIds?, effortByPackage?, resumeNote?}',
   phases: [
     { title: 'Design', detail: '설계 계약 문서, 스캐폴딩, 작업 패키지 분할' },
     { title: 'Implement', detail: '패키지별 병렬 구현(파일 소유권 분리)' },
@@ -169,6 +169,22 @@ if (!plan || !plan.packages || plan.packages.length === 0) {
   throw new Error('설계 단계가 실패했다(계획 없음)')
 }
 log('설계 완료: 패키지 ' + plan.packages.length + '개 — ' + plan.packages.map((p) => p.id).join(', '))
+
+// designOnly: 설계(계약 문서·스캐폴딩·패키지 분할)까지만 하고 멈춘다. 오케스트레이터가 계약을 검토·보정한 뒤
+// 같은 args 에서 designOnly 만 빼고 resumeFromRunId 로 이어 실행하면 설계자 결과는 캐시에서 재사용된다.
+if (args.designOnly) {
+  log('designOnly: 설계만 수행하고 종료한다(계약 문서: ' + plan.contractDoc + ')')
+  return {
+    stage: S,
+    title: TITLE,
+    designOnly: true,
+    contractDoc: plan.contractDoc,
+    summary: plan.summary,
+    packages: plan.packages,
+    reviewFocus: plan.reviewFocus,
+    risks: plan.risks,
+  }
+}
 
 // ───────────────────────── 2) 구현 ─────────────────────────
 phase('Implement')

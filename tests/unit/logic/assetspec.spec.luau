@@ -57,6 +57,17 @@ return function(t)
 			t.expect((AssetSpec.validate("A", spec))).toBe(true)
 		end)
 
+		t.test(
+			"ShowLabel 은 생략하거나 불리언이어야 한다(3a단계: 수가 많은 것의 이름표 끄기)",
+			function()
+				local spec = valid()
+				spec.ShowLabel = false
+				t.expect((AssetSpec.validate("A", spec))).toBe(true)
+				spec.ShowLabel = "no"
+				t.expect((AssetSpec.validate("A", spec))).toBe(false)
+			end
+		)
+
 		t.test("Parts 검사: 이름 중복, Body 예약어, Kind, Offset", function()
 			local spec = valid()
 			spec.Parts[2].Name = "Seat1"

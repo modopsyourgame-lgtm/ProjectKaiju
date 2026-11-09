@@ -19,11 +19,18 @@ return {
 		OwnerUserId = "OwnerUserId", -- 플레이어 소유 Instance(차량·건설물 등)의 소유자 UserId(number). 10단계 파밍 정리가 사용
 		ClanId = "ClanId", -- Player: 활성 클랜 ID(string, 현재 진영의 슬롯 클랜 — 검증된 것만). 없으면 설정되지 않는다(nil). 서버만 설정(2b, 공개 정보)
 		ClanName = "ClanName", -- Player: 활성 클랜 이름(string, 필터 통과본). ClanId 와 함께 설정·삭제된다(2b, 공개 정보)
+		MapReady = "MapReady", -- Workspace: 맵 생성이 끝났고 스폰 공급자가 등록되었는가(boolean). 3b 가 서버 시작 시 설정(준비 완료 게이트)
+		MapPlanHash = "MapPlanHash", -- Workspace: 사용한 맵 계획의 Hash(string, 3a MapPlan). 3b 가 설정
+		BuildingId = "BuildingId", -- 맵 건물 인스턴스: 계획의 Building.Id(string). 9단계 manifest 의 건물 이름과 연결(3b 가 설정)
+		BaseId = "BaseId", -- 기지 구조물·패드 인스턴스: 계획의 Base.Id(string). 8단계가 기지별 HP·방공을 묶는 키(3b 가 설정)
+		PadId = "PadId", -- 기지 패드 인스턴스: 계획의 패드 Id(string)(3b 가 설정)
 	},
 
 	-- CollectionService 태그
 	Tag = {
 		Farmed = "Farmed", -- 파밍으로 얻은 아이템/차량/부품. 진영 전환·사망 시 10단계가 정리한다(docs/stages/stage-1.md §8)
+		MapBuilding = "MapBuilding", -- 맵 건물(도시 건물·집) 인스턴스(3b 가 부여, 9단계 파괴 대상 수집용)
+		BaseStructure = "BaseStructure", -- 기지 구조물 인스턴스(3b 가 부여, 8단계 HP 합계·9단계 파괴 대상 수집용)
 	},
 
 	-- 리모트 이름(Net.event / Net.func 에 사용). "영역.동작" 형식.
@@ -49,6 +56,11 @@ return {
 	-- Workspace 등에 만드는 폴더 이름
 	Folder = {
 		SpawnPads = "SpawnPads", -- Workspace: 임시 스폰 패드(SpawnService 가 생성)
+		Map = "Map", -- Workspace: 맵 루트 폴더(3b). 아래 폴더들이 이 안에 생긴다
+		MapBuildings = "Buildings", -- Workspace.Map: 도시 건물·집(3b)
+		MapRoads = "Roads", -- Workspace.Map: 도로 조각·다리(3b)
+		MapTrees = "Trees", -- Workspace.Map: 나무(3b)
+		MapBases = "Bases", -- Workspace.Map: 기지 구조물·패드(기지마다 하위 폴더, 3b)
 	},
 
 	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다

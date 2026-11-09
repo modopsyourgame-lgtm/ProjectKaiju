@@ -16,6 +16,7 @@ export type PartSpec = {
 
 export type Spec = {
 	Label: string, -- 이름표(BillboardGui)에 표시할 글자
+	ShowLabel: boolean?, -- false 면 이름표(BillboardGui)를 만들지 않는다(건물·나무처럼 수가 많은 것). 생략하면 true(3a단계 추가)
 	Shape: "Box" | "Cylinder", -- 몸체 모양. Cylinder 는 Size = {지름, 높이, 지름} 으로 세워서 만든다
 	Size: { number }, -- {x, y, z} 몸체 크기(studs)
 	Color: { number }?, -- {r, g, b} 0~255. 생략하면 회색
@@ -65,6 +66,9 @@ function AssetSpec.validate(id: string, spec: any): (boolean, string?)
 	end
 	if type(spec.Label) ~= "string" or spec.Label == "" then
 		return false, id .. ": Label 이 비어 있다"
+	end
+	if spec.ShowLabel ~= nil and type(spec.ShowLabel) ~= "boolean" then
+		return false, id .. ": ShowLabel 은 불리언이어야 한다"
 	end
 	if VALID_SHAPES[spec.Shape] == nil then
 		return false, id .. ": Shape 는 Box 또는 Cylinder 여야 한다"

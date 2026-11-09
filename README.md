@@ -24,6 +24,7 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 lune run scripts/check          # 포맷 검사 → 린트 → 단위 테스트 → 정적 점검(requires·apinames) → rojo build (모두 통과해야 함)
 lune run scripts/check fix      # 포맷 자동 정리 후 검사
 lune run tests/run              # 단위 테스트만
+lune run tools/map/preview   # 맵 계획 PNG 미리보기 → docs/map/map-preview.png (옵션: -- --out 경로 / --seed N / --fast, 읽는 법: docs/map/README.md)
 rojo build -o build/ProjectKaiju.rbxl   # 장소 파일 빌드
 ```
 

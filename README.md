@@ -21,7 +21,7 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 ## 개발자용 명령 (Claude 가 사용)
 
 ```
-lune run scripts/check          # 포맷 검사 → 린트 → 단위 테스트 → rojo build (모두 통과해야 함)
+lune run scripts/check          # 포맷 검사 → 린트 → 단위 테스트 → 정적 점검(requires·apinames) → rojo build (모두 통과해야 함)
 lune run scripts/check fix      # 포맷 자동 정리 후 검사
 lune run tests/run              # 단위 테스트만
 rojo build -o build/ProjectKaiju.rbxl   # 장소 파일 빌드

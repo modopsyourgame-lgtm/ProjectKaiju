@@ -1,0 +1,39 @@
+# apinames 허용 목록 — roblox.yml(Selene 이 만든 Roblox API 목록)에는 없지만 실제로 존재하는 Roblox/Luau API 이름
+#
+# 왜 필요한가
+#   roblox.yml 의 structs 는 BasePart, Camera, DataModel, EnumItem, Event, Instance, Plugin, RunService, Script, Terrain, Workspace
+#   의 메서드만 담고 있다. 그래서 Players:GetPlayers, RemoteEvent:FireClient 같은 정당한 메서드는 이 목록에 올려야 오탐이 나지 않는다.
+#   (이벤트·속성은 roblox_classes 에 모든 클래스가 있어서 PlayerAdded, TouchEnabled, Activated 같은 이름은 등록할 필요가 없다.)
+#
+# 형식(줄 단위):  이름  # 어느 클래스의 실제 API, 출처
+#   - '#' 이후는 모두 이유 주석이다. 이름은 영문·숫자·_ 한 단어이고, 이유 주석이 없으면 점검이 실패한다.
+#   - 빈 줄은 무시한다. 클래스별로 묶어서 적는다.
+#
+# 규칙(이 도구의 가치는 "허용 목록에도 저장소에도 알려진 멤버에도 없는 이름"을 잡는 것이다)
+#   1. 코드가 실제로 쓰는 이름만 최소로 추가한다. 추측으로 한꺼번에 늘리지 않는다.
+#   2. 의심스러운 이름은 https://create.roblox.com/docs/reference/engine 에서 실재 여부를 확인하고, 이유에 클래스와 출처를 적는다.
+#   3. 오타·환각이면 여기에 추가하지 말고 코드를 고친다.
+#   4. 더 이상 쓰지 않는 이름은 지운다(lune run tools/check/apinames 가 '참고'로 알려 준다).
+
+# --- Players (서비스) ---
+GetPlayers  # Players:GetPlayers(): {Player} — https://create.roblox.com/docs/reference/engine/classes/Players
+
+# --- RemoteEvent ---
+FireClient  # RemoteEvent:FireClient(player, ...) 서버→클라이언트 — https://create.roblox.com/docs/reference/engine/classes/RemoteEvent
+FireAllClients  # RemoteEvent:FireAllClients(...) 서버→모든 클라이언트 — 같은 문서
+FireServer  # RemoteEvent:FireServer(...) 클라이언트→서버 — 같은 문서
+
+# --- RemoteFunction ---
+InvokeServer  # RemoteFunction:InvokeServer(...) 클라이언트→서버, 응답까지 yield — https://create.roblox.com/docs/reference/engine/classes/RemoteFunction
+OnServerInvoke  # RemoteFunction.OnServerInvoke(player, ...) 서버 콜백(함수를 대입해서 등록) — 같은 문서
+
+# --- CFrame (데이터 타입) ---
+ToObjectSpace  # CFrame:ToObjectSpace(...) — https://create.roblox.com/docs/reference/engine/datatypes/CFrame
+
+# --- Luau 표준 ---
+n  # table.pack(...) 이 돌려주는 테이블의 요소 수 필드(예: results.n) — Luau 표준 라이브러리
+
+# --- Player / Random (1단계 SpawnService, docs/stages/stage-1.md §3.9) ---
+LoadCharacterAsync  # Player:LoadCharacterAsync() 기본 휴머노이드 스폰(yield). 구 Player:LoadCharacter 는 문서에서 Deprecated — https://create.roblox.com/docs/reference/engine/classes/Player
+RequestStreamAroundAsync  # Player:RequestStreamAroundAsync(position: Vector3, timeOut: number) StreamingEnabled 스트리밍 요청(yield) — 같은 문서
+NextNumber  # Random:NextNumber([min, max]) 스폰 위치 흩어짐 난수 — https://create.roblox.com/docs/reference/engine/datatypes/Random

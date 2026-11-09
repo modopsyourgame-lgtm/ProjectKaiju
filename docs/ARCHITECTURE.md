@@ -105,6 +105,7 @@ return Service
 - 순수 모듈마다 스펙 필수: 정상 경로 + 경계값 + 오류 경로. 사양에 적힌 규칙은 **사양 문장 그대로 테스트 이름**으로 옮긴다(예: "군대와 민간인 상한은 (최대인원-괴수상한)/2").
 - 시간·난수·저장소는 주입해서 결정적으로 테스트한다(가짜 시계, `Rng.new(시드)`, 가짜 DataStore).
 - 정적 검사 테스트(파일을 읽어서 규칙 검사)도 환영: Config 임시값, 에셋 명세, 금지 이름 등이 이미 있다.
+- **Roblox 연결부(서비스·컨트롤러·UI)는 시뮬레이션 스펙으로 시험한다(D-020)**: 실제 소스를 읽어서(`luau.load`) 가짜 Roblox 환경(Instance·GUI·Net·task·시계·Players 등)에서 그대로 실행한다. 서비스는 `tests/support/ServiceWorld.luau`(진짜 `Net` 포함)나 `tests/unit/faction/spawnservice_sim.spec.luau` 의 세계를, 클라이언트 UI 는 `tests/unit/faction/client_ui_sim.spec.luau` 의 세계를 참고해서 같은 방식으로 스펙을 붙인다(동기 구간·낡은 사건 무시·시그널 인자·Attribute 이름·화면 갱신 같은 "맞물림"을 본다). 렌더링·복제 타이밍·터치 입력은 흉내 내지 못하므로 PROGRESS.md 의 "사용자 직접 확인 목록"에 적는다.
 - 실행: `lune run tests/run` (필터: `lune run tests/run util/rng`, 자세히: `lune run tests/run -v`).
 
 ## 10. 검증 게이트
@@ -133,6 +134,8 @@ lune run scripts/check only selene
 - 이벤트 연결은 해제 경로를 만든다(Janitor / `PlayerRemoving` / `Destroying`). `while true do` 루프는 종료 조건 또는 Heartbeat 구독으로.
 - 예외: 외부 입력(리모트, DataStore, 사용자 데이터)은 `pcall`/검증으로 감싼다. 내부 불변식 위반은 `assert`/`error` 로 빨리 드러낸다. 오류를 삼키는 빈 `pcall` 금지(`Log.warn` 으로 남긴다).
 - 로그는 `Util/Log`(`Log.info("태그", "형식", ...)`). 성능 로그는 13단계에서 전용 모듈.
+- 모든 UI(`ScreenGui`)는 `ResetOnSpawn = false` 로 만든다: `Player:LoadCharacterAsync` 가 스폰마다 `PlayerGui` 를 정리하므로 기본값(true)이면 화면이 사라진다(D-019).
+- 캐릭터 생성은 `SpawnService` 만 한다(`LoadCharacterAsync`). 다른 단계는 `registerSpawnProvider`/`registerCharacterProvider` 훅을 쓴다.
 
 ## 12. 단계 산출물 규칙
 

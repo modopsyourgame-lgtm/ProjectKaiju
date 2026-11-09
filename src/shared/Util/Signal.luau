@@ -23,7 +23,7 @@ Signal.onError = function(err: any)
 end
 
 local function dispatch(fn: Handler, ...: any)
-	local spawner = task :: any
+	local spawner = task :: any -- requires:ignore (Lune 에는 task 가 없어 있을 때만 쓴다)
 	if spawner ~= nil and spawner.spawn ~= nil then
 		spawner.spawn(fn, ...)
 	else

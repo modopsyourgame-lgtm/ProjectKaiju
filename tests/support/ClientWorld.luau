@@ -26,10 +26,21 @@
 --     (Heartbeat 연결 없이 task.delay 한 번만 쓰는지 볼 때), world.heartbeatCount() 는 기존대로 Heartbeat 연결 수.
 --   world.runSource(소스) = 소스 문자열을 같은 가짜 환경에서 실행(전역 workspace·task 시험용).
 --   Vector3·CFrame·Region3·Vector3int16·typeof 가짜(tests/support/MapWorld.luau). Color3·UDim2·Enum 은 이 파일의 기존 가짜를 그대로 쓴다.
+--
+-- ■ 4단계 확장(전부 추가. 계약: docs/stages/stage-4.md §9.1·§12. 규칙·사용법의 자세한 설명은 tests/support/CombatWorld.luau 머리말)
+--   입력: UserInputService.InputBegan/InputEnded/InputChanged·GetFocusedTextBox·GetMouseLocation·IsKeyDown·IsMouseButtonPressed.
+--     world.input.press(이름, gameProcessed?)/release/tap/scroll(delta)/moveMouse/focusTextBox(칸). 이름 = "R"·"One"·"LeftShift"(KeyCode) 또는 "MouseButton1"·"Touch"(UserInputType).
+--   카메라: workspace.CurrentCamera = world.camera(CFrame·FieldOfView·ViewportSize·ViewportPointToRay). world.lookCamera(위치, 목표)·world.setViewport(w, h).
+--   Raycast: workspace:Raycast + RaycastParams.new() + Enum.RaycastFilterType(문자열 열거형). world.addTarget(part)·world.addPart(위치, 크기, 이름)·
+--     world.setRaycastHandler(fn)·world.raycastCalls(호출 기록). 내 캐릭터: world.addLocalCharacter({ position, rig }). 살아 있음: world.setAlive(true|false).
+--   RunService.RenderStepped·BindToRenderStep/UnbindFromRenderStep(world.step 이 Heartbeat 앞에서 부른다). world.renderSteppedCount()·world.renderBindCount().
+--   Net.fireServer 기록: world.firedServer("Combat.Fire") = { { name, args(table.pack), time }, ... }, world.serverEvents[이름] = 서버 흉내(선택).
+--   Vector2 에 + - * / 와 Magnitude 가 생겼다(기존 비교·필드는 그대로). Instance: BasePart 계열 IsA·Position(CFrame 에서)·IsDescendantOf·FindFirstChild(이름, 재귀).
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local MapWorld = require("./MapWorld")
+local CombatWorld = require("./CombatWorld")
 
 local ClientWorld = {}
 
@@ -202,6 +213,10 @@ function ClientWorld.new(opts)
 				runCo(sleeper.co, table.unpack(sleeper.args, 1, sleeper.args.n))
 			end
 			world.flush()
+			if world.renderStep ~= nil then
+				world.renderStep(dt) -- 4단계: RenderStepped·BindToRenderStep 은 Heartbeat 앞
+				world.flush()
+			end
 			world.heartbeat:Fire(dt)
 			world.flush()
 		end
@@ -237,9 +252,34 @@ function ClientWorld.new(opts)
 		return setmetatable(fields, dataMeta)
 	end
 
+	-- Vector2: 값 비교(dataMeta 와 같다) + 4단계 산술(+ - * /)·Magnitude
+	local vector2Meta = {
+		__eq = dataMeta.__eq,
+		__add = function(a, b)
+			return setmetatable({ X = a.X + b.X, Y = a.Y + b.Y }, getmetatable(a))
+		end,
+		__sub = function(a, b)
+			return setmetatable({ X = a.X - b.X, Y = a.Y - b.Y }, getmetatable(a))
+		end,
+		__mul = function(a, b)
+			if type(a) == "number" then
+				return setmetatable({ X = a * b.X, Y = a * b.Y }, getmetatable(b))
+			end
+			return setmetatable({ X = a.X * b, Y = a.Y * b }, getmetatable(a))
+		end,
+		__div = function(a, b)
+			return setmetatable({ X = a.X / b, Y = a.Y / b }, getmetatable(a))
+		end,
+		__index = function(self, key)
+			if key == "Magnitude" then
+				return math.sqrt(self.X * self.X + self.Y * self.Y)
+			end
+			return nil
+		end,
+	}
 	local fakeVector2 = {
 		new = function(x, y)
-			return data({ X = x or 0, Y = y or 0 })
+			return setmetatable({ X = x or 0, Y = y or 0 }, vector2Meta)
 		end,
 	}
 	world.Vector2 = fakeVector2
@@ -295,6 +335,7 @@ function ClientWorld.new(opts)
 	local instanceMeta = { __rbxtype = "Instance" }
 	-- 이벤트처럼 읽히는 이름(처음 읽을 때 가짜 시그널을 만든다)
 	local EVENT_NAMES = { Activated = true, Destroying = true, AncestryChanged = true }
+	local BASE_PART_CLASSES = { Part = true, MeshPart = true, WedgePart = true }
 	-- 실제 엔진처럼 GuiObject 는 기본으로 보인다(Visible = true)
 	local function guiObjectDefaults()
 		return { Visible = true, LayoutOrder = 0 }
@@ -382,6 +423,9 @@ function ClientWorld.new(opts)
 		if value ~= nil then
 			return value
 		end
+		if key == "Position" and BASE_PART_CLASSES[info.ClassName] and info.props.CFrame ~= nil then
+			return info.props.CFrame.Position
+		end
 		-- 실제 엔진처럼 속성이 아니면 같은 이름의 자식을 돌려준다(button.Count)
 		return instanceMethods.FindFirstChild(self, key)
 	end
@@ -391,6 +435,12 @@ function ClientWorld.new(opts)
 		if key == "Parent" then
 			setParent(self, value)
 			return
+		end
+		if key == "Position" and BASE_PART_CLASSES[info.ClassName] then
+			local oldFrame = info.props.CFrame or MapWorld.CFrame.identity
+			info.props.CFrame = (oldFrame - oldFrame.Position) + value
+			key = "CFrame"
+			value = info.props.CFrame
 		end
 		local old = info.props[key]
 		info.props[key] = value
@@ -420,10 +470,18 @@ function ClientWorld.new(opts)
 		end
 	end
 
-	function instanceMethods.FindFirstChild(self, name)
+	function instanceMethods.FindFirstChild(self, name, recursive)
 		for _, child in instanceData[self].children do
 			if child.Name == name then
 				return child
+			end
+		end
+		if recursive then
+			for _, child in instanceData[self].children do
+				local found = instanceMethods.FindFirstChild(child, name, true)
+				if found ~= nil then
+					return found
+				end
 			end
 		end
 		return nil
@@ -474,7 +532,25 @@ function ClientWorld.new(opts)
 	end
 
 	function instanceMethods.IsA(self, className)
-		return instanceData[self].ClassName == className or className == "Instance"
+		local class = instanceData[self].ClassName
+		if class == className or className == "Instance" then
+			return true
+		end
+		if className == "BasePart" or className == "PVInstance" then
+			return BASE_PART_CLASSES[class] == true
+		end
+		return false
+	end
+
+	function instanceMethods.IsDescendantOf(self, ancestor)
+		local current = instanceData[self].parent
+		while current ~= nil do
+			if current == ancestor then
+				return true
+			end
+			current = instanceData[current].parent
+		end
+		return false
 	end
 
 	function instanceMethods.GetPropertyChangedSignal(self, property)
@@ -557,10 +633,12 @@ function ClientWorld.new(opts)
 		})
 	end
 
+	local playersService = { LocalPlayer = world.player }
+	local runService = { Heartbeat = world.heartbeat }
 	local services = {
-		Players = { LocalPlayer = world.player },
+		Players = playersService,
 		ReplicatedStorage = node("RS"),
-		RunService = { Heartbeat = world.heartbeat },
+		RunService = runService,
 		UserInputService = world.uis,
 		Workspace = fakeWorkspace,
 	}
@@ -588,7 +666,34 @@ function ClientWorld.new(opts)
 		onClientEvent = function(name, handler)
 			return lazySignal(world.clientEvents, name):Connect(handler)
 		end,
+		-- 4단계: 클라이언트→서버 이벤트(응답 없음). 기록은 world.firedServer(이름), 서버 흉내는 world.serverEvents[이름](선택)
+		fireServer = function(name, ...)
+			world.fireServerFromNet(name, ...)
+		end,
 	}
+
+	-- 4단계 전투 시험 부품(입력·카메라·Raycast·RenderStepped·로컬 캐릭터·fireServer 기록)
+	CombatWorld.installClient(world, {
+		newInstance = newInstance,
+		newSignal = newSignal,
+		spawn = fakeTask.spawn,
+		flush = function()
+			world.flush()
+		end,
+		workspace = fakeWorkspace,
+		uis = world.uis,
+		runService = runService,
+		playersService = playersService,
+		player = world.player,
+		Vector2 = fakeVector2,
+		Enum = fakeEnum,
+		screen = function()
+			return world.screen
+		end,
+		loadShared = function(name)
+			return world.loadShared(name)
+		end,
+	})
 
 	-- 서버가 (본인에게) 이벤트를 쏜다. 아직 구독하지 않았다면 시험 오류.
 	function world.fire(name, ...)
@@ -690,6 +795,7 @@ function ClientWorld.new(opts)
 			CFrame = MapWorld.CFrame,
 			Region3 = MapWorld.Region3,
 			Region3int16 = MapWorld.Region3int16,
+			RaycastParams = world.RaycastParams,
 			warn = function(...)
 				table.insert(world.warns, joinArgs(...))
 			end,

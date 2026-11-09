@@ -40,5 +40,23 @@ return function(t)
 			t.expect(project.tree.ServerScriptService.Server["$path"]).toBe("src/server")
 			t.expect(project.tree.StarterPlayer.StarterPlayerScripts.Client["$path"]).toBe("src/client")
 		end)
+
+		-- 4단계(D-087): Roblox 기본 자동 회복은 캐릭터에 들어가는 "Health" 스크립트다. StarterCharacterScripts 에 같은 이름의 빈 Script 가 있으면
+		-- 들어가지 않는다고 알려져 있어서, 프로젝트 파일이 그 스크립트를 매핑해 둔다(지우면 기본 회복이 되살아나 CombatService 의 회복 규칙과 겹친다).
+		t.test("StarterCharacterScripts 에 빈 Health Script 가 매핑돼 있다 (4단계, D-087)", function()
+			local starter = project.tree.StarterPlayer.StarterCharacterScripts
+			t.expect(starter["$className"]).toBe("StarterCharacterScripts")
+			local health = starter.Health
+			t.expect(health).never.toBeNil()
+			local path = health["$path"]
+			t.expect(path).toBe("src/starter/CharacterScripts/Health.server.luau")
+			-- Script(서버)여야 한다: 파일 이름이 .server.luau (LocalScript 는 .client.luau, 모듈은 .luau)
+			t.expect(string.sub(path, -#".server.luau")).toBe(".server.luau")
+			local source = t.readFile(path)
+			-- 비어 있어야 한다(기본 회복 스크립트를 막는 자리 표시자일 뿐 코드를 담지 않는다): 주석과 공백을 빼면 아무것도 남지 않는다
+			local withoutComments = string.gsub(source, "%-%-[^\n]*", "")
+			local code = string.gsub(withoutComments, "%s+", "")
+			t.expect(code).toBe("")
+		end)
 	end)
 end

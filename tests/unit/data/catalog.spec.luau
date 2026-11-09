@@ -136,11 +136,11 @@ return function(t)
 
 	t.describe("실제 Data/Unlocks 가 사양을 담는다", function()
 		t.test(
-			"실제 섹션 3개 + Config.Shop.Prices 로 카탈로그가 만들어지고 상품은 20종이다",
+			"실제 섹션 3개 + Config.Shop.Prices 로 카탈로그가 만들어지고 상품은 24종이다(4단계 무기 4종 포함)",
 			function()
 				local catalog = buildReal()
-				t.expect(#catalog.Order).toBe(20)
-				t.expect(TableUtil.count(catalog.Items)).toBe(20)
+				t.expect(#catalog.Order).toBe(24)
+				t.expect(TableUtil.count(catalog.Items)).toBe(24)
 			end
 		)
 
@@ -233,7 +233,7 @@ return function(t)
 		t.test("민간 차량 2종·개조 5종", function()
 			local catalog = buildReal()
 			local civilians = Catalog.listForFaction(catalog, "Civilian")
-			t.expect(#civilians).toBe(7)
+			t.expect(#civilians).toBe(11) -- 차량 2 + 개조 5 + 4단계 무기 4
 			local vehicles, mods = {}, {}
 			for _, item in civilians do
 				if item.Kind == "Vehicle" then
@@ -702,11 +702,11 @@ return function(t)
 	end)
 
 	t.describe("Catalog.listForFaction / listMonsters / defaultUnlocked", function()
-		t.test("진영별 상품 수: 괴수 6, 군대 7, 민간인 7", function()
+		t.test("진영별 상품 수: 괴수 6, 군대 7, 민간인 11(차량 2 + 개조 5 + 무기 4)", function()
 			local catalog = buildReal()
 			t.expect(#Catalog.listForFaction(catalog, "Monster")).toBe(6)
 			t.expect(#Catalog.listForFaction(catalog, "Military")).toBe(7)
-			t.expect(#Catalog.listForFaction(catalog, "Civilian")).toBe(7)
+			t.expect(#Catalog.listForFaction(catalog, "Civilian")).toBe(11)
 		end)
 
 		t.test(

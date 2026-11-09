@@ -125,6 +125,10 @@ return {
 		Mod_WeaponMount = { Name = "개조: 무기 거치", Desc = "차량 위에 무기를 올린다" },
 		Mod_Reflector = { Name = "개조: 반사판", Desc = "괴수에게 감지되는 거리를 줄인다" },
 		Mod_Camo = { Name = "개조: 위장막", Desc = "주변과 비슷하게 보이게 한다" },
+		Wpn_Pistol_T1 = { Name = "권총", Desc = "가볍고 정확한 한 발씩 사격" },
+		Wpn_Smg_T1 = { Name = "기관단총", Desc = "가까운 거리에서 빠른 연사" },
+		Wpn_Shotgun_T1 = { Name = "산탄총", Desc = "근거리에서 강하다. 멀수록 약해진다" },
+		Wpn_Rifle_T1 = { Name = "소총", Desc = "군대 기본 지급. 중거리 연사" },
 	},
 
 	-- 괴수 업그레이드 표시 이름. 키는 Names.Upgrade 전부.
@@ -202,5 +206,20 @@ return {
 	MapLoading = {
 		Loading = "맵 생성 중… %d%%", -- 진행률(0~100 정수)
 		Failed = "맵 생성에 실패했습니다. 임시 지형으로 시작합니다",
+	},
+
+	-- 4단계 전투 HUD(docs/stages/stage-4.md §4, Logic/CombatUiState). 무기 이름은 Items[무기ID].Name 을 쓴다.
+	Combat = {
+		Ammo = "%d / %d", -- 탄창 잔량 / 예비 탄
+		AmmoInfinite = "%d / -", -- 예비 탄을 표시하지 않을 때(예약, 지금은 쓰지 않는다)
+		NoWeapon = "무기 없음", -- 무기가 하나도 없을 때(민간인이 아직 아무것도 해금하지 않음)
+		Reloading = "재장전 중...",
+		EmptyHint = "탄약 없음", -- 탄창·예비 탄이 모두 0 일 때
+		ReloadHint = "R 재장전", -- PC 에서 탄창이 비었을 때 힌트
+		SlotLabel = "%d", -- 슬롯 번호 표시(PC 숫자 키와 같은 번호)
+		SourceFarmed = "획득", -- 파밍 무기 표시(슬롯 바 아래 작은 글자, 10단계)
+		TouchFire = "발사",
+		TouchReload = "재장전",
+		TouchSwitch = "교체",
 	},
 }

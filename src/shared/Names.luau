@@ -27,6 +27,7 @@ return {
 		MapProgress = "MapProgress", -- Workspace: 맵 생성 진행률(number 0~1). 서버가 Config.MapBuild.Run.ProgressPublishInterval 이상 간격으로 갱신, 클라이언트는 읽기만(3b)
 		MapFailed = "MapFailed", -- Workspace: 맵 생성이 실패한 단계 이름(string: "Plan"|"Terrain"|"Instances"|"Timeout"|"Finish"). 성공이면 설정되지 않는다(nil). 이때 임시 패드가 유지된다(3b)
 		StructureId = "StructureId", -- 기지 구조물 인스턴스: 계획의 Structure.Id("<BaseId>/<이름>", string). 8단계가 구조물 HP 를 이 키로 묶는다(3b 가 설정)
+		EquippedWeapon = "EquippedWeapon", -- Character: 지금 손에 든 무기 ID(string, 4단계 WeaponService 가 설정). 들고 있지 않으면 설정되지 않는다(nil). 모든 클라이언트가 읽을 수 있다
 	},
 
 	-- CollectionService 태그
@@ -35,6 +36,7 @@ return {
 		MapBuilding = "MapBuilding", -- 맵 건물(도시 건물·집) 인스턴스(3b 가 부여, 9단계 파괴 대상 수집용)
 		BaseStructure = "BaseStructure", -- 기지 구조물 인스턴스(3b 가 부여, 8단계 HP 합계·9단계 파괴 대상 수집용)
 		BasePad = "BasePad", -- 기지 패드·함선 소환 표식·방공 자리 인스턴스(3b 가 부여, 6·7·8단계 수집용)
+		CombatDummy = "CombatDummy", -- Studio 확인용 더미 표적 Model(4단계 CombatDummyService 가 부여). 모든 진영의 적이고 포인트를 주지 않는다(피아 판정 우회)
 	},
 
 	-- 리모트 이름(Net.event / Net.func 에 사용). "영역.동작" 형식.
@@ -55,6 +57,13 @@ return {
 		ClanDelete = "Clan.Delete", -- RemoteFunction, 클라이언트→서버: (faction) → (ok, code). 클랜장만
 		ClanAddChannel = "Clan.AddChannel", -- RemoteFunction, 클라이언트→서버: (faction, name) → (ok, code)
 		ClanRemoveChannel = "Clan.RemoveChannel", -- RemoteFunction, 클라이언트→서버: (faction, channelId) → (ok, code)
+		CombatFire = "Combat.Fire", -- RemoteEvent, 클라이언트→서버: 발사 의도 (slot: integer, direction: Vector3 단위벡터, clientTime: number, seq: integer). 응답 없음
+		CombatReload = "Combat.Reload", -- RemoteEvent, 클라이언트→서버: 재장전 요청 (slot: integer)
+		CombatEquip = "Combat.Equip", -- RemoteEvent, 클라이언트→서버: 무기 장착 요청 (slot: integer)
+		CombatGetState = "Combat.GetState", -- RemoteFunction, 클라이언트→서버: 내 무기 상태 스냅샷 조회 → Snapshot?
+		CombatState = "Combat.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무기 상태 스냅샷(Seq 로 순서 보장)
+		CombatFx = "Combat.Fx", -- RemoteEvent, 서버→사격자 주변(FxRadius 안) 클라이언트만(사격자 본인 제외): 총구 섬광·탄도 선 표시용
+		CombatHit = "Combat.Hit", -- RemoteEvent, 서버→사격자 본인만: 피격 확인(히트 마커)
 	},
 
 	-- Workspace 등에 만드는 폴더 이름
@@ -65,6 +74,8 @@ return {
 		MapRoads = "Roads", -- Workspace.Map: 도로 조각·다리(3b)
 		MapTrees = "Trees", -- Workspace.Map: 나무(3b)
 		MapBases = "Bases", -- Workspace.Map: 기지 구조물·패드(기지마다 하위 폴더, 3b)
+		CombatDummies = "CombatDummies", -- Workspace: Studio 확인용 더미 표적 폴더(4단계 CombatDummyService)
+		CombatFx = "CombatFx", -- Workspace: 클라이언트가 로컬로 만드는 총구 섬광·탄도 선 파트 폴더(복제되지 않는다, 4단계 CombatFx)
 	},
 
 	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다
@@ -90,6 +101,10 @@ return {
 		Mod_WeaponMount = "Mod_WeaponMount", -- 개조 부품: 차량 위 무기 거치
 		Mod_Reflector = "Mod_Reflector", -- 개조 부품: 반사판
 		Mod_Camo = "Mod_Camo", -- 개조 부품: 위장막
+		Wpn_Pistol_T1 = "Wpn_Pistol_T1", -- 무기(4단계, 민간인 상품 Kind=Weapon): 권총. 무기 ID = 상품 ID = 에셋 ID
+		Wpn_Smg_T1 = "Wpn_Smg_T1", -- 무기: 기관단총
+		Wpn_Shotgun_T1 = "Wpn_Shotgun_T1", -- 무기: 산탄총
+		Wpn_Rifle_T1 = "Wpn_Rifle_T1", -- 무기: 소총(군대 기본 지급. 민간인은 포인트로 해금)
 	},
 
 	-- 괴수 업그레이드 3종의 식별자(종류·최대 레벨·비용 곡선은 Config.Shop.Upgrades)
@@ -97,5 +112,21 @@ return {
 		MaxHealth = "MaxHealth", -- 최대 체력
 		DetectionRange = "DetectionRange", -- 감지 범위
 		Regen = "Regen", -- 재생력
+	},
+
+	-- 데미지 종류(4단계). CombatService.applyDamage 의 req.Kind. 5~9단계가 같은 경로를 쓰고 Kind 로 구분한다.
+	DamageKind = {
+		Bullet = "Bullet", -- 소총·권총 등 일반 탄(건물을 파괴하지 못한다)
+		Heavy = "Heavy", -- 중화기(전차·미사일·함포·항공 무장 — 건물 파괴 가능, 9단계)
+		Melee = "Melee", -- 괴수 근접(5단계)
+		Explosion = "Explosion", -- 폭발
+		Environment = "Environment", -- 환경(낙하·구역 등, 공격자 없음 가능)
+	},
+
+	-- 무기 소지품의 출처(4단계 Loadout). 사양: 파밍한 것은 잃으면(사망·진영 전환·차량 파괴) 사라지고, 포인트로 해금한 것은 언제든 다시 꺼내 쓴다.
+	WeaponSource = {
+		Default = "Default", -- 진영 기본 지급(군대 소총)
+		Unlocked = "Unlocked", -- 포인트로 해금한 상품(영구, 스폰마다 다시 지급)
+		Farmed = "Farmed", -- 맵에서 파밍(10단계). 사망·진영 전환 때 4단계 WeaponService 가 제거한다
 	},
 }

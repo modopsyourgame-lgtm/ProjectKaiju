@@ -84,9 +84,9 @@ return function(t)
 	----------------------------------------------------------------------
 
 	t.describe("상품 ID·가격·문자열이 서로 맞는다", function()
-		t.test("Names.Item == 카탈로그 상품 ID 집합(키 = 값, 20종)", function()
+		t.test("Names.Item == 카탈로그 상품 ID 집합(키 = 값, 24종: 4단계 무기 4종 포함)", function()
 			t.expect(sortedValues(Names.Item)).toEqual(sortedKeys(catalog.Items))
-			t.expect(TableUtil.count(Names.Item)).toBe(20)
+			t.expect(TableUtil.count(Names.Item)).toBe(24)
 			for key, value in Names.Item do
 				t.expect(value).toBe(key)
 			end
@@ -185,25 +185,30 @@ return function(t)
 					or string.match(id, "^Mil_%a+_T%d+$")
 					or string.match(id, "^Civ_Vehicle_%d+$")
 					or string.match(id, "^Mod_%a+$")
+					or string.match(id, "^Wpn_%a+_T%d+$")
 				t.expect({ id, ok ~= nil }).toEqual({ id, true })
 			end
 		end)
 
-		t.test("사양의 상품 수: 괴수 6(기본 3 + 구매 3)·군 7·민간 차량 2·개조 5", function()
-			local counts = {}
-			for _, item in catalog.Items do
-				local key = item.Faction .. "/" .. item.Kind
-				counts[key] = (counts[key] or 0) + 1
+		t.test(
+			"사양의 상품 수: 괴수 6(기본 3 + 구매 3)·군 7·민간 차량 2·개조 5·무기 4(4단계)",
+			function()
+				local counts = {}
+				for _, item in catalog.Items do
+					local key = item.Faction .. "/" .. item.Kind
+					counts[key] = (counts[key] or 0) + 1
+				end
+				t.expect(counts).toEqual({
+					["Monster/Monster"] = 6,
+					["Military/Vehicle"] = 2,
+					["Military/Aircraft"] = 2,
+					["Military/Ship"] = 3,
+					["Civilian/Vehicle"] = 2,
+					["Civilian/Mod"] = 5,
+					["Civilian/Weapon"] = 4,
+				})
 			end
-			t.expect(counts).toEqual({
-				["Monster/Monster"] = 6,
-				["Military/Vehicle"] = 2,
-				["Military/Aircraft"] = 2,
-				["Military/Ship"] = 3,
-				["Civilian/Vehicle"] = 2,
-				["Civilian/Mod"] = 5,
-			})
-		end)
+		)
 	end)
 
 	t.describe("업그레이드 설정이 Names·문자열과 맞는다", function()
@@ -587,7 +592,7 @@ return function(t)
 						Profile = viewOf(profile),
 						MyFaction = faction,
 					})
-					t.expect(#model.Items).toBe(20)
+					t.expect(#model.Items).toBe(24)
 					for _, row in model.Items do
 						local _, code = Shop.purchase(env, TableUtil.deepCopy(profile), faction, row.ItemId)
 						t.expect({ row.ItemId, row.ButtonEnabled }).toEqual({ row.ItemId, code == "Ok" })

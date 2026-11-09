@@ -23,4 +23,19 @@ return {
 	MapSkipTerrain = false, -- 임시값(불리언): true 면 Terrain 단계를 건너뛴다(계획·인스턴스·스폰만 확인할 때)
 	MapSkipInstances = false, -- 임시값(불리언): true 면 인스턴스 생성 단계를 건너뛴다
 	MapLogVerbose = false, -- 임시값(불리언): true 면 타일·배치 단위로 자세히 Debug 로그를 남긴다
+
+	-- 4단계 Studio 확인용 더미 표적(Studio 에서 혼자 접속해도 사격감을 볼 수 있게). 더미는 모든 진영의 적이고 포인트를 주지 않는다(피아 판정 우회 태그).
+	-- 켜짐 조건 = Enabled 이고 (StudioOnly 가 아니거나 RunService:IsStudio()). 라이브에서는 StudioOnly 때문에 꺼진다. 출시 전에 Enabled 를 false 로 두어도 된다.
+	CombatDummies = {
+		Enabled = true, -- 임시값(불리언)
+		StudioOnly = true, -- 임시값(불리언)
+		Health = 500, -- 임시값 (체력)
+		RespawnSeconds = 5, -- 임시값 (초): 죽은 뒤 이 시간이 지나면 같은 자리에 새로 만든다(Humanoid 는 죽으면 되살릴 수 없다)
+		PerMilitaryBase = 3, -- 임시값 (개): 기지마다 군 스폰 패드 근처에 두는 더미 수
+		PerCivilianSpawns = 5, -- 임시값 (개): 민간인 스폰 지점(앞에서부터) 근처에 두는 더미 총수
+		DistanceFromSpawn = 25, -- 임시값 (studs): 스폰 지점에서 더미까지 거리(스폰 방향 앞쪽에 부채꼴로)
+		FanDegrees = 40, -- 임시값 (도): 더미들이 퍼지는 부채꼴 각도
+		MapWaitTimeout = 120, -- 임시값 (초): 맵 준비를 기다리는 한도(넘으면 Config.Spawn.Pads 근처로 둔다)
+		HeightOffset = 0.5, -- 임시값 (studs): 지면 윗면에서 더미 몸통 아랫면까지 띄우는 높이
+	},
 }

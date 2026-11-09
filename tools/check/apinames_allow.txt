@@ -56,3 +56,11 @@ GetNonChatStringForUserAsync  # TextFilterResult:GetNonChatStringForUserAsync(to
 # --- 3b단계 맵 생성 (docs/stages/stage-3b.md) — 설계자가 공식 문서(2026-11-10)로 실재를 확인하고 미리 등재 ---
 # (Terrain:FillBlock/WriteVoxels/Clear, CollectionService:AddTag/HasTag, Enum:FromName, Region3.new 는 roblox.yml 에 이미 있어 등재가 필요 없다 — 설계자가 탐침으로 확인)
 GetTagged  # CollectionService:GetTagged(tag: string): Instances — 기지 구조물·패드·건물 태그 수집(8·9단계), 3b 시험 — https://create.roblox.com/docs/reference/engine/classes/CollectionService
+
+# --- 4단계 기본 전투 (docs/stages/stage-4.md) — 설계자가 공식 문서(2026-11-10)로 실재를 확인하고 미리 등재 ---
+# (WorldRoot:Raycast·Camera:ViewportPointToRay·WeldConstraint·BasePart.CanQuery/Massless·RaycastParams·Enum.RaycastFilterType 은 roblox.yml 에 이미 있다 — 탐침으로 확인)
+TakeDamage  # Humanoid:TakeDamage(amount: number) 체력을 깎는 공식 방법 — https://create.roblox.com/docs/reference/engine/classes/Humanoid
+GetPlayerFromCharacter  # Players:GetPlayerFromCharacter(character: Model): Player — 맞은 캐릭터 → 플레이어 — https://create.roblox.com/docs/reference/engine/classes/Players
+FilterDescendantsInstances  # RaycastParams.FilterDescendantsInstances: {Instance} 레이캐스트에서 제외/포함할 인스턴스 목록(속성) — https://create.roblox.com/docs/workspace/raycasting
+IgnoreWater  # RaycastParams.IgnoreWater: boolean Terrain 물 통과 여부(속성) — 같은 문서
+GetFocusedTextBox  # UserInputService:GetFocusedTextBox(): TextBox 채팅 입력 중에는 발사·단축키를 무시 — https://create.roblox.com/docs/reference/engine/classes/UserInputService

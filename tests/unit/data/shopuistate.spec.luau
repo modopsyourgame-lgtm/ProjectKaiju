@@ -223,9 +223,9 @@ return function(t)
 
 	t.describe("compute — 상품 행", function()
 		t.test(
-			"현재 진영의 상품만 카탈로그 순서로 보인다(괴수 6·군대 7·민간인 7)",
+			"현재 진영의 상품만 카탈로그 순서로 보인다(괴수 6·군대 7·민간인 11)",
 			function()
-				for faction, count in { [MONSTER] = 6, [MILITARY] = 7, [CIVILIAN] = 7 } do
+				for faction, count in { [MONSTER] = 6, [MILITARY] = 7, [CIVILIAN] = 11 } do
 					local model = compute(view(0), faction)
 					t.expect(#model.Items).toBe(count)
 					t.expect(idsOf(model.Items)).toEqual(catalog.ByFaction[faction])
@@ -247,9 +247,9 @@ return function(t)
 
 		t.test("다른 진영 행 표시 토글을 켜면 내 진영 뒤에 Locked 행으로 덧붙인다", function()
 			local model = compute(view(1e9), MILITARY, { ShowOtherFactionRows = true })
-			t.expect(#model.Items).toBe(20)
+			t.expect(#model.Items).toBe(24)
 			t.expect(table.move(idsOf(model.Items), 1, 7, 1, {})).toEqual(catalog.ByFaction.Military)
-			for index = 8, 20 do
+			for index = 8, 24 do
 				local row = model.Items[index]
 				-- 기본 해금 괴수 3종은 보유 중(Owned), 나머지 다른 진영 상품은 잠김
 				t.expect(row.State).toBe(catalog.Items[row.ItemId].DefaultUnlocked and "Owned" or "Locked")

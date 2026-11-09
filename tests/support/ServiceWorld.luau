@@ -21,6 +21,7 @@ local FakeMessagingService = require("./FakeMessagingService")
 local FakeTextService = require("./FakeTextService")
 local FakeTerrain = require("./FakeTerrain")
 local MapWorld = require("./MapWorld")
+local CombatWorld = require("./CombatWorld")
 
 local ServiceWorld = {}
 
@@ -260,6 +261,14 @@ end
 -- world.defineGetter(instance, 이름, fn): 그 이름의 속성을 읽을 때마다 fn() 을 부른다(Terrain.MaxExtents 처럼 살아 있는 값).
 -- world.runSource(source, parent?) 는 parent 가 있으면 그 아래에 둔 ModuleScript 로 실행한다(script.Parent 경로 시험).
 -- 시간: opts.scheduler = true 일 때만 task.delay/wait 가 시계를 따른다(워치독·시간 분할 시험은 scheduler 모드가 필요). task.cancel 은 대기 목록에서도 뺀다.
+--
+-- ■ 4단계 확장(전부 추가 옵션, 기본 동작은 그대로다. 계약: docs/stages/stage-4.md §9.1·§12. 자세한 사용법·규칙은 tests/support/CombatWorld.luau 머리말)
+-- opts.overrides = { [서비스이름] = 표 } 또는 function(world) → 표   파일 대신 주입하는 서비스(이름이 opts.services 에 있으면 그 파일을 읽지 않고, 없으면 추가한다).
+--     값 false 는 "그 서비스는 없다"(opts.services 에 있어도 읽지 않고 ctx.Services 에도 넣지 않는다). world.Services·ctx.Services 에 들어가고 Priority 순서로 Init/Start 된다.
+-- opts.combat = true | { fakes = { "SpawnService", ... } | "all", diedMode = "immediate"|"deferred"|"manual" }   전투 시험 부품 설치:
+--     가짜 workspace:Raycast·RaycastParams·Enum.RaycastFilterType, 가짜 캐릭터·Humanoid·더미(world.addCharacter/addDummy/addPart/spawnCharacter),
+--     world.fireEvent(player, 리모트이름, ...), 진짜 같은 지연 큐(world.task.defer → world.flush), 가짜 서비스(world.fakes). fakes 는 overrides 보다 약하다.
+-- world.defineSetter(instance, 이름, fn): 그 이름의 속성에 값을 쓸 때마다 fn(값) 을 부른다(Humanoid.Health 처럼 쓰기에 규칙이 있는 속성).
 function ServiceWorld.new(opts)
 	opts = opts or {}
 	local world = {}
@@ -722,6 +731,11 @@ function ServiceWorld.new(opts)
 		instanceData[instance].getters[name] = fn
 	end
 
+	-- name 속성에 값을 쓸 때마다 fn(값) 을 부른다(값은 props 에 저장하지 않는다. 읽기는 defineGetter 가 맡는다)
+	function world.defineSetter(instance, name, fn)
+		instanceData[instance].setters[name] = fn
+	end
+
 	function instanceMeta.__index(self, key)
 		local data = instanceData[self]
 		if key == "Parent" then
@@ -758,6 +772,11 @@ function ServiceWorld.new(opts)
 			setParent(self, value)
 			return
 		end
+		local setter = data.setters[key]
+		if setter ~= nil then
+			setter(value)
+			return
+		end
 		local old
 		if key == "Name" then
 			old = data.Name
@@ -786,6 +805,7 @@ function ServiceWorld.new(opts)
 			parent = nil,
 			props = defaultProps(className),
 			getters = {},
+			setters = {},
 			signals = {}, -- 이벤트 이름 → 시그널
 			propSignals = {}, -- 속성 이름 → 시그널
 			attrSignals = {}, -- Attribute 이름 → 시그널
@@ -1049,6 +1069,7 @@ function ServiceWorld.new(opts)
 				end,
 			}, { __index = os }),
 			Random = { new = newFakeRandom },
+			RaycastParams = world.RaycastParams, -- opts.combat 일 때만 있다(CombatWorld.installServer)
 			print = function(...)
 				table.insert(world.logs, joinArgs(...))
 			end,
@@ -1156,6 +1177,11 @@ function ServiceWorld.new(opts)
 		return model
 	end
 
+	-- 4단계: 전투 시험 부품(가짜 Raycast·캐릭터·지연 큐 등). 모듈을 읽기 전에 설치한다(스크립트 환경의 RaycastParams 전역 때문).
+	if opts.combat ~= nil and opts.combat ~= false then
+		CombatWorld.installServer(world, opts.combat)
+	end
+
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
 		if not appliedOverrides[sectionName] then
@@ -1166,15 +1192,56 @@ function ServiceWorld.new(opts)
 	-- 서비스 로드(opts.services 순서대로 require). 부트스트랩처럼 서비스 이름 = 모듈의 Name 또는 파일 이름.
 	world.Services = {}
 	local serviceEntries = {} -- { name, service }
-	for _, moduleName in opts.services or { "FactionService", "RelationService" } do
-		local module = world.servicesFolder:FindFirstChild(moduleName)
-		if module == nil then
-			error("opts.services 에 있는 서비스 파일이 없다: " .. tostring(moduleName), 2)
+
+	-- 4단계: 주입 서비스(opts.overrides 표 또는 함수) + 가짜 서비스(opts.combat.fakes, overrides 보다 약하다)
+	local overrideTable = {}
+	if opts.combat ~= nil and opts.combat ~= false then
+		world.fakes = CombatWorld.makeFakes(world, opts.combat)
+		for name, fake in world.fakes do
+			overrideTable[name] = fake
 		end
-		local service = world.require(module)
+	end
+	if opts.overrides ~= nil then
+		local given = opts.overrides
+		if type(given) == "function" then
+			given = given(world)
+		end
+		for name, value in given or {} do
+			overrideTable[name] = value
+		end
+	end
+
+	local function addService(moduleName, service)
 		local name = service.Name or moduleName
 		world.Services[name] = service
 		table.insert(serviceEntries, { name = name, service = service })
+	end
+
+	local listedModules = {}
+	for _, moduleName in opts.services or { "FactionService", "RelationService" } do
+		listedModules[moduleName] = true
+		local override = overrideTable[moduleName]
+		if override == false then
+			continue -- 이 서비스는 없다
+		elseif override ~= nil then
+			addService(moduleName, override)
+		else
+			local module = world.servicesFolder:FindFirstChild(moduleName)
+			if module == nil then
+				error("opts.services 에 있는 서비스 파일이 없다: " .. tostring(moduleName), 2)
+			end
+			addService(moduleName, world.require(module))
+		end
+	end
+	local extraNames = {}
+	for name, override in overrideTable do
+		if not listedModules[name] and override ~= false then
+			table.insert(extraNames, name)
+		end
+	end
+	table.sort(extraNames)
+	for _, name in extraNames do
+		addService(name, overrideTable[name])
 	end
 	world.Faction = world.Services.FactionService -- 1단계 별칭(로드했을 때만)
 	world.Relation = world.Services.RelationService
@@ -1393,6 +1460,9 @@ function ServiceWorld.new(opts)
 
 	-- 그 플레이어 본인에게(FireClient) 간 이벤트 기록: { { remote, player, args }, ... }. remoteName 을 생략하면 모든 리모트.
 	function world.firedTo(player, remoteName)
+		if remoteName ~= nil and world.resolveRemoteName ~= nil then
+			remoteName = world.resolveRemoteName(remoteName) -- 4단계: Names.Remote 의 키("CombatHit")도 받는다
+		end
 		local list = {}
 		for _, record in world.fired do
 			if record.player == player and (remoteName == nil or record.remote == remoteName) then
@@ -1408,6 +1478,9 @@ function ServiceWorld.new(opts)
 		local elapsed = deltaTime or (world.clock - world.lastHeartbeatClock)
 		world.lastHeartbeatClock = world.clock
 		world.RunService.Heartbeat:Fire(elapsed)
+		if world.flush ~= nil then
+			world.flush() -- 4단계: 지연 큐(task.defer)
+		end
 	end
 
 	-- 시간을 흘린다(os.clock · 서버 시간 · epoch 모두).
@@ -1415,6 +1488,9 @@ function ServiceWorld.new(opts)
 	function world.advance(seconds)
 		if not world.scheduler then
 			timeline.shift(seconds)
+			if world.flush ~= nil then
+				world.flush()
+			end
 			return
 		end
 		ServiceWorld.stepAll({ world }, seconds, world.step)

@@ -156,4 +156,64 @@ return {
 		ReadyHideDelay = 0, -- 임시값 (초): 준비 완료 뒤 문구를 숨기기까지의 지연
 		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
 	},
+
+	-- 4단계: 전투 HUD(조준선·히트 마커·탄약/무기 이름·슬롯 바·재장전 진행·모바일 발사/재장전/교체 버튼). docs/stages/stage-4.md §3.5·§4.
+	-- 배치 원칙(겹침 방지, 최종 점검은 12단계): 위쪽 가운데 = 1단계 '진영 변경'+카운트다운, 왼쪽 가운데 = 2단계 포인트·상점·클랜 버튼, 좌상단 채팅·우상단 플레이어 목록·
+	-- 좌하단 이동 스틱·우하단 점프 버튼 = Roblox 기본 UI(아래 *Reserve 는 그 영역의 **추정치**다 — 실제 크기는 공식 문서에 없어서 보수적으로 잡고 겹침 시험이 쓴다).
+	-- 3b '맵 생성 중' 알약과 1단계 진영 선택 패널이 보이는 동안에는 캐릭터가 없어서(스폰 게이트·선택 전) 전투 HUD 가 숨겨지므로 둘과의 겹침은 시험하지 않는다.
+	-- 값은 combat-client 가 겹침 시험(여러 화면 크기)을 통과하도록 자기 구역 값만 조정할 수 있다(키 추가·삭제는 요청). 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용.
+	Combat = {
+		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 위, 상점 45·클랜 패널 46·진영 선택 50 아래: 모달이 열리면 전투 HUD 가 그 뒤로 간다)
+		-- 조준선(화면 가운데). 벌어짐은 현재 퍼짐(도) × CrosshairPixelsPerDegree px.
+		CrosshairArm = 12, -- 임시값 (px): 조준선 한 팔의 길이
+		CrosshairThickness = 2, -- 임시값 (px)
+		CrosshairGap = 5, -- 임시값 (px): 퍼짐 0 일 때 가운데 빈 틈 반지름
+		CrosshairPixelsPerDegree = 6, -- 임시값 (px/도)
+		CrosshairMaxGap = 60, -- 임시값 (px): 벌어짐 상한
+		CrosshairColor = { 255, 255, 255 }, -- 임시값
+		-- 히트 마커(조준선 위 X 모양)
+		HitMarkerSize = 30, -- 임시값 (px)
+		HitMarkerThickness = 3, -- 임시값 (px)
+		HitMarkerColor = { 255, 255, 255 }, -- 임시값
+		HeadMarkerColor = { 255, 200, 60 }, -- 임시값
+		KillMarkerColor = { 255, 70, 60 }, -- 임시값
+		-- 탄약·무기 이름 패널
+		AmmoPanelSize = { 200, 76 }, -- 임시값 (px)
+		AmmoPanelMargin = 20, -- 임시값 (px): PC 에서 오른쪽·아래쪽 가장자리 여백
+		SlotButtonSize = { 64, 52 }, -- 임시값 (px): 슬롯 바 한 칸(탭하면 그 슬롯 장착)
+		SlotGap = 8, -- 임시값 (px)
+		SlotBarBottomMargin = 24, -- 임시값 (px): PC 에서 슬롯 바(아래 가운데)의 아래쪽 여백
+		ReloadBarSize = { 160, 8 }, -- 임시값 (px): 조준선 아래 재장전 진행 막대
+		ReloadBarOffsetY = 48, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리
+		LowAmmoFraction = 0.25, -- 임시값 (비율): 탄창이 이 비율 이하이면 탄약 글자를 경고 색으로
+		-- 모바일 터치 버튼(발사는 누르고 있으면 연사). 높이 100px 이상(터치 친화적).
+		TouchFireSize = { 130, 130 }, -- 임시값 (px)
+		TouchReloadSize = { 100, 100 }, -- 임시값 (px)
+		TouchSwitchSize = { 100, 100 }, -- 임시값 (px)
+		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 16, -- 임시값 (px): 버튼 사이 간격
+		-- Roblox 기본 UI 가 쓰는 영역의 추정치(겹침 시험용, 실제 화면 크기는 사용자가 확인)
+		JumpReserve = { 130, 130 }, -- 임시값 (px): 우하단 점프 버튼 영역
+		ThumbstickReserve = { 230, 230 }, -- 임시값 (px): 좌하단 이동 스틱 영역
+		PlayerListReserve = { 200, 140 }, -- 임시값 (px): 우상단 플레이어 목록 영역
+		ChatReserve = { 330, 190 }, -- 임시값 (px): 좌상단 메뉴·채팅 영역
+		-- 시각
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		PanelTransparency = 0.35, -- 임시값 (0~1)
+		SlotColor = { 52, 58, 72 }, -- 임시값
+		SlotSelectedColor = { 46, 96, 150 }, -- 임시값
+		SlotEmptyColor = { 36, 38, 44 }, -- 임시값
+		TouchButtonColor = { 52, 58, 72 }, -- 임시값
+		TouchFireColor = { 150, 60, 52 }, -- 임시값
+		TouchButtonTransparency = 0.25, -- 임시값 (0~1)
+		TouchButtonDisabledTransparency = 0.6, -- 임시값 (0~1)
+		TextColor = { 240, 240, 240 }, -- 임시값
+		LowAmmoColor = { 255, 120, 90 }, -- 임시값
+		ReloadBarColor = { 255, 226, 120 }, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		AmmoTextSize = 30, -- 임시값
+		NameTextSize = 20, -- 임시값
+		SlotTextSize = 22, -- 임시값
+		TouchTextSize = 22, -- 임시값
+	},
 }

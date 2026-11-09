@@ -26,5 +26,10 @@ return {
 		["Clan.Delete"] = { PerSecond = 1, Burst = 2 }, -- 임시값: 클랜 삭제
 		["Clan.AddChannel"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 무전 하위 채널 추가
 		["Clan.RemoveChannel"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 무전 하위 채널 삭제
+		-- 4단계 전투. 발사는 가장 빠른 무기의 분당 발사수/60 × 여유(Config.Combat 의 허용 오차·지터 흡수)보다 커야 한다(tests/unit/combat/combat_config.spec 가 검사).
+		["Combat.Fire"] = { PerSecond = 24, Burst = 36 }, -- 임시값: 최대 800발/분(13.3/초) × 약 1.8 여유
+		["Combat.Reload"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 재장전 요청
+		["Combat.Equip"] = { PerSecond = 6, Burst = 10 }, -- 임시값: 무기 장착(휠을 빨리 돌려도 서버가 마지막 것만 의미 있게 처리)
+		["Combat.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 접속·스폰 직후 무기 상태 조회
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

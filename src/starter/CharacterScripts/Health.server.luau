@@ -1,0 +1,5 @@
+--!strict
+-- [의도적으로 비어 있는 스크립트] Roblox 는 캐릭터에 기본 자동 회복 스크립트(Health)를 넣는데, StarterCharacterScripts 에 같은 이름("Health")의
+-- Script 가 있으면 넣지 않는다(Roblox 개발자 포럼 다수 + Humanoid 문서의 설명). 이 프로젝트의 인간 회복은 4단계 CombatService 가
+-- Config.Combat.RegenDelay / RegenPerSecond 규칙으로 직접 한다(docs/stages/stage-4.md §7, D-087). 이 파일을 지우면 기본 회복이 되살아난다.
+-- 반드시 LocalScript 가 아니라 Script 여야 한다(.server.luau).

@@ -31,6 +31,12 @@
         "Client": {
           "$path": "src/client"
         }
+      },
+      "StarterCharacterScripts": {
+        "$className": "StarterCharacterScripts",
+        "Health": {
+          "$path": "src/starter/CharacterScripts/Health.server.luau"
+        }
       }
     },
 

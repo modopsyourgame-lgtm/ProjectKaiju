@@ -18,9 +18,18 @@
 --     world.boot(); world.click(world.get("Shop", "Backdrop.Panel.Close"))
 --
 -- 모듈은 처음 require 될 때 읽는다: "RS/Shared/<경로>" = src/shared/<경로>.luau, "Client/<경로>" = src/client/<경로>.luau.
+--
+-- ■ 3b단계 확장(전부 추가. 계약: docs/stages/stage-3b.md §12 test-support)
+--   world.workspace = 가짜 Workspace Instance(Attribute·GetAttributeChangedSignal·GetServerTimeNow). 서버가 바꾼 것처럼: world.setWorkspaceAttr(이름, 값)
+--     (같은 프레임의 task.defer 갱신까지 처리). game:GetService("Workspace") 도 같은 것.
+--   task.delay 가 스레드를 돌려주고 task.cancel(스레드) 가 있다(대기 중인 delay·wait 를 취소). world.pendingTimers() = 아직 깨어나지 않은 delay·wait 스레드 수
+--     (Heartbeat 연결 없이 task.delay 한 번만 쓰는지 볼 때), world.heartbeatCount() 는 기존대로 Heartbeat 연결 수.
+--   world.runSource(소스) = 소스 문자열을 같은 가짜 환경에서 실행(전역 workspace·task 시험용).
+--   Vector3·CFrame·Region3·Vector3int16·typeof 가짜(tests/support/MapWorld.luau). Color3·UDim2·Enum 은 이 파일의 기존 가짜를 그대로 쓴다.
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
+local MapWorld = require("./MapWorld")
 
 local ClientWorld = {}
 
@@ -90,7 +99,24 @@ function ClientWorld.new(opts)
 			table.insert(deferred, { fn = fn, args = table.pack(...) })
 		end,
 		delay = function(seconds, fn, ...)
-			table.insert(sleepers, { co = coroutine.create(fn), wake = world.now + seconds, args = table.pack(...) })
+			local co = coroutine.create(fn)
+			table.insert(sleepers, { co = co, wake = world.now + seconds, args = table.pack(...) })
+			return co
+		end,
+		-- 대기 중인 스레드(delay·wait·서버 응답 대기)를 취소한다. 이미 끝났거나 실행 중이면 아무 일도 없다.
+		cancel = function(co)
+			for index = #sleepers, 1, -1 do
+				if sleepers[index].co == co then
+					table.remove(sleepers, index)
+				end
+			end
+			local pendingIndex = table.find(world.pending, co)
+			if pendingIndex ~= nil then
+				table.remove(world.pending, pendingIndex)
+			end
+			if coroutine.status(co) == "suspended" then
+				coroutine.close(co)
+			end
 		end,
 		wait = function(seconds)
 			coroutine.yield(seconds or 0)
@@ -183,6 +209,11 @@ function ClientWorld.new(opts)
 
 	function world.serverTime()
 		return SERVER_TIME_BASE + world.now
+	end
+
+	-- 아직 깨어나지 않은 delay·wait 스레드 수(취소한 것은 빠진다)
+	function world.pendingTimers()
+		return #sleepers
 	end
 
 	----- 자료형(비교는 값으로) -----
@@ -463,6 +494,10 @@ function ClientWorld.new(opts)
 		return instanceData[self].attrs[name]
 	end
 
+	function instanceMethods.GetAttributes(self)
+		return table.clone(instanceData[self].attrs)
+	end
+
 	function instanceMethods.GetAttributeChangedSignal(self, name)
 		return lazySignal(instanceData[self].attrSignals, name)
 	end
@@ -489,11 +524,18 @@ function ClientWorld.new(opts)
 	end
 
 	world.uis = { TouchEnabled = opts.touchOnly == true, KeyboardEnabled = opts.touchOnly ~= true }
-	local fakeWorkspace = {
-		GetServerTimeNow = function()
-			return world.serverTime()
-		end,
-	}
+	-- 가짜 Workspace: Instance 라서 Attribute·시그널을 쓴다(서버가 Workspace Attribute 로 알리는 값을 클라이언트가 읽는 시험용, 3b)
+	local fakeWorkspace = newInstance("Workspace")
+	fakeWorkspace.GetServerTimeNow = function()
+		return world.serverTime()
+	end
+	world.workspace = fakeWorkspace
+
+	-- 서버가 Workspace Attribute 를 바꾼 것처럼 설정하고 같은 프레임의 갱신까지 처리한다
+	function world.setWorkspaceAttr(name, value)
+		fakeWorkspace:SetAttribute(name, value)
+		world.flush()
+	end
 
 	-- script.Parent.Parent:WaitForChild("Ui") 같은 경로 표현을 따라가는 가짜 노드(경로 문자열이 곧 모듈 식별자)
 	local function node(path)
@@ -520,6 +562,7 @@ function ClientWorld.new(opts)
 		ReplicatedStorage = node("RS"),
 		RunService = { Heartbeat = world.heartbeat },
 		UserInputService = world.uis,
+		Workspace = fakeWorkspace,
 	}
 	local fakeGame = {
 		GetService = function(_self, name)
@@ -642,6 +685,11 @@ function ClientWorld.new(opts)
 			UDim2 = fakeUDim2,
 			Vector2 = fakeVector2,
 			Color3 = fakeColor3,
+			Vector3 = MapWorld.Vector3,
+			Vector3int16 = MapWorld.Vector3int16,
+			CFrame = MapWorld.CFrame,
+			Region3 = MapWorld.Region3,
+			Region3int16 = MapWorld.Region3int16,
 			warn = function(...)
 				table.insert(world.warns, joinArgs(...))
 			end,
@@ -654,6 +702,12 @@ function ClientWorld.new(opts)
 	-- 공용 모듈 하나를 (필요하면 읽어서) 돌려준다. 예) world.loadShared("Logic/ShopUiState")
 	function world.loadShared(name)
 		return requireModule(SHARED_PREFIX .. name)
+	end
+
+	-- 소스 문자열을 클라이언트 모듈과 같은 가짜 환경에서 실행해 반환값을 돌려준다(전역 workspace·task·Vector3 등을 직접 시험할 때)
+	function world.runSource(source)
+		local chunk = luau.load(source, { debugName = "runSource", environment = makeEnv("Client/RunSource") })
+		return chunk()
 	end
 
 	-- 클라이언트 모듈(View 등) 하나를 (필요하면 읽어서) 돌려준다. 예) world.loadClient("Ui/ShopView") — 컨트롤러 없이 View 만 같은 세계에 만들 때(2b: 상점 버튼과의 겹침 시험)

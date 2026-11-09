@@ -16,7 +16,7 @@ return {
 
 	-- 지면(평평) 윗면 높이와 수면 낙차. 수면 Y = GroundY - WaterDrop. 지형 기복은 이번 단계에 없다(D-054).
 	GroundY = 20, -- 임시값
-	WaterDrop = 3, -- 임시값
+	WaterDrop = 4, -- 임시값 (3b: 지형 복셀 한 변 4 의 배수 — GroundY·WaterY 가 복셀 경계에 맞아야 수면 점유율 처리가 필요 없다. 3 에서 4 로 바꿈, D-070)
 
 	-- 래스터(항행 마스크·바닥 깊이 격자). 셀 중심 표본으로 분류한다. BedStep = 바닥 깊이 바이트 1 의 studs.
 	Raster = {

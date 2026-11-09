@@ -18,4 +18,9 @@ return {
 	-- 2b단계 클랜(전부 임시값, 라이브에서도 안전한 진단용)
 	ClanVerboseLog = false, -- 임시값(불리언): true 면 클랜 동기화(메시지 수신·재조회·포인터 검증·발행)를 Debug 로그로 자세히 남긴다
 	ClanDisableMessaging = false, -- 임시값(불리언): true 면 MessagingService 구독·발행을 하지 않고 TTL 재조회만 쓴다(Studio 에서 MessagingService 가 안 될 때)
+
+	-- 3b단계 맵 생성 진단(전부 임시값 불리언, 시험·Studio 빠른 확인용. 라이브에서는 모두 false)
+	MapSkipTerrain = false, -- 임시값(불리언): true 면 Terrain 단계를 건너뛴다(계획·인스턴스·스폰만 확인할 때)
+	MapSkipInstances = false, -- 임시값(불리언): true 면 인스턴스 생성 단계를 건너뛴다
+	MapLogVerbose = false, -- 임시값(불리언): true 면 타일·배치 단위로 자세히 Debug 로그를 남긴다
 }

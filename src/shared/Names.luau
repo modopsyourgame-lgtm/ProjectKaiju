@@ -24,6 +24,9 @@ return {
 		BuildingId = "BuildingId", -- 맵 건물 인스턴스: 계획의 Building.Id(string). 9단계 manifest 의 건물 이름과 연결(3b 가 설정)
 		BaseId = "BaseId", -- 기지 구조물·패드 인스턴스: 계획의 Base.Id(string). 8단계가 기지별 HP·방공을 묶는 키(3b 가 설정)
 		PadId = "PadId", -- 기지 패드 인스턴스: 계획의 패드 Id(string)(3b 가 설정)
+		MapProgress = "MapProgress", -- Workspace: 맵 생성 진행률(number 0~1). 서버가 Config.MapBuild.Run.ProgressPublishInterval 이상 간격으로 갱신, 클라이언트는 읽기만(3b)
+		MapFailed = "MapFailed", -- Workspace: 맵 생성이 실패한 단계 이름(string: "Plan"|"Terrain"|"Instances"|"Timeout"|"Finish"). 성공이면 설정되지 않는다(nil). 이때 임시 패드가 유지된다(3b)
+		StructureId = "StructureId", -- 기지 구조물 인스턴스: 계획의 Structure.Id("<BaseId>/<이름>", string). 8단계가 구조물 HP 를 이 키로 묶는다(3b 가 설정)
 	},
 
 	-- CollectionService 태그
@@ -31,6 +34,7 @@ return {
 		Farmed = "Farmed", -- 파밍으로 얻은 아이템/차량/부품. 진영 전환·사망 시 10단계가 정리한다(docs/stages/stage-1.md §8)
 		MapBuilding = "MapBuilding", -- 맵 건물(도시 건물·집) 인스턴스(3b 가 부여, 9단계 파괴 대상 수집용)
 		BaseStructure = "BaseStructure", -- 기지 구조물 인스턴스(3b 가 부여, 8단계 HP 합계·9단계 파괴 대상 수집용)
+		BasePad = "BasePad", -- 기지 패드·함선 소환 표식·방공 자리 인스턴스(3b 가 부여, 6·7·8단계 수집용)
 	},
 
 	-- 리모트 이름(Net.event / Net.func 에 사용). "영역.동작" 형식.

@@ -19,6 +19,22 @@ return function(t)
 			t.expect(workspaceProps.StreamingTargetRadius).toBe(Game.Streaming.TargetRadius)
 		end)
 
+		t.test(
+			"StreamingIntegrityMode 가 Config.Game.Streaming.IntegrityMode 와 같고 Enum.StreamingIntegrityMode 의 알려진 항목이다 (3b, D-075)",
+			function()
+				t.expect(workspaceProps.StreamingIntegrityMode).toBe(Game.Streaming.IntegrityMode)
+				-- Enum.StreamingIntegrityMode 의 항목 이름(roblox.yml 에서 확인: Default · Disabled · MinimumRadiusPause · PauseOutsideLoadedArea). 오타를 막는다.
+				local known = {
+					Default = true,
+					Disabled = true,
+					MinimumRadiusPause = true,
+					PauseOutsideLoadedArea = true,
+				}
+				t.expect(known[workspaceProps.StreamingIntegrityMode]).toBe(true)
+				t.expect(Game.Streaming.IntegrityMode).toBe("PauseOutsideLoadedArea") -- 공식 가이드 권장값(사용자가 바꾸면 이 줄도 같이)
+			end
+		)
+
 		t.test("Rojo 매핑: Shared / Server / Client 경로가 존재한다", function()
 			t.expect(project.tree.ReplicatedStorage.Shared["$path"]).toBe("src/shared")
 			t.expect(project.tree.ServerScriptService.Server["$path"]).toBe("src/server")

@@ -280,7 +280,7 @@ SpawnService.getSpawnAt(player: Player): number      -- 대기 중이면 스폰 
 | | `CountsBroadcastInterval` | 0.2 | 집계 방송 합치기 간격(초) |
 | `Relation` | `Matrix[공격자][피해자] = {CanDamage, ClanProtected, IsEnemy}` | 사양대로 | 피아 표(§3.2) |
 | `Spawn` | `PollInterval` | 0.25 | 대기자 확인 간격(초) |
-| | `Pads[진영] = {x,y,z}` | 괴수 {-100,10,0} / 군대 {0,10,0} / 민간인 {100,10,0} | 임시 스폰 패드 중심 |
+| | `Pads[진영] = {x,y,z}` | 괴수 {-100,21,0} / 군대 {0,21,0} / 민간인 {100,21,0} (3b: 지면 GroundY 20 위로 올림) | 임시 스폰 패드 중심 |
 | | `SpawnHeightOffset` | 5 | 패드 윗면 위 스폰 높이 |
 | | `ScatterRadius` | 20 | 패드 위 흩어짐 반경 |
 | | `StreamTimeout` | 3 | `RequestStreamAroundAsync` 대기 한도(초) |

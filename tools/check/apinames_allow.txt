@@ -52,3 +52,7 @@ PublishAsync  # MessagingService:PublishAsync(topic, message) (yield, 반환 없
 FilterStringAsync  # TextService:FilterStringAsync(stringToFilter, fromUserId, textContext = PrivateChat): TextFilterResult (yield) — https://create.roblox.com/docs/reference/engine/classes/TextService
 GetNonChatStringForBroadcastAsync  # TextFilterResult:GetNonChatStringForBroadcastAsync(): string (yield) 모든 사용자에게 보이는 비채팅 문자열 — https://create.roblox.com/docs/reference/engine/classes/TextFilterResult
 GetNonChatStringForUserAsync  # TextFilterResult:GetNonChatStringForUserAsync(toUserId): string (yield) 특정 사용자용 — 같은 문서
+
+# --- 3b단계 맵 생성 (docs/stages/stage-3b.md) — 설계자가 공식 문서(2026-11-10)로 실재를 확인하고 미리 등재 ---
+# (Terrain:FillBlock/WriteVoxels/Clear, CollectionService:AddTag/HasTag, Enum:FromName, Region3.new 는 roblox.yml 에 이미 있어 등재가 필요 없다 — 설계자가 탐침으로 확인)
+GetTagged  # CollectionService:GetTagged(tag: string): Instances — 기지 구조물·패드·건물 태그 수집(8·9단계), 3b 시험 — https://create.roblox.com/docs/reference/engine/classes/CollectionService

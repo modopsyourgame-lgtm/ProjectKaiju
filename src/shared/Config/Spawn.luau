@@ -8,10 +8,13 @@ return {
 
 	-- 임시 스폰 패드 중심 월드 좌표 {x, y, z} (studs). 진영 키는 Names.Faction.
 	-- 지도가 없어서 바닥이 없으므로 패드가 곧 바닥이다(패드 크기는 Assets/Spawn.luau).
+	-- 3b: 맵 생성이 Terrain 뒤에 실패하면(Instances·Finish 실패, 워치독) 임시 패드가 남은 채 지형이 이미 있다. 그때 패드와 스폰 캐릭터가 지형 속에
+	-- 묻히지 않게 패드 윗면을 지면 윗면(Config.Map.GroundY = 20) 이상으로 둔다: 중심 y = GroundY + 패드 두께(2)/2 = 21 → 아랫면이 지면에 닿는다.
+	-- (Config 섹션은 require 금지라 숫자로 적는다. GroundY·패드 두께를 바꾸면 같이 고칠 것 — stage1_consistency 스펙이 어긋나면 알려 준다.)
 	Pads = {
-		Monster = { -100, 10, 0 }, -- 임시값
-		Military = { 0, 10, 0 }, -- 임시값
-		Civilian = { 100, 10, 0 }, -- 임시값
+		Monster = { -100, 21, 0 }, -- 임시값
+		Military = { 0, 21, 0 }, -- 임시값
+		Civilian = { 100, 21, 0 }, -- 임시값
 	},
 
 	-- 패드 윗면에서 캐릭터를 띄우는 높이 (studs). 바닥에 끼지 않게 약간 위에서 떨어뜨린다.

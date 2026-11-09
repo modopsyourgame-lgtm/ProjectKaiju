@@ -137,4 +137,23 @@ return {
 		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
 		StateRetrySeconds = 2, -- 임시값 (초): 클랜 상태 조회 실패(서버 미로드) 뒤 재시도 간격(서버 호출 제한 1/초보다 길게)
 	},
+
+	-- 3b단계: 맵 생성 중 문구('맵 생성 중… n%'). docs/stages/stage-3b.md §3.9. 배치(겹침 방지): 아래 가운데, 핫바 위. 모바일 좌하단 이동 스틱·우하단 점프 영역(TouchSideFraction)은 비운다.
+	-- 위쪽 가운데는 1단계 '진영 변경'+카운트다운, 왼쪽 가운데는 포인트·상점·클랜 버튼, 우상단·좌상단은 Roblox 기본 UI 가 쓴다.
+	-- DisplayOrder 가 진영 선택 패널(50)보다 커서 패널이 열려 있어도 보인다(패널은 가운데, 이 문구는 아래라 거의 겹치지 않는다).
+	MapLoading = {
+		DisplayOrder = 51, -- 임시값: ScreenGui.DisplayOrder (진영 선택 50 위)
+		PillSize = { 300, 40 }, -- 임시값 (px): 문구 알약 기본 크기(좁은 화면에서는 폭이 줄고 글자는 TextScaled). 낮게 둔 이유: 휴대폰 가로(667x375)에서 상점·클랜 버튼 아래에 들어가야 한다
+		AnchorY = 0.89, -- 임시값 (화면 높이 비율): 알약 세로 중심(화면 아래쪽. 0.84 에서는 휴대폰 가로에서 상점·클랜 버튼과 겹쳐 올렸다. 데스크톱 핫바와의 간격은 사용자가 확인)
+		TouchSideFraction = 0.2, -- 임시값 (화면 너비 비율): 양쪽 가장자리에서 비우는 폭(모바일 이동 스틱·점프 버튼 영역). 알약 최대 폭 = 화면 너비 × (1 - 2 × 이 값)
+		TextSize = 26, -- 임시값
+		BackgroundTransparency = 0.35, -- 임시값 (0~1)
+		CornerRadius = 10, -- 임시값 (px)
+		BackgroundColor = { 24, 26, 32 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		FailedTextColor = { 255, 180, 120 }, -- 임시값: 실패 안내 문구 색
+		FailedShowSeconds = 6, -- 임시값 (초): 실패 안내를 보여 주는 시간(지나면 사라진다)
+		ReadyHideDelay = 0, -- 임시값 (초): 준비 완료 뒤 문구를 숨기기까지의 지연
+		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
+	},
 }

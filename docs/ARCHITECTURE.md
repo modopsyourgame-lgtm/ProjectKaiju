@@ -106,6 +106,7 @@ return Service
 - 시간·난수·저장소는 주입해서 결정적으로 테스트한다(가짜 시계, `Rng.new(시드)`, 가짜 DataStore).
 - 정적 검사 테스트(파일을 읽어서 규칙 검사)도 환영: Config 임시값, 에셋 명세, 금지 이름 등이 이미 있다.
 - **Roblox 연결부(서비스·컨트롤러·UI)는 시뮬레이션 스펙으로 시험한다(D-020)**: 실제 소스를 읽어서(`luau.load`) 가짜 Roblox 환경(Instance·GUI·Net·task·시계·Players 등)에서 그대로 실행한다. 서비스는 `tests/support/ServiceWorld.luau`(진짜 `Net` 포함)나 `tests/unit/faction/spawnservice_sim.spec.luau` 의 세계를, 클라이언트 UI 는 `tests/unit/faction/client_ui_sim.spec.luau` 의 세계를 참고해서 같은 방식으로 스펙을 붙인다(동기 구간·낡은 사건 무시·시그널 인자·Attribute 이름·화면 갱신 같은 "맞물림"을 본다). 렌더링·복제 타이밍·터치 입력은 흉내 내지 못하므로 PROGRESS.md 의 "사용자 직접 확인 목록"에 적는다.
+- **맵(3b) 시험 지원**: `tests/support/MapWorld.luau`(Vector3·Region3·CFrame·Color3·Enum·CollectionService 등 불변 값 가짜), `FakeTerrain.luau`(Clear·FillBlock·WriteVoxels·CountCells·MaxExtents, 지연·실패 주입), `VoxelSim.luau`(연산 목록을 복셀 격자로 재생해 `TerrainPlan.columnDepth` 정답과 비교). `ServiceWorld`(`scheduler`·`terrain`·`services` 옵션)·`ClientWorld` 가 이들을 쓴다. 맵 스펙은 `luau.load` 로 실제 코드를 돌려 느리므로(전체 게이트 약 3.5분), 맵을 건드리지 않았다면 `lune run tests/run <필터>` 로 제외해 확인한다.
 - 실행: `lune run tests/run` (필터: `lune run tests/run util/rng`, 자세히: `lune run tests/run -v`).
 
 ## 10. 검증 게이트

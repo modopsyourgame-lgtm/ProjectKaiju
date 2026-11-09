@@ -69,6 +69,9 @@ local ownCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :
 local rng = Random.new()
 local pollElapsed = 0
 local serviceJanitor = Janitor.new() -- 서비스 수명 동안 유지되는 연결(Init 을 다시 불러도 겹치지 않게 모아 둔다)
+-- 스폰 게이트(3b, D-073): 열쇠가 하나라도 있으면 새 스폰을 시작하지 않는다(진행 중인 스폰은 막지 않는다). 기본은 열림(열쇠 없음).
+-- MapService 가 맵이 준비될 때까지 닫아 둔다. Init 은 열쇠를 지우지 않는다(다른 서비스의 Init 이 먼저 닫을 수 있다).
+local spawnHolds: { [string]: boolean } = {}
 
 local SpawnService = {}
 SpawnService.Name = "SpawnService"
@@ -282,6 +285,17 @@ local function createSpawnPads()
 	end
 	folder.Parent = workspace
 	Log.info("Spawn", "임시 스폰 패드 %d개 생성", #folder:GetChildren())
+end
+
+-- 임시 스폰 패드를 지운다(3b, D-073). 폴더를 파괴하고 메모리에 남은 옛 패드 좌표도 비운다 — 공급자가 nil 을 돌려줄 때 허공에 스폰하는
+-- 대신 실패·재시도로 가게 한다. 폴더가 없거나 이미 지웠으면 아무 일도 하지 않는다(멱등). MapService 가 공급자를 등록한 "뒤에" 부른다(D-025).
+function SpawnService.removeTempPads()
+	local folder = workspace:FindFirstChild(Names.Folder.SpawnPads)
+	if folder ~= nil then
+		folder:Destroy()
+		Log.info("Spawn", "임시 스폰 패드를 제거했다")
+	end
+	table.clear(padInfos)
 end
 
 -- 패드 위 흩어진 스폰 CFrame. 패드 정보가 없으면 nil.
@@ -577,7 +591,11 @@ local function runSpawn(ticket: Ticket)
 end
 
 -- 준비된 대기자를 Spawning 으로 올리고 스폰 작업을 별도 스레드에서 시작한다.
+-- 게이트가 닫혀 있으면(isSpawnHeld) 상태를 바꾸지 않고 돌아간다: 대기 단계·SpawnAt·Gen 이 그대로라서 열리면 곧바로 같은 경로로 시작한다.
 local function tryBegin(player: Player, record: Record)
+	if next(spawnHolds) ~= nil then
+		return
+	end
 	local faction = record.State.Faction
 	if faction == nil then
 		return
@@ -654,6 +672,37 @@ function SpawnService.getSpawnAt(player: Player): number
 		return 0
 	end
 	return record.State.SpawnAt
+end
+
+----------------------------------------------------------------------
+-- 스폰 게이트(3b, D-073)
+----------------------------------------------------------------------
+
+-- 게이트를 닫는다(열쇠 추가). 같은 열쇠를 여러 번 불러도 하나로 친다. key 가 비어 있지 않은 문자열이 아니면 error.
+function SpawnService.holdSpawns(key: string)
+	if type(key) ~= "string" or key == "" then
+		error(
+			"SpawnService.holdSpawns: key 는 비어 있지 않은 문자열이어야 한다(" .. typeof(key) .. ")",
+			2
+		)
+	end
+	spawnHolds[key] = true
+end
+
+-- 열쇠를 제거한다. 모르는 열쇠는 무시한다. 마지막 열쇠였다면 다음 Heartbeat 에 곧바로 대기자를 처리한다(폴링 간격을 기다리지 않는다).
+function SpawnService.releaseSpawns(key: string)
+	if type(key) ~= "string" or spawnHolds[key] == nil then
+		return
+	end
+	spawnHolds[key] = nil
+	if next(spawnHolds) == nil then
+		pollElapsed = Config.Spawn.PollInterval
+	end
+end
+
+-- 게이트가 닫혀 있는가(열쇠가 하나라도 있는가).
+function SpawnService.isSpawnHeld(): boolean
+	return next(spawnHolds) ~= nil
 end
 
 ----------------------------------------------------------------------

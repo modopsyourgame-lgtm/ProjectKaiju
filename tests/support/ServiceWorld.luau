@@ -19,6 +19,8 @@ local luau = require("@lune/luau")
 local FakeDataStore = require("./FakeDataStore")
 local FakeMessagingService = require("./FakeMessagingService")
 local FakeTextService = require("./FakeTextService")
+local FakeTerrain = require("./FakeTerrain")
+local MapWorld = require("./MapWorld")
 
 local ServiceWorld = {}
 
@@ -239,6 +241,25 @@ end
 --     넘으면 오류). scheduler 가 아니면 멈춘 콜백은 오류. "Clan.GetState" 는 메모리만 읽는 동기 구간이라 멈추면 오류(world.invoke 와 같은 규약).
 -- world.clanCallAsync(player, remoteName, ...) → { done, results(table.pack), error } 호출을 시작만 한다(경쟁 시험용, 시간은 시험이 흘린다).
 -- world.clanState(player) = clanCall(player, "Clan.GetState") / world.clanStates(player) = Clan.StateChanged 로 본인에게 간 상태들(순서대로)
+--
+-- ■ 3b단계 확장(맵 생성 연결부 시험용. 전부 추가이고 기본 동작은 그대로다. 계약: docs/stages/stage-3b.md §12 test-support)
+-- 가짜 Instance 가 넓어졌다: 클래스 계층 IsA(BasePart·Model·PVInstance), FindFirstChild(이름, 재귀)·FindFirstChildOfClass/WhichIsA·GetDescendants·ClearAllChildren·
+--     Clone·IsDescendantOf·GetFullName·Destroy(자손까지, 파괴 표시)·GetAttributes·GetAttributeChangedSignal·GetPropertyChangedSignal·ChildAdded/ChildRemoved/Destroying,
+--     태그(AddTag/RemoveTag/HasTag/GetTags), BasePart(CFrame·Size·Position·Anchored 기본값, GetPivot/PivotTo), Model(PrimaryPart, GetPivot/PivotTo),
+--     WaitForChild(이름, 시간제한 — 시간제한이 있으면 없을 때 nil), 자식 이름으로 읽기(instance.Name 이 속성이 아니면 같은 이름의 자식).
+-- 가짜 전역(스크립트 환경): Vector3·Vector3int16·Vector2·CFrame·Region3·Region3int16·Color3·UDim·UDim2·Enum(Material·PartType·SurfaceType 은 닫힌 목록, FromName)·typeof
+--     (tests/support/MapWorld.luau). typeof(가짜 Instance) = "Instance".
+-- world.workspace = 가짜 Workspace Instance(Name "Workspace"): GetServerTimeNow, 자식 Terrain(class "Terrain"), Attribute·시그널을 가진다. world.terrain = 가짜 Terrain
+--     (FillBlock/WriteVoxels/Clear 호출 기록·지연·실패 주입 — tests/support/FakeTerrain.luau). opts.terrain = { FakeTerrain 옵션 } 으로 주입한다
+--     (Shift = timeline.shift, Wait = task.wait 가 기본으로 연결된다. 지연: Delay·DelayMode, 실패: Fail, 최대 블록: MaxBlockSize 등).
+-- world.CollectionService(AddTag/RemoveTag/HasTag/GetTags/GetTagged: DataModel 에 붙은 인스턴스만, 등록 순서), game:GetService("CollectionService"/"Workspace"/"ServerStorage"/"ServerScriptService").
+-- world.serverFolder = ServerScriptService/Server 폴더: Services 와(src/server/Map 이 있으면) Map 이 들어 있다 → 서비스의 script.Parent.Parent:WaitForChild("Map") 이 풀린다.
+--     opts.serverMapDir 로 Map 폴더의 디스크 경로를 바꾼다(기본 "src/server/Map"; 폴더가 없으면 마운트하지 않는다).
+-- world.addRealModel(id, partCount?) = ServerStorage/Models/<id> 실제 모델 흉내(ModelFactory.hasReal 이 참이 된다). world.load("Shared/Logic/X") · world.load("Server/Map/MapBuilder") =
+--     트리에서 ModuleScript 를 찾아 같은 가짜 환경에서 require 한다(world.require 와 같은 캐시). world.moduleAt(경로) = 인스턴스. world.isDestroyed(instance).
+-- world.defineGetter(instance, 이름, fn): 그 이름의 속성을 읽을 때마다 fn() 을 부른다(Terrain.MaxExtents 처럼 살아 있는 값).
+-- world.runSource(source, parent?) 는 parent 가 있으면 그 아래에 둔 ModuleScript 로 실행한다(script.Parent 경로 시험).
+-- 시간: opts.scheduler = true 일 때만 task.delay/wait 가 시계를 따른다(워치독·시간 분할 시험은 scheduler 모드가 필요). task.cancel 은 대기 목록에서도 뺀다.
 function ServiceWorld.new(opts)
 	opts = opts or {}
 	local world = {}
@@ -383,48 +404,262 @@ function ServiceWorld.new(opts)
 	end
 
 	----------------------------------------------------------------
-	-- 가짜 Instance(이름·부모·자식·Attribute·임의 속성)
+	-- 가짜 Instance(이름·부모·자식·Attribute·태그·임의 속성·BasePart/Model 기본)
+	-- 3b 확장: 클래스 계층 IsA, 재귀 FindFirstChild, Clone, 시그널(ChildAdded/ChildRemoved/Destroying/속성/Attribute), 피벗. 설명은 파일 머리말.
 	----------------------------------------------------------------
+	local instanceMeta = { __rbxtype = "Instance" }
 	local methods = {}
 
-	function methods.FindFirstChild(self, name)
+	-- 이벤트처럼 읽히는 이름(처음 읽을 때 가짜 시그널을 만든다)
+	local EVENT_NAMES = { ChildAdded = true, ChildRemoved = true, Destroying = true }
+	local BASE_PART_CLASSES = {
+		Part = true,
+		MeshPart = true,
+		WedgePart = true,
+		CornerWedgePart = true,
+		TrussPart = true,
+		Seat = true,
+		VehicleSeat = true,
+		SpawnLocation = true,
+		Terrain = true,
+	}
+
+	local function lazySignal(map, key)
+		local signal = map[key]
+		if signal == nil then
+			signal = world.newSignal()
+			map[key] = signal
+		end
+		return signal
+	end
+
+	-- 클래스별 기본 속성(엔진이 채워 주는 값). 시험이 읽는 것만 둔다.
+	local function defaultProps(className)
+		if BASE_PART_CLASSES[className] then
+			local props = {
+				CFrame = MapWorld.CFrame.identity,
+				PivotOffset = MapWorld.CFrame.identity,
+				Size = MapWorld.Vector3.new(4, 1, 2),
+				Anchored = false,
+				CanCollide = true,
+				CastShadow = true,
+				Transparency = 0,
+			}
+			if className == "Part" then
+				props.Shape = MapWorld.Enum.PartType.Block
+			end
+			return props
+		end
+		return {}
+	end
+
+	function methods.FindFirstChild(self, name, recursive)
 		for _, child in instanceData[self].children do
 			if instanceData[child].Name == name then
+				return child
+			end
+		end
+		if recursive then
+			for _, child in instanceData[self].children do
+				local found = methods.FindFirstChild(child, name, true)
+				if found ~= nil then
+					return found
+				end
+			end
+		end
+		return nil
+	end
+
+	-- 실제 Roblox 에서는 영원히 기다린다. 시험에서는 즉시 오류로 드러낸다. 시간제한이 있으면(실제 엔진처럼) 없을 때 nil 을 돌려준다.
+	function methods.WaitForChild(self, name, timeout)
+		local child = methods.FindFirstChild(self, name)
+		if child == nil then
+			if timeout ~= nil then
+				return nil
+			end
+			error("WaitForChild 가 영원히 기다릴 것이다: " .. instanceData[self].Name .. "." .. name, 2)
+		end
+		return child
+	end
+
+	function methods.FindFirstChildOfClass(self, className)
+		for _, child in instanceData[self].children do
+			if instanceData[child].ClassName == className then
 				return child
 			end
 		end
 		return nil
 	end
 
-	function methods.WaitForChild(self, name)
-		local child = methods.FindFirstChild(self, name)
-		if child == nil then
-			-- 실제 Roblox 에서는 영원히 기다린다. 시험에서는 즉시 오류로 드러낸다.
-			error("WaitForChild 가 영원히 기다릴 것이다: " .. instanceData[self].Name .. "." .. name, 2)
+	function methods.FindFirstChildWhichIsA(self, className)
+		for _, child in instanceData[self].children do
+			if methods.IsA(child, className) then
+				return child
+			end
 		end
-		return child
+		return nil
 	end
 
 	function methods.GetChildren(self)
 		return table.clone(instanceData[self].children)
 	end
 
+	function methods.GetDescendants(self)
+		local out = {}
+		local function walk(instance)
+			for _, child in instanceData[instance].children do
+				table.insert(out, child)
+				walk(child)
+			end
+		end
+		walk(self)
+		return out
+	end
+
 	function methods.IsA(self, className)
-		return instanceData[self].ClassName == className or className == "Instance"
+		local class = instanceData[self].ClassName
+		if class == className or className == "Instance" then
+			return true
+		end
+		if className == "BasePart" then
+			return BASE_PART_CLASSES[class] == true
+		elseif className == "PVInstance" then
+			return BASE_PART_CLASSES[class] == true or class == "Model" or class == "Workspace"
+		elseif className == "Model" then
+			return class == "Workspace"
+		elseif className == "GuiObject" then
+			return class == "Frame" or class == "TextLabel" or class == "TextButton" or class == "ScrollingFrame"
+		end
+		return false
+	end
+
+	function methods.IsDescendantOf(self, ancestor)
+		local current = instanceData[self].parent
+		while current ~= nil do
+			if current == ancestor then
+				return true
+			end
+			current = instanceData[current].parent
+		end
+		return false
+	end
+
+	function methods.GetFullName(self)
+		local parts = {}
+		local current = self
+		while current ~= nil do
+			table.insert(parts, 1, instanceData[current].Name)
+			current = instanceData[current].parent
+		end
+		return table.concat(parts, ".")
 	end
 
 	function methods.SetAttribute(self, name, value)
+		if type(name) ~= "string" then
+			error("SetAttribute: 이름은 문자열이어야 한다", 2)
+		end
 		local data = instanceData[self]
+		local old = data.attrs[name]
 		data.attrs[name] = value
 		table.insert(data.attrLog, { name, value })
+		if old ~= value and data.attrSignals[name] ~= nil then
+			data.attrSignals[name]:Fire()
+		end
 	end
 
 	function methods.GetAttribute(self, name)
 		return instanceData[self].attrs[name]
 	end
 
+	function methods.GetAttributes(self)
+		return table.clone(instanceData[self].attrs)
+	end
+
+	function methods.GetAttributeChangedSignal(self, name)
+		return lazySignal(instanceData[self].attrSignals, name)
+	end
+
+	function methods.GetPropertyChangedSignal(self, name)
+		return lazySignal(instanceData[self].propSignals, name)
+	end
+
+	function methods.AddTag(self, tag)
+		world.CollectionService:AddTag(self, tag)
+	end
+
+	function methods.RemoveTag(self, tag)
+		world.CollectionService:RemoveTag(self, tag)
+	end
+
+	function methods.HasTag(self, tag)
+		return world.CollectionService:HasTag(self, tag)
+	end
+
+	function methods.GetTags(self)
+		return world.CollectionService:GetTags(self)
+	end
+
+	-- 부모를 바꾼다(주인 쪽 목록 갱신 + ChildRemoved/ChildAdded 발화). 자기 자신·자손을 부모로 삼는 순환은 거절한다.
+	local function setParent(instance, value)
+		local data = instanceData[instance]
+		if data.parent == value then
+			return
+		end
+		if value ~= nil then
+			local current = value
+			while current ~= nil do
+				if current == instance then
+					error(
+						"가짜 Instance: "
+							.. data.Name
+							.. " 을(를) 자기 자신 또는 자손의 자식으로 만들 수 없다(순환)",
+						3
+					)
+				end
+				current = instanceData[current].parent
+			end
+		end
+		local old = data.parent
+		if old ~= nil then
+			local oldData = instanceData[old]
+			local index = table.find(oldData.children, instance)
+			if index ~= nil then
+				table.remove(oldData.children, index)
+			end
+			if oldData.signals.ChildRemoved ~= nil then
+				oldData.signals.ChildRemoved:Fire(instance)
+			end
+		end
+		data.parent = value
+		if value ~= nil then
+			local newData = instanceData[value]
+			table.insert(newData.children, instance)
+			if newData.signals.ChildAdded ~= nil then
+				newData.signals.ChildAdded:Fire(instance)
+			end
+		end
+	end
+
+	-- 자손까지 파괴 표시(Destroying 발화 → 자식 → 부모 끊기). 파괴된 인스턴스도 다시 Parent 를 줄 수 있다(기존 시험을 깨지 않으려는 관대함).
 	function methods.Destroy(self)
-		self.Parent = nil
+		local data = instanceData[self]
+		if data.destroyed then
+			return
+		end
+		data.destroyed = true
+		if data.signals.Destroying ~= nil then
+			data.signals.Destroying:Fire()
+		end
+		for _, child in table.clone(data.children) do
+			methods.Destroy(child)
+		end
+		setParent(self, nil)
+	end
+
+	function methods.ClearAllChildren(self)
+		for _, child in table.clone(instanceData[self].children) do
+			methods.Destroy(child)
+		end
 	end
 
 	-- Player:Kick(메시지): 실제로 내보내지는 않고 기록만 한다(내보내는 것까지 보려면 시험이 world.removePlayer 를 부른다)
@@ -432,53 +667,130 @@ function ServiceWorld.new(opts)
 		table.insert(world.kicks, { player = self, message = message })
 	end
 
+	-- 깊은 복사(부모는 비어 있다). 속성·Attribute·자식을 복사한다. 태그·시그널 연결은 복사하지 않는다.
+	function methods.Clone(self)
+		local data = instanceData[self]
+		local copy = world.newInstance(data.ClassName, data.Name)
+		local copyData = instanceData[copy]
+		for key, value in data.props do
+			copyData.props[key] = value
+		end
+		for key, value in data.attrs do
+			copyData.attrs[key] = value
+		end
+		for _, child in data.children do
+			local childCopy = methods.Clone(child)
+			setParent(childCopy, copy)
+		end
+		return copy
+	end
+
+	-- 피벗: BasePart = CFrame × PivotOffset. Model = PrimaryPart 의 피벗(없으면 항등). 이동하면 모든 BasePart 자손이 같은 변환을 받는다.
+	function methods.GetPivot(self)
+		local data = instanceData[self]
+		if BASE_PART_CLASSES[data.ClassName] then
+			return data.props.CFrame * data.props.PivotOffset
+		end
+		local primary = data.props.PrimaryPart
+		if primary ~= nil then
+			return methods.GetPivot(primary)
+		end
+		return MapWorld.CFrame.identity
+	end
+
+	function methods.PivotTo(self, target)
+		local data = instanceData[self]
+		if BASE_PART_CLASSES[data.ClassName] then
+			data.props.CFrame = target * data.props.PivotOffset:Inverse()
+			return
+		end
+		local delta = target * methods.GetPivot(self):Inverse()
+		for _, descendant in methods.GetDescendants(self) do
+			local descendantData = instanceData[descendant]
+			if BASE_PART_CLASSES[descendantData.ClassName] then
+				descendantData.props.CFrame = delta * descendantData.props.CFrame
+			end
+		end
+	end
+
+	function world.isDestroyed(instance)
+		return instanceData[instance].destroyed == true
+	end
+
+	-- name 속성을 읽을 때마다 fn() 의 값을 돌려준다(Terrain.MaxExtents 같은 살아 있는 값)
+	function world.defineGetter(instance, name, fn)
+		instanceData[instance].getters[name] = fn
+	end
+
+	function instanceMeta.__index(self, key)
+		local data = instanceData[self]
+		if key == "Parent" then
+			return data.parent
+		elseif key == "Name" then
+			return data.Name
+		elseif key == "ClassName" then
+			return data.ClassName
+		end
+		local getter = data.getters[key]
+		if getter ~= nil then
+			return getter()
+		end
+		local prop = data.props[key]
+		if prop ~= nil then
+			return prop
+		end
+		if key == "Position" and BASE_PART_CLASSES[data.ClassName] then
+			return data.props.CFrame.Position
+		elseif EVENT_NAMES[key] then
+			return lazySignal(data.signals, key)
+		end
+		local method = methods[key]
+		if method ~= nil then
+			return method
+		end
+		-- 실제 엔진처럼 속성이 아니면 같은 이름의 자식을 돌려준다(workspace.Terrain)
+		return methods.FindFirstChild(self, key)
+	end
+
+	function instanceMeta.__newindex(self, key, value)
+		local data = instanceData[self]
+		if key == "Parent" then
+			setParent(self, value)
+			return
+		end
+		local old
+		if key == "Name" then
+			old = data.Name
+			data.Name = value
+		elseif key == "Position" and BASE_PART_CLASSES[data.ClassName] then
+			old = data.props.CFrame
+			data.props.CFrame = (old - old.Position) + value
+			key = "CFrame"
+		else
+			old = data.props[key]
+			data.props[key] = value
+		end
+		if old ~= value and data.propSignals[key] ~= nil then
+			data.propSignals[key]:Fire()
+		end
+	end
+
 	function world.newInstance(className, name)
 		local instance = {}
-		local data = {
+		instanceData[instance] = {
 			ClassName = className,
 			Name = name or className,
 			children = {},
 			attrs = {},
 			attrLog = {},
 			parent = nil,
-			props = {},
+			props = defaultProps(className),
+			getters = {},
+			signals = {}, -- 이벤트 이름 → 시그널
+			propSignals = {}, -- 속성 이름 → 시그널
+			attrSignals = {}, -- Attribute 이름 → 시그널
 		}
-		instanceData[instance] = data
-		return setmetatable(instance, {
-			__index = function(_, key)
-				if key == "Parent" then
-					return data.parent
-				elseif key == "Name" then
-					return data.Name
-				elseif key == "ClassName" then
-					return data.ClassName
-				end
-				local prop = data.props[key]
-				if prop ~= nil then
-					return prop
-				end
-				return methods[key]
-			end,
-			__newindex = function(_, key, value)
-				if key == "Parent" then
-					if data.parent ~= nil then
-						local siblings = instanceData[data.parent].children
-						local index = table.find(siblings, instance)
-						if index ~= nil then
-							table.remove(siblings, index)
-						end
-					end
-					data.parent = value
-					if value ~= nil then
-						table.insert(instanceData[value].children, instance)
-					end
-				elseif key == "Name" then
-					data.Name = value
-				else
-					data.props[key] = value
-				end
-			end,
-		})
+		return setmetatable(instance, instanceMeta)
 	end
 
 	world.InstanceLib = {}
@@ -587,7 +899,54 @@ function ServiceWorld.new(opts)
 				return timeline.wait(seconds)
 			end,
 		})
-	world.Enum = { TextFilterContext = FakeTextService.TextFilterContext }
+	-- 열거형: TextFilterContext 는 FakeTextService 것, 나머지(Material·PartType·SurfaceType 등)는 MapWorld.Enum 이 돌려준다
+	world.Enum = setmetatable({ TextFilterContext = FakeTextService.TextFilterContext }, { __index = MapWorld.Enum })
+
+	-- 3b: 가짜 Workspace(Instance) + Terrain + 서비스 인스턴스 + CollectionService
+	world.ServerStorage = world.newInstance("ServerStorage")
+	world.ServerScriptService = world.newInstance("ServerScriptService")
+	world.workspace = world.newInstance("Workspace", "Workspace")
+	world.workspace.GetServerTimeNow = function(_self)
+		return world.serverTime
+	end
+	local dataModelRoots = {
+		[world.workspace] = true,
+		[world.ReplicatedStorage] = true,
+		[world.ServerStorage] = true,
+		[world.ServerScriptService] = true,
+		[world.Players] = true,
+	}
+	world.CollectionService = MapWorld.newCollectionService({
+		isLive = function(instance)
+			if instanceData[instance].destroyed then
+				return false
+			end
+			local current = instance
+			while instanceData[current].parent ~= nil do
+				current = instanceData[current].parent
+			end
+			return dataModelRoots[current] == true
+		end,
+	})
+
+	local terrainOptions = table.clone(opts.terrain or {})
+	if terrainOptions.Shift == nil then
+		terrainOptions.Shift = timeline.shift
+	end
+	if terrainOptions.Wait == nil then
+		terrainOptions.Wait = function(seconds)
+			return world.task.wait(seconds)
+		end
+	end
+	if terrainOptions.Clock == nil then
+		terrainOptions.Clock = function()
+			return world.clock
+		end
+	end
+	world.terrain = FakeTerrain.new(terrainOptions)
+	local terrainInstance = world.newInstance("Terrain", "Terrain")
+	FakeTerrain.bind(terrainInstance, world.terrain, world.defineGetter)
+	terrainInstance.Parent = world.workspace
 
 	local services = {
 		Players = world.Players,
@@ -597,8 +956,13 @@ function ServiceWorld.new(opts)
 		DataStoreService = world.DataStoreService,
 		MessagingService = world.messaging,
 		TextService = world.text,
+		CollectionService = world.CollectionService,
+		Workspace = world.workspace,
+		ServerStorage = world.ServerStorage,
+		ServerScriptService = world.ServerScriptService,
 	}
 	world.game = {
+		Workspace = world.workspace,
 		JobId = world.jobId,
 		GetService = function(_self, name)
 			local service = services[name]
@@ -611,12 +975,6 @@ function ServiceWorld.new(opts)
 			table.insert(world.bindToCloseCallbacks, fn)
 		end,
 	}
-	world.workspace = {
-		GetServerTimeNow = function(_self)
-			return world.serverTime
-		end,
-	}
-
 	----------------------------------------------------------------
 	-- 디스크의 폴더를 Rojo 규칙으로 가짜 인스턴스 트리로 올린다(init.luau 가 있으면 폴더 자체가 ModuleScript)
 	----------------------------------------------------------------
@@ -656,8 +1014,20 @@ function ServiceWorld.new(opts)
 	local configOverrides = opts.config or {}
 	local appliedOverrides = {}
 
+	local mapGlobals = MapWorld.globals() -- Vector3·CFrame·Region3·Color3·UDim2·typeof 등(상태 없는 값이라 모듈이 공유한다)
+
 	local function makeEnvironment(scriptInstance)
 		return {
+			Vector3 = mapGlobals.Vector3,
+			Vector3int16 = mapGlobals.Vector3int16,
+			Vector2 = mapGlobals.Vector2,
+			CFrame = mapGlobals.CFrame,
+			Region3 = mapGlobals.Region3,
+			Region3int16 = mapGlobals.Region3int16,
+			Color3 = mapGlobals.Color3,
+			UDim = mapGlobals.UDim,
+			UDim2 = mapGlobals.UDim2,
+			typeof = mapGlobals.typeof,
 			game = world.game,
 			workspace = world.workspace,
 			script = scriptInstance,
@@ -689,8 +1059,12 @@ function ServiceWorld.new(opts)
 	end
 
 	-- 소스 문자열을 서비스와 같은 가짜 환경에서 실행해 반환값을 돌려준다(환경 주입 확인용, 2b)
-	function world.runSource(source)
+	-- parent 가 있으면 ModuleScript 를 그 아래에 둔다(script.Parent.Parent 같은 경로를 시험할 때).
+	function world.runSource(source, parent)
 		local scriptInstance = world.newInstance("ModuleScript", "RunSource")
+		if parent ~= nil then
+			scriptInstance.Parent = parent
+		end
 		local chunk = luau.load(source, { environment = makeEnvironment(scriptInstance), debugName = "runSource" })
 		return chunk()
 	end
@@ -727,7 +1101,60 @@ function ServiceWorld.new(opts)
 	----------------------------------------------------------------
 	local shared = mountDir("src/shared", "Shared")
 	shared.Parent = world.ReplicatedStorage
+	-- 서버 폴더(= Rojo 의 ServerScriptService/Server): Services 와 Map. 서비스는 script.Parent.Parent:WaitForChild("Map") 으로 도우미 모듈 폴더를 찾는다.
+	world.serverFolder = world.newInstance("Folder", "Server")
+	world.serverFolder.Parent = world.ServerScriptService
 	world.servicesFolder = mountDir("src/server/Services", "Services")
+	world.servicesFolder.Parent = world.serverFolder
+	local serverMapDir = opts.serverMapDir or "src/server/Map"
+	if fs.isDir(serverMapDir) then
+		world.serverMapFolder = mountDir(serverMapDir, "Map")
+		world.serverMapFolder.Parent = world.serverFolder
+	end
+
+	-- 트리에서 "Shared/Logic/X" · "Server/Map/MapBuilder" · "Server/Services/X" 경로의 인스턴스를 찾는다(없으면 오류)
+	function world.moduleAt(path)
+		local current
+		for index, part in string.split(path, "/") do
+			if index == 1 then
+				if part == "Shared" then
+					current = shared
+				elseif part == "Server" then
+					current = world.serverFolder
+				else
+					error("world.moduleAt: 경로는 Shared/ 또는 Server/ 로 시작해야 한다: " .. path, 2)
+				end
+			else
+				current = current:FindFirstChild(part)
+				if current == nil then
+					error("world.moduleAt: 경로에 없다: " .. path .. " (" .. part .. ")", 2)
+				end
+			end
+		end
+		return current
+	end
+
+	-- moduleAt 의 ModuleScript 를 서비스와 같은 가짜 환경에서 require 한다
+	function world.load(path)
+		return world.require(world.moduleAt(path))
+	end
+
+	-- ServerStorage/Models/<id> 에 실제 모델 흉내를 둔다(ModelFactory.hasReal·create 의 실제 모델 경로 시험). partCount 개의 BasePart 자식을 가진다(기본 1).
+	function world.addRealModel(id, partCount)
+		local models = world.ServerStorage:FindFirstChild("Models")
+		if models == nil then
+			models = world.newInstance("Folder", "Models")
+			models.Parent = world.ServerStorage
+		end
+		local model = world.newInstance("Model", id)
+		for index = 1, partCount or 1 do
+			local part = world.newInstance("Part", "RealPart" .. index)
+			part.Parent = model
+		end
+		model.PrimaryPart = model:FindFirstChildOfClass("Part")
+		model.Parent = models
+		return model
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do

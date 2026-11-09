@@ -27,6 +27,7 @@ const COMMON = [
   '[필독] 작업 전에 반드시 읽을 것: CLAUDE.md, docs/ARCHITECTURE.md, docs/SPEC.md(이번 단계 관련 섹션), docs/DECISIONS.md, PROGRESS.md, docs/stages/ 의 이전 단계 문서, 그리고 이미 있는 관련 코드.',
   '[명령] 항상 프로젝트 루트(C:/roblox/ProjectKaiju)에서 실행. 도구 PATH 가 없으면 — Bash: export PATH="$PATH:/c/Users/jongh/.rokit/bin" / PowerShell: $env:PATH = "$env:USERPROFILE\\.rokit\\bin;$env:PATH".',
   '  전체 검증: lune run scripts/check [fix|fast|only <단계>] / 테스트: lune run tests/run <필터> / 본인 파일 포맷·린트: stylua <파일>, selene <파일>.',
+  '  (주의: 3a 이후 전체 게이트는 테스트 때문에 약 3분 걸린다. Bash 호출에 timeout 600000 을 지정하고, 관련 스펙만 돌릴 수 있으면 tests/run <필터> 를 쓴다. 맵 스펙은 느리니 맵 쪽을 건드리지 않았다면 필터로 제외해서 확인한다.)',
   '[불변 규칙] ①git 명령 금지(커밋은 오케스트레이터) ②소유하지 않은 파일 수정 금지(읽기만) ③3D 디자인 추측 금지: 회색 박스/원기둥 플레이스홀더(Assets 명세)+이름표만 ④기존 영화/게임 괴수 이름·디자인 금지 ⑤수치는 전부 Config 섹션에 "임시값" 주석과 함께(코드에 게임플레이 숫자 직접 기입 금지) ⑥데미지/포인트/해금/구매/건설/소환/개조는 서버에서만 확정, 클라이언트 요청은 모두 서버가 검증 ⑦순수 규칙은 src/shared/Logic 에 require 없이 의존성 주입으로 작성하고 Lune 테스트 필수 ⑧UI 는 PC 와 모바일(터치) 모두 쓸 수 있게(버튼 크기·위치, Config.Platform 배율).',
   '[Roblox 정확성] 존재하지 않는 API 를 추측해서 쓰지 말 것. 불확실하면 WebFetch 로 create.roblox.com/docs/reference/engine 문서를 확인하거나 roblox.yml(Selene 이 생성한 API 목록)에서 이름을 검색. wait/spawn/delay/tick 금지(task.*, workspace:GetServerTimeNow(), os.clock() 사용), Instance.new 두 번째 인자 금지.',
   '[언어] 코드 주석·문서는 한국어(식별자는 영어). 보고는 간결하게.',

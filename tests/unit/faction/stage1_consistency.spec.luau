@@ -370,6 +370,27 @@ return function(t)
 			expectAtLeast(SpawnConfig.StreamTimeout, 0, "Config.Spawn.StreamTimeout")
 		end)
 
+		t.test(
+			"임시 스폰 패드 윗면이 지면 윗면(Config.Map.GroundY) 이상이다(3b: 지형 뒤 실패 시 지형 속에 묻히지 않게)",
+			function()
+				local MapConfig = t.load("shared/Config/Map")
+				for _, faction in FACTION_IDS do
+					local top = SpawnConfig.Pads[faction][2] + padSize(faction)[2] / 2
+					if top < MapConfig.GroundY then
+						error(
+							string.format(
+								"%s 임시 패드 윗면 y=%s 가 GroundY(%s) 보다 낮다: 맵 생성이 Terrain 뒤에 실패하면 패드와 스폰 캐릭터가 지형에 묻힌다",
+								faction,
+								tostring(top),
+								tostring(MapConfig.GroundY)
+							),
+							0
+						)
+					end
+				end
+			end
+		)
+
 		t.test("임시 스폰 패드끼리 겹치지 않는다", function()
 			for first = 1, #FACTION_IDS do
 				for second = first + 1, #FACTION_IDS do

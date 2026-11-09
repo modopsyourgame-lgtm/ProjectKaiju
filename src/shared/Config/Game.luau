@@ -10,6 +10,8 @@ return {
 	Streaming = {
 		MinRadius = 128, -- 임시값 (studs)
 		TargetRadius = 1024, -- 임시값 (studs)
+		-- 3b: Enum.StreamingIntegrityMode 항목 이름(Workspace.StreamingIntegrityMode). 아직 불러오지 않은 영역에 들어가면 게임플레이를 일시정지한다(공식 가이드 권장, D-075). 사용자가 바꿀 수 있음.
+		IntegrityMode = "PauseOutsideLoadedArea", -- 임시값
 	},
 
 	-- 월드 단위: 1 stud = 0.28 m (조각 분할 도구와 같은 기준)

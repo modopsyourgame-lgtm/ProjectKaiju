@@ -35,6 +35,12 @@ local function findRealModel(id: string): Model?
 	return nil
 end
 
+-- 이 ID 의 실제 모델(ServerStorage/Models 또는 ReplicatedStorage/Models)이 있는가. 없으면 false(플레이스홀더를 쓴다).
+-- 맵 생성(3b MapBuilder)이 에셋 ID 별로 "단일 Part 플레이스홀더 / 실제 모델 복제"를 고르는 데 쓴다. 등록 여부는 보지 않는다(create 가 본다).
+function ModelFactory.hasReal(id: string): boolean
+	return findRealModel(id) ~= nil
+end
+
 -- 에셋 ID 로 새 모델을 만든다(부모는 비어 있다). 등록되지 않은 ID 면 오류.
 function ModelFactory.create(id: string): Model
 	local spec = Assets.get(id)

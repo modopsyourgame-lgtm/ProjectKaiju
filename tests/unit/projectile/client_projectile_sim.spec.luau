@@ -1,0 +1,641 @@
+--!nonstrict
+-- 6b단계 클라이언트 투사체·폭발 표시(Controllers/ProjectileController + Ui/ProjectileFx) 시뮬레이션 스펙. 계약: docs/stages/stage-6b.md §3.7·§9.2.
+-- 사양: "서버 권한: 데미지는 서버에서만 확정" — 클라이언트는 서버가 보낸 투사체를 같은 해석식으로 그릴 뿐이다(피해·폭발 결정 없음).
+-- 진짜 컨트롤러·Fx·순수 규칙(Logic/Projectile)을 ClientWorld(opts.projectile)의 가짜 Roblox 세계에서 실행한다.
+-- 확인하는 것: Spawned 로 파트 생성·서버 시각 기준 궤적(음수 경과 0·비행이 끝나면 끝 위치)·Ended 로 삭제와 폭발 구·발사자 로컬 투사체의 FireSeq 짝·짝 없는 Ended·비정상 페이로드 무시·
+--   상한(MaxLiveProjectiles·MaxLiveExplosions)·EndGraceSeconds·Heartbeat 연결은 표시가 있는 동안만·Fx 폴더는 workspace 소유(ResetOnSpawn 과 무관)·Init 재호출.
+-- 확인하지 못하는 것: 실제 렌더링(색·모양·크기감)·실제 복제 타이밍 → PROGRESS.md 의 사용자 직접 확인 목록.
+local ClientWorld = require("../../support/ClientWorld")
+local MapWorld = require("../../support/MapWorld")
+
+return function(t)
+	local Vector3 = MapWorld.Vector3
+	local expect = t.expect
+	local Names = t.load("shared/Names")
+	local Projectile = t.load("shared/Logic/Projectile")
+	local VehicleWeapons = t.load("shared/Config/VehicleWeapons")
+	local ProjectileConfig = t.load("shared/Config/Projectile")
+
+	local TANK = Names.VehicleWeapon.TankCannon
+	local MISSILE = Names.VehicleWeapon.MissileLauncher
+	local TANK_PROJECTILE = VehicleWeapons[TANK].Projectile
+	local CLIENT = ProjectileConfig.Client
+	local FOLDER = Names.Folder.ProjectileFx
+
+	local function newWorld(config)
+		local world = ClientWorld.new({ controllers = { "ProjectileController" }, projectile = true, config = config })
+		world.boot()
+		return world
+	end
+
+	local function fxFolder(world)
+		return world.workspace:FindFirstChild(FOLDER)
+	end
+
+	-- 폴더 안의 파트 중 이름이 같은 것
+	local function partsNamed(world, name)
+		local list = {}
+		for _, child in fxFolder(world):GetChildren() do
+			if child.Name == name then
+				table.insert(list, child)
+			end
+		end
+		return list
+	end
+
+	local function near(vector, x, y, z, epsilon)
+		expect(vector.X).toBeNear(x, epsilon or 1e-6)
+		expect(vector.Y).toBeNear(y, epsilon or 1e-6)
+		expect(vector.Z).toBeNear(z, epsilon or 1e-6)
+	end
+
+	-- 서버가 보낸 것과 같은 정의의 순수 궤적(시험의 기대값)
+	local function specOf(payload, maxRange)
+		return {
+			Origin = { x = payload.Origin.X, y = payload.Origin.Y, z = payload.Origin.Z },
+			Velocity = { x = payload.Velocity.X, y = payload.Velocity.Y, z = payload.Velocity.Z },
+			Gravity = payload.Gravity,
+			Lifetime = payload.Lifetime,
+			MaxRange = maxRange or TANK_PROJECTILE.MaxRange,
+			Explosion = { Radius = 0, FullRadius = 0, EdgeRatio = 0, Damage = 0 },
+		}
+	end
+
+	local function noProblems(world)
+		expect(world.errors[1]).toBeNil()
+		expect(world.warns[1]).toBeNil()
+		expect(world.logCount("Error", "")).toBe(0)
+	end
+
+	t.describe("Projectile.Spawned: 파트 생성과 서버 시각 기준 궤적", function()
+		t.test(
+			"Spawned 를 받으면 Workspace/ProjectileFx 폴더에 회색 단순 파트가 생긴다(조준 레이를 막지 않는다)",
+			function()
+				local world = newWorld()
+				expect(fxFolder(world)).never.toBeNil()
+				world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0), Direction = Vector3.new(0, 0, -1) })
+				local parts = partsNamed(world, "Projectile")
+				expect(#parts).toBe(1)
+				local part = parts[1]
+				expect(part.Anchored).toBe(true)
+				expect(part.CanCollide).toBe(false)
+				expect(part.CanQuery).toBe(false)
+				expect(part.CanTouch).toBe(false)
+				local size = VehicleWeapons[TANK].VisualSize
+				near(part.Size, size[1], size[2], size[3])
+				expect(part.Color.R).toBe(VehicleWeapons[TANK].VisualColor[1]) -- 가짜 Color3 는 0~255 값 그대로
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(1)
+				expect(world.controllers.ProjectileController.getFx():LiveProjectiles()).toBe(1)
+				noProblems(world)
+			end
+		)
+
+		t.test(
+			"무기마다 그 무기의 표시 크기를 쓰고, 모르는 무기는 섬광 크기로 대신한다",
+			function()
+				local world = newWorld()
+				world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
+				local size = VehicleWeapons[MISSILE].VisualSize
+				near(partsNamed(world, "Projectile")[1].Size, size[1], size[2], size[3])
+				local payload = world.sendProjectileSpawned({ Id = 2, Origin = Vector3.new(0, 5, 0) })
+				payload.WeaponId = "VWpn_Unknown"
+				world.fire("Projectile.Spawned", payload)
+				local unknown = partsNamed(world, "Projectile")[2] -- 같은 Id 로 다시 와서 앞의 것을 바꿨다
+				near(unknown.Size, CLIENT.FlashSize, CLIENT.FlashSize, CLIENT.FlashSize)
+				noProblems(world)
+			end
+		)
+
+		t.test(
+			"위치 = 해석식 Origin + V·t + ½g·t² (t = 지금 서버 시각 - ServerTime), 머리는 속도 방향을 본다",
+			function()
+				local world = newWorld()
+				local payload = world.sendProjectileSpawned({
+					Id = 1,
+					Origin = Vector3.new(10, 20, 30),
+					Direction = Vector3.new(0, 0.3, -1),
+				})
+				local spec = specOf(payload)
+				local part = partsNamed(world, "Projectile")[1]
+				near(part.CFrame.Position, 10, 20, 30) -- 방금 받았다: t = 0
+				for _, elapsed in { 0.5, 1.2, 2.0 } do
+					world.step(elapsed - (world.now - 0), 0.05)
+					local expected = Projectile.positionAt(spec, world.serverTime() - payload.ServerTime)
+					near(part.CFrame.Position, expected.x, expected.y, expected.z, 1e-6)
+					local velocity = Projectile.velocityAt(spec, world.serverTime() - payload.ServerTime)
+					local look = part.CFrame.LookVector
+					local length = math.sqrt(velocity.x ^ 2 + velocity.y ^ 2 + velocity.z ^ 2)
+					near(look, velocity.x / length, velocity.y / length, velocity.z / length, 1e-6)
+				end
+			end
+		)
+
+		t.test(
+			"서버 시각이 이미 지났으면(네트워크 지연) 그만큼 앞선 자리에서 시작하고, 미래 시각이면 원점",
+			function()
+				local world = newWorld()
+				local late = world.sendProjectileSpawned({
+					Id = 1,
+					Origin = Vector3.new(0, 5, 0),
+					Direction = Vector3.new(0, 0, -1),
+					ServerTime = world.serverTime() - 0.4,
+				})
+				local spec = specOf(late)
+				local expected = Projectile.positionAt(spec, 0.4)
+				near(partsNamed(world, "Projectile")[1].CFrame.Position, expected.x, expected.y, expected.z)
+				world.sendProjectileSpawned({
+					Id = 2,
+					Origin = Vector3.new(7, 5, 0),
+					Direction = Vector3.new(0, 0, -1),
+					ServerTime = world.serverTime() + 5,
+				})
+				near(partsNamed(world, "Projectile")[2].CFrame.Position, 7, 5, 0)
+				world.step(1, 0.1)
+				near(partsNamed(world, "Projectile")[2].CFrame.Position, 7, 5, 0) -- 아직 음수 경과
+			end
+		)
+
+		t.test(
+			"사거리를 다 날면 끝 위치에 머문다(Ended 가 오기 전까지 더 나아가지 않는다)",
+			function()
+				local world = newWorld()
+				local payload = world.sendProjectileSpawned({
+					Id = 1,
+					Origin = Vector3.new(0, 500, 0),
+					Direction = Vector3.new(0, 0, -1),
+					Gravity = 0,
+				})
+				local spec = specOf(payload)
+				local flight = Projectile.flightTime(spec)
+				expect(flight).toBeLessThan(TANK_PROJECTILE.Lifetime)
+				world.step(flight + 1, 0.1)
+				local part = partsNamed(world, "Projectile")[1]
+				near(part.CFrame.Position, 0, 500, -TANK_PROJECTILE.MaxRange, 1e-6)
+				world.step(0.5, 0.1)
+				near(part.CFrame.Position, 0, 500, -TANK_PROJECTILE.MaxRange, 1e-6)
+			end
+		)
+	end)
+
+	t.describe("Projectile.Ended: 삭제와 폭발 구", function()
+		t.test(
+			"Id 가 같은 투사체를 지우고 서버 위치·반경으로 폭발 구를 낸다(시작 크기 = 반경 × 시작 배율)",
+			function()
+				local world = newWorld()
+				world.sendProjectileSpawned({ Id = 4, Origin = Vector3.new(0, 5, 0) })
+				world.step(0.3, 0.1)
+				local part = partsNamed(world, "Projectile")[1]
+				world.sendProjectileEnded({ Id = 4, Position = Vector3.new(1, 2, 3), Radius = 16 })
+				expect(world.isDestroyed(part)).toBe(true)
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(0)
+				local balls = partsNamed(world, "Explosion")
+				expect(#balls).toBe(1)
+				near(balls[1].CFrame.Position, 1, 2, 3)
+				local diameter = 2 * 16 * CLIENT.ExplosionStartScale
+				near(balls[1].Size, diameter, diameter, diameter, 1e-9)
+				expect(balls[1].Transparency).toBeNear(CLIENT.ExplosionTransparency, 1e-9)
+				expect(balls[1].CanQuery).toBe(false)
+				expect(world.controllers.ProjectileController.getFx():LiveExplosions()).toBe(1)
+				noProblems(world)
+			end
+		)
+
+		t.test(
+			"폭발 구는 ExplosionLifetime 동안 반경까지 커지며 투명해지고 그 뒤 사라진다",
+			function()
+				local world = newWorld()
+				world.sendProjectileEnded({ Id = 1, Position = Vector3.new(0, 0, 0), Radius = 10 })
+				local ball = partsNamed(world, "Explosion")[1]
+				local fx = world.controllers.ProjectileController.getFx()
+				world.stepFrames(1, CLIENT.ExplosionLifetime / 2)
+				local scale, transparency = Projectile.explosionVisual({
+					Lifetime = CLIENT.ExplosionLifetime,
+					StartScale = CLIENT.ExplosionStartScale,
+					Transparency = CLIENT.ExplosionTransparency,
+				}, CLIENT.ExplosionLifetime / 2)
+				near(ball.Size, 20 * scale, 20 * scale, 20 * scale, 1e-6)
+				expect(ball.Transparency).toBeNear(transparency, 1e-9)
+				expect(fx:LiveExplosions()).toBe(1)
+				world.stepFrames(1, CLIENT.ExplosionLifetime / 2 + 0.01)
+				expect(fx:LiveExplosions()).toBe(0)
+				expect(world.isDestroyed(ball)).toBe(true)
+			end
+		)
+
+		t.test("짝이 없는 Ended(스트리밍·늦은 도착)도 폭발은 낸다", function()
+			local world = newWorld()
+			world.sendProjectileEnded({ Id = 77, Position = Vector3.new(5, 0, 0), Radius = 8 })
+			expect(#partsNamed(world, "Explosion")).toBe(1)
+			expect(world.controllers.ProjectileController.getLiveCount()).toBe(0)
+			noProblems(world)
+		end)
+
+		t.test("다른 투사체는 건드리지 않는다(Id 가 다르면 그대로 난다)", function()
+			local world = newWorld()
+			world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+			world.sendProjectileSpawned({ Id = 2, Origin = Vector3.new(0, 5, 0) })
+			world.sendProjectileEnded({ Id = 1, Position = Vector3.new(0, 0, 0), Radius = 5 })
+			expect(world.controllers.ProjectileController.getLiveCount()).toBe(1)
+		end)
+	end)
+
+	t.describe("발사자 로컬 투사체: spawnLocal 과 FireSeq 짝", function()
+		local function localInfo(seq, weaponId)
+			local p = VehicleWeapons[weaponId or TANK].Projectile
+			return {
+				Seq = seq,
+				WeaponId = weaponId or TANK,
+				Origin = Vector3.new(0, 5, 0),
+				Velocity = Vector3.new(0, 0, -p.Speed),
+				Gravity = p.Gravity,
+				Lifetime = p.Lifetime,
+			}
+		end
+
+		t.test(
+			"spawnLocal 은 곧바로 파트를 보이고, 발사 시각부터 같은 해석식으로 난다",
+			function()
+				local world = newWorld()
+				local controller = world.controllers.ProjectileController
+				expect(controller.spawnLocal(localInfo(1))).toBe(true)
+				expect(controller.getLiveCount()).toBe(1)
+				world.step(0.5, 0.05)
+				local spec = specOf({
+					Origin = Vector3.new(0, 5, 0),
+					Velocity = Vector3.new(0, 0, -TANK_PROJECTILE.Speed),
+					Gravity = TANK_PROJECTILE.Gravity,
+					Lifetime = TANK_PROJECTILE.Lifetime,
+				})
+				local expected = Projectile.positionAt(spec, 0.5)
+				near(partsNamed(world, "Projectile")[1].CFrame.Position, expected.x, expected.y, expected.z, 1e-6)
+			end
+		)
+
+		t.test(
+			"Ended 의 FireSeq 가 같고 무기도 같으면 그 로컬 투사체를 지우고 폭발을 낸다",
+			function()
+				local world = newWorld()
+				local controller = world.controllers.ProjectileController
+				controller.spawnLocal(localInfo(3))
+				local part = partsNamed(world, "Projectile")[1]
+				world.sendProjectileEnded({ Id = 90, Position = Vector3.new(0, 0, -50), Radius = 16, FireSeq = 3 })
+				expect(world.isDestroyed(part)).toBe(true)
+				expect(controller.getLiveCount()).toBe(0)
+				expect(#partsNamed(world, "Explosion")).toBe(1)
+			end
+		)
+
+		t.test(
+			"FireSeq 가 다르거나(남의 번호) 무기가 다르면 내 로컬 투사체는 그대로다",
+			function()
+				local world = newWorld()
+				local controller = world.controllers.ProjectileController
+				controller.spawnLocal(localInfo(3))
+				world.sendProjectileEnded({ Id = 90, Position = Vector3.new(0, 0, 0), Radius = 5, FireSeq = 4 })
+				world.sendProjectileEnded({
+					Id = 91,
+					WeaponId = MISSILE,
+					Position = Vector3.new(0, 0, 0),
+					Radius = 5,
+					FireSeq = 3,
+				})
+				expect(controller.getLiveCount()).toBe(1)
+				expect(#partsNamed(world, "Explosion")).toBe(2) -- 폭발 표시는 둘 다 난다
+			end
+		)
+
+		t.test(
+			"같은 Seq 를 다시 쓰면 앞의 것을 지우고 바꾼다. 비정상 정보는 표시하지 않는다",
+			function()
+				local world = newWorld()
+				local controller = world.controllers.ProjectileController
+				controller.spawnLocal(localInfo(1))
+				local first = partsNamed(world, "Projectile")[1]
+				controller.spawnLocal(localInfo(1))
+				expect(world.isDestroyed(first)).toBe(true)
+				expect(controller.getLiveCount()).toBe(1)
+				local bad = localInfo(2)
+				bad.Velocity = Vector3.new(0, 0, 0 / 0)
+				expect(controller.spawnLocal(bad)).toBe(false)
+				bad = localInfo(0)
+				expect(controller.spawnLocal(bad)).toBe(false) -- 발사 번호는 1 부터
+				expect(controller.getLiveCount()).toBe(1)
+			end
+		)
+	end)
+
+	t.describe("비정상 페이로드는 버린다(오류 없이)", function()
+		local function good(world)
+			return world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+		end
+
+		local BAD_SPAWNED = {
+			{
+				"표가 아니다",
+				function()
+					return "x"
+				end,
+			},
+			{
+				"Id 없음",
+				function(p)
+					p.Id = nil
+				end,
+			},
+			{
+				"Id 가 정수가 아니다",
+				function(p)
+					p.Id = 1.5
+				end,
+			},
+			{
+				"WeaponId 가 문자열이 아니다",
+				function(p)
+					p.WeaponId = 5
+				end,
+			},
+			{
+				"WeaponId 가 비었다",
+				function(p)
+					p.WeaponId = ""
+				end,
+			},
+			{
+				"Origin 이 NaN",
+				function(p)
+					p.Origin = Vector3.new(0 / 0, 0, 0)
+				end,
+			},
+			{
+				"Origin 이 Vector3 가 아니다",
+				function(p)
+					p.Origin = { 0, 0, 0 }
+				end,
+			},
+			{
+				"Velocity 가 0",
+				function(p)
+					p.Velocity = Vector3.new(0, 0, 0)
+				end,
+			},
+			{
+				"속도가 MaxSpeed 를 넘는다",
+				function(p)
+					p.Velocity = Vector3.new(0, 0, -(ProjectileConfig.Limits.MaxSpeed + 1))
+				end,
+			},
+			{
+				"Gravity 가 음수",
+				function(p)
+					p.Gravity = -1
+				end,
+			},
+			{
+				"Gravity 가 MaxGravity 초과",
+				function(p)
+					p.Gravity = ProjectileConfig.Limits.MaxGravity + 1
+				end,
+			},
+			{
+				"Lifetime 이 0",
+				function(p)
+					p.Lifetime = 0
+				end,
+			},
+			{
+				"Lifetime 이 MaxLifetime 초과",
+				function(p)
+					p.Lifetime = ProjectileConfig.Limits.MaxLifetime + 1
+				end,
+			},
+			{
+				"ServerTime 이 NaN",
+				function(p)
+					p.ServerTime = 0 / 0
+				end,
+			},
+			{
+				"좌표가 MaxCoordinate 초과",
+				function(p)
+					p.Origin = Vector3.new(ProjectileConfig.Limits.MaxCoordinate + 1, 0, 0)
+				end,
+			},
+		}
+		for _, case in BAD_SPAWNED do
+			t.test("Spawned: " .. case[1], function()
+				local world = newWorld()
+				local payload = good(world)
+				local count = world.controllers.ProjectileController.getLiveCount()
+				local mutated = table.clone(payload)
+				mutated.Id = 2
+				local replaced = case[2](mutated)
+				world.fire("Projectile.Spawned", replaced or mutated)
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(count)
+				expect(world.errors[1]).toBeNil()
+			end)
+		end
+
+		local BAD_ENDED = {
+			{
+				"Id 없음",
+				function(p)
+					p.Id = nil
+				end,
+			},
+			{
+				"Position 이 NaN",
+				function(p)
+					p.Position = Vector3.new(0, 0 / 0, 0)
+				end,
+			},
+			{
+				"Radius 가 0",
+				function(p)
+					p.Radius = 0
+				end,
+			},
+			{
+				"Radius 가 MaxExplosionRadius 초과",
+				function(p)
+					p.Radius = ProjectileConfig.Limits.MaxExplosionRadius + 1
+				end,
+			},
+			{
+				"Radius 가 문자열",
+				function(p)
+					p.Radius = "16"
+				end,
+			},
+			{
+				"WeaponId 가 숫자",
+				function(p)
+					p.WeaponId = 1
+				end,
+			},
+			{
+				"FireSeq 가 문자열",
+				function(p)
+					p.FireSeq = "1"
+				end,
+			},
+		}
+		for _, case in BAD_ENDED do
+			t.test("Ended: " .. case[1], function()
+				local world = newWorld()
+				good(world)
+				local mutated = { Id = 1, WeaponId = TANK, Position = Vector3.new(0, 0, 0), Radius = 5 }
+				case[2](mutated)
+				world.fire("Projectile.Ended", mutated)
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(1) -- 지우지 않았다
+				expect(#partsNamed(world, "Explosion")).toBe(0) -- 폭발도 없다
+				expect(world.errors[1]).toBeNil()
+			end)
+		end
+
+		t.test("버린 것은 경고 로그로 남는다(오류 로그는 아니다)", function()
+			local world = newWorld()
+			world.fire("Projectile.Spawned", { Id = "x" })
+			expect(world.logCount("Warn", "Projectile.Spawned")).toBe(1)
+			expect(world.logCount("Error", "")).toBe(0)
+		end)
+	end)
+
+	t.describe("상한과 수명", function()
+		t.test(
+			"동시 투사체는 MaxLiveProjectiles 까지이고 넘으면 가장 오래된 것부터 지운다",
+			function()
+				local world = newWorld(function(config)
+					config.Projectile.Client.MaxLiveProjectiles = 3
+				end)
+				local first
+				for id = 1, 5 do
+					world.sendProjectileSpawned({ Id = id, Origin = Vector3.new(id, 5, 0) })
+					if id == 1 then
+						first = partsNamed(world, "Projectile")[1]
+					end
+				end
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(3)
+				expect(#partsNamed(world, "Projectile")).toBe(3)
+				expect(world.isDestroyed(first)).toBe(true)
+				-- 남은 것은 최근 셋(Id 3·4·5): 가장 오래된 Id 3 을 Ended 로 지우면 둘이 남는다
+				world.sendProjectileEnded({ Id = 3, Position = Vector3.new(0, 0, 0), Radius = 5 })
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(2)
+			end
+		)
+
+		t.test("동시 폭발 표시는 MaxLiveExplosions 까지(가장 오래된 폭발부터 거둔다)", function()
+			local world = newWorld(function(config)
+				config.Projectile.Client.MaxLiveExplosions = 2
+			end)
+			for id = 1, 4 do
+				world.sendProjectileEnded({ Id = id, Position = Vector3.new(id * 10, 0, 0), Radius = 5 })
+			end
+			local balls = partsNamed(world, "Explosion")
+			expect(#balls).toBe(2)
+			expect(world.controllers.ProjectileController.getFx():LiveExplosions()).toBe(2)
+			near(balls[1].CFrame.Position, 30, 0, 0) -- 최근 둘(3·4)만 남는다
+			near(balls[2].CFrame.Position, 40, 0, 0)
+		end)
+
+		t.test(
+			"Ended 를 못 받아도 Lifetime + EndGraceSeconds 가 지나면 지운다(그 전에는 남는다)",
+			function()
+				local world = newWorld()
+				world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 500, 0), Gravity = 0 })
+				local limit = TANK_PROJECTILE.Lifetime + CLIENT.EndGraceSeconds
+				world.step(limit - 0.2, 0.1)
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(1)
+				world.step(0.4, 0.1)
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(0)
+				expect(#partsNamed(world, "Projectile")).toBe(0)
+				expect(world.heartbeatCount()).toBe(0)
+			end
+		)
+
+		t.test("같은 Id 가 다시 오면(재전송) 앞의 것을 지우고 하나만 남긴다", function()
+			local world = newWorld()
+			world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+			world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(9, 5, 0) })
+			expect(world.controllers.ProjectileController.getLiveCount()).toBe(1)
+			expect(#partsNamed(world, "Projectile")).toBe(1)
+			near(partsNamed(world, "Projectile")[1].CFrame.Position, 9, 5, 0)
+		end)
+	end)
+
+	t.describe("Heartbeat 연결과 정리", function()
+		t.test("투사체·폭발이 있는 동안에만 Heartbeat 하나, 없으면 0", function()
+			local world = newWorld()
+			expect(world.heartbeatCount()).toBe(0)
+			world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+			world.sendProjectileSpawned({ Id = 2, Origin = Vector3.new(0, 5, 0) })
+			expect(world.heartbeatCount()).toBe(1)
+			world.sendProjectileEnded({ Id = 1, Position = Vector3.new(0, 0, 0), Radius = 5 })
+			world.sendProjectileEnded({ Id = 2, Position = Vector3.new(0, 0, 0), Radius = 5 })
+			expect(world.heartbeatCount()).toBe(1) -- 폭발 구가 아직 자란다
+			world.step(CLIENT.ExplosionLifetime + 0.2, 0.1)
+			expect(world.heartbeatCount()).toBe(0)
+			world.sendProjectileEnded({ Id = 3, Position = Vector3.new(0, 0, 0), Radius = 5 }) -- 폭발만 와도 켜진다
+			expect(world.heartbeatCount()).toBe(1)
+		end)
+
+		t.test("포구 섬광은 FlashLifetime 뒤에 사라지고 Heartbeat 는 필요 없다", function()
+			local world = newWorld()
+			local fx = world.controllers.ProjectileController.getFx()
+			fx:Flash(Vector3.new(1, 2, 3))
+			expect(#partsNamed(world, "Flash")).toBe(1)
+			expect(world.heartbeatCount()).toBe(0)
+			local flash = partsNamed(world, "Flash")[1]
+			near(flash.Size, CLIENT.FlashSize, CLIENT.FlashSize, CLIENT.FlashSize)
+			world.step(CLIENT.FlashLifetime + 0.1, 0.01)
+			expect(#partsNamed(world, "Flash")).toBe(0)
+			expect(world.isDestroyed(flash)).toBe(true)
+			fx:Flash(Vector3.new(0 / 0, 0, 0)) -- 비정상 좌표는 무시
+			expect(#partsNamed(world, "Flash")).toBe(0)
+		end)
+
+		t.test(
+			"Fx 폴더는 Workspace 소유라서 PlayerGui(ResetOnSpawn)와 무관하게 캐릭터가 다시 태어나도 남는다",
+			function()
+				local world = newWorld()
+				world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+				local folder = fxFolder(world)
+				expect(folder.Parent).toBe(world.workspace)
+				expect(world.playerGui:FindFirstChild(FOLDER)).toBeNil()
+				world.addLocalHuman({})
+				world.player.Character = nil
+				world.addLocalHuman({})
+				expect(fxFolder(world)).toBe(folder)
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(1)
+			end
+		)
+
+		t.test(
+			"Init 을 다시 불러도 폴더·연결이 겹치지 않는다(낡은 표시는 정리된다)",
+			function()
+				local world = newWorld()
+				world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+				local oldFolder = fxFolder(world)
+				world.controllers.ProjectileController.Init(world.ctx)
+				expect(world.heartbeatCount()).toBe(0)
+				expect(world.isDestroyed(oldFolder)).toBe(true)
+				local count = 0
+				for _, child in world.workspace:GetChildren() do
+					if child.Name == FOLDER then
+						count += 1
+					end
+				end
+				expect(count).toBe(1)
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(0)
+			end
+		)
+
+		t.test("Net 연결은 Start 에서만 한다(Init 만으로는 구독하지 않는다)", function()
+			local world = ClientWorld.new({ controllers = { "ProjectileController" }, projectile = true })
+			world.init()
+			expect(world.clientEvents["Projectile.Spawned"]).toBeNil()
+			world.start()
+			expect(world.clientEvents["Projectile.Spawned"]).never.toBeNil()
+			expect(world.clientEvents["Projectile.Ended"]).never.toBeNil()
+		end)
+	end)
+end

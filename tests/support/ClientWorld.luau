@@ -61,6 +61,7 @@ local CombatWorld = require("./CombatWorld")
 local MonsterWorld = require("./MonsterWorld")
 local DetectFlightWorld = require("./DetectFlightWorld")
 local VehicleWorld = require("./VehicleWorld")
+local ProjectileWorld = require("./ProjectileWorld")
 
 local ClientWorld = {}
 
@@ -85,8 +86,27 @@ local function joinArgs(...)
 	return table.concat(parts, " ")
 end
 
+-- ■ 6b단계 확장(opts.projectile = true 일 때만. 계약: docs/stages/stage-6b.md §9.1. 자세한 사용법은 tests/support/ProjectileWorld.luau 머리말)
+--   opts.vehicle 을 안 주면 vehicle = true 를 같이 켠다(opts.vehicle = false 와는 함께 못 쓴다). 더해지는 것: GuiObject InputBegan/InputEnded/MouseButton1Down/MouseButton1Up 이벤트와
+--   world.pressButton/releaseButton/tapButton, Motor6D·WeldConstraint 기본값·기록(Motor6D 는 Part1.CFrame = Part0 × C0 × Transform × C1⁻¹ 로 Part1 을 옮긴다)·world.solveMotors/motorFrame,
+--   world.aimCameraAt/screenCenterRay/addGround/stepFrames, world.addDrivenVehicle/setVehicleCFrame, Net.invokeServer 가짜 응답 Vehicle.WeaponGetState(world.weaponSnapshot/setWeaponSnapshot),
+--   world.sendWeaponState/sendProjectileSpawned/sendProjectileEnded.
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local projectileOpts = nil
+	if opts.projectile ~= nil and opts.projectile ~= false then
+		projectileOpts = type(opts.projectile) == "table" and opts.projectile or {}
+		if opts.vehicle == false then
+			error(
+				"opts.projectile 는 6a 부품(opts.vehicle)이 필요하다: opts.vehicle = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.vehicle == nil then
+			opts = table.clone(opts)
+			opts.vehicle = true
+		end
+	end
 	local vehicleOpts = nil
 	if opts.vehicle ~= nil and opts.vehicle ~= false then
 		vehicleOpts = type(opts.vehicle) == "table" and opts.vehicle or {}
@@ -813,6 +833,30 @@ function ClientWorld.new(opts)
 			classDefaults = classDefaults,
 			basePartClasses = BASE_PART_CLASSES,
 			Enum = fakeEnum,
+			player = world.player,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 6단계(6b) 투사체 시험 부품(6a 차량 부품 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
+	if projectileOpts ~= nil then
+		ProjectileWorld.installClient(world, {
+			newInstance = newInstance,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			instanceMethods = instanceMethods,
+			classDefaults = classDefaults,
+			eventNames = EVENT_NAMES,
+			Enum = fakeEnum,
+			uis = world.uis,
 			player = world.player,
 			isDestroyed = function(instance)
 				return world.isDestroyed(instance)

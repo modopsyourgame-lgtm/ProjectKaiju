@@ -326,7 +326,7 @@ return function(t)
 		)
 
 		t.test("partCount = 1(Body) + Attachment 가 아닌 파트 수", function()
-			expect(Rules.partCount(AssetsVehicles.Mil_Tank_T1)).toBe(3) -- Body + SeatDriver + SeatP1 (Muzzle 은 Attachment)
+			expect(Rules.partCount(AssetsVehicles.Mil_Tank_T1)).toBe(4) -- Body + SeatDriver + SeatP1 + Turret(6b) (Muzzle 은 Attachment)
 			expect(Rules.partCount(AssetsVehicles.Civ_Vehicle_2)).toBe(7)
 			expect(Rules.partCount({})).toBe(1)
 			expect(Rules.partCount({ Parts = {} })).toBe(1)

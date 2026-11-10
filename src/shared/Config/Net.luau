@@ -41,5 +41,10 @@ return {
 		["Vehicle.Summon"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 차량 소환 요청
 		["Vehicle.Exit"] = { PerSecond = 3, Burst = 5 }, -- 임시값: 터치 하차 버튼(연타해도 서버는 좌석이 있을 때만 처리)
 		["Vehicle.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 소환 창 상태 조회
+		-- 6b 차량 무기. 발사는 가장 빠른 차량 무기의 분당 발사수/60 × 여유보다 커야 한다(tests/unit/projectile/projectile_config.spec 가 검사). 조준은 Config.Projectile.Client.AimSendInterval 마다.
+		["Vehicle.Fire"] = { PerSecond = 6, Burst = 10 }, -- 임시값: 최대 72발/분(1.2/초) × 약 5 여유
+		["Vehicle.Reload"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 차량 무기 재장전 요청
+		["Vehicle.Aim"] = { PerSecond = 20, Burst = 30 }, -- 임시값: 포탑 조준 방향(0.1초 간격 = 10/초 × 2 여유)
+		["Vehicle.WeaponGetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 탑승·재접속 직후 차량 무기 상태 조회
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

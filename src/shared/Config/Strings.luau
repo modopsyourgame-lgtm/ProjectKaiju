@@ -312,4 +312,22 @@ return {
 		-- ProximityPrompt 글자(서버가 좌석 파트에 붙인다)
 		Prompt = { Action = "탑승", Driver = "운전석", Passenger = "승객석" },
 	},
+
+	-- 6b단계 차량 무기 HUD(docs/stages/stage-6b.md §3.3·§4, Logic/VehicleWeaponHudState). Names = 차량 무기 ID → 표시 이름(Data/VehicleWeapons 의 모든 ID 가 있어야 한다).
+	VehicleWeapon = {
+		Names = {
+			VWpn_TankCannon_T1 = "전차 포",
+			VWpn_Missile_T1 = "미사일 발사기",
+		},
+		Ammo = "%d / %d", -- 현재 탄창 / 예비 탄(반올림 정수)
+		Reloading = "재장전 중", -- 재장전 중일 때 이름 아래 문구
+		Empty = "탄약 없음", -- 탄창·예비 탄이 모두 0
+		AimLimit = "포탑 한계", -- 조준 방향이 포탑 가동 범위 밖이라 잘렸을 때 조준선 옆 문구
+		FireButton = "발사", -- 터치 발사 버튼
+		ReloadButton = "재장전", -- 터치 재장전 버튼
+		HintPc = "[%s] 발사 · [%s] 재장전", -- PC 안내. %s = 키 표시 이름(KeyNames)
+		FireKey = "MouseButton1", -- PC 발사 입력 이름(표시 전용. 실제 입력은 마우스 왼쪽 버튼)
+		ReloadKey = "R", -- PC 재장전 KeyCode 이름(실제 키: Enum.KeyCode[이 값])
+		KeyNames = { MouseButton1 = "좌클릭", R = "R" }, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
+	},
 }

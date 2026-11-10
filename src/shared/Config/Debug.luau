@@ -60,4 +60,10 @@ return {
 		VerboseLog = false, -- 임시값(불리언): true 면 소환·탑승·하차·디스폰·속도 점검을 Debug 로그로 남긴다
 		SkipDefaultVehicles = false, -- 임시값(불리언): true 면 맵 기본 차량 스폰을 건너뛴다(맵·소환만 확인할 때)
 	},
+
+	-- 6b단계 투사체·차량 무기 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Projectile = {
+		VerboseLog = false, -- 임시값(불리언): true 면 투사체 발사·폭발·거절을 Debug 로그로 자세히 남긴다
+		ForceUnlimitedAmmo = false, -- 임시값(불리언): true 면 차량 무기 탄약을 줄이지 않는다(Studio 에서 폭발·조준을 반복 확인할 때. 라이브에서는 반드시 false)
+	},
 }

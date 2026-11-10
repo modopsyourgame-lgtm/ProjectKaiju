@@ -74,6 +74,9 @@
 --     world.setSnapshot(표 | 함수 | false(= nil 응답) | nil(= 자동 스냅샷)) · world.setSummonResult(ok, code) · world.vehicleSnapshot({ Seq, Pads = { Ground = "Busy" }, CooldownEndsAt, CurrentVehicleId }) 로 스냅샷 표를 만든다.
 --     world.server[이름] 에 직접 함수를 넣으면 그것이 우선한다(기존 규약). 호출 기록은 world.requestsTo("Vehicle.Summon") 등(기존).
 --   · 키 입력 world.key("V")·world.keyDown/keyUp(5b), 좌석 입력 world.setThrottle/setSteer, world.setMoveDirection(5b), world.killHumanoid(5b), world.setFaction/setPhase(5b).
+-- ■ 6b 확장(순수 도우미 하나만 더했다. 세계 설치는 tests/support/ProjectileWorld.luau)
+--   VehicleWorld.rigidMove(parts, from, to) = 파트 목록을 from 자세에서 to 자세로 강체 이동(차체 CFrame 을 정하면 포탑·좌석이 함께 따라간다 — world.setVehicleCFrame 이 쓴다).
+--   차량 모델 조립(buildModel·world.newVehicleModel·world.addVehicleModel)은 Assets/Vehicles 의 Spec.Parts 를 그대로 돌기 때문에 Turret(Kind = Part) 파트도 Body 에 WeldConstraint 로 붙어 생긴다.
 -- 흉내 내지 않는 것: 물리(integrateVehicle 은 제약 속도 × 시간의 단순 적분, 충돌·중력·마찰 없음), 실제 Seat 접촉 앉기·SeatWeld 물리, 회전한 파트의 정확한 충돌 상자(GetPartBoundsInBox 는 축 정렬),
 --   ProximityPrompt 의 거리·시선·누르는 시간 판정(world.trigger 가 곧바로 쏜다), 네트워크 소유권의 실제 이전 지연, 폭발의 실제 효과, 엔진이 앉은 캐릭터를 자동으로 움직이는 것.
 
@@ -242,6 +245,15 @@ function VehicleWorld.orientedBounds(frame, parts)
 	end
 	local center = Vector3.new((minX + maxX) / 2, (minY + maxY) / 2, (minZ + maxZ) / 2)
 	return frame * CFrame.new(center), Vector3.new(maxX - minX, maxY - minY, maxZ - minZ)
+end
+
+-- 6b: parts(Size·CFrame 를 가진 가짜 파트 목록)를 from 자세에서 to 자세로 같은 변환으로 옮긴다(강체 이동: 파트들 사이의 상대 자세는 그대로).
+-- 예) 차체 Body 의 CFrame 을 from, 새로 두고 싶은 CFrame 을 to 로 주면 포탑·좌석이 함께 옮겨진다. 돌려주는 값: 없음(파트의 CFrame 을 제자리에서 바꾼다)
+function VehicleWorld.rigidMove(parts, from, to)
+	local delta = to * from:Inverse()
+	for _, part in parts do
+		part.CFrame = delta * part.CFrame
+	end
 end
 
 ----------------------------------------------------------------------

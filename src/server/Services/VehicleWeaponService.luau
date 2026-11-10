@@ -1,0 +1,726 @@
+--!strict
+-- [서버 서비스 · Priority 78] VehicleWeaponService: 차량 무기 발사 검증·재장전·포탑 조준(Attribute)·차량별 탄약·상태 스냅샷.
+-- 계약: docs/stages/stage-6b.md §3.5, §6, §7, 결정 D-146·D-147·D-149.
+--
+-- 이 파일은 얇은 연결부다. 규칙은 순수 모듈이 한다: 운전자 게이팅·발사 번호·포탑 가동 범위 자르기·포구·투사체 정의 = Logic/VehicleWeapon,
+-- 발사 간격·탄창·재장전 = 4단계 Logic/WeaponRules(그대로 재사용), 방향 검증·퍼짐 = Logic/Ballistics. 투사체 시뮬레이션·폭발·피해는 ProjectileService 가 한다.
+--
+-- [핵심 불변식]
+--   - 클라이언트는 (슬롯, 조준 단위 방향, 시각, 발사 번호)만 보낸다. 원점·난수·탄속·피해·폭발 반경·탄약·사거리는 전부 서버가 정한다(원점 = 차체 CFrame × 포구 오프셋. 회전축 → 포구 선분이 장애물에 막히면 회전축을 원점으로 쓴다).
+--   - 운전석 탑승자만 쏜다(Config.Projectile.Vehicle.DriverOnly). 탄약은 차량 한 대에 붙는다(운전자가 바뀌어도 유지, 차량이 사라지면 함께 사라진다).
+--   - 포탑 각도 Attribute(TurretYaw/TurretPitch)는 이 서비스만 쓴다.
+--   - 서비스끼리 require 하지 않는다(ctx.Services). Vehicle.Fire 는 한 동기 구간이고 yield 가 없다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Names = require(Shared:WaitForChild("Names"))
+local Net = require(Shared:WaitForChild("Net"))
+local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
+local VehicleWeaponsData = require(Shared:WaitForChild("Data"):WaitForChild("VehicleWeapons"))
+local Logic = Shared:WaitForChild("Logic")
+local Ballistics = require(Logic:WaitForChild("Ballistics"))
+local VehicleWeapon = require(Logic:WaitForChild("VehicleWeapon"))
+local WeaponRules = require(Logic:WaitForChild("WeaponRules"))
+local Util = Shared:WaitForChild("Util")
+local Janitor = require(Util:WaitForChild("Janitor"))
+local Log = require(Util:WaitForChild("Log"))
+local Signal = require(Util:WaitForChild("Signal"))
+local Validate = require(Util:WaitForChild("Validate"))
+
+type Context = {
+	Config: any,
+	Services: { [string]: any },
+}
+
+export type SlotView = VehicleWeapon.SlotView
+
+export type WeaponSnapshot = {
+	Seq: number,
+	VehicleId: string,
+	LastFireSeq: number,
+	Slots: { SlotView },
+	ServerTime: number,
+}
+
+type VehicleRecord = {
+	Id: string, -- 차량 ID(Data/Vehicles 키)
+	Slots: { [number]: WeaponRules.Slot },
+	Dirty: boolean, -- 마지막 전송 뒤 슬롯 상태가 바뀌었다
+}
+
+type PlayerRecord = {
+	LastFireSeq: number,
+	LastAimAt: number,
+	SnapshotSeq: number,
+	LastSentAt: number,
+	LastLogAt: { [string]: number },
+}
+
+-- 운전석 탑승 맥락(발사·조준·재장전이 공통으로 읽는다)
+type Operator = {
+	Humanoid: Humanoid,
+	Character: Model,
+	Vehicle: Model?,
+	Role: string?,
+	Alive: boolean,
+}
+
+local VehicleWeaponService = {}
+VehicleWeaponService.Name = "VehicleWeaponService"
+VehicleWeaponService.Priority = 78
+
+-- 모듈 로드 시점에 만들어 두므로 다른 서비스가 Init 에서 바로 :Connect 해도 된다.
+--   Fired: :Connect(function(player: Player, vehicle: Model, weaponId: string, projectileId: number) end)   발사 확정(투사체 spawn 성공) 뒤
+VehicleWeaponService.Fired = Signal.new()
+
+local LOG_TAG = "VehicleWeapon"
+local PHASE_ALIVE = "Alive"
+local ROLE_DRIVER = "Driver"
+local FIRST_SLOT = 1 -- 포탑 조준은 슬롯 1 무기 기준(D-149)
+
+local REJECT_BAD_SEQ = "BadSeq"
+local REJECT_NOT_ALIVE = "NotAlive"
+local REJECT_BAD_TIME = "BadTime"
+local REJECT_BAD_DIRECTION = "BadDirection"
+local REJECT_NOT_READY = "NotReady"
+
+local vehicles: { [Model]: VehicleRecord } = {}
+local players: { [Player]: PlayerRecord } = {}
+local counters = {
+	Shots = 0,
+	Rejected = {} :: { [string]: number },
+	Reloads = 0,
+	AimUpdates = 0,
+	States = 0,
+}
+local rng = Random.new()
+local janitor = Janitor.new()
+local tickElapsed = 0
+
+-- Init 에서 채운다. 나머지 서비스는 없을 수 있다(시험 세계).
+local services: { [string]: any } = {}
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function toVec(v: Vector3): Ballistics.Vec3
+	return { x = v.X, y = v.Y, z = v.Z }
+end
+
+local function fromVec(v: Ballistics.Vec3): Vector3
+	return Vector3.new(v.x, v.y, v.z)
+end
+
+local function weaponCfg(weaponId: string): any
+	return (Config.VehicleWeapons :: any)[weaponId]
+end
+
+-- 전체 차량 중 가장 많은 무기 슬롯 수(리모트 인자 검증 상한). 최소 1.
+local function maxSlotCount(): number
+	local most = 1
+	for _, info in VehiclesData.Info do
+		local weapons = (info :: any).Weapons
+		if weapons ~= nil then
+			most = math.max(most, #weapons)
+		end
+	end
+	return most
+end
+
+local function playerRecord(player: Player): PlayerRecord
+	local record = players[player]
+	if record == nil then
+		record = { LastFireSeq = 0, LastAimAt = -math.huge, SnapshotSeq = 0, LastSentAt = -math.huge, LastLogAt = {} }
+		players[player] = record
+	end
+	return record
+end
+
+function VehicleWeaponService.getCounters(): {
+	Shots: number,
+	Rejected: { [string]: number },
+	Reloads: number,
+	AimUpdates: number,
+	States: number,
+}
+	return {
+		Shots = counters.Shots,
+		Rejected = table.clone(counters.Rejected),
+		Reloads = counters.Reloads,
+		AimUpdates = counters.AimUpdates,
+		States = counters.States,
+	}
+end
+
+-- 거절은 응답 없이 카운터만 올리고, 경고 로그는 (플레이어, 사유)별로 SuspicionLogInterval 마다 한 줄.
+local function reject(player: Player, reason: string, now: number)
+	counters.Rejected[reason] = (counters.Rejected[reason] or 0) + 1
+	local record = players[player]
+	if record == nil then
+		return
+	end
+	local last = record.LastLogAt[reason]
+	if last == nil or now - last >= Config.Projectile.Vehicle.SuspicionLogInterval then
+		record.LastLogAt[reason] = now
+		Log.warn(LOG_TAG, "%s: 차량 무기 요청 거절(%s)", player.Name, reason)
+	end
+end
+
+----------------------------------------------------------------------
+-- 차량 기록(탄약은 차량에 붙는다)
+----------------------------------------------------------------------
+
+local function hasTurret(vehicleId: string): boolean
+	for _, entry in VehicleWeapon.weaponsOf(VehiclesData, vehicleId) do
+		local info = (VehicleWeaponsData.Info :: any)[entry.WeaponId]
+		if info ~= nil and info.Turret == true then
+			return true
+		end
+	end
+	return false
+end
+
+-- 그 차량의 기록. 없으면 만든다(처음 운전자가 앉을 때 — 슬롯은 가득 찬 탄창 + 예비 탄 + 장착 대기). 무기 없는 차량·모르는 차량은 nil.
+local function ensureVehicle(vehicle: Instance?): VehicleRecord?
+	local vehicleService = services.VehicleService
+	if vehicle == nil or vehicleService == nil then
+		return nil
+	end
+	local existing = vehicles[vehicle :: Model]
+	if existing ~= nil then
+		return existing
+	end
+	local info = vehicleService.getVehicleInfo(vehicle)
+	if info == nil then
+		return nil
+	end
+	local weapons = VehicleWeapon.weaponsOf(VehiclesData, info.Id)
+	if #weapons == 0 then
+		return nil
+	end
+	local now = serverNow()
+	local slots: { [number]: WeaponRules.Slot } = {}
+	for _, entry in weapons do
+		local cfg = weaponCfg(entry.WeaponId)
+		slots[entry.Slot] = WeaponRules.onEquip(cfg, WeaponRules.newSlot(cfg, entry.WeaponId, now), now)
+	end
+	local record: VehicleRecord = { Id = info.Id, Slots = slots, Dirty = false }
+	vehicles[vehicle :: Model] = record
+	-- 포탑이 있는 차량은 각도 Attribute 를 0/0 으로 시작한다(이미 값이 있으면 건드리지 않는다)
+	if hasTurret(info.Id) then
+		local model = vehicle :: Model
+		if model:GetAttribute(Names.Attr.TurretYaw) == nil then
+			model:SetAttribute(Names.Attr.TurretYaw, 0)
+		end
+		if model:GetAttribute(Names.Attr.TurretPitch) == nil then
+			model:SetAttribute(Names.Attr.TurretPitch, 0)
+		end
+	end
+	return record
+end
+
+-- 슬롯 상태(재장전 완료 같은 시간 경과 반영). 저장은 하지 않는다.
+local function settled(record: VehicleRecord, slotIndex: number, now: number): WeaponRules.Slot?
+	local slot = record.Slots[slotIndex]
+	if slot == nil then
+		return nil
+	end
+	return WeaponRules.update(weaponCfg(slot.WeaponId), slot, now)
+end
+
+local function slotViews(vehicleId: string, record: VehicleRecord, now: number): { SlotView }
+	local views: { SlotView } = {}
+	for _, entry in VehicleWeapon.weaponsOf(VehiclesData, vehicleId) do
+		local slot = settled(record, entry.Slot, now)
+		if slot ~= nil then
+			table.insert(views, VehicleWeapon.slotView(slot))
+		end
+	end
+	return views
+end
+
+function VehicleWeaponService.getWeaponState(vehicle: Instance?): { SlotView }?
+	local record = ensureVehicle(vehicle)
+	if record == nil then
+		return nil
+	end
+	return slotViews(record.Id, record, serverNow())
+end
+
+----------------------------------------------------------------------
+-- 운전석 맥락
+----------------------------------------------------------------------
+
+local function humanoidOf(character: Model?): Humanoid?
+	if character == nil then
+		return nil
+	end
+	return character:FindFirstChildOfClass("Humanoid")
+end
+
+-- 그 플레이어가 앉은 좌석·차량·역할. 캐릭터·Humanoid 가 없으면 nil.
+local function operatorOf(player: Player): Operator?
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	if character == nil or humanoid == nil then
+		return nil
+	end
+	local operator: Operator = { Humanoid = humanoid, Character = character, Vehicle = nil, Role = nil, Alive = false }
+	local vehicleService = services.VehicleService
+	local seat = humanoid.SeatPart
+	if seat == nil or vehicleService == nil then
+		return operator
+	end
+	local vehicle: Model? = vehicleService.getVehicleOf(seat)
+	if vehicle == nil then
+		return operator
+	end
+	for _, entry in vehicleService.getSeats(vehicle) do
+		if entry.Part == seat then
+			operator.Role = entry.Role
+		end
+	end
+	if operator.Role == nil then
+		return operator
+	end
+	operator.Vehicle = vehicle
+	local info = vehicleService.getVehicleInfo(vehicle)
+	operator.Alive = info ~= nil and info.Alive == true
+	return operator
+end
+
+-- VehicleWeapon.checkOperator 를 현재 사실로 부른다. 반환 (코드, 무기 ID?)
+local function checkOperator(operator: Operator, slot: number): (string, string?)
+	local weaponId: string? = nil
+	local vehicle = operator.Vehicle
+	if vehicle ~= nil and services.VehicleService ~= nil then
+		local info = services.VehicleService.getVehicleInfo(vehicle)
+		if info ~= nil then
+			weaponId = VehicleWeapon.weaponAt(VehiclesData, info.Id, slot)
+		end
+	end
+	local code = VehicleWeapon.checkOperator({
+		SeatRole = operator.Role,
+		VehicleAlive = operator.Alive,
+		WeaponId = weaponId,
+		DriverOnly = Config.Projectile.Vehicle.DriverOnly,
+	})
+	return code, weaponId
+end
+
+-- 그 차량의 현재 운전자(없으면 nil)
+local function driverOf(vehicle: Model): Player?
+	local vehicleService = services.VehicleService
+	if vehicleService == nil then
+		return nil
+	end
+	for _, occupant in vehicleService.getOccupants(vehicle) do
+		if occupant.Role == ROLE_DRIVER then
+			return occupant.Player
+		end
+	end
+	return nil
+end
+
+----------------------------------------------------------------------
+-- 스냅샷
+----------------------------------------------------------------------
+
+local function buildSnapshot(player: Player, record: VehicleRecord, now: number): WeaponSnapshot
+	local playerRec = playerRecord(player)
+	playerRec.SnapshotSeq += 1
+	return {
+		Seq = playerRec.SnapshotSeq,
+		VehicleId = record.Id,
+		LastFireSeq = playerRec.LastFireSeq,
+		Slots = slotViews(record.Id, record, now),
+		ServerTime = now,
+	}
+end
+
+-- 그 플레이어가 운전 중인 차량의 스냅샷. 운전 중이 아니거나 무기 없는 차량이면 nil.
+function VehicleWeaponService.getSnapshot(player: Player): WeaponSnapshot?
+	local operator = operatorOf(player)
+	if operator == nil or operator.Role ~= ROLE_DRIVER or operator.Vehicle == nil then
+		return nil
+	end
+	local record = ensureVehicle(operator.Vehicle)
+	if record == nil then
+		return nil
+	end
+	return buildSnapshot(player, record, serverNow())
+end
+
+-- 현재 운전자에게만 보낸다
+local function sendState(player: Player, record: VehicleRecord, now: number)
+	local snapshot = buildSnapshot(player, record, now)
+	playerRecord(player).LastSentAt = now
+	counters.States += 1
+	Net.fireClient(Names.Remote.VehicleWeaponState, player, snapshot)
+end
+
+----------------------------------------------------------------------
+-- 포탑 Attribute
+----------------------------------------------------------------------
+
+local function writeTurret(vehicle: Model, yaw: number, pitch: number): boolean
+	local epsilon = Config.Projectile.Vehicle.TurretAttrEpsilon
+	local currentYaw = vehicle:GetAttribute(Names.Attr.TurretYaw)
+	local currentPitch = vehicle:GetAttribute(Names.Attr.TurretPitch)
+	local oldYaw = if type(currentYaw) == "number" then currentYaw else 0
+	local oldPitch = if type(currentPitch) == "number" then currentPitch else 0
+	local changed = false
+	if VehicleWeapon.angleChanged(yaw, oldYaw, epsilon) then
+		vehicle:SetAttribute(Names.Attr.TurretYaw, yaw)
+		changed = true
+	end
+	if math.abs(pitch - oldPitch) > epsilon then
+		vehicle:SetAttribute(Names.Attr.TurretPitch, pitch)
+		changed = true
+	end
+	return changed
+end
+
+local function isTurretWeapon(weaponId: string): boolean
+	local info = (VehicleWeaponsData.Info :: any)[weaponId]
+	return info ~= nil and info.Turret == true
+end
+
+----------------------------------------------------------------------
+-- 포구 원점 검사
+----------------------------------------------------------------------
+
+-- 차체 로컬의 포탑 회전축 위치(Mount.PivotOffset)
+local function pivotLocal(mount: any): Vector3
+	local pivot = mount.PivotOffset
+	return Vector3.new(pivot[1], pivot[2], pivot[3])
+end
+
+-- 포구 점이 벽·지형 너머(또는 안)에 놓이지 않게 회전축 → 포구 선분을 한 번 쏴 본다(차량·탑승자 제외, 발사당 Raycast +1).
+-- 막히면 회전축을 원점으로 쓴다: 거기서 쏜 탄은 바로 그 장애물에 맞아 그 자리에서 폭발한다(4단계 CombatService.muzzleOriginChecked 와 같은 규칙).
+-- 포구가 회전축과 같은 점이면 쏘지 않는다.
+local function muzzleOriginChecked(pivot: Vector3, muzzle: Vector3, ignore: { Instance }): Vector3
+	local offset = muzzle - pivot
+	if offset.Magnitude <= 0 then
+		return muzzle
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = Config.Projectile.Collision.IgnoreWater
+	params.FilterDescendantsInstances = ignore
+	if workspace:Raycast(pivot, offset, params) ~= nil then
+		return pivot
+	end
+	return muzzle
+end
+
+----------------------------------------------------------------------
+-- Vehicle.Fire (한 동기 구간, 순서가 계약 — D-146)
+----------------------------------------------------------------------
+
+local function onFire(player: Player, slot: number, direction: Vector3, clientTime: number, seq: number)
+	-- ① 접속 중·record
+	if player.Parent ~= Players then
+		return
+	end
+	local playerRec = playerRecord(player)
+	local now = serverNow()
+
+	-- ② 발사 번호 단조(통과하면 기록한다)
+	if not VehicleWeapon.acceptSeq(playerRec.LastFireSeq, seq, Config.Projectile.Vehicle.MaxFireSeqGap) then
+		reject(player, REJECT_BAD_SEQ, now)
+		return
+	end
+	playerRec.LastFireSeq = seq
+
+	-- ③ 생존·진영·스폰 게이트
+	local operator = operatorOf(player)
+	local spawnService = services.SpawnService
+	local factionService = services.FactionService
+	if
+		operator == nil
+		or operator.Humanoid.Health <= 0
+		or (factionService ~= nil and factionService.getFaction(player) == nil)
+		or (spawnService ~= nil and (spawnService.getPhase(player) ~= PHASE_ALIVE or spawnService.isSpawnHeld()))
+	then
+		reject(player, REJECT_NOT_ALIVE, now)
+		return
+	end
+
+	-- ④ 좌석·차량 생존·무기 슬롯
+	local operatorCode, weaponId = checkOperator(operator, slot)
+	if operatorCode ~= VehicleWeapon.Code.Ok or weaponId == nil then
+		reject(player, operatorCode, now)
+		return
+	end
+	local vehicle = operator.Vehicle :: Model
+	local vehicleRecord = ensureVehicle(vehicle)
+	local primary = vehicle.PrimaryPart
+	local projectileService = services.ProjectileService
+	if vehicleRecord == nil or primary == nil or projectileService == nil then
+		reject(player, REJECT_NOT_READY, now)
+		return
+	end
+
+	-- ⑤ 시각·방향
+	if math.abs(clientTime - now) > Config.Combat.MaxClientTimeSkew then
+		reject(player, REJECT_BAD_TIME, now)
+		return
+	end
+	local directionOk, unit = Ballistics.validDirection(toVec(direction), Config.Combat.DirectionLengthTolerance)
+	if not directionOk or unit == nil then
+		reject(player, REJECT_BAD_DIRECTION, now)
+		return
+	end
+
+	-- ⑥ WeaponRules.tryFire(간격·탄창·재장전). 실패해도 시간 경과(재장전 완료)는 반영한다.
+	local wcfg = weaponCfg(weaponId)
+	local before = vehicleRecord.Slots[slot]
+	local settledBefore = WeaponRules.update(wcfg, before, now)
+	local code, after = WeaponRules.tryFire(wcfg, before, now, Config.Combat.FireIntervalTolerance)
+	if code ~= WeaponRules.Code.Ok then
+		vehicleRecord.Slots[slot] = after
+		vehicleRecord.Dirty = true -- 거절돼도 클라이언트가 예측을 정정할 수 있게 스냅샷을 보낸다
+		reject(player, code, now)
+		return
+	end
+
+	-- ⑦ 방향을 차체 로컬로 바꿔 포탑 가동 범위 안으로 자른다
+	local bodyFrame = primary.CFrame
+	local aim = VehicleWeapon.clampAim(wcfg.Mount, toVec(bodyFrame:VectorToObjectSpace(fromVec(unit))))
+	if aim == nil then
+		vehicleRecord.Slots[slot] = settledBefore
+		reject(player, REJECT_BAD_DIRECTION, now)
+		return
+	end
+
+	-- ⑧ 서버 원점(클라이언트 원점은 받지도 쓰지도 않는다)·퍼짐
+	-- 투사체가 맞지 않을 대상: 차량 Model 과 모든 탑승자 캐릭터(원점 검사와 ProjectileService 가 같은 목록을 쓴다)
+	local ignore: { Instance } = { vehicle }
+	for _, occupant in services.VehicleService.getOccupants(vehicle) do
+		local character = occupant.Player.Character
+		if character ~= nil then
+			table.insert(ignore, character)
+		end
+	end
+	local origin = bodyFrame:PointToWorldSpace(fromVec(VehicleWeapon.muzzleLocal(wcfg.Mount, aim.Dir)))
+	-- 회전축 → 포구 구간이 벽·지형에 막히면 포구가 장애물 반대편이므로 회전축을 원점으로 쓴다(얇은 벽 너머 사격 차단)
+	origin = muzzleOriginChecked(bodyFrame:PointToWorldSpace(pivotLocal(wcfg.Mount)), origin, ignore)
+	local worldDir = toVec(bodyFrame:VectorToWorldSpace(fromVec(aim.Dir)))
+	local spread = Ballistics.currentSpread(wcfg, WeaponRules.currentBloom(wcfg, settledBefore, now), false)
+	local shotDir = Ballistics.sampleCone(worldDir, spread, rng:NextNumber(), rng:NextNumber())
+
+	-- ⑨ 투사체 spawn(실패하면 ⑥ 의 소비를 되돌리고 그 코드로 거절)
+	local spec = VehicleWeapon.projectileSpec(wcfg, toVec(origin), shotDir)
+	if spec == nil then
+		vehicleRecord.Slots[slot] = settledBefore
+		reject(player, REJECT_BAD_DIRECTION, now)
+		return
+	end
+	local projectileId, spawnCode = projectileService.spawn({
+		Attacker = player,
+		WeaponId = weaponId,
+		Kind = wcfg.Kind,
+		Origin = origin,
+		Velocity = fromVec(spec.Velocity),
+		Gravity = spec.Gravity,
+		Lifetime = spec.Lifetime,
+		MaxRange = spec.MaxRange,
+		Explosion = spec.Explosion,
+		IgnoreInstances = ignore,
+		FireSeq = seq,
+	})
+	if projectileId == nil then
+		vehicleRecord.Slots[slot] = settledBefore
+		vehicleRecord.Dirty = true
+		reject(player, spawnCode, now)
+		return
+	end
+
+	-- ⑩ 확정: 탄약·자동 재장전·더러움 표시
+	local confirmed = after
+	if Config.Debug.Projectile.ForceUnlimitedAmmo then
+		confirmed = table.clone(after)
+		confirmed.Mag = settledBefore.Mag
+	end
+	if Config.Projectile.Vehicle.AutoReloadWhenEmpty and WeaponRules.needsAutoReload(confirmed) then
+		local _, reloading = WeaponRules.startReload(wcfg, confirmed, now)
+		confirmed = reloading
+	end
+	vehicleRecord.Slots[slot] = confirmed
+	vehicleRecord.Dirty = true
+	counters.Shots += 1
+
+	-- ⑪ 포탑 Attribute(Vehicle.Aim 과 같은 규칙으로 갱신)
+	if isTurretWeapon(weaponId) then
+		writeTurret(vehicle, aim.Yaw, aim.Pitch)
+	end
+	VehicleWeaponService.Fired:Fire(player, vehicle, weaponId, projectileId)
+end
+
+----------------------------------------------------------------------
+-- Vehicle.Aim / Vehicle.Reload
+----------------------------------------------------------------------
+
+local function onAim(player: Player, direction: Vector3)
+	if player.Parent ~= Players then
+		return
+	end
+	local operator = operatorOf(player)
+	if operator == nil or operator.Role ~= ROLE_DRIVER then
+		return
+	end
+	local code, weaponId = checkOperator(operator, FIRST_SLOT)
+	if code ~= VehicleWeapon.Code.Ok or weaponId == nil or not isTurretWeapon(weaponId) then
+		return
+	end
+	local playerRec = playerRecord(player)
+	local now = serverNow()
+	if now - playerRec.LastAimAt < Config.Projectile.Vehicle.AimSendIntervalMin then
+		return -- 너무 잦은 조준 방향은 버린다
+	end
+	local directionOk, unit = Ballistics.validDirection(toVec(direction), Config.Combat.DirectionLengthTolerance)
+	local primary = if operator.Vehicle ~= nil then operator.Vehicle.PrimaryPart else nil
+	if not directionOk or unit == nil or primary == nil then
+		return
+	end
+	playerRec.LastAimAt = now
+	local vehicle = operator.Vehicle :: Model
+	local wcfg = weaponCfg(weaponId)
+	local aim = VehicleWeapon.clampAim(wcfg.Mount, toVec(primary.CFrame:VectorToObjectSpace(fromVec(unit))))
+	if aim ~= nil and writeTurret(vehicle, aim.Yaw, aim.Pitch) then
+		counters.AimUpdates += 1
+	end
+end
+
+local function onReload(player: Player, slot: number)
+	if player.Parent ~= Players then
+		return
+	end
+	local operator = operatorOf(player)
+	if operator == nil or operator.Humanoid.Health <= 0 then
+		return
+	end
+	local code, weaponId = checkOperator(operator, slot)
+	if code ~= VehicleWeapon.Code.Ok or weaponId == nil then
+		return
+	end
+	local vehicleRecord = ensureVehicle(operator.Vehicle)
+	local current = if vehicleRecord ~= nil then vehicleRecord.Slots[slot] else nil
+	if vehicleRecord == nil or current == nil then
+		return
+	end
+	local now = serverNow()
+	local startCode, after = WeaponRules.startReload(weaponCfg(weaponId), current, now)
+	vehicleRecord.Slots[slot] = after
+	if startCode == WeaponRules.Code.Ok then
+		counters.Reloads += 1
+		vehicleRecord.Dirty = true
+	end
+	-- Full / NoReserve / Reloading 은 조용히 무시한다
+end
+
+----------------------------------------------------------------------
+-- 수명주기·Heartbeat
+----------------------------------------------------------------------
+
+local function onEntered(player: Player, vehicle: Model, role: string)
+	if role ~= ROLE_DRIVER then
+		return
+	end
+	local record = ensureVehicle(vehicle)
+	if record ~= nil then
+		sendState(player, record, serverNow())
+		record.Dirty = false
+	end
+end
+
+-- 재장전 완료 반영·자동 재장전·더러워진 차량의 운전자에게 스냅샷(최소 간격)
+local function onHeartbeat(deltaTime: number)
+	tickElapsed += deltaTime
+	if tickElapsed < Config.Projectile.Vehicle.TickInterval then
+		return
+	end
+	tickElapsed = 0
+	local now = serverNow()
+	for vehicle, record in vehicles do
+		for slotIndex, slot in record.Slots do
+			local cfg = weaponCfg(slot.WeaponId)
+			local current = WeaponRules.update(cfg, slot, now)
+			if Config.Projectile.Vehicle.AutoReloadWhenEmpty and WeaponRules.needsAutoReload(current) then
+				local _, reloading = WeaponRules.startReload(cfg, current, now)
+				current = reloading
+			end
+			if current ~= slot then
+				record.Slots[slotIndex] = current
+				record.Dirty = true
+			end
+		end
+		if record.Dirty then
+			local driver = driverOf(vehicle)
+			if driver == nil then
+				record.Dirty = false -- 받을 사람이 없다(운전석에 앉을 때 새로 보낸다)
+			elseif now - playerRecord(driver).LastSentAt >= Config.Projectile.Vehicle.StateSendInterval then
+				sendState(driver, record, now)
+				record.Dirty = false
+			end
+		end
+	end
+end
+
+function VehicleWeaponService.Init(ctx: Context)
+	services = ctx.Services
+	local vehicleService = services.VehicleService
+	assert(
+		vehicleService ~= nil and vehicleService.Entered ~= nil,
+		"VehicleWeaponService: VehicleService 가 필요하다(Priority 76 이 먼저 로드되어야 한다)"
+	)
+
+	-- 클라이언트가 WaitForChild 하는 이벤트는 첫 사용 전에 미리 만들어 둔다
+	Net.event(Names.Remote.VehicleWeaponState)
+
+	janitor:Cleanup()
+	tickElapsed = 0
+	local slotMax = maxSlotCount()
+	janitor:Add(Net.onServerEvent(Names.Remote.VehicleFire, onFire, function(...: any): boolean
+		local slot, direction, clientTime, seq = ...
+		return Validate.integer(slot, 1, slotMax)
+			and Validate.vector3(direction)
+			and Validate.finite(clientTime)
+			and Validate.integer(seq, 1)
+	end))
+	janitor:Add(Net.onServerEvent(Names.Remote.VehicleReload, onReload, function(...: any): boolean
+		local slot = ...
+		return Validate.integer(slot, 1, slotMax)
+	end))
+	janitor:Add(Net.onServerEvent(Names.Remote.VehicleAim, onAim, function(...: any): boolean
+		local direction = ...
+		return Validate.vector3(direction)
+	end))
+	-- 클라이언트 요청은 이름마다 핸들러가 하나라 Init 을 다시 불러도 겹치지 않는다
+	Net.onServerInvoke(Names.Remote.VehicleWeaponGetState, function(player: Player): any?
+		return VehicleWeaponService.getSnapshot(player)
+	end)
+
+	janitor:Add(vehicleService.Entered:Connect(onEntered))
+	janitor:Add(vehicleService.Despawned:Connect(function(vehicle: Model)
+		vehicles[vehicle] = nil
+	end))
+	janitor:Add(vehicleService.Destroyed:Connect(function(vehicle: Model)
+		local record = vehicles[vehicle]
+		if record ~= nil then
+			record.Dirty = false -- 파괴된 차량은 더 보낼 것이 없다(탑승자는 VehicleService 가 내보낸다)
+		end
+	end))
+	janitor:Add(Players.PlayerRemoving:Connect(function(player: Player)
+		players[player] = nil
+	end))
+	janitor:Add(RunService.Heartbeat:Connect(onHeartbeat))
+end
+
+return VehicleWeaponService

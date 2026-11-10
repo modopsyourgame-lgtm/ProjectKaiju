@@ -11,6 +11,8 @@
 --   Seats           Driver = 운전석 파트 이름(Kind VehicleSeat), Passengers = 승객석 파트 이름 목록(Kind Seat). 이름은 Assets/Vehicles 의 Spec.Parts 와 같아야 한다(tests 가 검사)
 --   Size            항공기만: "Normal" | "Oversized"(7단계 항모 갑판 소환 규칙이 읽는다. 6c 가 값을 늘릴 수 있다)
 --   Sort            표시 순서(Data/Unlocks 의 Sort 와 같은 값)
+--   Weapons         (6b) 차량 무기 슬롯 목록 { { Slot = 1.., WeaponId = Names.VehicleWeapon 값 } }. 슬롯 번호는 1 부터 연속. 없으면(nil) 무기 없는 차량. 무기 수치는 Config.VehicleWeapons, 종류는 Data/VehicleWeapons
+--   TurretPart      (6b) 포탑 시각 파트 이름(Assets/Vehicles 의 Spec.Parts, Kind = Part). Weapons 중 Data/VehicleWeapons.Turret = true 인 무기가 있으면 필수. 서버는 이 파트를 쓰지 않고(원점은 Config 오프셋으로 계산) 클라이언트가 Attr TurretYaw/TurretPitch 로 돌린다
 
 return {
 	List = {
@@ -33,6 +35,8 @@ return {
 			SummonPadKind = "Ground",
 			KeepOnResummon = false,
 			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1" } },
+			Weapons = { { Slot = 1, WeaponId = "VWpn_TankCannon_T1" } },
+			TurretPart = "Turret",
 			Sort = 110,
 		},
 		Mil_Fighter_T1 = {
@@ -59,6 +63,8 @@ return {
 			SummonPadKind = "Ground",
 			KeepOnResummon = false,
 			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1" } },
+			Weapons = { { Slot = 1, WeaponId = "VWpn_Missile_T1" } },
+			TurretPart = "Turret",
 			Sort = 140,
 		},
 		Mil_Destroyer_T1 = {

@@ -372,4 +372,48 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 6b단계 차량 무기 HUD(운전석 탑승 중 + 무기 있는 차량일 때만): 조준선·무기 이름·탄약·재장전 막대·PC 안내·터치 발사/재장전 버튼. docs/stages/stage-6b.md §3.3·§4. Logic/VehicleWeaponHudState 가 배치를 계산한다.
+	-- 4단계 전투 HUD(42)는 탑승 중 숨겨지고(6a) 이 HUD 가 같은 층(42)을 쓴다 — 둘이 동시에 보이지 않으므로 서로 가리지 않는다. 6a 운전 HUD(41)·열기 버튼(43)과는 자리가 겹치지 않게 배치한다(avoid).
+	-- 배치 원칙(최종은 12단계): 조준선·재장전 막대는 화면 가운데, PC 탄약 패널은 오른쪽 아래(6a 상태 알약은 아래 가운데라 y 로 분리), 터치 발사 버튼은 점프 영역 왼쪽, 터치 재장전 버튼은 발사 버튼 위.
+	-- 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용. 점프·이동 스틱·플레이어 목록·채팅 추정 영역은 Config.Ui.Combat 의 *Reserve 를 그대로 읽는다(중복 정의하지 않는다).
+	VehicleWeaponHud = {
+		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (6a 운전 HUD 41 위, 열기 버튼 43 아래. 탑승 중에는 4단계 전투 HUD 가 숨는다)
+		CrosshairArm = 14, -- 임시값 (px): 조준선 한 팔의 길이
+		CrosshairThickness = 2, -- 임시값 (px)
+		CrosshairGap = 6, -- 임시값 (px): 퍼짐 0 일 때 가운데 빈 틈 반지름
+		CrosshairPixelsPerDegree = 8, -- 임시값 (px/도): 현재 퍼짐(도) × 이 값 만큼 벌어짐
+		CrosshairMaxGap = 60, -- 임시값 (px): 벌어짐 상한
+		CrosshairColor = { 255, 255, 255 }, -- 임시값
+		CrosshairLimitColor = { 255, 120, 90 }, -- 임시값: 조준 방향이 포탑 한계에 걸려 잘렸을 때 색
+		AmmoPanelSize = { 220, 84 }, -- 임시값 (px): 무기 이름 + 탄약 + 재장전 문구 패널
+		AmmoPanelMargin = 20, -- 임시값 (px): PC 에서 오른쪽·아래쪽 가장자리 여백
+		ReloadBarSize = { 160, 8 }, -- 임시값 (px): 조준선 아래 재장전 진행 막대
+		ReloadBarOffsetY = 48, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리
+		LimitLabelOffset = { 24, 20 }, -- 임시값 (px): 조준선 중심에서 '포탑 한계' 문구까지 { 오른쪽, 아래쪽 } 거리
+		LimitLabelSize = { 120, 24 }, -- 임시값 (px)
+		LowAmmoFraction = 0.25, -- 임시값 (비율): 탄창이 이 비율 이하이면 탄약 글자를 경고 색으로
+		HintSize = { 300, 28 }, -- 임시값 (px): PC 안내 알약 크기(탄약 패널 바로 위)
+		HintGap = 6, -- 임시값 (px): 탄약 패널과 안내 알약 사이 간격
+		TouchFireSize = { 130, 130 }, -- 임시값 (px): 터치 발사 버튼(높이 100px 이상)
+		TouchReloadSize = { 100, 100 }, -- 임시값 (px): 터치 재장전 버튼(높이 100px 이상)
+		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 16, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		PanelTransparency = 0.35, -- 임시값 (0~1)
+		TouchButtonColor = { 52, 58, 72 }, -- 임시값
+		TouchFireColor = { 150, 60, 52 }, -- 임시값
+		TouchButtonTransparency = 0.25, -- 임시값 (0~1)
+		TouchButtonDisabledTransparency = 0.6, -- 임시값 (0~1): 재장전 중·탄약 없음일 때
+		TextColor = { 240, 240, 240 }, -- 임시값
+		LowAmmoColor = { 255, 120, 90 }, -- 임시값
+		ReloadBarColor = { 255, 226, 120 }, -- 임시값
+		NameTextSize = 20, -- 임시값
+		AmmoTextSize = 30, -- 임시값
+		SubTextSize = 18, -- 임시값: 재장전 중·탄약 없음·한계 문구
+		HintTextSize = 16, -- 임시값
+		TouchTextSize = 22, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

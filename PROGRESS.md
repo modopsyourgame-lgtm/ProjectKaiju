@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **6단계 진행 중 (6a 완료)** — 다음은 6b
-- 마지막 완료 단계: 6a (6단계 1/3)
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 5331개, 스펙 194개 — 정적 점검 requires·apinames·rojo build 포함, 6a 마무리 단계, 전체 약 29초)
+- 현재 단계: **6단계 진행 중 (6b 완료)** — 다음은 6c
+- 마지막 완료 단계: 6b (6단계 2/3)
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 6099개, 스펙 221개 — 정적 점검 requires·apinames·rojo build 포함, 6b 통합 단계, 전체 약 36초)
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
 
 ## 단계별 진행표
@@ -26,8 +26,8 @@
 | 5a | 괴수 기반: 6종 능력치·서식지 규칙·바다형 상륙 페널티·업그레이드 효과·재생·근접 공격·괴수 선택·괴수 몸체 | ✅ 완료 (`docs/stages/stage-5a.md`) |
 | 5b | 감지 공유(빨간 Highlight)·항공형 비행·착륙·모바일 조작 | ✅ 완료 (`docs/stages/stage-5b.md`) |
 | 6a | 차량 공통 기반(소환 규칙·패드·좌석·교차 탑승·내구도·기본 스폰 차량)과 지상 주행 | ✅ 완료 (`docs/stages/stage-6a.md`) |
-| 6b | 투사체 시스템(서버 권위 투사체·폭발 반경 피해·건물 파괴 훅 신호)과 전차 포·미사일 발사기 무기, 차량 무기 HUD·조준 입력 | 🔄 진행 중 |
-| 6c | 군 항공 차량(전투기·헬리콥터) | ⬜ 대기 |
+| 6b | 투사체 시스템(서버 권위 투사체·폭발 반경 피해·건물 파괴 훅 신호)과 전차 포·미사일 발사기 무기, 차량 무기 HUD·조준 입력 | ✅ 완료 (`docs/stages/stage-6b.md`) |
+| 6c | 군 항공 차량(전투기·헬리콥터)과 항공 무장 | 🔄 진행 중 |
 | 7 | 함선 3종, 항행 제한, 항모(갑판 소환, 수리, 소환 규칙 예외) | ⬜ 대기 |
 | 8 | 기지 방공, 반파 30분 재건 | ⬜ 대기 |
 | 9 | 건물 파괴(manifest 기반, 지지 붕괴, 30분 복구) + 조각 분할 도구(tools/fracture) | ⬜ 대기 |
@@ -49,6 +49,11 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+6b단계에서 남은 것(리뷰에서 보류된 항목은 없다. 자세한 내용: `docs/stages/stage-6b.md` "결과 → 알려진 한계")
+
+- 투사체·차량 무기 연결부는 **가짜 Roblox 환경에서만 시험**했다(포탑 `Motor6D`·`GetPartBoundsInRadius`·큰 괴수 질의 비용 등은 Studio 확인). 투사체는 점 충돌이라 얇은 물체를 빠르게 스치면 못 맞힌다(폭발 반경이 보완).
+- 탄약 보급·승객 사격·슬롯 전환 UI·발사자 로컬 투사체와 서버 투사체 위치 차이 보정·소리는 없다(D-154). 건물 파괴는 하지 않고 `ProjectileService.Exploded` 신호만 있다(9단계). 좁은 폰 화면 겹침 허용치는 12단계에서 0.
 
 6a단계에서 남은 것(리뷰에서 보류된 항목은 없다. 자세한 내용: `docs/stages/stage-6a.md` "결과 → 알려진 한계")
 
@@ -178,11 +183,16 @@
 - [ ] (6a단계) 5b 감지에서 차량에 탄 인간이 괴수 화면에 차량 전체로 빨갛게 보이는지(괴수로 확인)
 - [ ] (6a단계) 도시·마을 길가의 기본 차량(60대 규모의 스트리밍 부하·`ModelStreamingMode`), 방치 후 제자리 복귀·파괴 후 리스폰, 괴수가 차량을 때릴 때 내구도 변화와 파괴 때 탑승자 처리
 - [ ] (6a단계) 지연이 큰 운전자의 속도 점검 오탐(`Config.Vehicle.Check` 의 `SpeedTolerance`·`StallAllowanceSeconds` 조정), 운전 HUD·하차 버튼(휴대폰 에뮬레이터)의 크기와 점프·이동 스틱과의 겹침, 수치는 전부 임시값(`Config.Vehicle`)
+- [ ] (6b단계) 군대로 전차·미사일 발사기를 소환해 운전석에서 발사: PC 좌클릭(전차 포 단발·미사일 연발)·`R` 재장전, 모바일 발사/재장전 버튼 위치·크기(≥100px)와 6a 하차 버튼·점프·이동 스틱과의 겹침, 발사 감(탄속·중력·낙하·폭발 크기·재장전 시간은 임시값 — `Config.VehicleWeapons`)
+- [ ] (6b단계) 조준선이 포탑 가동 한계(미사일 발사대 방위 ±60°·고각)에서 색이 바뀌는지, 고각 보정으로 포탄이 조준 지점에 떨어지는지, 포탑 파트가 조준 방향으로 도는지(본인 화면 즉시·다른 플레이어 화면은 부드럽게 — 로컬 `Motor6D` 가 용접된 차체 위에서 어긋나지 않는지, 안 되면 `Transform` 대신 `C0` 갱신)
+- [ ] (6b단계) 투사체가 자기 차량·탑승자를 맞히지 않는지, 괴수·적 차량·적 플레이어에게 폭발 피해가 거리에 따라 들어가고 아군·같은 클랜은 안 맞는지, 차량 좌석의 탑승자는 직접 안 맞고 차량이 대신 맞는지, 괴수 큰 몸의 가장자리까지 폭발이 닿는지(`GetPartBoundsInRadius`·`MaxParts` 잘림·`CanQuery=false` 파트)
+- [ ] (6b단계) 여러 투사체가 한 프레임에 터질 때 프레임 길이(`MaxExplosionsPerStep`), 서버가 보는 차체 위치의 지연으로 포구 원점이 화면보다 뒤처지는지, 지연이 큰 플레이어의 발사 거절(`FireIntervalTolerance`), `Debug.Projectile.ForceUnlimitedAmmo` 로 탄약 무한 시험
+- [ ] (6b단계) 중화기 밸런스 체감: 괴수에게 전차 포·미사일이 소총보다 훨씬 효과적인지(차량 여러 대가 합쳐야 잡는 정도가 목표), 차량 사이 사격에서 소총은 거의 안 먹고 중화기는 먹는지, 같은 클랜·같은 진영은 포탄이 통과하는지, 미사일 발사기의 연발 방식과 폭발이 어울리는지, 탄약·재장전 표시가 읽기 쉬운지(전부 임시값 — `Config.VehicleWeapons` 조정)
 
 ## 다음 할 일
 
-1. **6b단계: 투사체 시스템** — 서버 권위 투사체·폭발 반경 피해(`CombatService.applyDamage` 의 Kind `Explosion`/`Heavy`)·건물 파괴 훅 신호 + 전차 포·미사일 발사기 무기 + 차량 무기 HUD·조준 입력(PC·모바일). 4단계 `WeaponRules` 재사용 여부를 먼저 검토한다. 시작 전에 읽을 문서: `docs/stages/stage-6a.md`(§8 다음 단계 계약·결과의 인수인계), `docs/stages/stage-4.md` §8, `docs/stages/stage-3b.md` §8, `docs/SPEC.md` 군대 섹션, `docs/DECISIONS.md`(D-129~D-141). 6a 공개 API(`VehicleService.getVehicleInfo/getSeats/getOccupants/getVehicleOf`, `Attr.VehicleDriver`, 에셋 `Muzzle`)와 `CombatService.applyDamage` 차량 분기를 쓴다.
-2. 그다음 6c(군 항공 차량), 7단계(함선 3종, 항행 제한, 항모).
+1. **6c단계: 군 항공 차량(전투기·헬리콥터)** — 항공 소환 패드(Air)·비행 조종(클라이언트 물리 + 서버 점검, 5b `FlightController`·6a 주행 선례)·항공 무장(`ProjectileService.spawn` 재사용)·PC/모바일 조작·`Mil_Fighter_T1`·`Mil_Heli_T1`. 시작 전에 읽을 문서: `docs/stages/stage-6b.md` 인수인계(`Config.VehicleWeapons`·`Data/Vehicles.Weapons`·`Names.VehicleWeapon`·`Strings.VehicleWeapon.Names` 추가, 고정 무기는 `Turret = false` 로 `clampAim` 생략 분기), `docs/stages/stage-6a.md` §8, `docs/stages/stage-5b.md` §3.4, `docs/SPEC.md` 군대·차량 공통 섹션, `docs/DECISIONS.md`(D-142~D-156).
+2. 그다음 7단계(함선 3종, 항행 제한, 항모·함포), 8(방공), 9(건물 파괴 — `ProjectileService.Exploded` 구독).
 
 ## 작업 기록
 
@@ -206,3 +216,5 @@
 - 5b단계 검증: 게이트 전체 통과(테스트 4625개, 스펙 169개, 5a 이후 +560개). 순수 로직 스펙·가짜 Roblox 환경 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-120~D-128, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(빨간 테두리 육안·스트리밍 거리·비행 조작감·강제 착륙 오탐·모바일 버튼)은 사용자 직접 확인 목록에 있다.
 - 6a단계(6단계 1/3): 차량 공통 기반과 지상 주행을 만들었다. 서버 `VehicleService`(소환 검증 순서·기지 패드·쿨다운·플레이어당 최근 1대(항모 예외)·좌석 탑승/하차·군↔민간 교차 탑승·내구도/파괴·맵 기본 차량 스폰/방치/리스폰·서버 속도·높이 점검), `CombatService` 차량 분기(차량이 피해자, 탑승 중 소지품 무기 사격 거절 `Seated`), 지상 주행은 운전자 클라이언트 물리(`LinearVelocity`/`AngularVelocity`) + 서버 점검, 클라이언트 소환 창(PC `V`·모바일 버튼)·운전 HUD·하차 버튼. 순수 로직 5종(`VehicleRules/Drive/Check/Damage/UiState`).
 - 6a단계 검증: 게이트 전체 통과(테스트 5331개, 스펙 194개, 5b 이후 +706개·+25 스펙). 순수 로직 스펙·가짜 Roblox 환경(`VehicleWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-129~D-141, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(소환 위치·탑승·운전 조작감·네트워크 소유권·속도 점검 오탐)은 사용자 직접 확인 목록에 있다.
+- 6b단계(6단계 2/3): 서버 권위 투사체와 차량 무기를 만들었다. `ProjectileService`(점 충돌 선분 Raycast·데미지 불가 대상 통과·폭발 반경 거리 감쇠 피해(`CombatService.applyDamage`)·발사자별/전체 상한·`Exploded` 훅·표시용 `Projectile.Spawned/Ended`), `VehicleWeaponService`(운전자만 발사·서버가 원점·퍼짐 결정·`WeaponRules` 재사용·차량별 탄약·포탑 Attribute·상태 스냅샷), `CombatService.canDamage`(예행 판정), 전차 포·미사일 발사기, 클라이언트 투사체·폭발 표시·포탑 회전·입력(PC 좌클릭·R, 모바일 버튼)·차량 무기 HUD. 순수 로직 3종(`Projectile`·`VehicleWeapon`·`VehicleWeaponHudState`).
+- 6b단계 검증: 게이트 전체 통과(테스트 6099개, 스펙 221개, 6a 이후 +768개·+27 스펙). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`ProjectileWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 `Projectile.Ended` 의 `FireSeq` 를 발사자 본인 사본에만 넣도록 고쳤다. 결정 D-142~D-155, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(포탑 회전·발사 감·폭발 피해 체감·모바일 버튼 배치)은 사용자 직접 확인 목록에 있다.

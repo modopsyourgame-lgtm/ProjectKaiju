@@ -25,6 +25,7 @@ local CombatWorld = require("./CombatWorld")
 local MonsterWorld = require("./MonsterWorld")
 local DetectFlightWorld = require("./DetectFlightWorld")
 local VehicleWorld = require("./VehicleWorld")
+local ProjectileWorld = require("./ProjectileWorld")
 
 local ServiceWorld = {}
 
@@ -291,8 +292,30 @@ end
 --     opts.detectflight 를 안 주면 vehicle 옵션에서 5b 부품을 같이 켠다(opts.detectflight = false 와는 함께 못 쓴다). opts.scheduler 를 안 주면 true 로 켠다.
 --     더해지는 것: Seat/VehicleSeat·ProximityPrompt·Explosion 가짜, BasePart:SetNetworkOwner/GetNetworkOwner, workspace:GetPartBoundsInBox, 회전을 아는 Model:GetBoundingBox, PivotTo 기록,
 --     가짜 MapService 의 SummonPads·Spawn.Vehicles 계획, world.unlock/lock·trigger·leaveSeat·touchSit·vehicles·summonVehicle·exitVehicle·vehicleState·vehicleLog·explosions·failVehicleCreate 등.
+-- ■ 6b단계 확장(투사체·차량 무기 시험 부품. 전부 추가 옵션이고 opts.projectile 을 켤 때만 동작한다. 계약: docs/stages/stage-6b.md §9.1. 자세한 사용법은 tests/support/ProjectileWorld.luau 머리말)
+-- opts.projectile = true | { vehicle = { 6a 차량 옵션 }, fakes, fakeRelation, diedMode, skipDefaultVehicles = true(기본), randomSequence = { 0 이상 1 미만 수... } }
+--     opts.vehicle 을 안 주면 projectile 옵션에서 6a 부품을 같이 켠다(opts.vehicle = false 와는 함께 못 쓴다). 기본으로 맵 기본 차량 스폰은 건너뛴다(skipDefaultVehicles = false 로 끈다).
+--     더해지는 것: 회전을 아는 선분 Raycast·GetPartBoundsInRadius, world.addTarget(표)(폭발 대상: 캐릭터·더미·괴수·차량·좌석 탑승자)·addDrivenVehicle·boardVehicle·setVehicleCFrame·addGround,
+--     world.stepFrames, world.fireClientLog·spawnedSends·endedSends, 고정 수열 Random(world.setRandomSequence), 차량 무기 리모트 도우미(fireVehicle·aimVehicle·reloadVehicle·weaponState).
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local projectileOpts = nil
+	if opts.projectile ~= nil and opts.projectile ~= false then
+		projectileOpts = type(opts.projectile) == "table" and opts.projectile or {}
+		if opts.vehicle == false then
+			error(
+				"opts.projectile 는 6a 부품(opts.vehicle)이 필요하다: opts.vehicle = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		opts = table.clone(opts)
+		if opts.vehicle == nil then
+			opts.vehicle = ProjectileWorld.vehicleOptions(projectileOpts)
+		end
+		if projectileOpts.skipDefaultVehicles ~= false then
+			opts.config = ProjectileWorld.withSkipDefaultVehicles(opts.config)
+		end
+	end
 	local vehicleOpts = nil
 	if opts.vehicle ~= nil and opts.vehicle ~= false then
 		vehicleOpts = type(opts.vehicle) == "table" and opts.vehicle or {}
@@ -1138,7 +1161,14 @@ function ServiceWorld.new(opts)
 					return math.floor(world.epoch)
 				end,
 			}, { __index = os }),
-			Random = { new = newFakeRandom },
+			Random = {
+				new = function(seed)
+					if world.randomHook ~= nil then
+						return world.randomHook(seed, scriptInstance) -- 6b: 고정 수열(opts.projectile 일 때만 있다)
+					end
+					return newFakeRandom(seed)
+				end,
+			},
 			RaycastParams = world.RaycastParams, -- opts.combat 일 때만 있다(CombatWorld.installServer)
 			OverlapParams = world.OverlapParams, -- opts.monster 일 때만 있다(MonsterWorld.installServer)
 			print = function(...)
@@ -1273,6 +1303,10 @@ function ServiceWorld.new(opts)
 	-- 6a: 차량 시험 부품(5b 부품 위에)
 	if vehicleOpts ~= nil then
 		VehicleWorld.installServer(world, vehicleOpts, { methods = methods, isLive = isLiveInstance })
+	end
+	-- 6b: 투사체 시험 부품(6a 부품 위에)
+	if projectileOpts ~= nil then
+		ProjectileWorld.installServer(world, projectileOpts, { newFakeRandom = newFakeRandom })
 	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))

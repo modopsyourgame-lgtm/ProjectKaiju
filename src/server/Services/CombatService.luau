@@ -501,6 +501,98 @@ function CombatService.applyDamage(req: any): DamageResult
 	return { Applied = true, Code = CODE_OK, Effective = effective, Killed = killed }
 end
 
+-- 6b: applyDamage ①~③(형식·차량 분기·피해자 조회·DamageRules.decide)의 예행 판정(투사체가 데미지 불가 대상을 통과할지 정할 때 쓴다).
+-- 상태를 바꾸지 않는다(체력·킬 크레딧·시그널·포인트 없음). Applied 가 될 수 있으면 true. 피해량(NoEffect)은 보지 않는다.
+--   req = { Attacker: Player?, AttackerFaction: string?, Victim: Player | Model, Kind: string }
+function CombatService.canDamage(req: any): boolean
+	assertReady()
+	-- ① 형식 검증(applyDamage 와 같다. Amount 는 보지 않는다)
+	if type(req) ~= "table" then
+		return false
+	end
+	local victim: any = req.Victim
+	local kind: any = req.Kind
+	local attacker: any = req.Attacker
+	local attackerFactionArg: any = req.AttackerFaction
+	if
+		type(kind) ~= "string"
+		or Names.DamageKind[kind] == nil
+		or (attacker ~= nil and not isPlayer(attacker))
+		or (attackerFactionArg ~= nil and type(attackerFactionArg) ~= "string")
+		or not isInstance(victim)
+	then
+		return false
+	end
+
+	-- 차량 분기
+	local vehicleService = services.VehicleService
+	if
+		vehicleService ~= nil
+		and (victim :: Instance):IsA("Model")
+		and humanoidOf(victim :: Instance) == nil
+		and vehicleService.isVehicle(victim) == true
+	then
+		local decision = decideVehicle(attacker, attackerFactionArg, kind, victim :: Model)
+		if decision == nil then
+			return false
+		end
+		return decision.Allowed
+	end
+
+	-- ② 피해자 Humanoid·플레이어·더미·진영 조회
+	local victimPlayer: Player? = nil
+	local victimModel: Model
+	if (victim :: Instance):IsA("Player") then
+		victimPlayer = victim :: Player
+		local character = victimPlayer.Character
+		if character == nil then
+			return false
+		end
+		victimModel = character
+	elseif (victim :: Instance):IsA("Model") then
+		victimModel = victim :: Model
+		victimPlayer = Players:GetPlayerFromCharacter(victimModel :: Model)
+	else
+		return false
+	end
+	local humanoid = humanoidOf(victimModel)
+	if humanoid == nil then
+		return false
+	end
+	local victimIsDummy = victimPlayer == nil and CombatService.isDummy(victimModel)
+	local victimFaction: string? = nil
+	if victimPlayer ~= nil then
+		victimFaction = factionService.getFaction(victimPlayer)
+	elseif not victimIsDummy then
+		local attribute = victimModel:GetAttribute(Names.Attr.Faction)
+		victimFaction = if type(attribute) == "string" then attribute else nil
+	end
+	local attackerPlayer: Player? = attacker
+	local attackerFaction: string? = attackerFactionArg
+	if attackerPlayer ~= nil then
+		attackerFaction = factionService.getFaction(attackerPlayer)
+	end
+
+	-- ③ 적용 판정(피아·자해·종류·생존)
+	local relationAllows = false
+	if attackerPlayer ~= nil and victimPlayer ~= nil then
+		relationAllows = relationService.canDamage(attackerPlayer :: Player, victimPlayer :: Player) == true
+	elseif attackerFaction ~= nil and not victimIsDummy then
+		relationAllows = relationService.canDamageFaction(attackerFaction, victimFaction, false) == true
+	end
+	local allowed = DamageRules.decide(Config.Combat, {
+		Kind = kind,
+		AttackerIsPlayer = attackerPlayer ~= nil,
+		AttackerFaction = attackerFaction,
+		VictimIsPlayer = victimPlayer ~= nil,
+		VictimIsDummy = victimIsDummy,
+		VictimAlive = humanoid.Health > 0,
+		IsSelf = attackerPlayer ~= nil and attackerPlayer == victimPlayer,
+		RelationAllows = relationAllows,
+	})
+	return allowed
+end
+
 ----------------------------------------------------------------------
 -- 발사 처리
 ----------------------------------------------------------------------

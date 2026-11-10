@@ -1,0 +1,649 @@
+--!strict
+-- [서버 서비스 · Priority 77] ProjectileService: 서버 권위 투사체 시뮬레이션·선분 충돌·폭발 반경 거리 감쇠 피해·Exploded 훅·표시용 Spawned/Ended 전송.
+-- 계약: docs/stages/stage-6b.md §3.4, §6, §7, 결정 D-142~D-145·D-150·D-153.
+--
+-- 이 파일은 얇은 연결부다. 규칙은 순수 모듈 Logic/Projectile 이 한다(검증·상한·궤적 진행·감쇠·박스 거리·대상 중복 제거·수신자).
+-- 여기서는 Roblox 사실(Raycast·공간 질의·캐릭터/차량 해석·CombatService)을 순수 규칙의 입력으로 바꾸고 결과를 적용한다.
+--
+-- [핵심 불변식]
+--   - 투사체는 점으로 취급한다. Heartbeat 한 곳에서 투사체마다 이전 위치 → 새 위치 선분을 workspace:Raycast 한다.
+--   - 맞으면 그 지점에서, 수명·사거리에 닿으면 그 자리에서 폭발한다. 폭발 피해는 반드시 CombatService.applyDamage 로만 들어간다(피아·클랜·킬 크레딧·차량 분기는 4·6a 경로 그대로).
+--   - 클라이언트 값은 받지 않는다: spawn 은 서버 서비스(VehicleWeaponService·6c 이후의 무장·8단계 포탑)만 부른다. Projectile.Spawned/Ended 는 표시용일 뿐이다.
+--   - 서비스끼리 require 하지 않는다(ctx.Services). CombatService 가 없으면(시험 세계) 폭발 피해만 건너뛴다.
+--   - Heartbeat 연결은 하나다. 프레임당 처리하는 투사체·폭발 수에 상한이 있고 넘는 것은 다음 프레임으로 미룬다.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Names = require(Shared:WaitForChild("Names"))
+local Net = require(Shared:WaitForChild("Net"))
+local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
+local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
+local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
+local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
+
+type Context = {
+	Config: any,
+	Services: { [string]: any },
+}
+
+export type SpawnRequest = {
+	Attacker: Player?,
+	AttackerFaction: string?,
+	WeaponId: string,
+	Kind: string,
+	Origin: Vector3,
+	Velocity: Vector3,
+	Gravity: number,
+	Lifetime: number,
+	MaxRange: number,
+	Explosion: { Radius: number, FullRadius: number, EdgeRatio: number, Damage: number },
+	IgnoreInstances: { Instance }?,
+	FireSeq: number?,
+	OwnerKey: string?,
+}
+
+type Blast = { Position: Vector3, Hit: Instance? }
+
+type ProjectileRecord = {
+	Id: number,
+	Spec: Projectile.Spec,
+	State: Projectile.State,
+	Attacker: Player?,
+	AttackerFaction: string?,
+	WeaponId: string,
+	Kind: string,
+	Ignore: { Instance },
+	IgnoreSet: { [Instance]: boolean },
+	Passed: { Instance }, -- 데미지 불가라 통과한 모델(그 뒤 프레임에서도 계속 통과한다)
+	PassCount: number,
+	FireSeq: number?,
+	Recipients: { Player },
+	OwnerKey: any,
+	Accum: number, -- 아직 진행하지 못한 Heartbeat 시간(프레임당 처리 수 상한으로 미뤄진 경우)
+	Blast: Blast?, -- 폭발이 정해졌지만 프레임당 폭발 수 상한 때문에 미뤄진 경우
+	EndedBy: string?, -- Blast 가 수명·사거리 종료로 정해졌을 때 그 이유("Lifetime" | "Range")
+}
+
+type Counters = {
+	Spawned: number,
+	SpawnRejected: { [string]: number },
+	Exploded: number,
+	ExplodedBy: { Hit: number, Lifetime: number, Range: number },
+	Targets: number,
+	PassThrough: number,
+	Dropped: number,
+}
+
+local ProjectileService = {}
+ProjectileService.Name = "ProjectileService"
+ProjectileService.Priority = 77
+
+-- 모듈 로드 시점에 만들어 두므로 다른 서비스가 Init 에서 바로 :Connect 해도 된다.
+--   Exploded: :Connect(function(attacker: Player?, position: Vector3, radius: number, kind: string, weaponId: string, hitInstance: Instance?, attackerFaction: string?) end)
+--     폭발마다 한 번, 피해(applyDamage) 처리가 끝난 뒤. 9단계 건물 파괴 훅(6b 는 건물에 아무것도 하지 않는다). hitInstance = 맞은 파트(수명·사거리 종료면 nil)
+ProjectileService.Exploded = Signal.new()
+
+local CODE_OK = Projectile.Code.Ok
+local CODE_INVALID = Projectile.Code.Invalid
+local CODE_NOT_READY = "NotReady"
+local KIND_HEAVY = Names.DamageKind.Heavy
+local KIND_EXPLOSION = Names.DamageKind.Explosion
+local ROOT_PART = "HumanoidRootPart"
+local MAX_WEAPON_ID_LENGTH = 64 -- WeaponId 문자열 길이 상한(Fx 표시용 이름이라 짧다)
+local LOG_TAG = "Projectile"
+
+local live: { [number]: ProjectileRecord } = {}
+local order: { ProjectileRecord } = {} -- Id 오름차순(Id 는 단조라 넣은 순서가 곧 오름차순)
+local ownerCounts: { [any]: number } = {}
+local liveTotal = 0
+local nextId = 0
+local cursor = 1 -- 프레임당 상한으로 잘릴 때 다음 프레임이 이어받을 위치
+local counters: Counters = {
+	Spawned = 0,
+	SpawnRejected = {},
+	Exploded = 0,
+	ExplodedBy = { Hit = 0, Lifetime = 0, Range = 0 },
+	Targets = 0,
+	PassThrough = 0,
+	Dropped = 0,
+}
+local janitor = Janitor.new()
+local ready = false
+
+local services: { [string]: any } = {}
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function toVec(v: Vector3): Projectile.Vec3
+	return { x = v.X, y = v.Y, z = v.Z }
+end
+
+local function fromVec(v: Projectile.Vec3): Vector3
+	return Vector3.new(v.x, v.y, v.z)
+end
+
+local function isInstance(value: any): boolean
+	return typeof(value) == "Instance"
+end
+
+local function isPlayer(value: any): boolean
+	return isInstance(value) and (value :: Instance):IsA("Player")
+end
+
+local function reject(code: string): (nil, string)
+	counters.SpawnRejected[code] = (counters.SpawnRejected[code] or 0) + 1
+	return nil, code
+end
+
+function ProjectileService.getLiveCount(ownerKey: any?): number
+	if ownerKey == nil then
+		return liveTotal
+	end
+	return ownerCounts[ownerKey] or 0
+end
+
+function ProjectileService.getCounters(): {
+	Spawned: number,
+	SpawnRejected: { [string]: number },
+	Live: number,
+	Exploded: number,
+	ExplodedBy: { Hit: number, Lifetime: number, Range: number },
+	Targets: number,
+	PassThrough: number,
+	Dropped: number,
+}
+	return {
+		Spawned = counters.Spawned,
+		SpawnRejected = table.clone(counters.SpawnRejected),
+		Live = liveTotal,
+		Exploded = counters.Exploded,
+		ExplodedBy = table.clone(counters.ExplodedBy),
+		Targets = counters.Targets,
+		PassThrough = counters.PassThrough,
+		Dropped = counters.Dropped,
+	}
+end
+
+----------------------------------------------------------------------
+-- 대상 해석(파트 → 캐릭터 Model | 차량 Model)
+----------------------------------------------------------------------
+
+-- 맞은 Instance 에서 부모 사슬을 올라가 Humanoid 를 가진 Model 을 찾는다(없으면 nil = 세계 파트 또는 차량).
+local function characterModelOf(instance: Instance): Model?
+	local current: Instance? = instance
+	while current ~= nil and current ~= workspace do
+		if current:IsA("Model") and current:FindFirstChildOfClass("Humanoid") ~= nil then
+			return current :: Model
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+-- 선분이 맞은 파트의 피해 후보 Model(캐릭터 또는 차량)과 데미지를 줄 수 있는가. 둘 다 아니면 (nil, false) = 세계.
+local function classifyHit(record: ProjectileRecord, instance: Instance): (Model?, boolean)
+	local victim: Model? = characterModelOf(instance)
+	if victim == nil and services.VehicleService ~= nil then
+		victim = services.VehicleService.getVehicleOf(instance)
+	end
+	if victim == nil then
+		return nil, false
+	end
+	local combatService = services.CombatService
+	if combatService == nil then
+		return victim, true -- 시험 세계: 피해를 주지 않으므로 맞은 곳에서 그냥 폭발한다
+	end
+	local damageable = combatService.canDamage({
+		Attacker = record.Attacker,
+		AttackerFaction = record.AttackerFaction,
+		Victim = victim,
+		Kind = record.Kind,
+	}) == true
+	return victim, damageable
+end
+
+-- 폭발 반경 안 파트의 피해 대상 Model(살아 있는 캐릭터 | 차량). 없으면 nil.
+local function blastTargetOf(record: ProjectileRecord, part: Instance): Model?
+	local character = characterModelOf(part)
+	if character ~= nil then
+		if record.IgnoreSet[character] then
+			return nil
+		end
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid == nil or humanoid.Health <= 0 then
+			return nil
+		end
+		if Config.Projectile.Explosion.ExcludeSeated and humanoid.SeatPart ~= nil then
+			return nil -- 차량 좌석에 앉은 사람은 직접 맞지 않는다(차량이 대신 맞는다)
+		end
+		return character
+	end
+	local vehicleService = services.VehicleService
+	if vehicleService ~= nil then
+		local vehicle: Model? = vehicleService.getVehicleOf(part)
+		if vehicle ~= nil and not record.IgnoreSet[vehicle] then
+			return vehicle
+		end
+	end
+	return nil
+end
+
+----------------------------------------------------------------------
+-- 레코드 수명
+----------------------------------------------------------------------
+
+local function removeRecord(record: ProjectileRecord)
+	if live[record.Id] == nil then
+		return
+	end
+	live[record.Id] = nil
+	liveTotal -= 1
+	local owned = (ownerCounts[record.OwnerKey] or 1) - 1
+	ownerCounts[record.OwnerKey] = if owned > 0 then owned else nil
+	local index = table.find(order, record)
+	if index ~= nil then
+		table.remove(order, index)
+		if index < cursor then
+			cursor -= 1
+		end
+	end
+end
+
+local function playerPositions(): ({ Player }, { Projectile.Vec3 })
+	local owners: { Player } = {}
+	local positions: { Projectile.Vec3 } = {}
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character ~= nil then character:FindFirstChild(ROOT_PART) else nil
+		if root ~= nil and root:IsA("BasePart") then
+			table.insert(owners, player)
+			table.insert(positions, toVec((root :: BasePart).Position))
+		end
+	end
+	return owners, positions
+end
+
+----------------------------------------------------------------------
+-- spawn
+----------------------------------------------------------------------
+
+local function validInstanceList(list: any): boolean
+	if list == nil then
+		return true
+	end
+	if type(list) ~= "table" then
+		return false
+	end
+	for _, entry in list do
+		if not isInstance(entry) then
+			return false
+		end
+	end
+	return true
+end
+
+-- 요청 형식(Roblox 값) 검사. 순수 수치 검증은 Projectile.validate 가 한다.
+local function requestShapeOk(req: any): boolean
+	if type(req) ~= "table" then
+		return false
+	end
+	if req.Kind ~= KIND_HEAVY and req.Kind ~= KIND_EXPLOSION then
+		return false
+	end
+	if not Validate.string(req.WeaponId, MAX_WEAPON_ID_LENGTH, 1) then
+		return false
+	end
+	if req.Attacker ~= nil and not isPlayer(req.Attacker) then
+		return false
+	end
+	if req.AttackerFaction ~= nil and type(req.AttackerFaction) ~= "string" then
+		return false
+	end
+	if req.OwnerKey ~= nil and type(req.OwnerKey) ~= "string" then
+		return false
+	end
+	if req.FireSeq ~= nil and not Validate.finite(req.FireSeq) then
+		return false
+	end
+	if not validInstanceList(req.IgnoreInstances) then
+		return false
+	end
+	-- 둘 다 없으면 누구의 피해인지 알 수 없다(Heavy/Explosion 은 AllowNoAttacker 가 아니다)
+	if req.Attacker == nil and req.AttackerFaction == nil then
+		return false
+	end
+	return Validate.vector3(req.Origin) and Validate.vector3(req.Velocity)
+end
+
+-- 서버 서비스 전용 발사 창구. 동기(yield 없음). 반환 (Id | nil, "Ok" | "Invalid" | "TotalCap" | "OwnerCap" | "NotReady")
+function ProjectileService.spawn(req: SpawnRequest): (number?, string)
+	if not ready then
+		return reject(CODE_NOT_READY)
+	end
+	-- ① 형식·수치 검증
+	if not requestShapeOk(req) then
+		return reject(CODE_INVALID)
+	end
+	local spec: Projectile.Spec = {
+		Origin = toVec(req.Origin),
+		Velocity = toVec(req.Velocity),
+		Gravity = req.Gravity,
+		Lifetime = req.Lifetime,
+		MaxRange = req.MaxRange,
+		Explosion = req.Explosion,
+	}
+	local valid, reason = Projectile.validate(Config.Projectile.Limits, spec)
+	if valid ~= CODE_OK then
+		if Config.Debug.Projectile.VerboseLog then
+			Log.debug(LOG_TAG, "spawn 거절(%s): %s", valid, tostring(reason))
+		end
+		return reject(valid)
+	end
+	-- 발사자가 있으면 진영은 서버가 다시 읽는다(호출자가 준 값을 믿지 않는다)
+	local attackerFaction: string? = req.AttackerFaction
+	local attacker: Player? = req.Attacker
+	if attacker ~= nil and services.FactionService ~= nil then
+		attackerFaction = services.FactionService.getFaction(attacker)
+	end
+
+	-- ② 동시 상한(전체 먼저)
+	local ownerKey: any = attacker or req.OwnerKey or attackerFaction
+	local capCode = Projectile.checkCaps(Config.Projectile.Limits, liveTotal, ownerCounts[ownerKey] or 0)
+	if capCode ~= CODE_OK then
+		return reject(capCode)
+	end
+
+	-- ③ 레코드 등록
+	nextId += 1
+	local ignore: { Instance } = if req.IgnoreInstances ~= nil then table.clone(req.IgnoreInstances) else {}
+	local ignoreSet: { [Instance]: boolean } = {}
+	for _, instance in ignore do
+		ignoreSet[instance] = true
+	end
+	local record: ProjectileRecord = {
+		Id = nextId,
+		Spec = spec,
+		State = Projectile.newState(),
+		Attacker = attacker,
+		AttackerFaction = attackerFaction,
+		WeaponId = req.WeaponId,
+		Kind = req.Kind,
+		Ignore = ignore,
+		IgnoreSet = ignoreSet,
+		Passed = {},
+		PassCount = 0,
+		FireSeq = req.FireSeq,
+		Recipients = {},
+		OwnerKey = ownerKey,
+		Accum = 0,
+		Blast = nil,
+		EndedBy = nil,
+	}
+	live[record.Id] = record
+	table.insert(order, record)
+	liveTotal += 1
+	ownerCounts[ownerKey] = (ownerCounts[ownerKey] or 0) + 1
+	counters.Spawned += 1
+
+	-- ④ Projectile.Spawned: 궤적 주변 플레이어(발사자 본인은 로컬 즉시 표시라 제외)
+	local owners, positions = playerPositions()
+	local fx = Config.Projectile.Fx
+	for _, index in Projectile.fxRecipients(spec, positions, fx.Radius, fx.PathSamples) do
+		local player = owners[index]
+		if player ~= attacker then
+			table.insert(record.Recipients, player)
+		end
+	end
+	if #record.Recipients > 0 then
+		Net.fireClients(Names.Remote.ProjectileSpawned, record.Recipients, {
+			Id = record.Id,
+			WeaponId = record.WeaponId,
+			Origin = req.Origin,
+			Velocity = req.Velocity,
+			Gravity = spec.Gravity,
+			Lifetime = spec.Lifetime,
+			ServerTime = serverNow(),
+		})
+	end
+	return record.Id, CODE_OK
+end
+
+----------------------------------------------------------------------
+-- 폭발
+----------------------------------------------------------------------
+
+-- 반경 안 대상에게 거리 감쇠 피해(CombatService.applyDamage 로만). 시험 세계처럼 CombatService 가 없으면 건너뛴다.
+local function applyBlastDamage(record: ProjectileRecord, position: Vector3)
+	local combatService = services.CombatService
+	if combatService == nil then
+		return
+	end
+	local ecfg = record.Spec.Explosion
+	local cfg = Config.Projectile.Explosion
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = {}
+	params.MaxParts = cfg.MaxParts
+	local candidates: { Projectile.Candidate } = {}
+	for _, part in workspace:GetPartBoundsInRadius(position, ecfg.Radius, params) do
+		local target = blastTargetOf(record, part)
+		if target ~= nil then
+			local distance =
+				Projectile.boxDistance(toVec(part.CFrame:PointToObjectSpace(position)), toVec(part.Size / 2))
+			table.insert(candidates, { Key = target, Distance = distance })
+		end
+	end
+	for _, target in Projectile.pickTargets(candidates, ecfg.Radius, cfg.MaxTargets) do
+		local amount = Projectile.explosionDamage(ecfg, ecfg.Damage, target.Distance)
+		if amount >= cfg.MinDamage then
+			counters.Targets += 1
+			combatService.applyDamage({
+				Attacker = record.Attacker,
+				AttackerFaction = record.AttackerFaction,
+				Victim = target.Key,
+				Amount = amount,
+				Kind = record.Kind,
+				HitPos = position,
+				Source = record.WeaponId,
+			})
+		end
+	end
+end
+
+-- Projectile.Ended: Spawned 받은 사람 + 폭발 지점 주변 + 발사자 본인(중복 없이)
+local function sendEnded(record: ProjectileRecord, position: Vector3)
+	local recipients: { Player } = {}
+	local seen: { [Player]: boolean } = {}
+	local function add(player: Player?)
+		if player ~= nil and not seen[player] and player.Parent == Players then
+			seen[player] = true
+			table.insert(recipients, player)
+		end
+	end
+	for _, player in record.Recipients do
+		add(player)
+	end
+	local owners, positions = playerPositions()
+	for _, index in Projectile.nearPoint(toVec(position), positions, Config.Projectile.Fx.EndRadius) do
+		add(owners[index])
+	end
+	local attacker = record.Attacker
+	add(attacker)
+	local payload = {
+		Id = record.Id,
+		Position = position,
+		Radius = record.Spec.Explosion.Radius,
+		WeaponId = record.WeaponId,
+		FireSeq = nil :: number?,
+	}
+	-- FireSeq 는 발사자 본인 사본에만 넣는다(다른 사람 클라이언트의 로컬 투사체 번호와 우연히 겹쳐 잘못 지우는 일을 막는다).
+	if record.FireSeq == nil or attacker == nil or not seen[attacker] then
+		if #recipients > 0 then
+			Net.fireClients(Names.Remote.ProjectileEnded, recipients, payload)
+		end
+		return
+	end
+	local others: { Player } = {}
+	for _, player in recipients do
+		if player ~= attacker then
+			table.insert(others, player)
+		end
+	end
+	if #others > 0 then
+		Net.fireClients(Names.Remote.ProjectileEnded, others, payload)
+	end
+	local own = table.clone(payload)
+	own.FireSeq = record.FireSeq
+	Net.fireClients(Names.Remote.ProjectileEnded, { attacker }, own)
+end
+
+local function explode(record: ProjectileRecord, blast: Blast, endedBy: string?)
+	removeRecord(record)
+	local ok, err = pcall(applyBlastDamage, record, blast.Position)
+	if not ok then
+		Log.error(LOG_TAG, "폭발 피해 처리 오류(%s): %s", record.WeaponId, tostring(err))
+	end
+	sendEnded(record, blast.Position)
+	counters.Exploded += 1
+	if blast.Hit ~= nil then
+		counters.ExplodedBy.Hit += 1
+	elseif endedBy == Projectile.Ended.Range then
+		counters.ExplodedBy.Range += 1
+	else
+		counters.ExplodedBy.Lifetime += 1
+	end
+	ProjectileService.Exploded:Fire(
+		record.Attacker,
+		blast.Position,
+		record.Spec.Explosion.Radius,
+		record.Kind,
+		record.WeaponId,
+		blast.Hit,
+		record.AttackerFaction
+	)
+end
+
+----------------------------------------------------------------------
+-- 비행(Heartbeat 한 곳)
+----------------------------------------------------------------------
+
+-- 선분 [from, from + delta] 를 쏴서 폭발할 곳을 찾는다. 데미지 불가 대상(같은 진영·같은 클랜·죽은 대상)은 통과한다(4단계 firePellet 과 같은 규칙).
+-- 반환: 맞은 RaycastResult(세계·데미지 가능 대상·통과 상한 초과) 또는 nil(아무것도 안 맞음)
+local function castSegment(record: ProjectileRecord, from: Vector3, delta: Vector3): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = Config.Projectile.Collision.IgnoreWater
+	while true do
+		local filter: { Instance } = table.clone(record.Ignore)
+		for _, model in record.Passed do
+			table.insert(filter, model)
+		end
+		params.FilterDescendantsInstances = filter
+		local result = workspace:Raycast(from, delta, params)
+		if result == nil then
+			return nil
+		end
+		local victim, damageable = classifyHit(record, result.Instance)
+		if victim == nil or damageable then
+			return result
+		end
+		if record.PassCount >= Config.Projectile.Collision.MaxPassThrough then
+			return result -- 통과 상한 초과: 거기서 폭발
+		end
+		record.PassCount += 1
+		counters.PassThrough += 1
+		table.insert(record.Passed, victim)
+	end
+end
+
+local function stepRecord(record: ProjectileRecord, explosionsLeft: number): number
+	if record.Blast == nil then
+		local dt = record.Accum
+		record.Accum = 0
+		local newState, from, to, ended =
+			Projectile.advance(record.Spec, record.State, dt, Config.Projectile.Step.MaxStepSeconds)
+		record.State = newState
+		local fromV, toV = fromVec(from), fromVec(to)
+		local delta = toV - fromV
+		local result: RaycastResult? = nil
+		if delta.Magnitude > 0 then
+			result = castSegment(record, fromV, delta)
+		end
+		if result ~= nil then
+			record.Blast = { Position = result.Position, Hit = result.Instance }
+		elseif ended ~= nil then
+			record.Blast = { Position = toV, Hit = nil }
+			record.EndedBy = ended
+		end
+	end
+	local blast = record.Blast
+	if blast ~= nil and explosionsLeft > 0 then
+		explode(record, blast, record.EndedBy)
+		return explosionsLeft - 1
+	end
+	return explosionsLeft
+end
+
+local function onHeartbeat(deltaTime: number)
+	local total = #order
+	if total == 0 then
+		return
+	end
+	for _, record in order do
+		record.Accum += deltaTime
+	end
+	local step = Config.Projectile.Step
+	local limit = math.min(total, step.MaxProjectilesPerStep)
+	local start = if cursor > total then 1 else cursor
+	local batch: { ProjectileRecord } = {}
+	for offset = 0, limit - 1 do
+		table.insert(batch, order[(start - 1 + offset) % total + 1])
+	end
+	cursor = if limit < total then (start - 1 + limit) % total + 1 else 1
+
+	local explosionsLeft = step.MaxExplosionsPerStep
+	for _, record in batch do
+		if live[record.Id] == record then
+			explosionsLeft = stepRecord(record, explosionsLeft)
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- 정리·수명주기
+----------------------------------------------------------------------
+
+-- 발사자가 나가면 그 사람의 투사체를 조용히 지운다(이벤트 없음 — 클라이언트는 EndGraceSeconds 뒤 스스로 지운다)
+local function onPlayerRemoving(player: Player)
+	local doomed: { ProjectileRecord } = {}
+	for _, record in order do
+		if record.Attacker == player then
+			table.insert(doomed, record)
+		end
+	end
+	for _, record in doomed do
+		removeRecord(record)
+		counters.Dropped += 1
+	end
+end
+
+function ProjectileService.Init(ctx: Context)
+	services = ctx.Services
+	-- 클라이언트가 WaitForChild 하는 이벤트는 첫 사용 전에 미리 만들어 둔다
+	Net.event(Names.Remote.ProjectileSpawned)
+	Net.event(Names.Remote.ProjectileEnded)
+
+	janitor:Cleanup()
+	janitor:Add(Players.PlayerRemoving:Connect(onPlayerRemoving))
+	janitor:Add(RunService.Heartbeat:Connect(onHeartbeat))
+	ready = true
+end
+
+return ProjectileService

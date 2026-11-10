@@ -85,3 +85,13 @@ IsKeyDown  # UserInputService:IsKeyDown(keyCode: Enum.KeyCode): boolean 상승·
 #  Instance:GetAttributeChangedSignal/GetPropertyChangedSignal 는 roblox.yml 의 클래스 목록에 이미 있다 — 탐침으로 확인. Enum.ModelStreamingMode 등 enum 값 이름은 점검 대상이 아니다.
 #  공식 문서 확인: classes/Seat(Disabled·Occupant 읽기 전용·Sit(humanoid)), classes/ProximityPrompt(Triggered(playerWhoTriggered: Player)), classes/BasePart(SetNetworkOwner(playerInstance: Player), 매개변수 기본 nil = 서버), classes/AngularVelocity)
 GetPlayerByUserId  # Players:GetPlayerByUserId(userId): Player? 차량 소유자·운전자 UserId → 플레이어(없으면 nil) — https://create.roblox.com/docs/reference/engine/classes/Players
+
+# --- 6b단계 투사체·차량 무기 (docs/stages/stage-6b.md) — 설계자가 공식 문서(2026-11-10)와 API 목록(roblox.yml)·탐침으로 실재를 확인하고 미리 등재 ---
+# (OverlapParams.MaxParts(datatypes/OverlapParams 문서 확인)·WorldRoot:GetPartBoundsInRadius/Raycast·Motor6D.Part0/Part1/C0/C1/Transform·CollectionService:GetInstanceAddedSignal 계열·UserInputService:GetFocusedTextBox·
+#  Camera:ViewportPointToRay·CFrame.Angles/lookAt/ToObjectSpace 는 roblox.yml/클래스 목록에 이미 있어 등재가 필요 없다 — 탐침으로 확인.)
+PointToObjectSpace  # CFrame:PointToObjectSpace(point: Vector3): Vector3 월드 점 → 로컬 점(폭발 중심 → 파트 로컬, Logic/Projectile.boxDistance 입력) — https://create.roblox.com/docs/reference/engine/datatypes/CFrame
+VectorToObjectSpace  # CFrame:VectorToObjectSpace(vector: Vector3): Vector3 월드 방향 → 차체 로컬 방향(조준 자르기 입력) — 같은 문서
+VectorToWorldSpace  # CFrame:VectorToWorldSpace(vector: Vector3): Vector3 차체 로컬 방향 → 월드 방향(자른 조준 방향) — 같은 문서
+PointToWorldSpace  # CFrame:PointToWorldSpace(point: Vector3): Vector3 차체 로컬 점 → 월드 점(포구 원점) — 같은 문서
+ToWorldSpace  # CFrame:ToWorldSpace(cf: CFrame): CFrame 로컬 CFrame → 월드 CFrame(포탑 Motor6D 오프셋 계산) — 같은 문서
+Lerp  # CFrame:Lerp(goal: CFrame, alpha: number): CFrame — 같은 문서(클라이언트 포탑 시각 보간이 쓸 때만 사용)

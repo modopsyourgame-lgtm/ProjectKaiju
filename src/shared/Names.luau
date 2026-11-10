@@ -50,6 +50,9 @@ return {
 		VehicleDriver = "VehicleDriver", -- 차량 Model: 지금 운전석에 앉은 플레이어의 UserId(number). 운전자가 없으면 설정되지 않는다(nil)
 		VehicleSpeedScale = "VehicleSpeedScale", -- 차량 Model: 최고 속도 배율(number, 없으면 1). 서버 속도 점검·클라이언트 주행이 곱한다. 10단계 속도 개조가 VehicleService.setSpeedScale 로 바꾼다
 		VehicleSeatRole = "VehicleSeatRole", -- 좌석 파트(Seat/VehicleSeat): 역할(string "Driver" | "Passenger"). VehicleService 가 차량을 만들 때 설정
+		-- 6b단계 차량 무기(docs/stages/stage-6b.md §5). 차량 Model 의 포탑 방향(시각 전용, VehicleWeaponService 만 쓴다, 모든 클라이언트가 읽는다). 차체 기준 도(degree)
+		TurretYaw = "TurretYaw", -- 차량 Model: 포탑 방위(number, 0 = 차체 앞, 양수 = 오른쪽). 포탑이 없는 차량에는 설정되지 않는다(nil)
+		TurretPitch = "TurretPitch", -- 차량 Model: 포탑 고각(number, 0 = 수평, 양수 = 위쪽). TurretYaw 와 함께 설정된다
 	},
 
 	-- CollectionService 태그
@@ -98,6 +101,14 @@ return {
 		VehicleSummon = "Vehicle.Summon", -- RemoteFunction, 클라이언트→서버: 차량 소환 요청 (itemId) → (ok, code). 6a
 		VehicleExit = "Vehicle.Exit", -- RemoteEvent, 클라이언트→서버: 하차 요청(인자 없음, 터치 하차 버튼). 응답 없음(결과 = Humanoid.SeatPart 가 nil 이 됨). 6a
 		VehicleGetState = "Vehicle.GetState", -- RemoteFunction, 클라이언트→서버: 소환 창용 상태 스냅샷(패드 상태·쿨다운·현재 소환 차량) 조회 → Snapshot?. 6a
+		-- 6b단계 차량 무기·투사체(docs/stages/stage-6b.md §6)
+		VehicleFire = "Vehicle.Fire", -- RemoteEvent, 클라이언트→서버: 차량 무기 발사 의도 (slot: integer, direction: Vector3 단위벡터, clientTime: number, seq: integer). 응답 없음
+		VehicleReload = "Vehicle.Reload", -- RemoteEvent, 클라이언트→서버: 차량 무기 재장전 요청 (slot: integer)
+		VehicleAim = "Vehicle.Aim", -- RemoteEvent, 클라이언트→서버: 포탑 조준 방향(시각용) (direction: Vector3 단위벡터). 서버가 한계 안으로 잘라 Attr TurretYaw/TurretPitch 에 쓴다
+		VehicleWeaponGetState = "Vehicle.WeaponGetState", -- RemoteFunction, 클라이언트→서버: 내가 운전 중인 차량의 무기 상태 스냅샷 조회 → WeaponSnapshot?
+		VehicleWeaponState = "Vehicle.WeaponState", -- RemoteEvent, 서버→현재 운전자 본인만: 차량 무기 상태 스냅샷(Seq 로 순서 보장)
+		ProjectileSpawned = "Projectile.Spawned", -- RemoteEvent, 서버→투사체 궤적 주변(FxRadius 안) 클라이언트만(발사자 본인 제외): 투사체 발사 (Id, WeaponId, 원점, 속도, 중력, 수명, 서버 시각)
+		ProjectileEnded = "Projectile.Ended", -- RemoteEvent, 서버→Spawned 를 받은 사람 + 폭발 지점 주변 + 발사자 본인: 투사체 끝(폭발) (Id, 위치, 폭발 반경, WeaponId, FireSeq?)
 	},
 
 	-- Workspace 등에 만드는 폴더 이름
@@ -111,6 +122,15 @@ return {
 		CombatDummies = "CombatDummies", -- Workspace: Studio 확인용 더미 표적 폴더(4단계 CombatDummyService)
 		CombatFx = "CombatFx", -- Workspace: 클라이언트가 로컬로 만드는 총구 섬광·탄도 선 파트 폴더(복제되지 않는다, 4단계 CombatFx)
 		Vehicles = "Vehicles", -- Workspace: 모든 차량 Model(소환·맵 기본)의 부모 폴더(6a VehicleService 가 처음 필요할 때 만든다)
+		ProjectileFx = "ProjectileFx", -- Workspace: 클라이언트가 로컬로 만드는 투사체·폭발 표시 파트 폴더(복제되지 않는다, 6b ProjectileFx)
+	},
+
+	-- 차량 무기 ID(6b단계, docs/stages/stage-6b.md §4). Data/VehicleWeapons 의 키 = Config.VehicleWeapons 의 키.
+	-- 상점 상품이 아니므로 Names.Item(= Data/Unlocks)에 넣지 않는다: 차량 무기는 차량에 달려 있고 따로 해금하지 않는다.
+	-- 기존 작품 연상 금지: 일반 명사 + Tier. 6c(항공 무장)·7(함포)이 같은 섹션에 추가한다.
+	VehicleWeapon = {
+		TankCannon = "VWpn_TankCannon_T1", -- 전차 포: 느린 단발 고피해 포탄, 중력 있음, 큰 폭발 반경
+		MissileLauncher = "VWpn_Missile_T1", -- 미사일 발사기: 로켓 연발, 직진 위주, 중간 폭발 반경
 	},
 
 	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다

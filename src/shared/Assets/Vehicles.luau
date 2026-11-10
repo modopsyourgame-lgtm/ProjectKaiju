@@ -3,7 +3,7 @@
 -- Size = {x(폭), y(높이), z(길이, 앞이 -Z)}. 몸체 Body 의 중심 = 모델 피벗(PrimaryPart). 좌석 Offset 은 Body 중심 기준 {오른쪽, 위, 앞(-Z)}이고 몸체 윗면 위에 앉는다.
 -- 좌석 이름·종류는 Data/Vehicles.Info[ID].Seats 와 같아야 한다(tests/unit/vehicle/vehicle_config.spec 가 검사): 운전석 SeatDriver = VehicleSeat, 승객석 SeatP1.. = Seat.
 --   VehicleSeat 를 운전석으로 쓰는 이유: Roblox 기본 조작 모듈이 VehicleSeat 의 ThrottleFloat/SteerFloat 를 키보드·모바일 스틱 입력으로 채워 준다(docs/stages/stage-6a.md D-131).
--- "Muzzle" Attachment = 6b 차량 무기 총구 위치 계약(이름만, 6b 가 값을 조정하거나 파트를 더한다. 없으면 건너뜀). 항공기·함선 크기와 좌석 위치는 6c·7 이 조정한다(소유권도 그때 넘어간다).
+-- "Muzzle" Attachment = 6b 차량 무기 총구 위치 참고(서버는 쓰지 않는다). "Turret" Part(전차·미사일 발사기, 6b) = 포탑 시각 파트: 클라이언트가 Attr TurretYaw/TurretPitch 로 돌린다(Data/Vehicles.TurretPart). 항공기·함선 크기와 좌석 위치는 6c·7 이 조정한다(소유권도 그때 넘어간다).
 -- 지상 차량은 소환 패드(Config.Map 의 지상 패드 20x20, 항공 패드 40x40)보다 작아야 한다(tests 가 검사).
 -- 실제 3D 모델로 교체하려면 ServerStorage/Models 에 같은 이름의 모델을 넣는다(docs/ASSET_GUIDE.md). 모델은 Body 를 PrimaryPart 로, Spec.Parts 의 이름 그대로 좌석을 가져야 한다.
 
@@ -15,7 +15,8 @@ return {
 		Parts = {
 			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 2.5, -4 }, Size = { 2, 1, 2 } }, -- 임시값
 			{ Name = "SeatP1", Kind = "Seat", Offset = { 0, 2.5, 3 }, Size = { 2, 1, 2 } }, -- 임시값
-			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 2, -8.5 } }, -- 임시값: 6b 전차 포 총구
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 2, -8.5 } }, -- 임시값: 6b 전차 포 총구(참고용: 서버는 Config.VehicleWeapons 의 Mount 오프셋으로 원점을 계산한다)
+			{ Name = "Turret", Kind = "Part", Offset = { 0, 2.5, -0.5 }, Size = { 4, 1, 5 } }, -- 임시값: 6b 포탑 시각 파트(회색 박스, 포신 모양은 추측하지 않는다). 중심 = Config.VehicleWeapons.VWpn_TankCannon_T1.Mount.PivotOffset
 		},
 	},
 	Mil_MissileLauncher_T1 = {
@@ -25,7 +26,8 @@ return {
 		Parts = {
 			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 3, -5 }, Size = { 2, 1, 2 } }, -- 임시값
 			{ Name = "SeatP1", Kind = "Seat", Offset = { 0, 3, 0 }, Size = { 2, 1, 2 } }, -- 임시값
-			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 3, 4 } }, -- 임시값: 6b 미사일 발사 위치
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 3, 4 } }, -- 임시값: 6b 미사일 발사 위치(참고용: 서버는 Config.VehicleWeapons 의 Mount 오프셋으로 원점을 계산한다)
+			{ Name = "Turret", Kind = "Part", Offset = { 0, 3, 4 }, Size = { 3, 1, 5 } }, -- 임시값: 6b 발사대 시각 파트(회색 박스). 중심 = Config.VehicleWeapons.VWpn_Missile_T1.Mount.PivotOffset
 		},
 	},
 	Mil_Fighter_T1 = {

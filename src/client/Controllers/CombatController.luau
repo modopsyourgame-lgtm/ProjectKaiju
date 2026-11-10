@@ -26,6 +26,7 @@ local Ballistics = require(Shared:WaitForChild("Logic"):WaitForChild("Ballistics
 local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
 local MonsterHudState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterHudState"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
+local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
 local WeaponRegistry = require(Shared:WaitForChild("Data"):WaitForChild("Weapons"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
@@ -701,6 +702,42 @@ local function onFx(s: State, payload: any)
 end
 
 ----------------------------------------------------------------------
+-- 살아 있음 판정
+----------------------------------------------------------------------
+
+-- 내가 어떤 좌석이든 앉아 있는가(6a: 탑승 중에는 전투 HUD·입력을 막는다. 서버도 소지품 무기 사격을 거절한다, D-137)
+local function isSeated(player: Player): boolean
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	return humanoid ~= nil and humanoid.SeatPart ~= nil
+end
+
+-- 전투 HUD·입력을 받을 상태인가 = 살아 있고(서버가 정한 스폰 단계) 괴수 진영이 아니고(괴수는 무기가 없다. 괴수 공격은 MonsterController 가 받는다, 5a) 차량 좌석에 앉아 있지 않다(6a).
+local function readAlive(player: Player): boolean
+	local faction = player:GetAttribute(Names.Attr.Faction)
+	return player:GetAttribute(Names.Attr.SpawnPhase) == SpawnFlow.Phase.Alive
+		and not MonsterHudState.shouldHideCombatHud(
+			if type(faction) == "string" then faction else nil,
+			Names.Faction.Monster
+		)
+		and not VehicleUiState.shouldHideCombatHud(isSeated(player))
+end
+
+-- 살아 있음 판정을 다시 해서 바뀌었으면 반영한다(좌석 변화는 Attribute 가 아니라서 VehicleController 가 CombatController.refreshAlive 로 알린다).
+local function syncAlive(s: State)
+	local alive = readAlive(s.player)
+	if alive == s.alive then
+		return
+	end
+	s.alive = alive
+	if not alive then
+		s.firing = false
+		unbindRecoil(s)
+	end
+	s.dirty = true
+end
+
+----------------------------------------------------------------------
 -- Heartbeat
 ----------------------------------------------------------------------
 
@@ -752,16 +789,6 @@ end
 ----------------------------------------------------------------------
 -- 수명주기
 ----------------------------------------------------------------------
-
--- 전투 HUD·입력을 받을 상태인가 = 살아 있고(서버가 정한 스폰 단계) 괴수 진영이 아니다(괴수는 무기가 없다. 괴수 공격은 MonsterController 가 받는다, 5a).
-local function readAlive(player: Player): boolean
-	local faction = player:GetAttribute(Names.Attr.Faction)
-	return player:GetAttribute(Names.Attr.SpawnPhase) == SpawnFlow.Phase.Alive
-		and not MonsterHudState.shouldHideCombatHud(
-			if type(faction) == "string" then faction else nil,
-			Names.Faction.Monster
-		)
-end
 
 -- View·Fx 를 만들고 버튼 신호를 연결한다. 대기하지 않는다(PlayerGui 는 호출한 쪽이 구해서 넘긴다).
 local function setupViews(s: State, playerGui: Instance)
@@ -956,6 +983,14 @@ function CombatController.Start(_ctx: Context)
 			break
 		end
 		task.wait(s.client.StateRetrySeconds)
+	end
+end
+
+-- 6a: 차량 좌석에 앉거나 내려서 전투 HUD·입력을 받을 수 있는 상태가 바뀌었을 수 있다(VehicleController 가 좌석 변화 때 부른다). 판정은 readAlive 가 다시 한다.
+function CombatController.refreshAlive()
+	local s = state
+	if s ~= nil and not s.destroyed then
+		syncAlive(s)
 	end
 end
 

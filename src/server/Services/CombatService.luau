@@ -23,6 +23,7 @@ local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local Ballistics = require(Shared:WaitForChild("Logic"):WaitForChild("Ballistics"))
 local DamageRules = require(Shared:WaitForChild("Logic"):WaitForChild("DamageRules"))
+local VehicleDamage = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDamage"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -84,6 +85,7 @@ local REJECT_BAD_SEQ = "BadSeq"
 local REJECT_NOT_ALIVE = "NotAlive"
 local REJECT_BAD_TIME = "BadTime"
 local REJECT_BAD_DIRECTION = "BadDirection"
+local REJECT_SEATED = "Seated" -- 6a: 차량 좌석에 앉아 있으면 소지품 무기 사격 금지(D-137)
 
 local DEFAULT_KILL_KIND = Names.DamageKind.Environment
 local PHASE_ALIVE = "Alive"
@@ -257,6 +259,109 @@ local function failure(code: string): DamageResult
 	return { Applied = false, Code = code, Effective = 0, Killed = false }
 end
 
+----------------------------------------------------------------------
+-- 차량 피해(6a, D-134·D-135): Humanoid 가 없는 차량 Model 이 피해자일 때의 분기. 내구도·파괴는 VehicleService 가 하고 여기서는 피아·배율만 정한다.
+-- 킬 크레딧 기록·포인트·회복 지연은 하지 않는다(D-134). 규칙은 순수 모듈 Logic/VehicleDamage·DamageRules 가 한다.
+----------------------------------------------------------------------
+
+type VehicleDecision = {
+	Allowed: boolean,
+	Code: string,
+	Faction: string,
+	AttackerFaction: string?,
+}
+
+-- 차량 피해 적용 가능 판정. 피해자 플레이어 = 운전자 우선, 없으면 소유자, 없으면 진영만으로 판정한다. 차량 맥락이 없으면(차량이 아니다) nil.
+local function decideVehicle(
+	attackerPlayer: Player?,
+	attackerFactionArg: string?,
+	kind: string,
+	vehicle: Model
+): VehicleDecision?
+	local ctx = services.VehicleService.getDamageContext(vehicle)
+	if ctx == nil then
+		return nil
+	end
+	local attackerFaction: string? = attackerFactionArg
+	if attackerPlayer ~= nil then
+		attackerFaction = factionService.getFaction(attackerPlayer)
+	end
+	local driverPlayer: Player? = ctx.DriverPlayer
+	local ownerPlayer: Player? = ctx.OwnerPlayer
+	local targetKind = VehicleDamage.relationTarget(
+		if driverPlayer ~= nil then driverPlayer.UserId else nil,
+		if ownerPlayer ~= nil then ownerPlayer.UserId else nil
+	)
+	local victimPlayer: Player? = nil
+	if targetKind == "Driver" then
+		victimPlayer = driverPlayer
+	elseif targetKind == "Owner" then
+		victimPlayer = ownerPlayer
+	end
+	local relationAllows = false
+	if attackerPlayer ~= nil and victimPlayer ~= nil then
+		relationAllows = relationService.canDamage(attackerPlayer :: Player, victimPlayer :: Player) == true
+	elseif attackerFaction ~= nil then
+		relationAllows = relationService.canDamageFaction(attackerFaction, ctx.Faction, false) == true
+	end
+	local allowed, code = DamageRules.decide(Config.Combat, {
+		Kind = kind,
+		AttackerIsPlayer = attackerPlayer ~= nil,
+		AttackerFaction = attackerFaction,
+		VictimIsPlayer = false,
+		VictimIsDummy = false,
+		VictimAlive = ctx.Alive == true,
+		IsSelf = attackerPlayer ~= nil and attackerPlayer == victimPlayer,
+		RelationAllows = relationAllows,
+	})
+	return { Allowed = allowed, Code = code, Faction = ctx.Faction, AttackerFaction = attackerFaction }
+end
+
+-- 사격 레이가 맞은 차량에 피해를 줄 수 있는가(사격자 본인의 소유·탑승 차량 포함 — 자해 종류가 아니면 막힌다). 불가이면 탄은 통과한다.
+local function vehicleDamageAllowed(shooter: Player, vehicle: Model): boolean
+	local decision = decideVehicle(shooter, nil, Names.DamageKind.Bullet, vehicle)
+	return decision ~= nil and decision.Allowed
+end
+
+local function applyVehicleDamage(req: any, vehicle: Model): DamageResult
+	local kind: string = req.Kind
+	local attackerPlayer: Player? = req.Attacker
+	local decision = decideVehicle(attackerPlayer, req.AttackerFaction, kind, vehicle)
+	if decision == nil then
+		return failure(CODE_INVALID)
+	end
+	if not decision.Allowed then
+		return failure(decision.Code)
+	end
+	local final = VehicleDamage.finalAmount(
+		Config.Vehicle,
+		DamageRules.sanitizeAmount(Config.Combat, req.Amount),
+		kind,
+		DamageRules.versusMultiplier(Config.Combat, decision.AttackerFaction, decision.Faction, false)
+	)
+	if final <= 0 then
+		return failure(CODE_NO_EFFECT)
+	end
+	local result = services.VehicleService.damage(vehicle, final, {
+		Attacker = attackerPlayer,
+		AttackerFaction = decision.AttackerFaction,
+		Kind = kind,
+		Source = req.Source,
+		HitPos = req.HitPos,
+	})
+	if not result.Applied then
+		return failure(CODE_NO_EFFECT)
+	end
+	if result.Effective > 0 then
+		local info = { Source = req.Source, HitPos = req.HitPos, Headshot = false }
+		CombatService.Damaged:Fire(attackerPlayer, vehicle, final, result.Effective, kind, info)
+	end
+	if result.Destroyed then
+		CombatService.Killed:Fire(attackerPlayer, vehicle, kind)
+	end
+	return { Applied = true, Code = CODE_OK, Effective = result.Effective, Killed = result.Destroyed }
+end
+
 -- 5·6·7·8·9단계 공용 데미지 창구. 동기(yield 없음).
 --   req = { Attacker: Player?, AttackerFaction: string?, Victim: Player | Model, Amount: number, Kind: string, HitPos: Vector3?, Source: string?, Headshot: boolean? }
 function CombatService.applyDamage(req: any): DamageResult
@@ -278,6 +383,17 @@ function CombatService.applyDamage(req: any): DamageResult
 		or not isInstance(victim)
 	then
 		return failure(CODE_INVALID)
+	end
+
+	-- 6a: Humanoid 없는 차량 Model 은 차량 분기로(VehicleService 가 있을 때만, 기존 동작 불변)
+	local vehicleService = services.VehicleService
+	if
+		vehicleService ~= nil
+		and (victim :: Instance):IsA("Model")
+		and humanoidOf(victim :: Instance) == nil
+		and vehicleService.isVehicle(victim) == true
+	then
+		return applyVehicleDamage(req, victim :: Model)
 	end
 
 	-- ② 피해자 Humanoid·플레이어·더미·진영 조회
@@ -481,6 +597,12 @@ local function firePellet(
 		local damageable = false
 		if model ~= nil then
 			victim, damageable = resolveVictim(shooter, model)
+		elseif services.VehicleService ~= nil then
+			-- 6a: 캐릭터가 아니면 차량 파트인지 본다(차량 Model 이 피해자 후보. 데미지 불가 차량은 아래 통과 규칙을 그대로 탄다)
+			local vehicle = services.VehicleService.getVehicleOf(result.Instance)
+			if vehicle ~= nil then
+				model, victim, damageable = vehicle, vehicle, vehicleDamageAllowed(shooter, vehicle)
+			end
 		end
 		if model == nil or victim == nil then
 			-- 세계 파트·건물·지형·그 밖: 거기서 끝(데미지 없음)
@@ -563,6 +685,11 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 		or not root:IsA("BasePart")
 	then
 		reject(player, REJECT_NOT_ALIVE, now)
+		return
+	end
+	-- 6a: 차량 좌석에 앉아 있으면 소지품 무기를 쏠 수 없다(차량 무기는 6b 의 별도 경로)
+	if (humanoid :: Humanoid).SeatPart ~= nil then
+		reject(player, REJECT_SEATED, now)
 		return
 	end
 

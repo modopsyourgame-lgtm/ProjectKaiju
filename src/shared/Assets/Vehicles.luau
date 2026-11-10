@@ -1,0 +1,108 @@
+--!strict
+-- [Assets 섹션: Vehicles] 6a단계 차량 9종의 플레이스홀더. 회색 박스만(디자인 추측 금지) + 이름표(BillboardGui, 차량 ID). 에셋 ID = 차량 ID = Names.Item = Data/Vehicles 의 키.
+-- Size = {x(폭), y(높이), z(길이, 앞이 -Z)}. 몸체 Body 의 중심 = 모델 피벗(PrimaryPart). 좌석 Offset 은 Body 중심 기준 {오른쪽, 위, 앞(-Z)}이고 몸체 윗면 위에 앉는다.
+-- 좌석 이름·종류는 Data/Vehicles.Info[ID].Seats 와 같아야 한다(tests/unit/vehicle/vehicle_config.spec 가 검사): 운전석 SeatDriver = VehicleSeat, 승객석 SeatP1.. = Seat.
+--   VehicleSeat 를 운전석으로 쓰는 이유: Roblox 기본 조작 모듈이 VehicleSeat 의 ThrottleFloat/SteerFloat 를 키보드·모바일 스틱 입력으로 채워 준다(docs/stages/stage-6a.md D-131).
+-- "Muzzle" Attachment = 6b 차량 무기 총구 위치 계약(이름만, 6b 가 값을 조정하거나 파트를 더한다. 없으면 건너뜀). 항공기·함선 크기와 좌석 위치는 6c·7 이 조정한다(소유권도 그때 넘어간다).
+-- 지상 차량은 소환 패드(Config.Map 의 지상 패드 20x20, 항공 패드 40x40)보다 작아야 한다(tests 가 검사).
+-- 실제 3D 모델로 교체하려면 ServerStorage/Models 에 같은 이름의 모델을 넣는다(docs/ASSET_GUIDE.md). 모델은 Body 를 PrimaryPart 로, Spec.Parts 의 이름 그대로 좌석을 가져야 한다.
+
+return {
+	Mil_Tank_T1 = {
+		Label = "Mil_Tank_T1 (전차)",
+		Shape = "Box",
+		Size = { 10, 4, 16 }, -- 임시값
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 2.5, -4 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { 0, 2.5, 3 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 2, -8.5 } }, -- 임시값: 6b 전차 포 총구
+		},
+	},
+	Mil_MissileLauncher_T1 = {
+		Label = "Mil_MissileLauncher_T1 (미사일 발사기)",
+		Shape = "Box",
+		Size = { 9, 5, 16 }, -- 임시값
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 3, -5 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { 0, 3, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 3, 4 } }, -- 임시값: 6b 미사일 발사 위치
+		},
+	},
+	Mil_Fighter_T1 = {
+		Label = "Mil_Fighter_T1 (전투기)",
+		Shape = "Box",
+		Size = { 12, 3, 20 }, -- 임시값: 6c 가 조정
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 2, -4 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 0, -10.5 } }, -- 임시값
+		},
+	},
+	Mil_Heli_T1 = {
+		Label = "Mil_Heli_T1 (헬리콥터)",
+		Shape = "Box",
+		Size = { 10, 4, 14 }, -- 임시값: 6c 가 조정
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 2.5, -3 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { -2, 2.5, 2 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP2", Kind = "Seat", Offset = { 2, 2.5, 2 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 0, -7.5 } }, -- 임시값
+		},
+	},
+	Mil_Destroyer_T1 = {
+		Label = "Mil_Destroyer_T1 (구축함)",
+		Shape = "Box",
+		Size = { 20, 10, 90 }, -- 임시값: 7단계가 조정
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 5.5, -20 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { -4, 5.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP2", Kind = "Seat", Offset = { 4, 5.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP3", Kind = "Seat", Offset = { 0, 5.5, 10 }, Size = { 2, 1, 2 } }, -- 임시값
+		},
+	},
+	Mil_Battleship_T1 = {
+		Label = "Mil_Battleship_T1 (전함)",
+		Shape = "Box",
+		Size = { 26, 12, 120 }, -- 임시값: 7단계가 조정
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 6.5, -30 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { -5, 6.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP2", Kind = "Seat", Offset = { 5, 6.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP3", Kind = "Seat", Offset = { 0, 6.5, 15 }, Size = { 2, 1, 2 } }, -- 임시값
+		},
+	},
+	Mil_Carrier_T1 = {
+		Label = "Mil_Carrier_T1 (항공모함)",
+		Shape = "Box",
+		Size = { 40, 14, 200 }, -- 임시값: 7단계가 조정(갑판 소환 지점 포함)
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { 0, 7.5, -40 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { -8, 7.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP2", Kind = "Seat", Offset = { 8, 7.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP3", Kind = "Seat", Offset = { 0, 7.5, 20 }, Size = { 2, 1, 2 } }, -- 임시값
+		},
+	},
+	Civ_Vehicle_1 = {
+		Label = "Civ_Vehicle_1 (민간 차량 1)",
+		Shape = "Box",
+		Size = { 7, 3, 14 }, -- 임시값
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { -1.5, 2, -2 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { 1.5, 2, -2 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP2", Kind = "Seat", Offset = { -1.5, 2, 3 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP3", Kind = "Seat", Offset = { 1.5, 2, 3 }, Size = { 2, 1, 2 } }, -- 임시값
+		},
+	},
+	Civ_Vehicle_2 = {
+		Label = "Civ_Vehicle_2 (민간 차량 2)",
+		Shape = "Box",
+		Size = { 8, 4, 18 }, -- 임시값
+		Parts = {
+			{ Name = "SeatDriver", Kind = "VehicleSeat", Offset = { -2, 2.5, -5 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP1", Kind = "Seat", Offset = { 2, 2.5, -5 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP2", Kind = "Seat", Offset = { -2, 2.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP3", Kind = "Seat", Offset = { 2, 2.5, 0 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP4", Kind = "Seat", Offset = { -2, 2.5, 5 }, Size = { 2, 1, 2 } }, -- 임시값
+			{ Name = "SeatP5", Kind = "Seat", Offset = { 2, 2.5, 5 }, Size = { 2, 1, 2 } }, -- 임시값
+		},
+	},
+}

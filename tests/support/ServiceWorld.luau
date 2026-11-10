@@ -24,6 +24,7 @@ local MapWorld = require("./MapWorld")
 local CombatWorld = require("./CombatWorld")
 local MonsterWorld = require("./MonsterWorld")
 local DetectFlightWorld = require("./DetectFlightWorld")
+local VehicleWorld = require("./VehicleWorld")
 
 local ServiceWorld = {}
 
@@ -285,8 +286,30 @@ end
 --     더해지는 것: world.addHuman/addVehicle/addSeat/seat/unseat/destroyVehicle, world.setDetectionScale/setDetectionRange/setPhase/setSpawnHeld/toggleFlight,
 --     world.fired(리모트)(보낸 번호별 수신자·진영·페이로드), world.rootWrites(모델)(루트 CFrame·속도 쓰기 기록), world.step(초)(서버 시계 + Heartbeat; 걸음 크기는 world.stepSize).
 --     world.step 은 이 옵션이 없으면 원래대로 걸음 크기 숫자다.
+-- ■ 6a단계 확장(차량 시험 부품. 전부 추가 옵션이고 opts.vehicle 을 켤 때만 동작한다. 계약: docs/stages/stage-6a.md §9.1. 자세한 사용법은 tests/support/VehicleWorld.luau 머리말)
+-- opts.vehicle = true | { fakes, fakeRelation, plan = false, bases, vehicles, fakeModelFactory, strictNetworkOwner, sitIgnoresDisabled, sitMovesCharacter, unseatOnDeath, trackRoots, registerRaycastTargets }
+--     opts.detectflight 를 안 주면 vehicle 옵션에서 5b 부품을 같이 켠다(opts.detectflight = false 와는 함께 못 쓴다). opts.scheduler 를 안 주면 true 로 켠다.
+--     더해지는 것: Seat/VehicleSeat·ProximityPrompt·Explosion 가짜, BasePart:SetNetworkOwner/GetNetworkOwner, workspace:GetPartBoundsInBox, 회전을 아는 Model:GetBoundingBox, PivotTo 기록,
+--     가짜 MapService 의 SummonPads·Spawn.Vehicles 계획, world.unlock/lock·trigger·leaveSeat·touchSit·vehicles·summonVehicle·exitVehicle·vehicleState·vehicleLog·explosions·failVehicleCreate 등.
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local vehicleOpts = nil
+	if opts.vehicle ~= nil and opts.vehicle ~= false then
+		vehicleOpts = type(opts.vehicle) == "table" and opts.vehicle or {}
+		if opts.detectflight == false then
+			error(
+				"opts.vehicle 는 5b 부품(opts.detectflight)이 필요하다: opts.detectflight = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		opts = table.clone(opts)
+		if opts.detectflight == nil then
+			opts.detectflight = VehicleWorld.detectflightOptions(vehicleOpts)
+		end
+		if opts.scheduler == nil then
+			opts.scheduler = true
+		end
+	end
 	local detectOpts = nil
 	if opts.detectflight ~= nil and opts.detectflight ~= false then
 		detectOpts = type(opts.detectflight) == "table" and opts.detectflight or {}
@@ -1185,6 +1208,11 @@ function ServiceWorld.new(opts)
 		world.serverMonsterFolder = mountDir("src/server/Monster", "Monster")
 		world.serverMonsterFolder.Parent = world.serverFolder
 	end
+	-- 6a: 차량 몸·기본 차량 도우미(src/server/Vehicle). VehicleService 가 script.Parent.Parent:WaitForChild("Vehicle") 로 찾는다
+	if fs.isDir("src/server/Vehicle") then
+		world.serverVehicleFolder = mountDir("src/server/Vehicle", "Vehicle")
+		world.serverVehicleFolder.Parent = world.serverFolder
+	end
 
 	-- 트리에서 "Shared/Logic/X" · "Server/Map/MapBuilder" · "Server/Services/X" 경로의 인스턴스를 찾는다(없으면 오류)
 	function world.moduleAt(path)
@@ -1242,6 +1270,10 @@ function ServiceWorld.new(opts)
 	if detectOpts ~= nil then
 		DetectFlightWorld.installServer(world, detectOpts, { stepAll = ServiceWorld.stepAll })
 	end
+	-- 6a: 차량 시험 부품(5b 부품 위에)
+	if vehicleOpts ~= nil then
+		VehicleWorld.installServer(world, vehicleOpts, { methods = methods, isLive = isLiveInstance })
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1263,6 +1295,9 @@ function ServiceWorld.new(opts)
 		end
 		if detectOpts ~= nil then
 			DetectFlightWorld.extendFakes(world, world.fakes, detectOpts) -- 5b: 가짜 RelationService(옵션)
+		end
+		if vehicleOpts ~= nil then
+			VehicleWorld.extendFakes(world, world.fakes, vehicleOpts) -- 6a: 기지 SummonPads·Spawn.Vehicles 계획·ModelFactory 감싸기
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake

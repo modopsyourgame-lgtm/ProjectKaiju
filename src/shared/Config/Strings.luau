@@ -265,4 +265,51 @@ return {
 		HintPc = "[%s] 비행/착륙 · [%s] 상승 · [%s] 하강", -- PC 안내. %s = 키 이름 3개(KeyNames 로 표시 이름을 바꾼다)
 		KeyNames = { Space = "Space", LeftShift = "Shift", LeftControl = "Ctrl" }, -- Config.Monster.Flight.Keys 의 KeyCode 이름 → 표시 이름(없으면 KeyCode 이름 그대로)
 	},
+
+	-- 6a단계 차량(docs/stages/stage-6a.md §4, Logic/VehicleUiState). 서버가 ProximityPrompt 글자에도 쓴다(Prompt).
+	Vehicle = {
+		OpenButton = "차량 소환", -- 군대 진영 위쪽 가운데 열기 버튼
+		WindowTitle = "차량 소환",
+		CloseButton = "닫기",
+		SummonButton = "소환",
+		Empty = "소환할 수 있는 차량이 없습니다", -- 목록이 비었을 때
+		Current = "현재 소환한 차량: %s", -- %s = 차량 이름(Strings.Items 의 Name). 이전 차량은 새로 소환하면 사라진다는 안내는 Hint
+		Hint = "새 차량을 소환하면 이전에 소환한 차량은 사라집니다. 항공모함은 예외입니다.",
+		-- 줄 상태 문구(소환 버튼이 꺼지는 이유). %s = 패드 종류 이름(PadKinds), %d = 남은 초
+		StatusReady = "소환 가능",
+		StatusLocked = "상점에서 해금 필요",
+		StatusDisabled = "아직 소환할 수 없음",
+		StatusNoPad = "가까운 %s 가 없음",
+		StatusBusy = "%s 가 사용 중",
+		StatusCooldown = "대기 중 %d초",
+		StatusUnknown = "확인 중…", -- 서버 상태를 아직 못 받았을 때
+		PadKinds = { Ground = "지상 소환 패드", Air = "항공 소환 패드", Ship = "함선 소환 지점" },
+		-- 소환 결과(서버 코드 → 문구). Logic/VehicleRules.Code 의 모든 코드(Ok 제외)가 있어야 한다.
+		Results = {
+			Ok = "차량을 소환했습니다",
+			Invalid = "알 수 없는 차량입니다",
+			Disabled = "아직 소환할 수 없는 차량입니다",
+			WrongFaction = "이 진영은 소환할 수 없습니다",
+			NotAlive = "지금은 소환할 수 없습니다",
+			NotReady = "맵이 준비되는 중입니다",
+			NotUnlocked = "해금하지 않은 차량입니다",
+			Cooldown = "잠시 뒤에 다시 소환하세요",
+			NoPad = "가까운 소환 패드가 없습니다",
+			PadBusy = "패드 위에 다른 차량이 있습니다",
+			LimitReached = "서버에 차량이 너무 많습니다",
+			Failed = "소환에 실패했습니다",
+			Error = "요청에 실패했습니다", -- 서버 호출 오류(클라이언트 표시용)
+		},
+		-- 운전 HUD
+		RoleDriver = "운전석",
+		RolePassenger = "승객석",
+		Speed = "속도 %d", -- %d = 수평 속도(반올림 정수, Config.Vehicle.Client.SpeedDisplayScale 적용)
+		Health = "내구도 %d / %d", -- 현재 / 최대(반올림 정수)
+		ExitButton = "하차", -- 터치 하차 버튼
+		HintPc = "[%s] 하차", -- PC 안내. %s = 키 표시 이름(KeyNames)
+		ExitKey = "Space", -- PC 하차 키 KeyCode 이름(Roblox 기본: 점프). 표시 전용 — 실제 하차는 엔진 기본 동작
+		KeyNames = { Space = "Space" },
+		-- ProximityPrompt 글자(서버가 좌석 파트에 붙인다)
+		Prompt = { Action = "탑승", Driver = "운전석", Passenger = "승객석" },
+	},
 }

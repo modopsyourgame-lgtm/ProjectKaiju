@@ -1,0 +1,105 @@
+--!strict
+-- [Data 레지스트리: Vehicles] 차량 9종의 식별자와 구조적 사실(6a단계, docs/stages/stage-6a.md §3.1·§4). 수치는 두지 않고 Config.Vehicle.Stats[차량 ID] 를 참조한다.
+-- 순수 데이터(require 금지). Logic/VehicleRules 가 인자로 받아 쓴다. 차량 ID = Names.Item 값 = Assets/Vehicles 의 에셋 ID(괴수 D-109 와 같은 규약).
+-- 사양: "소환 규칙 = 가장 최근 소환 1대만 남는다. 예외 = 항공모함." "군 차량에 민간인, 민간 차량에 군인이 탈 수 있다."
+--
+-- 필드
+--   Class           "Ground" | "Air" | "Ship". 6a 는 Ground 만 소환·주행한다(Air = 6c, Ship = 7 — 데이터만 미리 있고 Config.Vehicle.Summon.EnabledClasses 가 막는다)
+--   Faction         "Military" | "Civilian" — 차량 진영. 소환 자격과 피아 판정(운전자·소유자가 없을 때)에 쓴다. 탑승은 진영과 무관하게 교차 가능하다
+--   SummonPadKind   소환 패드 종류. 3b 계획 SummonPads 의 Kind("Ground" | "Air") 또는 함선 소환 지점("Ship"). 민간 차량은 소환하지 않아도 값을 둔다(10단계에서 도시 소환이 생길 때 쓴다)
+--   KeepOnResummon  true 면 "가장 최근 1대만 남는다" 규칙으로 사라지지 않는다(항공모함). 새로 소환하면 같은 차량 ID 의 이전 것만 교체된다(Logic/VehicleRules.planResummon)
+--   Seats           Driver = 운전석 파트 이름(Kind VehicleSeat), Passengers = 승객석 파트 이름 목록(Kind Seat). 이름은 Assets/Vehicles 의 Spec.Parts 와 같아야 한다(tests 가 검사)
+--   Size            항공기만: "Normal" | "Oversized"(7단계 항모 갑판 소환 규칙이 읽는다. 6c 가 값을 늘릴 수 있다)
+--   Sort            표시 순서(Data/Unlocks 의 Sort 와 같은 값)
+
+return {
+	List = {
+		"Mil_Tank_T1",
+		"Mil_Fighter_T1",
+		"Mil_Heli_T1",
+		"Mil_MissileLauncher_T1",
+		"Mil_Destroyer_T1",
+		"Mil_Battleship_T1",
+		"Mil_Carrier_T1",
+		"Civ_Vehicle_1",
+		"Civ_Vehicle_2",
+	}, -- 표시·검사 순서(= Sort 오름차순)
+	Classes = { "Ground", "Air", "Ship" },
+	PadKinds = { "Ground", "Air", "Ship" },
+	Info = {
+		Mil_Tank_T1 = {
+			Class = "Ground",
+			Faction = "Military",
+			SummonPadKind = "Ground",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1" } },
+			Sort = 110,
+		},
+		Mil_Fighter_T1 = {
+			Class = "Air",
+			Faction = "Military",
+			SummonPadKind = "Air",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = {} },
+			Size = "Normal",
+			Sort = 120,
+		},
+		Mil_Heli_T1 = {
+			Class = "Air",
+			Faction = "Military",
+			SummonPadKind = "Air",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2" } },
+			Size = "Normal",
+			Sort = 130,
+		},
+		Mil_MissileLauncher_T1 = {
+			Class = "Ground",
+			Faction = "Military",
+			SummonPadKind = "Ground",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1" } },
+			Sort = 140,
+		},
+		Mil_Destroyer_T1 = {
+			Class = "Ship",
+			Faction = "Military",
+			SummonPadKind = "Ship",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3" } },
+			Sort = 150,
+		},
+		Mil_Battleship_T1 = {
+			Class = "Ship",
+			Faction = "Military",
+			SummonPadKind = "Ship",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3" } },
+			Sort = 160,
+		},
+		Mil_Carrier_T1 = {
+			Class = "Ship",
+			Faction = "Military",
+			SummonPadKind = "Ship",
+			KeepOnResummon = true, -- 사양: 항공모함은 소환 규칙으로 사라지지 않는다(플레이어당 항모 1척, 새 항모를 소환하면 이전 항모만 교체 — 7단계)
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3" } },
+			Sort = 170,
+		},
+		Civ_Vehicle_1 = {
+			Class = "Ground",
+			Faction = "Civilian",
+			SummonPadKind = "Ground",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3" } },
+			Sort = 210,
+		},
+		Civ_Vehicle_2 = {
+			Class = "Ground",
+			Faction = "Civilian",
+			SummonPadKind = "Ground",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3", "SeatP4", "SeatP5" } },
+			Sort = 220,
+		},
+	},
+}

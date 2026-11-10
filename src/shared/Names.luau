@@ -42,6 +42,14 @@ return {
 		MonsterFlightSpeed = "MonsterFlightSpeed", -- Character: 비행 수평 최고 속도(number, studs/초). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(= Flight.limits(cfg, 능력치 WalkSpeed).Horizontal). 클라이언트 FlightController 가 목표 속도에 쓴다(지상 속도 배율의 영향을 받지 않는다)
 		MonsterFlightBaseY = "MonsterFlightBaseY", -- Character: 비행 고도의 기준 높이(number, studs). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(맵 계획의 GroundY, 계획이 없으면 이륙 순간 루트 높이). 고도 = 루트 Y - 이 값. 서버 점검·클라이언트 HUD·고도 제한이 같은 값을 쓴다
 		DetectionScale = "DetectionScale", -- 차량 Model 또는 캐릭터 Model: 괴수 감지 거리 배율(number, 없으면 1). 10단계 반사판 개조가 1 미만 값을 설정한다(5b 는 읽기만). 서버가 쓰고 서버만 읽는다
+		-- 6a단계 차량 공통(docs/stages/stage-6a.md §5). 차량 Model 의 Attribute 는 VehicleService 만 쓴다(모든 클라이언트가 읽을 수 있다). OwnerUserId(위)도 차량 Model 에 쓴다(소유자 있는 소환 차량만, 맵 기본 차량은 nil)
+		VehicleId = "VehicleId", -- 차량 Model: 차량 ID(string, Names.Item 값 = Data/Vehicles 의 키 = 에셋 ID)
+		VehicleHealth = "VehicleHealth", -- 차량 Model: 지금 내구도(number, 0 이상 VehicleMaxHealth 이하). 서버(VehicleService)만 쓴다. 0 이면 파괴됨(잔해 제거 전)
+		VehicleMaxHealth = "VehicleMaxHealth", -- 차량 Model: 최대 내구도(number, > 0). 10단계 체력 개조는 VehicleService.setHealthScale 로 바꾼다
+		VehicleDefault = "VehicleDefault", -- 차량 Model: 맵 기본 스폰 차량인가(boolean, 소환 규칙과 무관). 소환 차량에는 설정되지 않는다(nil)
+		VehicleDriver = "VehicleDriver", -- 차량 Model: 지금 운전석에 앉은 플레이어의 UserId(number). 운전자가 없으면 설정되지 않는다(nil)
+		VehicleSpeedScale = "VehicleSpeedScale", -- 차량 Model: 최고 속도 배율(number, 없으면 1). 서버 속도 점검·클라이언트 주행이 곱한다. 10단계 속도 개조가 VehicleService.setSpeedScale 로 바꾼다
+		VehicleSeatRole = "VehicleSeatRole", -- 좌석 파트(Seat/VehicleSeat): 역할(string "Driver" | "Passenger"). VehicleService 가 차량을 만들 때 설정
 	},
 
 	-- CollectionService 태그
@@ -87,6 +95,9 @@ return {
 		MonsterAttack = "Monster.Attack", -- RemoteEvent, 클라이언트→서버: 근접 공격 의도 (direction: Vector3 단위벡터). 응답 없음
 		MonsterToggleFlight = "Monster.ToggleFlight", -- RemoteEvent, 클라이언트→서버: 비행/착륙 전환 요청(인자 없음). 응답 없음(결과는 Character Attribute MonsterFlying)
 		DetectionState = "Detection.State", -- RemoteEvent, 서버→괴수 진영 클라이언트만: 감지된 인간 대상 전체 ({ Seq, Targets = { { Id, Instance, IsVehicle } } }, Seq 로 순서 보장)
+		VehicleSummon = "Vehicle.Summon", -- RemoteFunction, 클라이언트→서버: 차량 소환 요청 (itemId) → (ok, code). 6a
+		VehicleExit = "Vehicle.Exit", -- RemoteEvent, 클라이언트→서버: 하차 요청(인자 없음, 터치 하차 버튼). 응답 없음(결과 = Humanoid.SeatPart 가 nil 이 됨). 6a
+		VehicleGetState = "Vehicle.GetState", -- RemoteFunction, 클라이언트→서버: 소환 창용 상태 스냅샷(패드 상태·쿨다운·현재 소환 차량) 조회 → Snapshot?. 6a
 	},
 
 	-- Workspace 등에 만드는 폴더 이름
@@ -99,6 +110,7 @@ return {
 		MapBases = "Bases", -- Workspace.Map: 기지 구조물·패드(기지마다 하위 폴더, 3b)
 		CombatDummies = "CombatDummies", -- Workspace: Studio 확인용 더미 표적 폴더(4단계 CombatDummyService)
 		CombatFx = "CombatFx", -- Workspace: 클라이언트가 로컬로 만드는 총구 섬광·탄도 선 파트 폴더(복제되지 않는다, 4단계 CombatFx)
+		Vehicles = "Vehicles", -- Workspace: 모든 차량 Model(소환·맵 기본)의 부모 폴더(6a VehicleService 가 처음 필요할 때 만든다)
 	},
 
 	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다

@@ -77,3 +77,11 @@ GetInstanceRemovedSignal  # CollectionService:GetInstanceRemovedSignal(tag: stri
 #  AlignOrientation.Mode/Attachment0/CFrame/RigidityEnabled/MaxTorque/Responsiveness/AlignType, Humanoid.SeatPart/PlatformStand/MoveDirection/AutoRotate 는 roblox.yml 의 클래스 속성 목록에 이미 있다 — 탐침으로 확인.
 #  Enum.HighlightDepthMode·ActuatorRelativeTo·VelocityConstraintMode·ForceLimitMode·OrientationAlignmentMode·AlignType·KeyCode 이름은 enum 값이라 점검 대상이 아니다. CFrame.lookAt·Instance:GetPivot/PivotTo/IsDescendantOf/FindFirstAncestorOfClass/HasTag 는 roblox.yml 에 있다)
 IsKeyDown  # UserInputService:IsKeyDown(keyCode: Enum.KeyCode): boolean 상승·하강 키를 누르고 있는가 — https://create.roblox.com/docs/reference/engine/classes/UserInputService
+
+# --- 6a단계 차량 공통·지상 주행 (docs/stages/stage-6a.md) — 설계자가 공식 문서(2026-11-10)와 API 목록(roblox.yml)으로 실재를 확인하고 미리 등재 ---
+# (Seat:Sit·Seat.Occupant/Disabled·Humanoid.SeatPart/Sit·ProximityPrompt.ActionText/ObjectText/HoldDuration/MaxActivationDistance/RequiresLineOfSight/KeyboardKeyCode/Exclusivity/Triggered·
+#  BasePart:SetNetworkOwner/GetNetworkOwner/SetNetworkOwnershipAuto/CanSetNetworkOwnership·VehicleSeat.ThrottleFloat/SteerFloat·LinearVelocity.PlaneVelocity/PrimaryTangentAxis/SecondaryTangentAxis·
+#  AngularVelocity.AngularVelocity/MaxTorque/ReactionTorqueEnabled·Model.ModelStreamingMode·WorldRoot:GetPartBoundsInBox·Model:GetBoundingBox·Explosion.BlastRadius/BlastPressure/DestroyJointRadiusPercent·
+#  Instance:GetAttributeChangedSignal/GetPropertyChangedSignal 는 roblox.yml 의 클래스 목록에 이미 있다 — 탐침으로 확인. Enum.ModelStreamingMode 등 enum 값 이름은 점검 대상이 아니다.
+#  공식 문서 확인: classes/Seat(Disabled·Occupant 읽기 전용·Sit(humanoid)), classes/ProximityPrompt(Triggered(playerWhoTriggered: Player)), classes/BasePart(SetNetworkOwner(playerInstance: Player), 매개변수 기본 nil = 서버), classes/AngularVelocity)
+GetPlayerByUserId  # Players:GetPlayerByUserId(userId): Player? 차량 소유자·운전자 UserId → 플레이어(없으면 nil) — https://create.roblox.com/docs/reference/engine/classes/Players

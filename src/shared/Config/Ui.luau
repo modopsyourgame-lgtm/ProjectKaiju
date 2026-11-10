@@ -313,4 +313,63 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 6a단계 차량: 소환 창 + '차량 소환' 열기 버튼 + 운전 HUD (docs/stages/stage-6a.md §4·§3.5). Logic/VehicleUiState 가 배치를 계산한다.
+	-- 배치 원칙(최종은 12단계): '차량 소환' 열기 버튼은 군대 진영에서만 보이고 괴수 선택 버튼과 같은 자리(위쪽 가운데, '진영 변경'+카운트다운 바로 아래 — 괴수 선택 버튼은 괴수에게만 보여 겹치지 않는다),
+	-- 소환 창은 화면 가운데 모달(MonsterSelect 와 같은 층, 군대·괴수 진영이 동시에 열 일이 없다), 운전 HUD 는 탑승 중에만: 상태 알약(역할·속도·내구도)은 화면 아래 가운데(PC 핫바 위·5b 비행 알약과 같은 높이대는 괴수 전용이라 겹치지 않음),
+	-- 하차 버튼(터치)은 오른쪽 아래 점프 영역 위. 탑승 중에는 4단계 전투 HUD 가 숨는다. 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용.
+	VehicleSummon = {
+		DisplayOrder = 47, -- 임시값: 소환 창·막 ScreenGui.DisplayOrder (클랜 46 위, 진영 선택 50 아래)
+		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (전투 HUD 42 위, 상점 열기 45 아래)
+		OpenButtonSize = { 190, 56 }, -- 임시값 (px): 위쪽 가운데 '차량 소환' 버튼(터치 친화적)
+		OpenButtonGap = 14, -- 임시값 (px): 카운트다운 알약과 이 버튼 사이 간격(괴수 선택 버튼 MonsterSelect.OpenButtonGap 과 같은 자리 계산을 쓴다)
+		PanelWidth = 560, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
+		Padding = 14, -- 임시값 (px)
+		TitleHeight = 56, -- 임시값 (px)
+		MessageHeight = 36, -- 임시값 (px): 소환 결과 메시지 줄
+		RowHeight = 96, -- 임시값 (px): 차량 한 줄(터치 친화적)
+		RowGap = 10, -- 임시값 (px)
+		SummonButtonSize = { 150, 64 }, -- 임시값 (px): 줄 오른쪽 '소환' 버튼
+		CloseButtonSize = { 140, 64 }, -- 임시값 (px): 닫기 버튼
+		ScrollBarThickness = 8, -- 임시값 (px)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 52, 58, 72 }, -- 임시값
+		RowDisabledColor = { 36, 38, 44 }, -- 임시값
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDisabledColor = { 60, 62, 70 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		ErrorTextColor = { 235, 110, 100 }, -- 임시값: 소환 실패 메시지 글자색
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		TitleTextSize = 30, -- 임시값
+		NameTextSize = 26, -- 임시값
+		DescTextSize = 20, -- 임시값
+		ButtonTextSize = 24, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
+	VehicleHud = {
+		DisplayOrder = 41, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 위, 전투 HUD 42 아래. 탑승 중에는 전투 HUD 가 숨는다)
+		StatusSize = { 320, 76 }, -- 임시값 (px): 상태 알약(역할·속도·내구도 막대). 좁은 화면에서는 너비를 화면에 맞춘다
+		StatusBottomMargin = 150, -- 임시값 (px): 화면 아래 가장자리에서 알약 아랫면까지(PC 핫바·모바일 아래쪽 컨트롤 위)
+		HealthBarSize = { 280, 8 }, -- 임시값 (px): 알약 안 내구도 막대(너비는 알약에 맞춘다)
+		ExitButtonSize = { 110, 110 }, -- 임시값 (px): 터치 하차 버튼(높이 100px 이상)
+		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 16, -- 임시값 (px): 하차 버튼과 점프 영역 사이 간격
+		HintTextSize = 18, -- 임시값: PC 하차 안내('[Space] 하차')
+		StatusTextSize = 22, -- 임시값
+		RoleTextSize = 18, -- 임시값
+		TouchTextSize = 24, -- 임시값
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		PanelTransparency = 0.35, -- 임시값 (0~1)
+		TouchButtonColor = { 150, 60, 52 }, -- 임시값
+		TouchButtonTransparency = 0.25, -- 임시값 (0~1)
+		HealthColor = { 90, 200, 110 }, -- 임시값
+		HealthLowColor = { 220, 80, 70 }, -- 임시값
+		HealthLowFraction = 0.25, -- 임시값 (0~1): 이 비율 이하면 내구도 막대가 HealthLowColor
+		TextColor = { 240, 240, 240 }, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

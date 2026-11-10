@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **6단계 시작 전 (5단계 완료)**
-- 마지막 완료 단계: 5b (5단계 2/2)
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 4625개, 스펙 169개 — 정적 점검 requires·apinames·rojo build 포함, 5b 마무리 단계, 전체 약 31초)
+- 현재 단계: **6단계 진행 중 (6a 완료)** — 다음은 6b
+- 마지막 완료 단계: 6a (6단계 1/3)
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 5331개, 스펙 194개 — 정적 점검 requires·apinames·rojo build 포함, 6a 마무리 단계, 전체 약 29초)
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
 
 ## 단계별 진행표
@@ -25,7 +25,9 @@
 | 4 | 기본 전투: 총기 데이터·서버 히트스캔·데미지·킬 크레딧·포인트 연결·로드아웃·PC/모바일 조작 HUD | ✅ 완료 (`docs/stages/stage-4.md`) |
 | 5a | 괴수 기반: 6종 능력치·서식지 규칙·바다형 상륙 페널티·업그레이드 효과·재생·근접 공격·괴수 선택·괴수 몸체 | ✅ 완료 (`docs/stages/stage-5a.md`) |
 | 5b | 감지 공유(빨간 Highlight)·항공형 비행·착륙·모바일 조작 | ✅ 완료 (`docs/stages/stage-5b.md`) |
-| 6 | 차량 공통(소환 규칙, 교차 탑승) + 군 지상·항공 차량 | 🔄 진행 중 |
+| 6a | 차량 공통 기반(소환 규칙·패드·좌석·교차 탑승·내구도·기본 스폰 차량)과 지상 주행 | ✅ 완료 (`docs/stages/stage-6a.md`) |
+| 6b | 투사체 시스템(서버 권위 투사체·폭발 반경 피해·건물 파괴 훅 신호)과 전차 포·미사일 발사기 무기, 차량 무기 HUD·조준 입력 | 🔄 진행 중 |
+| 6c | 군 항공 차량(전투기·헬리콥터) | ⬜ 대기 |
 | 7 | 함선 3종, 항행 제한, 항모(갑판 소환, 수리, 소환 규칙 예외) | ⬜ 대기 |
 | 8 | 기지 방공, 반파 30분 재건 | ⬜ 대기 |
 | 9 | 건물 파괴(manifest 기반, 지지 붕괴, 30분 복구) + 조각 분할 도구(tools/fracture) | ⬜ 대기 |
@@ -47,6 +49,13 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+6a단계에서 남은 것(리뷰에서 보류된 항목은 없다. 자세한 내용: `docs/stages/stage-6a.md` "결과 → 알려진 한계")
+
+- 차량 연결부(`VehicleService`·`VehicleBody`·`DefaultVehicles`·`VehicleController`·`VehicleDriveController`·소환 창·운전 HUD)는 **가짜 Roblox 환경(`VehicleWorld`)에서만 시험**했다. 실제 엔진에서만 확인되는 것 — `VehicleSeat` 입력(`ThrottleFloat`/`SteerFloat`) 채움, 서버에서 앉은 사람을 내리는 방법(`SeatWeld` 제거·`Sit=false`, 공식 문서에 없음), `Seat.Disabled` 로 접촉 앉기 차단, `LinearVelocity` Plane 모드 안정성, 네트워크 소유권 이전, `ModelStreamingMode = Atomic` 부하 — 는 사용자 직접 확인 목록에 있고, 안 되면 `Config.Vehicle` 의 한 값(`Client.InputSource`·`Client.ConstraintMode`·`ModelStreamingMode`)으로 대체한다.
+- **지상 주행은 클라이언트 물리**: 서버는 수평 속도 예산·지면 위 높이만 0.5초 주기로 점검한다(`VehicleCheck`). 점검 사이의 순간 이동은 한도 x 경과 시간만큼은 못 막고, 지연이 심한 정상 운전자가 드물게 강제 하차될 수 있다(`SpeedTolerance`·`StallAllowanceSeconds`·`ViolationTicks` 로 조정). 바퀴·서스펜션·지형 기복·차량 간 충돌 피해는 없다(D-132·D-140).
+- **차량 피해는 포인트·킬 크레딧을 주지 않는다**(D-134, 탑승자 사망만 적립). 소총은 차량에 거의 안 먹는다(`DamageMultiplier.Bullet` 0.05, 임시값) — 차량을 부수려면 6b 의 `Heavy`/`Explosion` 이 필요하다. 항모 소환 때 일반 차량 처리는 D-136 해석(같은 ID 항모만 교체)이라 7단계가 확인한다.
+- 기본 민간 차량 60대의 파트 수(`VehicleService.getPartEstimate()`)와 Heartbeat 누적기 2개의 부하, 맵 파트 예산과의 합산은 13단계에서 실측한다. 소환 열기 버튼은 군대에게만 보이고 괴수 선택 버튼과 같은 자리다. 휴대폰 좁은 화면에서 운전 HUD·하차 버튼·소환 버튼의 겹침 허용치(`VehicleUiState.hudLayout` 시험이 현재 값을 못 박음)는 12단계에서 0 으로 낮춘다. `CombatController` 가 계약의 한 줄 변경보다 커졌다(좌석 변화 시 `CombatController.refreshAlive()`).
 
 5b단계에서 남은 것(리뷰에서 보류된 항목은 없다. 자세한 내용: `docs/stages/stage-5b.md` "13. 통합 결과"·"결과 → 알려진 한계")
 
@@ -163,11 +172,17 @@
 - [ ] (5b단계) 비행 중 **강제 착륙이 정상 비행에서 오탐으로 나오지 않는지**(빠르게 이동·급상승·급하강·핑이 높을 때), 착륙 후 지상 이동이 정상인지
 - [ ] (5b단계) 휴대폰 에뮬레이터(Device Emulator 세로·가로)에서 비행·상승·하강 버튼 크기(손가락으로 누르기 충분한지)와 다른 버튼·이동 스틱·채팅과의 겹침
 - [ ] (5b단계) 수치(속도·고도·유지 시간·색)는 임시값이다 — `Config.Detection`·`Config.Monster.Flight` 를 취향대로 조정
+- [ ] (6a단계) 군대로 기지 패드 근처에서 차량 소환 창(PC `V` 키·모바일 열기 버튼)이 열리고, 상점에서 먼저 구매·해금한 전차·미사일 발사기만 소환되며(패드에서 멀면 거절) 패드 위 높이·방향이 맞는지. 두 번째 소환 때 첫 차량이 사라지는지(항공모함 제외)
+- [ ] (6a단계) 군인이 민간 차량에, 민간인이 군 차량에 탈 수 있고 괴수는 못 타는지, 접촉만으로는 앉아지지 않는지(`Seat.Disabled`), 서버 쪽 하차(`SeatWeld` 제거·`Sit=false`)가 실제 엔진에서 되는지
+- [ ] (6a단계) 운전석 `VehicleSeat` 가 `ThrottleFloat`/`SteerFloat` 를 채우는지(안 되면 `Config.Vehicle.Client.InputSource = "MoveDirection"`), 전차 제자리 회전·민간 차 가속·후진 조향의 조작감, `LinearVelocity` Plane 모드의 안정성(`ConstraintMode = "Vector"` 대체), 네트워크 소유권 이전 때의 끊김
+- [ ] (6a단계) 5b 감지에서 차량에 탄 인간이 괴수 화면에 차량 전체로 빨갛게 보이는지(괴수로 확인)
+- [ ] (6a단계) 도시·마을 길가의 기본 차량(60대 규모의 스트리밍 부하·`ModelStreamingMode`), 방치 후 제자리 복귀·파괴 후 리스폰, 괴수가 차량을 때릴 때 내구도 변화와 파괴 때 탑승자 처리
+- [ ] (6a단계) 지연이 큰 운전자의 속도 점검 오탐(`Config.Vehicle.Check` 의 `SpeedTolerance`·`StallAllowanceSeconds` 조정), 운전 HUD·하차 버튼(휴대폰 에뮬레이터)의 크기와 점프·이동 스틱과의 겹침, 수치는 전부 임시값(`Config.Vehicle`)
 
 ## 다음 할 일
 
-1. **6단계: 차량 공통 + 군 지상·항공 차량** — 차량 공통(플레이어당 가장 최근 소환 1대만 유지·항공모함 예외, 군 차량에 민간인 탑승·민간 차량에 군인 탑승(교차 탑승))과 군 지상·항공 차량 소환(기지 패드 `Tag.BasePad`·해금 게이트 `ShopService.isUnlocked(Names.Item.Mil_*)`·`Tag.Vehicle` 태그 부여·`DetectionScale` 훅). 시작 전에 읽을 문서: `docs/stages/stage-5b.md`(§8 다음 단계 계약·결과의 인수인계), `docs/stages/stage-4.md` §8, `docs/stages/stage-3b.md` §8, `docs/stages/stage-5a.md` §8, `docs/SPEC.md` 차량 공통·군대 섹션, `docs/DECISIONS.md`(D-120~D-128).
-2. 그다음 7단계(함선 3종, 항행 제한, 항모).
+1. **6b단계: 투사체 시스템** — 서버 권위 투사체·폭발 반경 피해(`CombatService.applyDamage` 의 Kind `Explosion`/`Heavy`)·건물 파괴 훅 신호 + 전차 포·미사일 발사기 무기 + 차량 무기 HUD·조준 입력(PC·모바일). 4단계 `WeaponRules` 재사용 여부를 먼저 검토한다. 시작 전에 읽을 문서: `docs/stages/stage-6a.md`(§8 다음 단계 계약·결과의 인수인계), `docs/stages/stage-4.md` §8, `docs/stages/stage-3b.md` §8, `docs/SPEC.md` 군대 섹션, `docs/DECISIONS.md`(D-129~D-141). 6a 공개 API(`VehicleService.getVehicleInfo/getSeats/getOccupants/getVehicleOf`, `Attr.VehicleDriver`, 에셋 `Muzzle`)와 `CombatService.applyDamage` 차량 분기를 쓴다.
+2. 그다음 6c(군 항공 차량), 7단계(함선 3종, 항행 제한, 항모).
 
 ## 작업 기록
 
@@ -189,3 +204,5 @@
 - 5a단계 검증: 게이트 전체 통과(테스트 4065개, 스펙 150개, 4단계 이후 +580개). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-103~D-119, 보류 1건(`monsterstats.spec` 일부 리터럴)은 알려진 문제에 적었다. 실제 Studio 에서만 확인되는 것(몸 크기·충돌·카메라·조작감·밸런스)은 사용자 직접 확인 목록에 있다.
 - 5b단계(5단계 2/2): 감지 공유와 항공형 비행·착륙을 만들었다. 서버 한 곳(`DetectionService`)이 괴수 감지 범위 안의 인간(차량 탑승자는 차량 전체)을 계산해 괴수 진영에게만 전송하고, 클라이언트가 가까운 순 최대 31개에 로컬 빨간 Highlight(벽 너머 토글·3초 유지)를 건다. 항공형은 `FlightService`(허가 비트·0.5초 속도·고도 점검·강제 착륙)와 클라이언트 비행 제약·`FlightHudView`(PC 키·모바일 버튼 3개)로 이륙·착륙·상승·하강·이동한다.
 - 5b단계 검증: 게이트 전체 통과(테스트 4625개, 스펙 169개, 5a 이후 +560개). 순수 로직 스펙·가짜 Roblox 환경 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-120~D-128, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(빨간 테두리 육안·스트리밍 거리·비행 조작감·강제 착륙 오탐·모바일 버튼)은 사용자 직접 확인 목록에 있다.
+- 6a단계(6단계 1/3): 차량 공통 기반과 지상 주행을 만들었다. 서버 `VehicleService`(소환 검증 순서·기지 패드·쿨다운·플레이어당 최근 1대(항모 예외)·좌석 탑승/하차·군↔민간 교차 탑승·내구도/파괴·맵 기본 차량 스폰/방치/리스폰·서버 속도·높이 점검), `CombatService` 차량 분기(차량이 피해자, 탑승 중 소지품 무기 사격 거절 `Seated`), 지상 주행은 운전자 클라이언트 물리(`LinearVelocity`/`AngularVelocity`) + 서버 점검, 클라이언트 소환 창(PC `V`·모바일 버튼)·운전 HUD·하차 버튼. 순수 로직 5종(`VehicleRules/Drive/Check/Damage/UiState`).
+- 6a단계 검증: 게이트 전체 통과(테스트 5331개, 스펙 194개, 5b 이후 +706개·+25 스펙). 순수 로직 스펙·가짜 Roblox 환경(`VehicleWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-129~D-141, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(소환 위치·탑승·운전 조작감·네트워크 소유권·속도 점검 오탐)은 사용자 직접 확인 목록에 있다.

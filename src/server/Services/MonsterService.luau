@@ -84,7 +84,7 @@ MonsterService.Priority = 70
 --   Selected: :Connect(function(player: Player, monsterId: string) end)   선택이 바뀔 때(Ok 일 때만, Same 은 발화 안 함)
 --   Spawned:  :Connect(function(player: Player, monsterId: string, character: Model) end)   능력치 적용이 끝난 직후
 --   Attacked: :Connect(function(player: Player, origin: Vector3, direction: Vector3, range: number, info: { MonsterId: string, AngleDegrees: number, VerticalReach: number, Hits: { Model } }) end)
---     direction = 수평 단위벡터, range = 이번 공격의 최종 사거리. 9단계 건물 파괴 훅(이 부채꼴 안의 건물 조각을 부순다). 쿨다운·검증을 통과한 공격마다(대상이 없어도) 발화.
+--     Hits = 맞은 대상 Model(플레이어 캐릭터·더미·6a 차량 Model). direction = 수평 단위벡터, range = 이번 공격의 최종 사거리. 9단계 건물 파괴 훅(이 부채꼴 안의 건물 조각을 부순다). 쿨다운·검증을 통과한 공격마다(대상이 없어도) 발화.
 MonsterService.Selected = Signal.new()
 MonsterService.Spawned = Signal.new()
 MonsterService.Attacked = Signal.new()
@@ -118,6 +118,7 @@ local regenElapsed = 0
 local envElapsed = 0
 local counters: { Attacks: number, Rejected: { [string]: number } } = { Attacks = 0, Rejected = {} }
 local dummyKeys: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
+local vehicleKeys: { [Model]: string } = setmetatable({}, { __mode = "k" }) :: any
 local nextDummyKey = 0
 local warnedForceId = false
 
@@ -808,7 +809,40 @@ local function dummyKey(model: Model): string
 	return key
 end
 
--- 공간 질의 한 번으로 모은 후보 중 때릴 수 있는 대상만. 플레이어 캐릭터는 RelationService.canDamage 통과, 플레이어가 아닌 것은 더미만(Studio 확인용).
+-- 차량 Model 의 정렬용 안정 키(모델마다 유일, 6a). 플레이어("P")·더미("D")와 접두사로 구분한다.
+local function vehicleKey(model: Model): string
+	local key = vehicleKeys[model]
+	if key == nil then
+		nextDummyKey += 1
+		key = string.format("V%0" .. DUMMY_KEY_DIGITS .. "d", nextDummyKey)
+		vehicleKeys[model] = key
+	end
+	return key
+end
+
+-- 이 괴수가 그 차량을 때릴 수 있는가(6a, D-134·D-135). CombatService 차량 분기의 피아 판정을 미리 따라 한다(최종 판정은 applyDamage 가 다시 한다):
+-- 파괴된 차량은 후보가 아니고, 피해자 플레이어 = 운전자 우선 → 소유자, 있으면 canDamage, 둘 다 없으면 진영(괴수 → 차량 진영)만으로 판정한다.
+-- 때릴 수 없는 차량이 CleaveCap 자리를 차지하지 않게 후보에서 뺀다.
+local function canHitVehicle(player: Player, vehicle: Model): boolean
+	local vehicleService = services.VehicleService
+	local relationService = services.RelationService
+	if vehicleService == nil or relationService == nil then
+		return false
+	end
+	local ctx = vehicleService.getDamageContext(vehicle)
+	if ctx == nil or ctx.Alive ~= true then
+		return false
+	end
+	local victimPlayer: Player? = ctx.DriverPlayer or ctx.OwnerPlayer
+	if victimPlayer ~= nil then
+		return relationService.canDamage(player, victimPlayer) == true
+	end
+	return relationService.canDamageFaction(FACTION_MONSTER, ctx.Faction, false) == true
+end
+
+-- 공간 질의 한 번으로 모은 후보 중 때릴 수 있는 대상만. 플레이어 캐릭터는 RelationService.canDamage 통과, 플레이어가 아닌 것은 더미만(Studio 확인용),
+-- 차량 Model(Humanoid 없음)은 VehicleService.getVehicleOf(파트)로 찾아 canHitVehicle 을 통과한 것만 별도 Id 로(6a, 계약 stage-6a.md §3.7).
+-- 차량 안에 앉은 플레이어는 그 차량이 후보일 때 후보에서 뺀다: 차량이 대신 맞는다(탑승자만 맞고 차량 내구도는 그대로인 일을 막는다. 차량이 파괴되면 탑승자 처리는 VehicleService 가 한다).
 -- 돌려주는 값: 후보 목록(MonsterMelee.Candidate), Id → 대상 모델·루트 위치
 local function gatherCandidates(
 	player: Player,
@@ -818,6 +852,7 @@ local function gatherCandidates(
 ): ({ MonsterMelee.Candidate }, { [string]: { Model: Model, Position: Vector3 } })
 	local relationService = services.RelationService
 	local combatService = services.CombatService
+	local vehicleService = services.VehicleService
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
@@ -826,6 +861,8 @@ local function gatherCandidates(
 	local candidates: { MonsterMelee.Candidate } = {}
 	local byId: { [string]: { Model: Model, Position: Vector3 } } = {}
 	local seen: { [Model]: boolean } = {}
+	local hitVehicles: { [Model]: boolean } = {}
+	local seatedIn: { [string]: Model } = {} -- 후보 Id → 그 플레이어가 앉은 차량(걸러내기용)
 	for _, part in parts do
 		local model = humanoidModelOf(part)
 		if model ~= nil and model ~= character and not seen[model] then
@@ -838,6 +875,12 @@ local function gatherCandidates(
 				if victimPlayer ~= nil then
 					if relationService ~= nil and relationService.canDamage(player, victimPlayer) == true then
 						id = string.format("P%0" .. PLAYER_KEY_DIGITS .. "d", victimPlayer.UserId)
+						if vehicleService ~= nil and humanoid.SeatPart ~= nil then
+							local seated = vehicleService.getVehicleOf(humanoid.SeatPart)
+							if seated ~= nil then
+								seatedIn[id] = seated
+							end
+						end
 					end
 				elseif combatService ~= nil and combatService.isDummy(model) == true then
 					id = dummyKey(model)
@@ -848,7 +891,43 @@ local function gatherCandidates(
 					byId[id] = { Model = model, Position = position }
 				end
 			end
+		elseif model == nil and vehicleService ~= nil then
+			-- Humanoid 모델이 아닌 파트: 차량의 일부일 수 있다
+			local vehicle = vehicleService.getVehicleOf(part)
+			if vehicle ~= nil and not hitVehicles[vehicle] then
+				hitVehicles[vehicle] = true
+				if canHitVehicle(player, vehicle) then
+					-- 위치 = 차량 경계 상자 중심, 반경 = 수평 반대각선의 절반(차량은 사람보다 커서 중심 거리만으로는 가장자리를 못 때린다)
+					local boxCFrame, boxSize = vehicle:GetBoundingBox()
+					local position = boxCFrame.Position
+					local id = vehicleKey(vehicle)
+					table.insert(candidates, {
+						Id = id,
+						Position = toVec(position),
+						Radius = Vector3.new(boxSize.X, 0, boxSize.Z).Magnitude / 2,
+					})
+					byId[id] = { Model = vehicle, Position = position }
+				end
+			end
 		end
+	end
+
+	-- 차량이 후보인 차량 안의 탑승자는 뺀다(차량이 대신 맞는다)
+	local vehicleCandidate: { [Model]: boolean } = {}
+	for _, entry in byId do
+		vehicleCandidate[entry.Model] = true
+	end
+	if next(seatedIn) ~= nil then
+		local kept: { MonsterMelee.Candidate } = {}
+		for _, candidate in candidates do
+			local seated = seatedIn[candidate.Id]
+			if seated ~= nil and vehicleCandidate[seated] == true then
+				byId[candidate.Id] = nil
+			else
+				table.insert(kept, candidate)
+			end
+		end
+		candidates = kept
 	end
 	return candidates, byId
 end

@@ -1,0 +1,1318 @@
+--!strict
+-- [서버 서비스 · Priority 76] VehicleService: 차량 소환·소유 규칙·좌석 탑승/하차(교차 탑승)·내구도/파괴·맵 기본 차량·서버 속도 점검·정리. 계약: docs/stages/stage-6a.md §3.6·§6·§7, 결정 D-129~D-140.
+--
+-- 이 파일은 얇은 연결부다. 규칙(소환 검증 순서·패드 선택·플레이어당 1대·탑승 판정·하차 후보·내구도·속도 점검)은 순수 모듈 Logic/Vehicle* 가 하고,
+-- 여기서는 Roblox 사건(Vehicle.* 리모트·ProximityPrompt.Triggered·좌석 Occupant 변화·FactionChanged·PlayerRemoving·Heartbeat) ↔ 규칙 호출 + 결과 적용(좌석·소유권·Attribute·시그널·로그)만 한다.
+-- 차량 몸은 server/Vehicle/VehicleBody(ModelFactory 모델 → 좌석·프롬프트·Attribute·태그)가, 맵 기본 차량의 스폰·방치·리스폰은 server/Vehicle/DefaultVehicles 가 맡는다(둘 다 서비스 폴더 밖이라 모듈 로드 시점에 읽는다).
+--
+-- 서버 권한: 클라이언트가 보내는 것은 소환 요청(itemId)·하차 요청(인자 없음)·상태 조회뿐이다. 소환 가능 여부·해금·패드·쿨다운·탑승·내구도·속도 판정은 전부 서버 상태로 정한다.
+-- 탑승 요청은 리모트가 아니라 ProximityPrompt.Triggered(서버 이벤트)다. 좌석은 비어 있는 동안 늘 Disabled = true 라서 접촉으로는 앉지 못하고, 승인된 탑승만 잠깐 풀고 seat:Sit 한다.
+-- 주행은 클라이언트 물리(운전자에게 네트워크 소유권)라서 서버의 방어는 Heartbeat 한 곳의 속도·높이 점검(VehicleCheck)뿐이다.
+-- 차량 Attribute·소유 규칙은 이 서비스만 바꾼다. 차량 피해는 CombatService.applyDamage 가 차량 분기에서 VehicleService.damage 로 넘긴다(직접 VehicleHealth 쓰기 금지).
+-- 서비스끼리 require 하지 않고 ctx.Services 로 쓴다(FactionService 필수, 나머지는 없으면 건너뛴다: ShopService 없으면 NotUnlocked, MapService 없으면 NotReady).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Names = require(Shared:WaitForChild("Names"))
+local Net = require(Shared:WaitForChild("Net"))
+local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
+local Logic = Shared:WaitForChild("Logic")
+local VehicleCheck = require(Logic:WaitForChild("VehicleCheck"))
+local VehicleDamage = require(Logic:WaitForChild("VehicleDamage"))
+local VehicleDrive = require(Logic:WaitForChild("VehicleDrive"))
+local VehicleRules = require(Logic:WaitForChild("VehicleRules"))
+local Util = Shared:WaitForChild("Util")
+local Janitor = require(Util:WaitForChild("Janitor"))
+local Log = require(Util:WaitForChild("Log"))
+local Signal = require(Util:WaitForChild("Signal"))
+
+-- 도우미 모듈은 서버 폴더의 Vehicle 아래(서비스 폴더 밖)에 있다. 서비스끼리가 아니라 서비스 ↔ 자기 도우미라서 require 해도 된다(MonsterService 와 같은 규약).
+local VehicleFolder = script.Parent.Parent:WaitForChild("Vehicle")
+local VehicleBody = require(VehicleFolder:WaitForChild("VehicleBody"))
+local DefaultVehicles = require(VehicleFolder:WaitForChild("DefaultVehicles"))
+
+type Context = {
+	Config: any,
+	Services: { [string]: any },
+}
+
+-- 좌석 한 칸의 서버 상태
+type SeatRecord = {
+	Part: BasePart,
+	Name: string,
+	Role: string,
+	Prompt: ProximityPrompt,
+	Occupant: Player?, -- 승인되어 앉은 사람
+	Humanoid: Humanoid?,
+}
+
+-- 등록된 차량 하나. 약한 키가 아니다: 제거·파괴 때 직접 지운다.
+type VehicleRecord = {
+	Id: string,
+	Info: VehicleRules.VehicleInfo,
+	Model: Model,
+	Primary: BasePart,
+	Owner: number?, -- 소유자 UserId(맵 기본 차량·summonForTest 소유자 없음이면 nil)
+	Default: boolean, -- 맵 기본 차량 표시(Attr VehicleDefault)
+	Seats: { [BasePart]: SeatRecord },
+	SeatOrder: { SeatRecord }, -- 운전석 먼저
+	Driver: Player?,
+	Check: VehicleCheck.Check?,
+	Destroyed: boolean,
+	Janitor: Janitor.Janitor,
+}
+
+type PlayerState = {
+	LastSummonAt: number?,
+	DriveLockedUntil: number?,
+	ReseatLockedUntil: number?,
+}
+
+type Counters = {
+	Summons: number,
+	SummonRejected: { [string]: number },
+	Boards: number,
+	BoardRejected: { [string]: number },
+	Despawns: { [string]: number },
+	Destroyed: number,
+	Forced: { [string]: number },
+	Checks: number,
+}
+
+export type VehicleInfo = {
+	Id: string,
+	Class: string,
+	Faction: string,
+	OwnerUserId: number?,
+	DriverUserId: number?,
+	Health: number,
+	MaxHealth: number,
+	Alive: boolean,
+	Default: boolean,
+	SpeedScale: number,
+}
+
+export type DamageInfo = {
+	Attacker: Player?,
+	AttackerFaction: string?,
+	Kind: string,
+	Source: string?,
+	HitPos: Vector3?,
+}
+
+local VehicleService = {}
+VehicleService.Name = "VehicleService"
+VehicleService.Priority = 76
+
+-- 모듈 로드 시점에 만들어 두므로 다른 서비스가 Init 에서 바로 :Connect 해도 된다.
+--   Summoned:  :Connect(function(player: Player, vehicle: Model, vehicleId: string) end)   소환 성공(맵 기본·summonForTest 는 발화하지 않는다)
+--   Destroyed: :Connect(function(vehicle: Model, attacker: Player?, ownerUserId: number?) end)   내구도 0(모든 차량). 10단계 파밍 차량 상실 훅
+--   Despawned: :Connect(function(vehicle: Model, ownerUserId: number?, reason: string) end)   reason = "Resummon"|"OwnerLeft"|"Faction"|"Server"|"Wreck". 발화 시점에 차량은 이미 등록에서 빠졌다(Model 은 아직 살아 있다)
+--   Entered:   :Connect(function(player: Player, vehicle: Model, role: string, seat: BasePart) end)   role = "Driver"|"Passenger"
+--   Exited:    :Connect(function(player: Player, vehicle: Model, role: string, reason: string) end)   reason = "Left"|"Eject"|"Despawn"|"Destroyed"|"Check"|"Died"
+VehicleService.Summoned = Signal.new()
+VehicleService.Destroyed = Signal.new()
+VehicleService.Despawned = Signal.new()
+VehicleService.Entered = Signal.new()
+VehicleService.Exited = Signal.new()
+
+local LOG_TAG = "Vehicle"
+local PHASE_ALIVE = "Alive"
+local ROOT_PART = "HumanoidRootPart"
+local SEAT_WELD = "SeatWeld"
+local ROLE_DRIVER = "Driver"
+local FACTION_MILITARY: string = Names.Faction.Military
+
+local CODE = VehicleRules.Code
+local BOARD_CODE = VehicleRules.BoardCode
+local REASON_RESUMMON = "Resummon"
+local REASON_OWNER_LEFT = "OwnerLeft"
+local REASON_FACTION = "Faction"
+local REASON_SERVER = "Server"
+local REASON_WRECK = "Wreck"
+local EXIT_EJECT = "Eject"
+local EXIT_DESPAWN = "Despawn"
+local EXIT_DESTROYED = "Destroyed"
+local EXIT_CHECK = "Check"
+local EXIT_DIED = "Died"
+local EXIT_LEFT = "Left"
+local REJECT_UNAUTHORIZED = "Unauthorized" -- BoardRejected 키: 승인 없이 좌석에 앉은 경우(접촉 앉기 등 우회)
+local FACTION_LEFT_REASON = "Left"
+local FACTION_SWITCH_REASON = "Switch"
+
+local vehicles: { [Instance]: VehicleRecord } = {}
+local owned: { [number]: { Model } } = {} -- UserId → 소유한 살아 있는 차량(소환 순서)
+local players: { [Player]: PlayerState } = {}
+local pendingBoard: { [BasePart]: Player } = {} -- 탑승 승인 표시(Triggered 검증을 통과해 seat:Sit 를 부른 좌석)
+local pendingExit: { [BasePart]: string } = {} -- 서버가 시작한 하차의 사유(좌석 점유 변화 처리기가 읽는다)
+local janitor = Janitor.new() -- 서비스 수명 동안 유지되는 연결(Init 을 다시 불러도 겹치지 않게 모아 둔다)
+local checkElapsed = 0
+local defaultElapsed = 0
+local snapshotSeq = 0
+local counters: Counters = {
+	Summons = 0,
+	SummonRejected = {},
+	Boards = 0,
+	BoardRejected = {},
+	Despawns = {},
+	Destroyed = 0,
+	Forced = {},
+	Checks = 0,
+}
+local defaults: DefaultVehicles.Controller? = nil
+
+-- Init 에서 채운다(없는 서비스는 nil: 시험 세계에 일부만 있을 수 있다)
+local factionService: any = nil
+local spawnService: any = nil
+local shopService: any = nil
+local mapService: any = nil
+local combatService: any = nil
+
+local function serverNow(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function verbose(fmt: string, ...: any)
+	if Config.Debug.Vehicle.VerboseLog then
+		Log.debug(LOG_TAG, fmt, ...)
+	end
+end
+
+local function bump(map: { [string]: number }, key: string)
+	map[key] = (map[key] or 0) + 1
+end
+
+local function toVec(vector: Vector3): VehicleCheck.Vec3
+	return { x = vector.X, y = vector.Y, z = vector.Z }
+end
+
+local function isInstance(value: any): boolean
+	return typeof(value) == "Instance"
+end
+
+local function humanoidOf(character: Instance?): Humanoid?
+	if character == nil then
+		return nil
+	end
+	return character:FindFirstChildOfClass("Humanoid")
+end
+
+local function rootOf(character: Model): BasePart?
+	local root = character:FindFirstChild(ROOT_PART)
+	if root ~= nil and root:IsA("BasePart") then
+		return root
+	end
+	return character.PrimaryPart
+end
+
+local function ensurePlayerState(player: Player): PlayerState
+	local state = players[player]
+	if state == nil then
+		state = { LastSummonAt = nil, DriveLockedUntil = nil, ReseatLockedUntil = nil }
+		players[player] = state
+	end
+	return state
+end
+
+-- 서버 사실로 본 "살아 있는 상태": Humanoid 가 살아 있고 스폰 단계가 Alive(SpawnService 가 있을 때)
+local function isAlive(player: Player, humanoid: Humanoid?): boolean
+	if humanoid == nil or humanoid.Health <= 0 then
+		return false
+	end
+	return spawnService == nil or spawnService.getPhase(player) == PHASE_ALIVE
+end
+
+local function setSeatDisabled(seat: BasePart, value: boolean)
+	(seat :: any).Disabled = value
+end
+
+-- 차량의 모든 파트 속도를 0 으로(되돌림·방치 복귀)
+local function zeroVelocity(model: Model)
+	for _, descendant in model:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			(descendant :: BasePart).AssemblyLinearVelocity = Vector3.zero;
+			(descendant :: BasePart).AssemblyAngularVelocity = Vector3.zero
+		end
+	end
+end
+
+local function liveCount(): number
+	local count = 0
+	for _ in vehicles do
+		count += 1
+	end
+	return count
+end
+
+----------------------------------------------------------------------
+-- 좌석 점유 해제(장부)와 서버 하차
+----------------------------------------------------------------------
+
+-- 좌석 점유자의 장부를 비운다(멱등: 이미 비어 있으면 아무것도 안 한다). 운전석이면 운전자·소유권·점검도 정리하고 Exited 를 발화한다.
+local function releaseSeat(record: VehicleRecord, seatRec: SeatRecord, reason: string)
+	local player = seatRec.Occupant
+	if player == nil then
+		return
+	end
+	seatRec.Occupant = nil
+	seatRec.Humanoid = nil
+	setSeatDisabled(seatRec.Part, true)
+	if seatRec.Role == ROLE_DRIVER then
+		record.Driver = nil
+		record.Check = nil
+		record.Model:SetAttribute(Names.Attr.VehicleDriver, nil)
+		pcall(function()
+			record.Primary:SetNetworkOwner(nil)
+		end)
+	end
+	verbose("%s 하차(%s, %s)", player.Name, seatRec.Role, reason)
+	VehicleService.Exited:Fire(player, record.Model, seatRec.Role, reason)
+end
+
+-- 하차 위치: VehicleRules.exitCandidates 순서대로 GetPartBoundsInBox 로 비어 있는지 보고 첫 빈 후보, 모두 막혔으면 Top(없으면 마지막 후보)
+local function pickExitPosition(record: VehicleRecord, character: Model): Vector3
+	local cfg = Config.Vehicle
+	local boxCFrame, boxSize = record.Model:GetBoundingBox()
+	local look = record.Primary.CFrame.LookVector
+	local candidates = VehicleRules.exitCandidates(
+		cfg,
+		toVec(boxCFrame.Position),
+		{ x = look.X, z = look.Z },
+		{ w = boxSize.X / 2, h = boxSize.Y / 2, l = boxSize.Z / 2 }
+	)
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { record.Model, character }
+	local checkSize = Vector3.new(cfg.Exit.CheckSize[1], cfg.Exit.CheckSize[2], cfg.Exit.CheckSize[3])
+	local fallback: Vector3? = nil
+	for _, candidate in candidates do
+		local position = Vector3.new(candidate.Position.x, candidate.Position.y, candidate.Position.z)
+		local blocked = false
+		for _, part in workspace:GetPartBoundsInBox(CFrame.new(position), checkSize, params) do
+			if part.CanCollide then
+				blocked = true
+				break
+			end
+		end
+		if not blocked then
+			return position
+		end
+		if candidate.Name == "Top" or fallback == nil then
+			fallback = position
+		end
+	end
+	return fallback or (boxCFrame.Position + Vector3.new(0, boxSize.Y / 2 + cfg.Exit.TopLift, 0))
+end
+
+-- 그 사람이 등록 차량 좌석에 앉아 있으면 안전한 위치로 내려놓는다(at 을 주면 그 위치로 — 차량 위치를 믿을 수 없을 때). 돌려주는 값: 내려놓았는가
+local function ejectPlayer(player: Player, reason: string, at: Vector3?): boolean
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	if character == nil or humanoid == nil then
+		return false
+	end
+	local seat = humanoid.SeatPart
+	if seat == nil then
+		return false
+	end
+	local record: VehicleRecord? = nil
+	local current: Instance? = seat
+	while current ~= nil and record == nil do
+		record = vehicles[current]
+		current = current.Parent
+	end
+	local seatRec = if record ~= nil then record.Seats[seat] else nil
+	if record == nil or seatRec == nil then
+		return false
+	end
+
+	local position = at or pickExitPosition(record, character)
+	pendingExit[seat] = reason
+	-- 순서: SeatWeld 제거 → Sit = false → 같은 구간에서 안전 위치로 이동
+	local weld = seat:FindFirstChild(SEAT_WELD)
+	if weld ~= nil then
+		weld:Destroy()
+	end
+	humanoid.Sit = false
+	character:PivotTo(CFrame.new(position))
+	ensurePlayerState(player).ReseatLockedUntil = serverNow() + Config.Vehicle.Board.ReseatLockSeconds
+	-- 엔진이 점유 변화를 늦게 알려도 장부는 지금 정리한다(처리기는 이미 비어 있으면 무시)
+	releaseSeat(record, seatRec, reason)
+	pendingExit[seat] = nil
+	return true
+end
+
+----------------------------------------------------------------------
+-- 차량 등록·제거
+----------------------------------------------------------------------
+
+local function forget(record: VehicleRecord)
+	vehicles[record.Model] = nil
+	local owner = record.Owner
+	if owner ~= nil then
+		local list = owned[owner]
+		if list ~= nil then
+			local index = table.find(list, record.Model)
+			if index ~= nil then
+				table.remove(list, index)
+			end
+			if #list == 0 then
+				owned[owner] = nil
+			end
+		end
+	end
+end
+
+-- 등록된 차량이면 탑승자를 내려놓고 제거한다. 돌려주는 값: 제거했는가
+local function despawnVehicle(vehicle: Instance, reason: string): boolean
+	local record = vehicles[vehicle]
+	if record == nil then
+		return false
+	end
+	for _, seatRec in record.SeatOrder do
+		pendingBoard[seatRec.Part] = nil -- 승인 대기도 같이 거둔다(제거된 좌석 파트가 장부에 남지 않게)
+		local occupant = seatRec.Occupant
+		if occupant ~= nil and not ejectPlayer(occupant, EXIT_DESPAWN) then
+			releaseSeat(record, seatRec, EXIT_DESPAWN)
+		end
+	end
+	forget(record)
+	bump(counters.Despawns, reason)
+	verbose("%s 디스폰(%s)", record.Id, reason)
+	VehicleService.Despawned:Fire(record.Model, record.Owner, reason)
+	record.Janitor:Cleanup()
+	record.Model:Destroy()
+	return true
+end
+
+----------------------------------------------------------------------
+-- 탑승(ProximityPrompt.Triggered)과 좌석 점유 변화
+----------------------------------------------------------------------
+
+local function seatAvailable(seat: BasePart): boolean
+	return (seat :: any).Occupant == nil
+end
+
+-- 차량 Model 의 지금 내구도 Attribute(없거나 숫자가 아니면 0)
+local function healthOf(model: Model): number
+	local health = model:GetAttribute(Names.Attr.VehicleHealth)
+	return if type(health) == "number" then health else 0
+end
+
+-- 탑승 요청 한 건. 한 동기 구간이다(판정 → seat:Sit).
+local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, player: Player)
+	local state = players[player]
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	local root = if character ~= nil then rootOf(character) else nil
+	local seat = seatRec.Part
+	if state == nil or player.Parent ~= Players or character == nil or humanoid == nil or root == nil then
+		bump(counters.BoardRejected, BOARD_CODE.NoBody)
+		return
+	end
+	local code = VehicleRules.canBoard(Config.Vehicle, {
+		HasBody = true,
+		Faction = factionService.getFaction(player),
+		Alive = isAlive(player, humanoid),
+		SpawnHeld = spawnService ~= nil and spawnService.isSpawnHeld() == true,
+		VehicleAlive = not record.Destroyed and healthOf(record.Model) > 0,
+		Distance = (root.Position - seat.Position).Magnitude,
+		Role = seatRec.Role,
+		-- 이미 승인되어 앉는 중인 사람이 있는 좌석(엔진이 Occupant 를 아직 못 채운 구간)도 점유로 본다(승인 덮어쓰기·탑승 방해 방지)
+		SeatOccupied = not seatAvailable(seat) or pendingBoard[seat] ~= nil,
+		AlreadySeated = humanoid.SeatPart ~= nil,
+		DriveLockedUntil = state.DriveLockedUntil,
+		ReseatLockedUntil = state.ReseatLockedUntil,
+		Now = serverNow(),
+		PlayerUserId = player.UserId,
+		OwnerUserId = record.Owner,
+	})
+	if code ~= BOARD_CODE.Ok then
+		bump(counters.BoardRejected, code)
+		return
+	end
+
+	-- 승인: 좌석을 잠깐 풀고 앉힌다. 점유 변화 처리기가 승인 표시를 보고 탑승을 확정한다.
+	pendingBoard[seat] = player
+	setSeatDisabled(seat, false);
+	(seat :: any):Sit(humanoid)
+	if pendingBoard[seat] == player then
+		-- 앉히기가 이 구간에서 끝나지 않았다(엔진이 늦게 처리하는 경우): 잠시 뒤에도 승인이 남아 있으면 거두고, 좌석이 비어 있으면 다시 막는다
+		-- (남은 승인이 좌석을 계속 점유로 보이게 하지 않도록 좌석이 찼든 비었든 승인은 거둔다)
+		task.delay(Config.Vehicle.Board.ReseatLockSeconds, function()
+			if pendingBoard[seat] == player then
+				pendingBoard[seat] = nil
+				if seatAvailable(seat) then
+					setSeatDisabled(seat, true)
+				end
+			end
+		end)
+	end
+end
+
+-- 승인된 탑승 확정(운전석이면 운전자·네트워크 소유권·점검 시작)
+local function enterSeat(record: VehicleRecord, seatRec: SeatRecord, player: Player, humanoid: Humanoid)
+	seatRec.Occupant = player
+	seatRec.Humanoid = humanoid
+	counters.Boards += 1
+	if seatRec.Role == ROLE_DRIVER then
+		record.Driver = player
+		record.Model:SetAttribute(Names.Attr.VehicleDriver, player.UserId)
+		pcall(function()
+			record.Primary:SetNetworkOwner(player)
+		end)
+		if VehicleRules.driveStats(Config.Vehicle, record.Id) ~= nil then
+			record.Check = VehicleCheck.newCheck(toVec(record.Primary.Position), serverNow())
+		end
+	end
+	verbose("%s 탑승(%s, %s)", player.Name, record.Id, seatRec.Role)
+	VehicleService.Entered:Fire(player, record.Model, seatRec.Role, seatRec.Part)
+end
+
+local function onOccupantChanged(record: VehicleRecord, seatRec: SeatRecord)
+	local seat = seatRec.Part
+	local occupantHumanoid: Humanoid? = (seat :: any).Occupant
+	if occupantHumanoid ~= nil then
+		local character = occupantHumanoid.Parent
+		local player = if character ~= nil then Players:GetPlayerFromCharacter(character) else nil
+		if
+			player ~= nil
+			and pendingBoard[seat] == player
+			and seatRec.Occupant == nil
+			and not record.Destroyed
+			and vehicles[record.Model] == record
+		then
+			pendingBoard[seat] = nil
+			enterSeat(record, seatRec, player, occupantHumanoid)
+			return
+		end
+		-- 승인 없는 점유(접촉 앉기 등 우회): 즉시 내려놓는다
+		bump(counters.BoardRejected, REJECT_UNAUTHORIZED)
+		Log.warn(LOG_TAG, "%s: 승인 없이 좌석 %s 에 앉았다(내려놓는다)", record.Id, seatRec.Name)
+		if player == nil or not ejectPlayer(player, EXIT_EJECT) then
+			local weld = seat:FindFirstChild(SEAT_WELD)
+			if weld ~= nil then
+				weld:Destroy()
+			end
+			occupantHumanoid.Sit = false
+		end
+		return
+	end
+
+	-- 점유자 없음
+	setSeatDisabled(seat, true)
+	if seatRec.Occupant == nil then
+		return
+	end
+	local previous = seatRec.Humanoid
+	local reason = pendingExit[seat] or (if previous ~= nil and previous.Health <= 0 then EXIT_DIED else EXIT_LEFT)
+	releaseSeat(record, seatRec, reason)
+end
+
+----------------------------------------------------------------------
+-- 차량 만들기·등록
+----------------------------------------------------------------------
+
+type CreateOptions = { Owner: Player?, Default: boolean?, Lift: number? }
+
+-- VehicleBody.create 로 몸을 만들고 서비스 장부에 등록한다. 실패하면 nil(경고 로그).
+local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOptions): Model?
+	local info = VehiclesData.Info[vehicleId]
+	if info == nil then
+		return nil
+	end
+	local owner = opts.Owner
+	local ok, modelOrError, seats = pcall(VehicleBody.create, nil, vehicleId, cframe, {
+		Owner = if owner ~= nil then owner.UserId else nil,
+		Default = opts.Default,
+		Lift = opts.Lift,
+	})
+	if not ok then
+		Log.warn(LOG_TAG, "%s 차량을 만들지 못했다: %s", vehicleId, tostring(modelOrError))
+		return nil
+	end
+	local model = modelOrError :: Model
+	local primary = model.PrimaryPart :: BasePart
+	local record: VehicleRecord = {
+		Id = vehicleId,
+		Info = info,
+		Model = model,
+		Primary = primary,
+		Owner = if owner ~= nil then owner.UserId else nil,
+		Default = opts.Default == true,
+		Seats = {},
+		SeatOrder = {},
+		Driver = nil,
+		Check = nil,
+		Destroyed = false,
+		Janitor = Janitor.new(),
+	}
+	for _, entry in seats :: { VehicleBody.SeatEntry } do
+		local seatRec: SeatRecord = {
+			Part = entry.Part,
+			Name = entry.Name,
+			Role = entry.Role,
+			Prompt = entry.Prompt,
+			Occupant = nil,
+			Humanoid = nil,
+		}
+		record.Seats[entry.Part] = seatRec
+		table.insert(record.SeatOrder, seatRec)
+		record.Janitor:Add(entry.Prompt.Triggered:Connect(function(triggerer: Player)
+			onSeatTriggered(record, seatRec, triggerer)
+		end))
+		record.Janitor:Add(entry.Part:GetPropertyChangedSignal("Occupant"):Connect(function()
+			onOccupantChanged(record, seatRec)
+		end))
+	end
+	-- 밖에서 모델을 지워도(Destroy) 장부가 남지 않게 한다
+	record.Janitor:Add(model.Destroying:Connect(function()
+		despawnVehicle(model, REASON_SERVER)
+	end))
+	vehicles[model] = record
+	if owner ~= nil then
+		local list = owned[owner.UserId]
+		if list == nil then
+			list = {}
+			owned[owner.UserId] = list
+		end
+		table.insert(list, model)
+	end
+	return model
+end
+
+----------------------------------------------------------------------
+-- 소환
+----------------------------------------------------------------------
+
+-- 3b 계획의 모든 기지 SummonPads 를 규칙이 읽는 모양으로 편다
+local function collectPads(): { VehicleRules.Pad }
+	local pads: { VehicleRules.Pad } = {}
+	local plan = if mapService ~= nil then mapService.getPlan() else nil
+	if plan == nil then
+		return pads
+	end
+	for _, base in plan.Bases do
+		for _, pad in base.SummonPads do
+			table.insert(pads, { Id = pad.Id, Kind = pad.Kind, x = pad.Center.x, z = pad.Center.z, Yaw = pad.Yaw })
+		end
+	end
+	return pads
+end
+
+-- 지금 있는 모든 차량(파괴 뒤 잔해 포함 — 패드 위에 실제로 놓여 있다)의 수평 위치
+local function collectVehiclePoints(): { VehicleRules.Point }
+	local points: { VehicleRules.Point } = {}
+	for _, record in vehicles do
+		local position = record.Primary.Position
+		table.insert(points, { x = position.X, z = position.Z })
+	end
+	return points
+end
+
+local function ownedEntries(userId: number): { VehicleRules.Owned }
+	local entries: { VehicleRules.Owned } = {}
+	for _, model in owned[userId] or {} do
+		local record = vehicles[model]
+		if record ~= nil then
+			table.insert(entries, { Key = model, VehicleId = record.Id })
+		end
+	end
+	return entries
+end
+
+local function playerPoint(character: Model?): VehicleRules.Point?
+	local root = if character ~= nil then rootOf(character) else nil
+	if root == nil then
+		return nil
+	end
+	return { x = root.Position.X, z = root.Position.Z }
+end
+
+local function rejectSummon(code: string): (boolean, string)
+	bump(counters.SummonRejected, code)
+	return false, code
+end
+
+-- Vehicle.Summon 핸들러가 부른다. 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
+function VehicleService.summon(player: Player, itemId: any): (boolean, string)
+	local state = players[player]
+	if state == nil or player.Parent ~= Players then
+		return rejectSummon(CODE.Invalid)
+	end
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	local now = serverNow()
+	local vehicleId: string? = if type(itemId) == "string" then itemId else nil
+
+	-- ① 서버 사실 모으기(클라이언트 값은 itemId 뿐)
+	local replaced: { any } = {}
+	if vehicleId ~= nil then
+		replaced = VehicleRules.planResummon(VehiclesData, ownedEntries(player.UserId), vehicleId)
+	end
+	local plan = if mapService ~= nil then mapService.getPlan() else nil
+	local unlocked = vehicleId ~= nil and shopService ~= nil and shopService.isUnlocked(player, vehicleId) == true
+	local code, pad = VehicleRules.checkSummon(Config.Vehicle, VehiclesData, {
+		VehicleId = itemId,
+		Faction = factionService.getFaction(player),
+		Alive = isAlive(player, humanoid),
+		Ready = plan ~= nil and not (spawnService ~= nil and spawnService.isSpawnHeld() == true),
+		Unlocked = unlocked,
+		Now = now,
+		LastSummonAt = state.LastSummonAt,
+		PlayerPos = playerPoint(character),
+		Pads = collectPads(),
+		Vehicles = collectVehiclePoints(),
+		LiveCount = liveCount(),
+		ReplacedCount = #replaced,
+	})
+
+	-- ② 거절
+	if code ~= CODE.Ok or pad == nil or vehicleId == nil then
+		return rejectSummon(if code == CODE.Ok then CODE.Failed else code)
+	end
+
+	-- ③ 모델 만들기(패드 중심·패드 방향, 윗면 + 여유 + 바닥 오프셋)
+	local summon = Config.Vehicle.Summon
+	local bottom = CFrame.new(pad.x, mapService.getGroundY() + summon.PadTopThickness, pad.z)
+		* CFrame.Angles(0, math.rad(pad.Yaw), 0)
+	local model = createVehicle(vehicleId, bottom, { Owner = player, Lift = summon.SpawnClearance })
+	if model == nil then
+		return rejectSummon(CODE.Failed)
+	end
+
+	-- ④ 이전 소환 차량 디스폰(새 차량은 목록에 없다)
+	for _, key in replaced do
+		despawnVehicle(key, REASON_RESUMMON)
+	end
+
+	-- ⑤ 쿨다운 시작 ⑥ 시그널 ⑦ 성공
+	state.LastSummonAt = now
+	counters.Summons += 1
+	verbose("%s 소환 %s (패드 %s)", player.Name, vehicleId, pad.Id)
+	VehicleService.Summoned:Fire(player, model, vehicleId)
+	return true, CODE.Ok
+end
+
+-- Vehicle.GetState: 소환 창용 스냅샷. 접속·진영 Military·살아 있음이 아니면 nil.
+local function getSnapshot(player: Player): any?
+	local state = players[player]
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	if
+		state == nil
+		or player.Parent ~= Players
+		or factionService.getFaction(player) ~= FACTION_MILITARY
+		or not isAlive(player, humanoid)
+	then
+		return nil
+	end
+	local pads = collectPads()
+	local points = collectVehiclePoints()
+	local position = playerPoint(character)
+	local padStates: { [string]: string } = {}
+	for _, kind in VehiclesData.PadKinds do
+		local status = VehicleRules.pickPad(Config.Vehicle, kind, pads, position, points)
+		padStates[kind] = status
+	end
+	local now = serverNow()
+	local cooldownEndsAt = 0
+	if state.LastSummonAt ~= nil and VehicleRules.cooldownLeft(Config.Vehicle, now, state.LastSummonAt) > 0 then
+		cooldownEndsAt = state.LastSummonAt + Config.Vehicle.Summon.Cooldown
+	end
+	local currentId: string? = nil
+	local list = owned[player.UserId]
+	if list ~= nil and #list > 0 then
+		local record = vehicles[list[#list]]
+		currentId = if record ~= nil then record.Id else nil
+	end
+	snapshotSeq += 1
+	return { Seq = snapshotSeq, Pads = padStates, CooldownEndsAt = cooldownEndsAt, CurrentVehicleId = currentId }
+end
+
+----------------------------------------------------------------------
+-- 내구도·파괴
+----------------------------------------------------------------------
+
+-- 파괴 처리(이번에 내구도 0). 순서가 계약이다: 시그널 → 프롬프트 끄기 → 탑승자 처리 → 폭발 이펙트 → 잔해 제거 예약.
+local function destroyVehicle(record: VehicleRecord, info: DamageInfo)
+	record.Destroyed = true
+	counters.Destroyed += 1
+	local model = record.Model
+	local list = if record.Owner ~= nil then owned[record.Owner] else nil
+	if record.Owner ~= nil and list ~= nil then
+		-- 잔해는 "소유한 살아 있는 차량"이 아니다(소환 교체·getOwnedVehicles 에서 빠진다)
+		local index = table.find(list, model)
+		if index ~= nil then
+			table.remove(list, index)
+		end
+		if #list == 0 then
+			owned[record.Owner] = nil
+		end
+	end
+	verbose("%s 파괴", record.Id)
+	VehicleService.Destroyed:Fire(model, info.Attacker, record.Owner)
+
+	for _, seatRec in record.SeatOrder do
+		seatRec.Prompt.Enabled = false
+		setSeatDisabled(seatRec.Part, true)
+	end
+
+	-- 탑승자(운전자 먼저)
+	local occupants: { { UserId: number, Role: string } } = {}
+	local byUserId: { [number]: Player } = {}
+	for _, seatRec in record.SeatOrder do
+		local occupant = seatRec.Occupant
+		if occupant ~= nil then
+			table.insert(occupants, { UserId = occupant.UserId, Role = seatRec.Role })
+			byUserId[occupant.UserId] = occupant
+		end
+	end
+	for _, fate in VehicleDamage.destroyPlan(Config.Vehicle, occupants) do
+		local occupant = byUserId[fate.UserId]
+		if occupant ~= nil then
+			local killed = false
+			if fate.Action == "Kill" and combatService ~= nil then
+				local kind = if info.Attacker ~= nil or info.AttackerFaction ~= nil
+					then Names.DamageKind.Explosion
+					else Names.DamageKind.Environment
+				local result = combatService.applyDamage({
+					Attacker = info.Attacker,
+					AttackerFaction = info.AttackerFaction,
+					Victim = occupant,
+					Amount = Config.Vehicle.Destroy.OccupantDamage,
+					Kind = kind,
+					Source = "VehicleDestroyed",
+				})
+				killed = result.Applied == true
+			end
+			if not killed then
+				ejectPlayer(occupant, EXIT_DESTROYED)
+			end
+		end
+	end
+
+	-- 폭발 이펙트(보기만: 압력 0·조인트 파괴 0). Parent 는 마지막.
+	local destroy = Config.Vehicle.Destroy
+	if destroy.ExplosionEnabled then
+		local explosion = Instance.new("Explosion")
+		explosion.BlastRadius = destroy.ExplosionRadius
+		explosion.BlastPressure = 0
+		explosion.DestroyJointRadiusPercent = 0
+		explosion.ExplosionType = Enum.ExplosionType.NoCraters
+		explosion.Position = record.Primary.Position
+		explosion.Parent = workspace
+	end
+
+	-- 잔해 제거 예약(그 사이 다른 이유로 사라졌으면 아무 일도 없다)
+	task.delay(destroy.WreckSeconds, function()
+		if vehicles[model] == record then
+			despawnVehicle(model, REASON_WRECK)
+		end
+	end)
+end
+
+----------------------------------------------------------------------
+-- 속도 점검(Heartbeat 한 곳)
+----------------------------------------------------------------------
+
+local function isFiniteVector(vector: Vector3): boolean
+	for _, value in { vector.X, vector.Y, vector.Z } do
+		if value ~= value or value == math.huge or value == -math.huge then
+			return false
+		end
+	end
+	return true
+end
+
+local function forceStop(record: VehicleRecord, driver: Player, verdict: VehicleCheck.Verdict, now: number)
+	local reason = verdict.Reason or REASON_SERVER
+	local cfg = Config.Vehicle.Check
+	bump(counters.Forced, reason)
+	Log.warn(
+		LOG_TAG,
+		"%s 차량 강제 정지(%s): %s, 속도 %.1f studs/초, 연속 위반 %d",
+		driver.Name,
+		reason,
+		record.Id,
+		verdict.Speed,
+		verdict.Violations
+	)
+	local returnTo = verdict.ReturnTo
+	if cfg.StopOnViolation and returnTo ~= nil then
+		local target = Vector3.new(returnTo.x, returnTo.y, returnTo.z)
+		if reason == VehicleCheck.Reason.Invalid then
+			-- 위치가 유한하지 않은 차량의 회전은 믿을 수 없다: 회전 없이 되돌린다
+			record.Model:PivotTo(CFrame.new(target))
+		else
+			record.Model:PivotTo(record.Model:GetPivot() + (target - record.Primary.Position))
+		end
+		zeroVelocity(record.Model)
+		if not isFiniteVector(record.Primary.Position) then
+			-- 되돌려도 차체 위치가 유한하지 않다(복구 불가): 탑승자를 마지막 정상 위치 위에 내려놓고 차량을 제거한다
+			ensurePlayerState(driver).DriveLockedUntil = now + cfg.ForcedLockSeconds
+			local safe = target + Vector3.new(0, Config.Vehicle.Exit.TopLift, 0)
+			for _, seatRec in record.SeatOrder do
+				local occupant = seatRec.Occupant
+				if occupant ~= nil and not ejectPlayer(occupant, EXIT_CHECK, safe) then
+					releaseSeat(record, seatRec, EXIT_CHECK)
+				end
+			end
+			despawnVehicle(record.Model, REASON_SERVER)
+			return
+		end
+	end
+	ensurePlayerState(driver).DriveLockedUntil = now + cfg.ForcedLockSeconds
+	if not ejectPlayer(driver, EXIT_CHECK) then
+		releaseSeat(record, record.SeatOrder[1], EXIT_CHECK)
+	end
+end
+
+local function runChecks(now: number)
+	local cfg = Config.Vehicle
+	local groundY: number? = if mapService ~= nil then mapService.getGroundY() else nil
+	local targets: { VehicleRecord } = {}
+	for _, record in vehicles do
+		if record.Driver ~= nil and record.Check ~= nil and not record.Destroyed then
+			table.insert(targets, record)
+		end
+	end
+	for _, record in targets do
+		local driver = record.Driver
+		local check = record.Check
+		local drive = VehicleRules.driveStats(cfg, record.Id)
+		if driver ~= nil and check ~= nil and drive ~= nil then
+			counters.Checks += 1
+			local speedScale = record.Model:GetAttribute(Names.Attr.VehicleSpeedScale)
+			local nextCheck, verdict = VehicleCheck.checkStep(cfg.Check, check, {
+				Position = toVec(record.Primary.Position),
+				Now = now,
+				MaxSpeed = VehicleDrive.topSpeed(drive, speedScale),
+				BaseY = groundY,
+			})
+			if verdict.Stop then
+				forceStop(record, driver, verdict, now)
+			else
+				record.Check = nextCheck
+			end
+		end
+	end
+end
+
+local function onHeartbeat(deltaTime: number)
+	checkElapsed += deltaTime
+	if checkElapsed >= Config.Vehicle.Check.CheckInterval then
+		checkElapsed = 0
+		runChecks(serverNow())
+	end
+	defaultElapsed += deltaTime
+	if defaultElapsed >= Config.Vehicle.Default.CheckInterval then
+		defaultElapsed = 0
+		if defaults ~= nil then
+			defaults.step(serverNow())
+		end
+	end
+end
+
+----------------------------------------------------------------------
+-- 정리
+----------------------------------------------------------------------
+
+local function despawnOwned(userId: number, reason: string)
+	local list = owned[userId]
+	if list == nil then
+		return
+	end
+	for _, model in table.clone(list) do
+		despawnVehicle(model, reason)
+	end
+end
+
+local function onPlayerRemoving(player: Player)
+	despawnOwned(player.UserId, REASON_OWNER_LEFT)
+	-- 남의 차량에 앉아 있었다면 장부를 정리한다(운전자였다면 소유권도 서버로)
+	for _, record in table.clone(vehicles) do
+		for _, seatRec in record.SeatOrder do
+			if seatRec.Occupant == player then
+				releaseSeat(record, seatRec, EXIT_LEFT)
+			end
+		end
+	end
+	players[player] = nil
+end
+
+local function onFactionChanged(player: Player, _newFaction: string?, _oldFaction: string?, reason: string)
+	if reason ~= FACTION_SWITCH_REASON and reason ~= FACTION_LEFT_REASON then
+		return
+	end
+	despawnOwned(player.UserId, REASON_FACTION)
+	ejectPlayer(player, EXIT_EJECT)
+end
+
+----------------------------------------------------------------------
+-- 맵 기본 차량 연결
+----------------------------------------------------------------------
+
+local function getDefaults(): DefaultVehicles.Controller
+	local controller = defaults
+	if controller == nil then
+		controller = DefaultVehicles.new({
+			Create = function(vehicleId: string, bottom: CFrame, lift: number): Model?
+				return createVehicle(vehicleId, bottom, { Default = true, Lift = lift })
+			end,
+			IsOccupied = function(vehicle: Model): boolean
+				local record = vehicles[vehicle]
+				if record == nil then
+					return false
+				end
+				for _, seatRec in record.SeatOrder do
+					if seatRec.Occupant ~= nil then
+						return true
+					end
+				end
+				return false
+			end,
+			IsRegistered = function(vehicle: Model): boolean
+				return vehicles[vehicle] ~= nil
+			end,
+			Repair = function(vehicle: Model)
+				local record = vehicles[vehicle]
+				if record ~= nil and not record.Destroyed then
+					local max = vehicle:GetAttribute(Names.Attr.VehicleMaxHealth)
+					if type(max) == "number" then
+						vehicle:SetAttribute(Names.Attr.VehicleHealth, max)
+					end
+				end
+			end,
+			Despawn = despawnVehicle,
+			Stop = zeroVelocity,
+			GetPlan = function(): any
+				return if mapService ~= nil then mapService.getPlan() else nil
+			end,
+			GetGroundY = function(): number
+				return mapService.getGroundY()
+			end,
+		})
+		defaults = controller
+	end
+	return controller :: DefaultVehicles.Controller
+end
+
+-- 별도 스레드에서 부른다(배치마다 양보한다). 멱등.
+local function spawnDefaultsAsync()
+	if mapService == nil then
+		return
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			getDefaults().spawnAll()
+		end)
+		if not ok then
+			Log.error(LOG_TAG, "맵 기본 차량 스폰 오류: %s", tostring(err))
+		end
+	end)
+end
+
+local function onMapReady(ok: boolean)
+	if ok == true then
+		spawnDefaultsAsync()
+	end
+end
+
+----------------------------------------------------------------------
+-- 공개 API
+----------------------------------------------------------------------
+
+-- 검증·패드·쿨다운 없이 만든다(시험·Studio 전용). cframe = 모델 피벗. 이전 차량 디스폰·Summoned 발화 없음.
+function VehicleService.summonForTest(
+	vehicleId: string,
+	cframe: CFrame,
+	opts: { Owner: Player?, Default: boolean? }?
+): Model?
+	local options: { Owner: Player?, Default: boolean? } = opts or {}
+	return createVehicle(vehicleId, cframe, { Owner = options.Owner, Default = options.Default })
+end
+
+function VehicleService.despawn(vehicle: Instance, reason: string?): boolean
+	if not isInstance(vehicle) then
+		return false
+	end
+	return despawnVehicle(vehicle, reason or REASON_SERVER)
+end
+
+function VehicleService.isVehicle(instance: Instance?): boolean
+	return isInstance(instance)
+		and vehicles[instance :: Instance] ~= nil
+		and CollectionService:HasTag(instance :: Instance, Names.Tag.Vehicle)
+end
+
+-- 그 인스턴스(파트·좌석·Model)의 조상 사슬에서 등록된 차량 Model
+function VehicleService.getVehicleOf(instance: Instance?): Model?
+	if not isInstance(instance) then
+		return nil
+	end
+	local current: Instance? = instance
+	while current ~= nil do
+		local record = vehicles[current]
+		if record ~= nil then
+			return record.Model
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+local function recordOf(vehicle: Instance?): VehicleRecord?
+	if not isInstance(vehicle) then
+		return nil
+	end
+	return vehicles[vehicle :: Instance]
+end
+
+function VehicleService.getVehicleInfo(vehicle: Instance?): VehicleInfo?
+	local record = recordOf(vehicle)
+	if record == nil then
+		return nil
+	end
+	local health = record.Model:GetAttribute(Names.Attr.VehicleHealth)
+	local maxHealth = record.Model:GetAttribute(Names.Attr.VehicleMaxHealth)
+	local scale = record.Model:GetAttribute(Names.Attr.VehicleSpeedScale)
+	return {
+		Id = record.Id,
+		Class = record.Info.Class,
+		Faction = record.Info.Faction,
+		OwnerUserId = record.Owner,
+		DriverUserId = if record.Driver ~= nil then record.Driver.UserId else nil,
+		Health = if type(health) == "number" then health else 0,
+		MaxHealth = if type(maxHealth) == "number" then maxHealth else 0,
+		Alive = not record.Destroyed,
+		Default = record.Default,
+		SpeedScale = if type(scale) == "number" then scale else 1,
+	}
+end
+
+function VehicleService.getOwner(vehicle: Instance?): number?
+	local record = recordOf(vehicle)
+	return if record ~= nil then record.Owner else nil
+end
+
+function VehicleService.getSeats(
+	vehicle: Instance?
+): { { Part: BasePart, Name: string, Role: string, Occupant: Player? } }
+	local seats = {}
+	local record = recordOf(vehicle)
+	if record == nil then
+		return seats
+	end
+	for _, seatRec in record.SeatOrder do
+		table.insert(
+			seats,
+			{ Part = seatRec.Part, Name = seatRec.Name, Role = seatRec.Role, Occupant = seatRec.Occupant }
+		)
+	end
+	return seats
+end
+
+function VehicleService.getOccupants(vehicle: Instance?): { { Player: Player, Role: string, Seat: BasePart } }
+	local occupants = {}
+	local record = recordOf(vehicle)
+	if record == nil then
+		return occupants
+	end
+	for _, seatRec in record.SeatOrder do
+		if seatRec.Occupant ~= nil then
+			table.insert(occupants, { Player = seatRec.Occupant, Role = seatRec.Role, Seat = seatRec.Part })
+		end
+	end
+	return occupants
+end
+
+function VehicleService.getOwnedVehicles(player: Player): { Model }
+	return table.clone(owned[player.UserId] or {})
+end
+
+-- 서버 코드용 하차(그 플레이어가 차량 좌석에 앉아 있으면 안전한 위치로). reason 기본 "Eject"
+function VehicleService.eject(player: Player, reason: string?): boolean
+	if not isInstance(player) then
+		return false
+	end
+	return ejectPlayer(player, reason or EXIT_EJECT)
+end
+
+local function isPositiveFinite(value: any): boolean
+	return type(value) == "number" and value == value and value > 0 and value < math.huge
+end
+
+-- 10단계 체력 개조: MaxHealth = 기본 × scale, 현재 체력은 비율 유지
+function VehicleService.setHealthScale(vehicle: Instance, scale: number): boolean
+	local record = recordOf(vehicle)
+	if record == nil or record.Destroyed or not isPositiveFinite(scale) then
+		return false
+	end
+	local baseMax = VehicleRules.maxHealth(Config.Vehicle, record.Id)
+	local oldMax = record.Model:GetAttribute(Names.Attr.VehicleMaxHealth)
+	local health = record.Model:GetAttribute(Names.Attr.VehicleHealth)
+	if baseMax == nil or type(oldMax) ~= "number" or type(health) ~= "number" then
+		return false
+	end
+	local newMax = baseMax * scale
+	record.Model:SetAttribute(Names.Attr.VehicleMaxHealth, newMax)
+	record.Model:SetAttribute(Names.Attr.VehicleHealth, VehicleDamage.rescaleHealth(oldMax, health, newMax))
+	return true
+end
+
+-- 10단계 속도 개조: Attr VehicleSpeedScale(서버 점검·클라이언트 주행이 곱한다)
+function VehicleService.setSpeedScale(vehicle: Instance, scale: number): boolean
+	local record = recordOf(vehicle)
+	if record == nil or not isPositiveFinite(scale) then
+		return false
+	end
+	record.Model:SetAttribute(Names.Attr.VehicleSpeedScale, scale)
+	return true
+end
+
+-- CombatService 용 피해 맥락. 차량이 아니면 nil.
+function VehicleService.getDamageContext(vehicle: Instance?): {
+	Faction: string,
+	Alive: boolean,
+	DriverPlayer: Player?,
+	OwnerPlayer: Player?,
+	DriverUserId: number?,
+	OwnerUserId: number?,
+}?
+	local record = recordOf(vehicle)
+	if record == nil then
+		return nil
+	end
+	local ownerPlayer: Player? = nil
+	if record.Owner ~= nil then
+		ownerPlayer = Players:GetPlayerByUserId(record.Owner)
+	end
+	return {
+		Faction = record.Info.Faction,
+		Alive = not record.Destroyed,
+		DriverPlayer = record.Driver,
+		OwnerPlayer = ownerPlayer,
+		DriverUserId = if record.Driver ~= nil then record.Driver.UserId else nil,
+		OwnerUserId = record.Owner,
+	}
+end
+
+-- 내구도·파괴 처리의 유일한 입구. amount 는 CombatService 가 이미 최종 배율을 적용한 값이다. 피아 판정은 하지 않는다.
+function VehicleService.damage(
+	vehicle: Instance,
+	amount: number,
+	info: DamageInfo
+): { Applied: boolean, Effective: number, Destroyed: boolean }
+	local record = recordOf(vehicle)
+	if record == nil or record.Destroyed then
+		return { Applied = false, Effective = 0, Destroyed = false }
+	end
+	local maxHealth = record.Model:GetAttribute(Names.Attr.VehicleMaxHealth)
+	local health = record.Model:GetAttribute(Names.Attr.VehicleHealth)
+	local applied = VehicleDamage.apply(
+		if type(maxHealth) == "number" then maxHealth else 0,
+		if type(health) == "number" then health else 0,
+		amount
+	)
+	record.Model:SetAttribute(Names.Attr.VehicleHealth, applied.Health)
+	if applied.Destroyed then
+		destroyVehicle(record, info)
+	end
+	return { Applied = true, Effective = applied.Effective, Destroyed = applied.Destroyed }
+end
+
+function VehicleService.getCounters(): {
+	Summons: number,
+	SummonRejected: { [string]: number },
+	Boards: number,
+	BoardRejected: { [string]: number },
+	Despawns: { [string]: number },
+	Destroyed: number,
+	Forced: { [string]: number },
+	Checks: number,
+	Live: number,
+	Defaults: number,
+}
+	return {
+		Summons = counters.Summons,
+		SummonRejected = table.clone(counters.SummonRejected),
+		Boards = counters.Boards,
+		BoardRejected = table.clone(counters.BoardRejected),
+		Despawns = table.clone(counters.Despawns),
+		Destroyed = counters.Destroyed,
+		Forced = table.clone(counters.Forced),
+		Checks = counters.Checks,
+		Live = liveCount(),
+		Defaults = if defaults ~= nil then defaults.getCount() else 0,
+	}
+end
+
+-- 13단계 예산 보고(MapBuild.Budget 과 합산)
+function VehicleService.getPartEstimate(): { DefaultVehicles: number, PartsPerDefaultVehicle: number, Total: number }
+	return getDefaults().getPartEstimate()
+end
+
+----------------------------------------------------------------------
+-- 수명주기
+----------------------------------------------------------------------
+
+function VehicleService.Init(ctx: Context)
+	local services = ctx.Services
+	factionService = services.FactionService
+	spawnService = services.SpawnService
+	shopService = services.ShopService
+	mapService = services.MapService
+	combatService = services.CombatService
+	assert(
+		factionService ~= nil and factionService.FactionChanged ~= nil,
+		"VehicleService: FactionService 가 필요하다(Priority 20 이 먼저 로드되어야 한다)"
+	)
+	janitor:Cleanup()
+	checkElapsed = 0
+	defaultElapsed = 0
+	getDefaults()
+
+	-- 클라이언트 요청은 이름마다 핸들러가 하나라 Init 을 다시 불러도 겹치지 않는다
+	Net.onServerInvoke(Names.Remote.VehicleSummon, function(player: Player, itemId: any): (boolean, string)
+		return VehicleService.summon(player, itemId)
+	end)
+	Net.onServerInvoke(Names.Remote.VehicleGetState, function(player: Player): any?
+		return getSnapshot(player)
+	end)
+	janitor:Add(Net.onServerEvent(Names.Remote.VehicleExit, function(player: Player)
+		ejectPlayer(player, EXIT_EJECT)
+	end, function(...: any): boolean
+		return select("#", ...) == 0
+	end))
+
+	janitor:Add(factionService.FactionChanged:Connect(onFactionChanged))
+	janitor:Add(Players.PlayerAdded:Connect(ensurePlayerState))
+	janitor:Add(Players.PlayerRemoving:Connect(onPlayerRemoving))
+	janitor:Add(VehicleService.Destroyed:Connect(function(vehicle: Model)
+		getDefaults().onDestroyed(vehicle, serverNow())
+	end))
+	if mapService ~= nil and mapService.Ready ~= nil then
+		janitor:Add(mapService.Ready:Connect(onMapReady))
+	end
+	janitor:Add(RunService.Heartbeat:Connect(onHeartbeat))
+
+	-- 연결과 같은 동기 구간에서 이미 접속한 플레이어의 상태를 만든다
+	for _, player in Players:GetPlayers() do
+		ensurePlayerState(player)
+	end
+end
+
+-- 맵이 이미 준비돼 있으면 기본 차량을 지금 스폰한다(아니면 MapService.Ready 가 부른다). 별도 스레드·멱등.
+function VehicleService.Start(_ctx: Context?)
+	if mapService ~= nil and type(mapService.isReady) == "function" and mapService.isReady() == true then
+		spawnDefaultsAsync()
+	end
+end
+
+return VehicleService

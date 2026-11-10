@@ -48,6 +48,11 @@
 --   ForceLimitMode·OrientationAlignmentMode), Instance.new 로 만든 Highlight·LinearVelocity·AlignOrientation·Attachment·Humanoid 의 기록(world.createdInstances/liveInstances/peakLive)과
 --   속성 쓰기 기록(world.writesOf/lastWrite), Humanoid 기본값(MoveDirection·PlatformStand·AutoRotate·Died), Model:GetPivot, world.keyDown/keyUp/key, world.setMoveDirection,
 --   world.setFlight/setFaction/setPhase/killHumanoid, world.addTargetModel/moveModel/streamOut/streamIn/integrateFlight, world.sendDetection(Detection.State 수신).
+--
+-- ■ 6a단계 확장(opts.vehicle 을 켤 때만. 계약: docs/stages/stage-6a.md §9.1. 자세한 사용법은 tests/support/VehicleWorld.luau 머리말)
+--   opts.detectflight 를 안 주면 detectflight = true 를 같이 켠다(opts.detectflight = false 와는 함께 못 쓴다). 더해지는 것: Seat·VehicleSeat(BasePart 계열, Throttle/Steer 입력),
+--   Humanoid.Seated·SeatPart·Sit, AngularVelocity 기록(createdInstances/liveInstances/writesOf), world.addLocalHuman/addVehicleModel/seatLocal/unseatLocal/setThrottle/setSteer/
+--   setVehicleAttr/setAssemblyVelocity/integrateVehicle, Net.invokeServer 가짜 응답(world.setSnapshot/setSummonResult/vehicleSnapshot, world.server 직접 지정이 우선).
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -55,6 +60,7 @@ local MapWorld = require("./MapWorld")
 local CombatWorld = require("./CombatWorld")
 local MonsterWorld = require("./MonsterWorld")
 local DetectFlightWorld = require("./DetectFlightWorld")
+local VehicleWorld = require("./VehicleWorld")
 
 local ClientWorld = {}
 
@@ -81,6 +87,20 @@ end
 
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local vehicleOpts = nil
+	if opts.vehicle ~= nil and opts.vehicle ~= false then
+		vehicleOpts = type(opts.vehicle) == "table" and opts.vehicle or {}
+		if opts.detectflight == false then
+			error(
+				"opts.vehicle 는 5b 부품(opts.detectflight)이 필요하다: opts.detectflight = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.detectflight == nil then
+			opts = table.clone(opts)
+			opts.detectflight = true
+		end
+	end
 	local detectOpts = nil
 	if opts.detectflight ~= nil and opts.detectflight ~= false then
 		detectOpts = type(opts.detectflight) == "table" and opts.detectflight or {}
@@ -770,6 +790,29 @@ function ClientWorld.new(opts)
 			classDefaults = classDefaults,
 			Enum = fakeEnum,
 			uis = world.uis,
+			player = world.player,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 6단계(6a) 차량 시험 부품(5b 부품 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
+	if vehicleOpts ~= nil then
+		VehicleWorld.installClient(world, {
+			newInstance = newInstance,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			instanceMethods = instanceMethods,
+			classDefaults = classDefaults,
+			basePartClasses = BASE_PART_CLASSES,
+			Enum = fakeEnum,
 			player = world.player,
 			isDestroyed = function(instance)
 				return world.isDestroyed(instance)

@@ -54,4 +54,10 @@ return {
 	Flight = {
 		VerboseLog = false, -- 임시값(불리언): true 면 이륙·착륙·서버 점검(속도·고도 위반)을 Debug 로그로 남긴다
 	},
+
+	-- 6a단계 차량 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Vehicle = {
+		VerboseLog = false, -- 임시값(불리언): true 면 소환·탑승·하차·디스폰·속도 점검을 Debug 로그로 남긴다
+		SkipDefaultVehicles = false, -- 임시값(불리언): true 면 맵 기본 차량 스폰을 건너뛴다(맵·소환만 확인할 때)
+	},
 }

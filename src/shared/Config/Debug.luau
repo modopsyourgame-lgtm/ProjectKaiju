@@ -82,4 +82,15 @@ return {
 	Carrier = {
 		VerboseLog = false, -- 임시값(불리언): true 면 갑판 패드 계산·갑판 부활 위치·수리 틱(대상·회복량)·선택 변경을 Debug 로그로 자세히 남긴다
 	},
+
+	-- 8단계 기지 구조물 HP·반파·방공 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Base = {
+		VerboseLog = false, -- 임시값(불리언): true 면 구조물 피해·반파 진입·재건·알림을 Debug 로그로 자세히 남긴다
+		StructureDamageMultiplier = 1, -- 임시값 (배, 라이브 1): 구조물 피해에 곱한다(Studio 에서 반파를 빨리 보려면 키운다)
+		RebuildTimeScale = 1, -- 임시값 (배, 라이브 1): Config.Base.RebuildSeconds 에 곱한다(Studio 에서 30분 재건을 빨리 보려면 줄인다. 반파로 들어가는 순간 RebuildAt 계산에만 쓴다)
+	},
+	AntiAir = {
+		VerboseLog = false, -- 임시값(불리언): true 면 포탑 생성·표적 선택·발사·거절을 Debug 로그로 자세히 남긴다
+		Disabled = false, -- 임시값(불리언, 라이브 false): true 면 모든 포탑이 쏘지 않는다(Studio 에서 괴수 시험을 포탑 없이 할 때)
+	},
 }

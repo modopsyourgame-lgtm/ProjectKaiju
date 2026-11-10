@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **8단계 시작 전 (7단계 완료)**
-- 마지막 완료 단계: 7b (7단계 2/2, 커밋 "7단계(2/2): 항공모함 갑판(갑판 항공 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리)")
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 7728개, 스펙 295개 — 정적 점검 requires·apinames·rojo build 포함, 7b 최종 마무리 단계, 전체 약 61초)
+- 현재 단계: **9단계 시작 전 (8단계 완료)**
+- 마지막 완료 단계: 8 (기지 방공·반파 30분 재건; 커밋 "8단계: 기지 방공(자동 포탑)과 기지 구조물 HP·반파 30분 재건")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 8221개, 스펙 320개 — 정적 점검 requires·apinames·rojo build 포함, 8단계 최종 마무리, 전체 약 70초)
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
 
 ## 단계별 진행표
@@ -30,8 +30,9 @@
 | 6c | 군 항공 차량(전투기·헬리콥터)과 항공 무장 | ✅ 완료 (`docs/stages/stage-6c.md`) |
 | 7a | 함선 3종·항행 제한·해군기지 소환·함포 | ✅ 완료 (`docs/stages/stage-7a.md`) |
 | 7b | 항공모함 갑판(갑판 항공 패드 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리) | ✅ 완료 (`docs/stages/stage-7b.md`) |
-| 8 | 기지 방공, 반파 30분 재건 | 🔄 진행 중 |
-| 9 | 건물 파괴(manifest 기반, 지지 붕괴, 30분 복구) + 조각 분할 도구(tools/fracture) | ⬜ 대기 |
+| 8 | 기지 방공(자동 포탑)·기지 구조물 HP 장부·반파 판정·30분 뒤 원상 재건·군인 알림 | ✅ 완료 (docs/stages/stage-8.md) |
+| 9a | 건물 파괴 런타임(manifest 형식, 괴수 접촉·중화기 폭발 파괴, 지지 붕괴, 30분 복구, 기지 구조물 연결) | 🔄 진행 중 |
+| 9b | 조각 분할 도구(tools/fracture, Blender 헤드리스) | ⬜ 대기 |
 | 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | ⬜ 대기 |
 | 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | ⬜ 대기 |
 | 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | ⬜ 대기 |
@@ -50,6 +51,12 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+8단계에서 남은 것(자세한 내용: `docs/stages/stage-8.md` "결과 → 알려진 한계"; 리뷰 보류 항목 없음)
+
+- 기지 연결부(`BaseService`·`AntiAirService`·`BaseController`)는 **가짜 Roblox 환경(`BaseWorld`)에서만** 시험했다. 포신 `WeldConstraint` 제거 + 앵커 CFrame 갱신, 포탄 첫 접촉 위치, 가시선 Raycast, 스트리밍 중 기지 폴더 Attribute 는 Studio 확인(사용자 직접 확인 목록).
+- 토스트(`Ui.BaseToast`)는 좁은 화면(터치 667x375 1줄·360x640 1줄·844x390 2줄·PC 360x640 2줄)에서 `MaxVisible` 3 보다 적게 보인다. 12단계에서 HUD 배치를 확정하며 늘린다(`client_basetoast_layout_sim.spec` 가 현 상태를 고정).
+- 구조물은 HP 0 이어도 인스턴스가 남는다(시각 파괴·무너짐은 9단계). 포탑 HP·수리·반파 영속 저장·반파 중 추가 효과(스폰·소환 제한)는 없다(D-202). 9단계 미결: 중화기 구조물 피해 종류(`Heavy` 만? `Explosion` 포함?)·군인이 자기 기지를 부수는 것·괴수 접촉 파괴와 장부의 이중 피해.
 
 7b단계에서 남은 것(자세한 내용: `docs/stages/stage-7b.md` "결과 → 알려진 한계")
 
@@ -227,11 +234,16 @@
 - [ ] (7b단계) 수리: 항모 곁 부상 함선의 체력이 서서히 차는 속도(`AmountRatio`)와 반경(`Radius` 250 — 선체가 길어 '곁에 정박' 판정이 어색할 수 있음)의 체감, `Debug.Carrier`
 - [ ] (7b단계) **모바일 겹침(12단계에서 허용치 0 으로)**: 360x640 화면에서 스폰 선택 열기 버튼이 왼쪽 가운데 포인트 표시와 약 4910px² 겹침, 모바일 가로 화면(터치 배율 1.2)에서 스폰 선택 열기 버튼이 상점·클랜 버튼과 겹침(`client_spawnchoice_layout_sim.spec` 의 `KNOWN_OVERLAP.touch` 도 12단계에서 함께 낮출 것)
 - [ ] (7b단계) 소유자·파괴: 항모 소유자가 서버를 나가거나 항모가 파괴된 뒤 그 갑판을 고른 군인이 죽으면 기지에서 부활하고 알림 문구가 보이는지, 항모 반경 안 아군 함선만 체력이 주기적으로 차고 **항모 자신은 회복되지 않는지**(체력 변화 육안), 갑판 패드·부활 지점이 갑판 위에 제대로 놓이는지
+- [ ] (8단계) 방공 포탑 모양·위치: 기지마다 방공 자리 위에 회색 원기둥 + 포신 박스 + 이름표 '방공 포탑'이 놓이는지(기지당 4~6대), 패드 위에 파묻히거나 떠 있지 않은지, 포신이 괴수를 따라 도는 모습(계단식 회전이 어색하면 12·13단계에서 보간)과 포탄이 날아가는 모습.
+- [ ] (8단계) 실제 엔진 위험: 포신 `Barrel` 의 `WeldConstraint` 제거 + 앵커 CFrame 직접 갱신이 원하는 대로 도는지, 포탄이 자기 포탑·같은 기지 구조물(포신 끝 `MuzzleLength` 7)에 맞아 바로 터지지 않는지, 가시선 Raycast 가 큰 괴수·구조물 박스 때문에 과하게 막히지 않는지.
+- [ ] (8단계) 구조물·반파: 괴수로 기지 구조물을 때리면 HP 가 줄고(괴수 한 마리가 반파까지 약 1분 내외 예상) 반파 때 군인에게 토스트 '<기지> 반파 — N분 뒤 재건'이 뜨는지, `Debug.Base.RebuildTimeScale` 을 줄여 재건 토스트·포탑 재가동을 확인, 접속 직후(스트리밍) 기지 폴더 Attribute 로 이미 반파인 기지 알림이 뜨는지.
+- [ ] (8단계) 아군 오사: 군인·민간인·차량이 포탑 사격 한가운데 있어도 안 맞는지(포탑 포탄은 인간을 통과), 포탑 포탄(피해 200·2.5초 주기)에 괴수가 맞는 정도의 체감('압박'이지 '처치' 아님).
+- [ ] (8단계) **모바일·좁은 화면 알림 위치 확인**: 토스트는 스폰 위치 버튼 아래가 기본이고 자리가 모자라면 다른 HUD 를 피해 빈자리(위쪽 왼쪽·화면 아래쪽 등)로 옮긴다(`BaseUiState.toastRects` 의 `Avoid`·`MinWidth`; 6개 화면 × PC/터치에서 첫 줄 이상·겹침 0 을 시험으로 고정). 실제 폰에서 가로 모드(667x375·844x390)·세로 360x640 일 때 알림이 보이고 조이스틱·점프 버튼 등 Roblox 기본 컨트롤을 가리지 않는지 확인(좁은 화면은 3줄보다 적게 보임, 12단계에서 HUD 배치 확정 시 `Avoid` 목록에 새 HUD 추가).
 
 ## 다음 할 일
 
-1. **8단계: 기지 방공·반파 30분 재건** — 기지마다 기본 방공시설(자동 포탑, 괴수 자동 조준). 방공 자리 = `Tag.BasePad` 중 `AntiAirSlots` Id(`<BaseId>/AA<n>`), 피해는 `CombatService.applyDamage` 의 `AttackerFaction` 경로, 괴수 조준·사거리·발사 주기·피해는 Config. 반파 판정 = 기지 구조물 HP 합계(`getBase(id).TotalMaxHp`, `Tag.BaseStructure`, `Attr.StructureId`)가 50% 이하이면 반파, 30분 뒤 기지 전체 원상 재건(구조물 복구·방공 포탑 복구), 반파/재건 상태 알림, 서버 권한, PC/모바일. **시작 전에 읽을 문서**: `docs/stages/stage-7b.md`(§8 인수인계·§13 결과), `docs/stages/stage-3b.md` §8(`BaseStructure`·`AntiAirSlots`), `docs/stages/stage-5a.md`·`stage-5b.md`(괴수 몸체 `Tag.MonsterBody`·`MonsterService` API), `docs/stages/stage-4.md`(`CombatService.applyDamage` `AttackerFaction`), `docs/SPEC.md` 군사기지 섹션. 7b 가 넘긴 것: `SpawnService.registerSpawnOverride` 는 반파·재건 중 부활 위치 대체에 쓸 수 있고, 갑판 항공기·항모도 `VehicleService.damage` 피해자다. 결정 번호는 D-202 부터(D-201 까지 사용).
-2. 그다음 9(건물 파괴 — `ProjectileService.Exploded` 구독), 10(파밍·해금·건설·개조 — `VehicleService.repair`·`setHealthScale` 재사용), 12(모바일 — `Ui.SpawnChoice` 겹침 허용치 0).
+1. **9단계(9a → 9b) 시작.** **9a: 건물 파괴 런타임** — manifest.json 형식(조각별 이름·경계 상자·부피·층 번호·인접·지지 관계), 플레이스홀더 건물과 기지 구조물을 같은 manifest 형식의 박스 조각 격자로 생성, 괴수 접촉(`MonsterBody`)과 중화기 폭발(`ProjectileService.Exploded` 의 `Kind` Heavy)로 조각 파괴, 소총은 파괴 불가, 지지를 잃은 위층 조각 붕괴, 파괴된 건물 30분 뒤 원상 복구, 잔해 일정 시간 뒤 제거, 기지 구조물은 8단계 `BaseService.damageStructure`/`StructureDamaged`/`BaseRebuilt` 와 연결. **9b: `tools/fracture` Blender 헤드리스 조각 분할 도구** — Blender 가 없으면 `winget install --id BlenderFoundation.Blender` 로 설치(Windows UAC 창이 뜰 수 있으니 사용자에게 먼저 알린다), 샘플 박스 건물 테스트·리포트·PNG 미리보기. **시작 전에 읽을 문서**: `docs/stages/stage-8.md`(인수인계 §8·§13), `docs/stages/stage-3b.md`(§3.2·§8), `docs/stages/stage-5a.md`·`stage-5b.md`(`MonsterService.Attacked`·`Tag.MonsterBody`), `docs/stages/stage-6b.md`(`Exploded`), `docs/SPEC.md` 건물 파괴·조각 분할 도구 섹션. 세부 메모 — 입구는 `BaseService.damageStructure(structureId, amount, source)`(중화기 폭발 `ProjectileService.Exploded` 의 `Kind` Heavy·접촉 파괴), 조각 떼기는 `BaseService.StructureDamaged`, **30분 뒤 조각 복원은 `BaseService.BaseRebuilt` 신호에 맞춘다(따로 타이머 금지)**. 구조물 인스턴스는 HP 0 이어도 남아 있다(조각으로 대체). `Tag.AntiAirTurret` 포탑은 파괴 대상 아님. 방공 포탄은 `Kind = Explosion`·`WeaponId = Config.AntiAir.Weapon.Id` 라 `Heavy` 만 대상으로 삼으면 자동으로 빠진다. 미결: 중화기 구조물 피해 종류(`Heavy` 만? `Explosion` 포함?), 군인이 자기 기지를 부수는 것, 괴수 접촉 파괴와 장부의 이중 피해(D-202). 읽을 문서: `docs/stages/stage-8.md`(§8·§13), `docs/SPEC.md` 건물 파괴 섹션. 결정 번호는 D-218 부터(D-217 까지 사용; 8단계는 D-202~D-217).
+2. 그다음 10(파밍·해금·건설·개조 — `VehicleService.repair`·`setHealthScale` 재사용), 12(모바일 — `Ui.BaseToast`·`BaseUiState.toastRects` 겹침 0(8단계 토스트 KNOWN 표) · `Ui.SpawnChoice` 겹침 허용치 0).
 
 ## 작업 기록
 
@@ -264,3 +276,6 @@
 - 7b단계(7단계 2/2, 통합까지): 항공모함 갑판 기능을 만들었다. 정지한 아군 항모 갑판 위(소유자가 아니어도)에서 항공 패드(`Kind = "Air"`, `Deck = true`)로 전투기·헬기를 소환하고(`CarrierDeck.worldPads`·`VehicleRules.pickPad` 갑판 후보 — 정지·범위·높이 차), `Size = "Oversized"` 항공기는 갑판 소환을 `Oversized` 코드로 거부(기지 패드 범위 안이면 기지로)한다. 모든 군인이 '기지(자동)' 또는 아군 항모 갑판을 부활 위치로 고르고(새 `SpawnChoiceService` 79 — `SpawnService.registerSpawnOverride` 훅, 서버 검증·폴백·알림, 접속 동안만), 항모는 낮은 빈도 틱(수리 누적기 4번째)으로 반경 안 아군 함선의 `VehicleHealth` 를 회복한다(`CarrierRepair.plan`·`VehicleDamage.heal`·`VehicleService.repair`). 클라이언트는 스폰 선택 열기 버튼·목록(PC `B` 키·모바일 터치, `SpawnChoiceController` 75)과 소환 창 상태 문구 2개를 더했다.
 - 7b단계 검증: 게이트 전체 통과(테스트 7726개, 스펙 295개, 7a 이후 +591개·+25 스펙, 약 61초). 순수 로직 스펙·가짜 Roblox 환경(`CarrierWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-188~D-200. 통합 단계에서 계약 해석 6건과 모바일 겹침 알려진 한계를 `docs/stages/stage-7b.md` §13 에 옮겼다. 실제 Studio 에서만 확인되는 것은 사용자 직접 확인 목록에 있다. 다음은 8(기지 방공).
 - 7b단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 7728개, 스펙 295개), 결정 D-201 추가, `docs/stages/stage-7b.md` 에 "결과" 섹션을 더하고 커밋했다. 7단계(함선·항모)가 끝났고 다음은 8(기지 방공·반파 재건)이다.
+- 8단계(통합까지): 기지 방공과 구조물 HP·반파·재건을 만들었다. 서버 `BaseService`(71: 구조물 HP 장부·반파 한 번 진입·30분 뒤 전체 재건·괴수 근접 → 구조물 피해·복제 Attribute 스로틀·군인 알림·신호 3종)·`AntiAirService`(80: 기지마다 방공 자리 위 회색 포탑·괴수만 자동 조준·선행 조준·포신 스로틀·반파 중 꺼짐)·`ProjectileService.TargetFactions`(아군 오사 금지, 동작 보존 추가), 순수 `BaseLedger`·`BaseStatus`·`StructureMelee`·`AntiAir`·`BaseUiState`·`Projectile.victimAllowed`, 클라이언트 `BaseController`·`Ui/BaseToastView`(위쪽 가운데 토스트), 시험 지원 `BaseWorld`.
+- 8단계 검증: 게이트 전체 통과(테스트 8196개, 스펙 320개, 7b 이후 +468개·+25 스펙, 약 70초). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`BaseWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 `BaseLedger.quantize` 를 칸 번호 기반으로 고쳐(같은 칸이 항상 같은 값) `BaseService` 의 우회 코드를 단순화했다. 결정 D-202~D-216. 알려진 한계: 토스트가 가로 폰·좁은 화면에서 겹치거나 안 들어간다(12단계에서 0). 실제 Studio 에서만 확인되는 것은 사용자 직접 확인 목록에 있다. 다음은 9(건물 파괴).
+- 8단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 8221개, 스펙 320개), 결정 D-217 추가, `docs/stages/stage-8.md` 결과 섹션 최종 갱신, 커밋. 8단계(기지 방공·반파 30분 재건)가 끝났고 다음은 9a(건물 파괴 런타임)·9b(조각 분할 도구)다.

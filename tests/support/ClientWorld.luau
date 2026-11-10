@@ -65,6 +65,7 @@ local ProjectileWorld = require("./ProjectileWorld")
 local AircraftWorld = require("./AircraftWorld")
 local ShipWorld = require("./ShipWorld")
 local CarrierWorld = require("./CarrierWorld")
+local BaseWorld = require("./BaseWorld")
 
 local ClientWorld = {}
 
@@ -105,8 +106,15 @@ end
 --   opts.ship 과 opts.aircraft 를 안 줬으면 같이 켠다(opts.ship = false·opts.aircraft = false·opts.projectile = false 와는 함께 못 쓴다). 더해지는 것: Net.invokeServer("Spawn.GetChoices"·"Spawn.SetChoice") 가짜 응답
 --   (world.setChoicesResponse·setSetChoiceResponse·getChoicesCalls·setChoiceCalls·clearChoiceCalls·choicesSnapshot·choiceEntry), world.fireChoiceChanged(Spawn.ChoiceChanged 수신),
 --   world.vehicleSnapshot 이 BasePads·Deck 을 담을 수 있다.
+-- ■ 8단계 확장(opts.base = true 일 때만. 계약: docs/stages/stage-8.md §9.1. 자세한 사용법은 tests/support/BaseWorld.luau 머리말)
+--   다른 부품을 따로 켜지 않는다(순수 클라이언트 토스트 시험용). 더해지는 것: world.baseStatusPayload·fireBaseStatus(Base.StatusChanged 수신)·setBaseFolder(가짜 Workspace.Map.Bases.<BaseId> Attribute)·
+--   setFaction(5b 가 켜졌으면 그것 그대로)·toastRows(ScreenGui "BaseToast" 의 보이는 줄)·stepClient(초).
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local baseOpts = nil
+	if opts.base ~= nil and opts.base ~= false then
+		baseOpts = type(opts.base) == "table" and opts.base or {}
+	end
 	local carrierOpts = nil
 	if opts.carrier ~= nil and opts.carrier ~= false then
 		carrierOpts = type(opts.carrier) == "table" and opts.carrier or {}
@@ -973,6 +981,25 @@ function ClientWorld.new(opts)
 	-- 7단계(7b) 항모 갑판 시험 부품(7a 함선 부품 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
 	if carrierOpts ~= nil then
 		CarrierWorld.installClient(world, carrierOpts, {
+			newInstance = newInstance,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			services = services,
+			Enum = fakeEnum,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 8단계 기지 알림 시험 부품. 켜지 않으면 아무것도 바뀌지 않는다.
+	if baseOpts ~= nil then
+		BaseWorld.installClient(world, baseOpts, {
 			newInstance = newInstance,
 			flush = function()
 				world.flush()

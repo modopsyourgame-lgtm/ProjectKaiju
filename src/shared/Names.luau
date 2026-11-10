@@ -53,6 +53,11 @@ return {
 		-- 6b단계 차량 무기(docs/stages/stage-6b.md §5). 차량 Model 의 포탑 방향(시각 전용, VehicleWeaponService 만 쓴다, 모든 클라이언트가 읽는다). 차체 기준 도(degree)
 		TurretYaw = "TurretYaw", -- 차량 Model: 포탑 방위(number, 0 = 차체 앞, 양수 = 오른쪽). 포탑이 없는 차량에는 설정되지 않는다(nil)
 		TurretPitch = "TurretPitch", -- 차량 Model: 포탑 고각(number, 0 = 수평, 양수 = 위쪽). TurretYaw 와 함께 설정된다
+		-- 8단계 기지 구조물 HP·반파·재건(docs/stages/stage-8.md §5). BaseService 만 쓴다(모든 클라이언트가 읽을 수 있다). 값은 서버 메모리가 정본이고 Attribute 는 표시용(스로틀: Config.Base.Publish)
+		StructureHpRatio = "StructureHpRatio", -- 기지 구조물 인스턴스(Tag.BaseStructure): 지금 HP / 최대 HP(number 0~1, Config.Base.Publish.RatioStep 단위로 반올림). 구조물이 0 이어도 인스턴스는 남는다(조각 파괴는 9단계)
+		BaseState = "BaseState", -- 기지 폴더(Workspace.Map.Bases.<BaseId>): 기지 상태(string, Names.BaseState 값). 상태가 바뀔 때 즉시 쓴다. 접속 늦은 군인이 읽는다
+		BaseHpRatio = "BaseHpRatio", -- 기지 폴더: 구조물 HP 합계 / 최대 합계(number 0~1, RatioStep 단위·MinInterval 스로틀)
+		BaseRebuildAt = "BaseRebuildAt", -- 기지 폴더: 재건 시각(number, workspace:GetServerTimeNow() 기준). 반파가 아니면 0
 	},
 
 	-- CollectionService 태그
@@ -65,6 +70,7 @@ return {
 		Monster = "Monster", -- 괴수 캐릭터 Model(5a MonsterService 가 부여). 5b 감지 공유·9단계 건물 파괴가 CollectionService:GetTagged 로 수집한다
 		MonsterBody = "MonsterBody", -- 괴수 몸 파트(BasePart, 5a 가 모든 몸 파트에 부여). 9단계 건물 파괴가 접촉 감지에 쓴다
 		Vehicle = "Vehicle", -- 차량 Model(6단계가 맵 기본 차량·소환 차량에 부여, 7단계 함선·항공기도 같다). 5b 감지 공유가 "좌석의 조상 Model 에 이 태그가 있으면 차량 전체가 감지 대상"으로 쓴다
+		AntiAirTurret = "AntiAirTurret", -- 기지 방공 포탑 Model(8단계 AntiAirService 가 부여). HP 가 없고 구조물이 아니다(Tag.BaseStructure 아님) — 9단계 건물 파괴·괴수 근접이 이 태그를 대상에서 뺀다
 	},
 
 	-- 리모트 이름(Net.event / Net.func 에 사용). "영역.동작" 형식.
@@ -115,6 +121,8 @@ return {
 		SpawnGetChoices = "Spawn.GetChoices", -- RemoteFunction, 클라이언트→서버: 스폰 선택 상태(Seq·현재 선택·선택 가능한 아군 항모 목록) 조회 → ChoicesSnapshot?. 군대가 아니면 nil. 인자 없음(있어도 무시)
 		SpawnSetChoice = "Spawn.SetChoice", -- RemoteFunction, 클라이언트→서버: 부활 위치 선택 (choice: string? — nil = 기지(자동), 문자열 = 항모 식별자) → (ok, code, current?). 서버가 검증·확정
 		SpawnChoiceChanged = "Spawn.ChoiceChanged", -- RemoteEvent, 서버→해당 본인 클라이언트만: 서버가 선택을 바꿨음을 알림 ({ Seq, Current = nil, Reason }). 선택한 항모가 사라져 기지로 되돌렸을 때만
+		-- 8단계 기지 반파·재건 알림(docs/stages/stage-8.md §6)
+		BaseStatusChanged = "Base.StatusChanged", -- RemoteEvent, 서버→군인(Config.Base.Notify.Factions) 클라이언트만: 기지가 반파되었거나 재건되었음 ({ BaseId: string, Event: "HalfDestroyed"|"Rebuilt"(Names.BaseEvent), RebuildAt: number(Rebuilt 면 0), ServerTime: number }). 응답 없음
 	},
 
 	-- Workspace 등에 만드는 폴더 이름
@@ -129,6 +137,19 @@ return {
 		CombatFx = "CombatFx", -- Workspace: 클라이언트가 로컬로 만드는 총구 섬광·탄도 선 파트 폴더(복제되지 않는다, 4단계 CombatFx)
 		Vehicles = "Vehicles", -- Workspace: 모든 차량 Model(소환·맵 기본)의 부모 폴더(6a VehicleService 가 처음 필요할 때 만든다)
 		ProjectileFx = "ProjectileFx", -- Workspace: 클라이언트가 로컬로 만드는 투사체·폭발 표시 파트 폴더(복제되지 않는다, 6b ProjectileFx)
+		AntiAir = "AntiAirTurrets", -- Workspace: 기지 방공 포탑 Model 들의 부모 폴더(8단계 AntiAirService 가 맵 준비 때 만들고, 맵을 다시 만들면 비운다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
+	},
+
+	-- 기지 상태(8단계, Logic/BaseStatus.State 와 같은 문자열). 기지 폴더 Attr.BaseState 의 값.
+	BaseState = {
+		Intact = "Intact", -- 온전(반파 아님)
+		HalfDestroyed = "HalfDestroyed", -- 반파: 구조물 HP 합계 비율이 Config.Base.HalfDestroyedRatio 이하로 내려가 재건 시각을 기다리는 중
+	},
+
+	-- 기지 알림 이벤트 종류(8단계). Remote BaseStatusChanged 의 Event 값.
+	BaseEvent = {
+		HalfDestroyed = "HalfDestroyed", -- 반파로 들어갔다(RebuildAt = 재건 시각)
+		Rebuilt = "Rebuilt", -- 30분이 지나 기지 전체가 원상 재건되었다
 	},
 
 	-- 차량 무기 ID(6b단계, docs/stages/stage-6b.md §4). Data/VehicleWeapons 의 키 = Config.VehicleWeapons 의 키.

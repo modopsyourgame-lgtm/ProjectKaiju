@@ -500,4 +500,23 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 8단계 기지 반파·재건 알림(Logic/BaseUiState·Ui/BaseToastView). 위쪽 가운데, 7b 스폰 위치 열기 버튼 바로 아래부터 아래로 쌓이는 토스트(눌러서 쓰는 버튼이 아니라 읽기 전용).
+	-- 위치는 SpawnChoiceUiState.buttonRect 결과 영역 아래(AnchorGap)가 기본이고, 거기에 줄이 모자라거나 다른 HUD 와 겹치면(모바일 가로·좁은 화면) 빈자리로 옮긴다(BaseUiState.toastRects 의 Avoid·MinWidth). 화면이 좁으면 너비를 화면에 맞춘다.
+	BaseToast = {
+		DisplayOrder = 49, -- 임시값: ScreenGui.DisplayOrder (스폰 선택 창 48 위, 진영 선택 50 아래: 토스트는 모달 막 위에 보이되 진영 선택 화면은 가리지 않는다)
+		Size = { 420, 52 }, -- 임시값 (px): 토스트 한 줄(너비는 화면 너비 - 2 × ScreenMargin 으로 줄어든다)
+		AnchorGap = 10, -- 임시값 (px): 스폰 위치 열기 버튼 아랫면과 첫 토스트 사이 간격
+		Gap = 6, -- 임시값 (px): 토스트 줄 사이 간격
+		ScreenMargin = 8, -- 임시값 (px): 화면 가장자리 여백(좁은 화면에서 너비를 줄이는 기준)
+		MinWidth = 170, -- 임시값 (px): 기본 자리(스폰 위치 버튼 아래)에 줄이 모자랄 때 다른 HUD 를 피해 빈자리로 옮기며 너비를 줄이는 하한(글자는 두 줄로 접힌다)
+		TextSize = 20, -- 임시값
+		HalfDestroyedColor = { 150, 60, 50 }, -- 임시값: 반파 알림 배경
+		RebuiltColor = { 46, 110, 70 }, -- 임시값: 재건 알림 배경
+		BackgroundTransparency = 0.2, -- 임시값 (0~1)
+		TextColor = { 245, 245, 245 }, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		FadeSeconds = 0.4, -- 임시값 (초): 사라질 때 투명해지는 시간(ToastSeconds 의 끝부분)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

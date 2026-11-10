@@ -11,6 +11,8 @@
 --   - 클라이언트 값은 받지 않는다: spawn 은 서버 서비스(VehicleWeaponService·6c 이후의 무장·8단계 포탑)만 부른다. Projectile.Spawned/Ended 는 표시용일 뿐이다.
 --   - 서비스끼리 require 하지 않는다(ctx.Services). CombatService 가 없으면(시험 세계) 폭발 피해만 건너뛴다.
 --   - Heartbeat 연결은 하나다. 프레임당 처리하는 투사체·폭발 수에 상한이 있고 넘는 것은 다음 프레임으로 미룬다.
+--   - (8단계, D-211) 요청에 선택 필드 TargetFactions 가 있으면 그 진영의 대상만 맞힌다: 선분 충돌(classifyHit)은 그 밖의 대상을 "데미지 불가 → 통과"로, 폭발 후보(blastTargetOf)는 후보에서 뺀다.
+--     진영을 모르는 대상(nil)은 맞히지 않는다. TargetFactions 가 없는 요청(6b·6c·7a 의 모든 기존 호출)은 동작이 그대로다. 계약: docs/stages/stage-8.md §3.7.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -45,6 +47,7 @@ export type SpawnRequest = {
 	IgnoreInstances: { Instance }?,
 	FireSeq: number?,
 	OwnerKey: string?,
+	TargetFactions: { string }?, -- 8단계: 이 진영(Names.Faction 값)의 대상만 맞힌다(아군 오사 필터). nil 이면 필터 없음(6b 동작 그대로)
 }
 
 type Blast = { Position: Vector3, Hit: Instance? }
@@ -64,6 +67,7 @@ type ProjectileRecord = {
 	FireSeq: number?,
 	Recipients: { Player },
 	OwnerKey: any,
+	TargetFactions: { string }?, -- 8단계 아군 오사 필터(요청에서 복사). nil 이면 6b 와 똑같이 동작한다
 	Accum: number, -- 아직 진행하지 못한 Heartbeat 시간(프레임당 처리 수 상한으로 미뤄진 경우)
 	Blast: Blast?, -- 폭발이 정해졌지만 프레임당 폭발 수 상한 때문에 미뤄진 경우
 	EndedBy: string?, -- Blast 가 수명·사거리 종료로 정해졌을 때 그 이유("Lifetime" | "Range")
@@ -95,7 +99,14 @@ local KIND_HEAVY = Names.DamageKind.Heavy
 local KIND_EXPLOSION = Names.DamageKind.Explosion
 local ROOT_PART = "HumanoidRootPart"
 local MAX_WEAPON_ID_LENGTH = 64 -- WeaponId 문자열 길이 상한(Fx 표시용 이름이라 짧다)
+local MAX_FACTION_NAME_LENGTH = 32 -- TargetFactions 원소(진영 이름) 문자열 길이 상한(8단계)
 local LOG_TAG = "Projectile"
+
+-- TargetFactions 개수 상한 = 진영 종류 수(Names.Faction). 진영은 서로 다른 이름이라 그보다 많을 이유가 없다(8단계)
+local MAX_TARGET_FACTIONS = 0
+for _ in Names.Faction do
+	MAX_TARGET_FACTIONS += 1
+end
 
 local live: { [number]: ProjectileRecord } = {}
 local order: { ProjectileRecord } = {} -- Id 오름차순(Id 는 단조라 넣은 순서가 곧 오름차순)
@@ -187,6 +198,40 @@ local function characterModelOf(instance: Instance): Model?
 	return nil
 end
 
+-- 8단계 아군 오사 필터용: 피해 후보 Model(캐릭터 | 차량)의 진영. 플레이어 캐릭터 = FactionService, 그 밖의 Humanoid Model = Attr.Faction(문자열),
+-- 차량 = VehicleService.getDamageContext().Faction. 모르면 nil(Projectile.victimAllowed 가 nil 을 거절한다 — 진영을 모르는 대상은 맞히지 않는다).
+local function victimFactionOf(victim: Model): string?
+	if victim:FindFirstChildOfClass("Humanoid") ~= nil then
+		local player = Players:GetPlayerFromCharacter(victim)
+		if player ~= nil then
+			local factionService = services.FactionService
+			if factionService == nil then
+				return nil
+			end
+			return factionService.getFaction(player)
+		end
+		local attribute = victim:GetAttribute(Names.Attr.Faction)
+		return if type(attribute) == "string" then attribute else nil
+	end
+	local vehicleService = services.VehicleService
+	if vehicleService ~= nil then
+		local context = vehicleService.getDamageContext(victim)
+		if context ~= nil and type(context.Faction) == "string" then
+			return context.Faction
+		end
+	end
+	return nil
+end
+
+-- 이 투사체가 이 피해 후보를 맞힐 수 있는가(진영 필터). TargetFactions 가 없으면 항상 true(6b 동작 그대로).
+local function factionAllows(record: ProjectileRecord, victim: Model): boolean
+	local allowed = record.TargetFactions
+	if allowed == nil then
+		return true
+	end
+	return Projectile.victimAllowed(allowed, victimFactionOf(victim))
+end
+
 -- 선분이 맞은 파트의 피해 후보 Model(캐릭터 또는 차량)과 데미지를 줄 수 있는가. 둘 다 아니면 (nil, false) = 세계.
 local function classifyHit(record: ProjectileRecord, instance: Instance): (Model?, boolean)
 	local victim: Model? = characterModelOf(instance)
@@ -195,6 +240,9 @@ local function classifyHit(record: ProjectileRecord, instance: Instance): (Model
 	end
 	if victim == nil then
 		return nil, false
+	end
+	if not factionAllows(record, victim) then
+		return victim, false -- 8단계: 진영 필터 밖이면 데미지 불가 → 통과(CombatService 가 없는 시험 세계의 조기 반환보다 먼저 본다)
 	end
 	local combatService = services.CombatService
 	if combatService == nil then
@@ -223,12 +271,18 @@ local function blastTargetOf(record: ProjectileRecord, part: Instance): Model?
 		if Config.Projectile.Explosion.ExcludeSeated and humanoid.SeatPart ~= nil then
 			return nil -- 차량 좌석에 앉은 사람은 직접 맞지 않는다(차량이 대신 맞는다)
 		end
+		if not factionAllows(record, character) then
+			return nil -- 8단계: 진영 필터 밖(아군·진영 모름)은 폭발 후보에서 뺀다
+		end
 		return character
 	end
 	local vehicleService = services.VehicleService
 	if vehicleService ~= nil then
 		local vehicle: Model? = vehicleService.getVehicleOf(part)
 		if vehicle ~= nil and not record.IgnoreSet[vehicle] then
+			if not factionAllows(record, vehicle) then
+				return nil -- 8단계: 진영 필터 밖 차량은 폭발 후보에서 뺀다
+			end
 			return vehicle
 		end
 	end
@@ -289,6 +343,24 @@ local function validInstanceList(list: any): boolean
 	return true
 end
 
+-- 8단계 TargetFactions: nil 이거나 문자열 배열(원소 1~MAX_FACTION_NAME_LENGTH 자, 개수 <= 진영 종류 수). 비어 있는 배열은 "아무도 안 맞힌다"로 받아들인다.
+local function validTargetFactions(list: any): boolean
+	if list == nil then
+		return true
+	end
+	if type(list) ~= "table" then
+		return false
+	end
+	local count = 0
+	for key, entry in list do
+		if type(key) ~= "number" or not Validate.string(entry, MAX_FACTION_NAME_LENGTH, 1) then
+			return false
+		end
+		count += 1
+	end
+	return count == #list and count <= MAX_TARGET_FACTIONS
+end
+
 -- 요청 형식(Roblox 값) 검사. 순수 수치 검증은 Projectile.validate 가 한다.
 local function requestShapeOk(req: any): boolean
 	if type(req) ~= "table" then
@@ -313,6 +385,9 @@ local function requestShapeOk(req: any): boolean
 		return false
 	end
 	if not validInstanceList(req.IgnoreInstances) then
+		return false
+	end
+	if not validTargetFactions(req.TargetFactions) then
 		return false
 	end
 	-- 둘 다 없으면 누구의 피해인지 알 수 없다(Heavy/Explosion 은 AllowNoAttacker 가 아니다)
@@ -382,6 +457,7 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 		FireSeq = req.FireSeq,
 		Recipients = {},
 		OwnerKey = ownerKey,
+		TargetFactions = if req.TargetFactions ~= nil then table.clone(req.TargetFactions) else nil,
 		Accum = 0,
 		Blast = nil,
 		EndedBy = nil,

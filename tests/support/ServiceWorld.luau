@@ -29,6 +29,7 @@ local ProjectileWorld = require("./ProjectileWorld")
 local AircraftWorld = require("./AircraftWorld")
 local ShipWorld = require("./ShipWorld")
 local CarrierWorld = require("./CarrierWorld")
+local BaseWorld = require("./BaseWorld")
 
 local ServiceWorld = {}
 
@@ -313,6 +314,11 @@ end
 --     opts.ship 과 opts.aircraft 를 (안 줬으면) 같은 옵션으로 같이 켠다(기본 기지 = 지상 기지 + 공군기지 + 해군기지). opts.ship = false 와는 함께 못 쓴다.
 --     더해지는 것: world.addCarrier·carrierId·deckPadWorld·deckSpawnWorld·standOnDeck·setCarrierSpeed·stepRepair·oversizedAircraft·spawnOverride·spawnPlayer·respawn·spawnChoiceCalls,
 --     가짜 SpawnService 의 registerSpawnOverride(없을 때만), 진짜 SpawnService 가 있으면 world.addPlayer 가 스폰용 플레이어(LoadCharacterAsync 등)를 만든다.
+-- ■ 8단계 확장(기지 방공·구조물 HP 시험 부품. 전부 추가 옵션이고 opts.base 를 켤 때만 동작한다. 계약: docs/stages/stage-8.md §9.1. 자세한 사용법은 tests/support/BaseWorld.luau 머리말)
+-- opts.base = true | { bases = { 기지... }, vehicle = { 6a 차량 옵션 }, fakes, fakeRelation, diedMode, skipDefaultVehicles, randomSequence, queryable = false, fakeMonster = false }
+--     opts.projectile 을 안 주면 base 옵션에서 6b 부품을 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 기지(bases)를 안 주면 BaseWorld.defaultBases()(지상·공군·해군 기지 셋).
+--     더해지는 것: 구조물·방공 패드가 있는 가짜 기지와 인스턴스(Workspace.Map.Bases)·가짜 MapService 계획(Hash)·가짜 MonsterService(Attacked·isMonster·getStats)·world.addMonster({ ... })·monsterAttack·setMonsterStats·
+--     stepBase·stepAntiAir·fastForward·installBases·regenerateMap·structureHp·baseFolderAttrs·structureAttr·statusEvents·shots·damageLog 등.
 -- opts.patches = { ["Shared/Data/Vehicles"] = function(module) ... end }   모듈 경로(Shared/... 또는 Server/...)별로, 그 모듈을 읽은 직후(Config 섹션 변경과 같은 시점) 반환 표를 고치는 함수.
 --     ServiceWorld.oversizedAircraft(ID 또는 목록) 가 항공기 Size = "Oversized" 주입 값을 만든다(= CarrierWorld.oversizedAircraft).
 -- opts.patches 용: 항공기 ID(목록)의 Data/Vehicles Size 를 "Oversized" 로 바꾸는 값(CarrierWorld.oversizedAircraft)
@@ -320,6 +326,20 @@ ServiceWorld.oversizedAircraft = CarrierWorld.oversizedAircraft
 
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local baseOpts = nil
+	if opts.base ~= nil and opts.base ~= false then
+		baseOpts = type(opts.base) == "table" and opts.base or {}
+		if opts.projectile == false then
+			error(
+				"opts.base 는 6b 부품(opts.projectile)이 필요하다: opts.projectile = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.projectile == nil then
+			opts = table.clone(opts)
+			opts.projectile = BaseWorld.projectileOptions(baseOpts)
+		end
+	end
 	local carrierOpts = nil
 	if opts.carrier ~= nil and opts.carrier ~= false then
 		carrierOpts = type(opts.carrier) == "table" and opts.carrier or {}
@@ -1410,6 +1430,10 @@ function ServiceWorld.new(opts)
 	if carrierOpts ~= nil then
 		CarrierWorld.installServer(world, carrierOpts)
 	end
+	-- 8: 기지 방공·구조물 시험 부품(6b 투사체 부품 위에)
+	if baseOpts ~= nil then
+		BaseWorld.installServer(world, baseOpts)
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1440,6 +1464,9 @@ function ServiceWorld.new(opts)
 		end
 		if carrierOpts ~= nil then
 			CarrierWorld.extendFakes(world, world.fakes, carrierOpts) -- 7b: 가짜 SpawnService 의 registerSpawnOverride
+		end
+		if baseOpts ~= nil then
+			BaseWorld.extendFakes(world, world.fakes, baseOpts) -- 8: 가짜 MapService 계획 Hash·가짜 MonsterService
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake
@@ -1491,6 +1518,9 @@ function ServiceWorld.new(opts)
 	world.Relation = world.Services.RelationService
 	if carrierOpts ~= nil then
 		CarrierWorld.attachServices(world, carrierOpts) -- 7b: SpawnService.registerSpawnOverride 호출 기록
+	end
+	if baseOpts ~= nil then
+		BaseWorld.attachServices(world, baseOpts) -- 8: ProjectileService.spawn 호출 기록·CombatService.Damaged 기록
 	end
 
 	world.ctx = {
@@ -1806,6 +1836,9 @@ function ServiceWorld.new(opts)
 
 	if carrierOpts ~= nil then
 		CarrierWorld.finish(world, carrierOpts) -- 7b: 진짜 SpawnService 세계의 addPlayer
+	end
+	if baseOpts ~= nil then
+		BaseWorld.finish(world, baseOpts) -- 8: 가짜 기지 인스턴스(Workspace.Map.Bases)
 	end
 
 	return world

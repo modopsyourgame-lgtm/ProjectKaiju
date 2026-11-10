@@ -409,4 +409,19 @@ return {
 			CarrierGone = "선택한 항공모함을 쓸 수 없어 기지에서 부활합니다",
 		},
 	},
+
+	-- 8단계 기지 반파·재건 알림(docs/stages/stage-8.md §3.5, Logic/BaseUiState). 군인에게 보이는 짧은 토스트.
+	Base = {
+		HalfDestroyed = "%s 반파 — %d분 뒤 재건", -- %s = 기지 이름(Names), %d = 남은 분(올림, 최소 1)
+		Rebuilt = "%s 재건 완료", -- %s = 기지 이름
+		UnknownName = "기지", -- Names 에 없는 기지 식별자일 때(시험·새 기지 추가 전)
+		-- 기지 표시 이름. 키 = Config.Map.Bases 의 Id 전부(스펙이 검사). 임시 문구(디자인이 정해지면 교체).
+		Names = {
+			BaseNorth = "북부 기지",
+			BaseNorthwest = "북서 기지",
+			BaseSouthwest = "남서 기지",
+			BaseAir = "공군기지",
+			BaseNaval = "해군기지",
+		},
+	},
 }

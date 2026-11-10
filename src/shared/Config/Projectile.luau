@@ -104,6 +104,9 @@ return {
 			VWpn_AirMissile_T1 = 0.6, -- 임시값
 			VWpn_RocketPod_T1 = 0.5, -- 임시값
 			VWpn_ChainGun_T1 = 0.45, -- 임시값
+			VWpn_NavalGun_T1 = 0.5, -- 임시값 (7a: 중력 있는 연발 함포라 겨눈 탄 중 절반)
+			VWpn_HeavyNavalGun_T1 = 0.65, -- 임시값 (7a: 큰 폭발 반경의 느린 주포)
+			VWpn_ShipMissile_T1 = 0.6, -- 임시값
 		},
 	},
 }

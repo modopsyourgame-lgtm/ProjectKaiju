@@ -27,6 +27,7 @@ local DetectFlightWorld = require("./DetectFlightWorld")
 local VehicleWorld = require("./VehicleWorld")
 local ProjectileWorld = require("./ProjectileWorld")
 local AircraftWorld = require("./AircraftWorld")
+local ShipWorld = require("./ShipWorld")
 
 local ServiceWorld = {}
 
@@ -302,8 +303,22 @@ end
 -- opts.aircraft = true | { vehicle = { 6a 차량 옵션 }, fakes, fakeRelation, diedMode, skipDefaultVehicles, randomSequence }
 --     opts.projectile 을 안 주면 aircraft 옵션에서 6b 부품을 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 기지(bases)를 안 주면 AircraftWorld.defaultBases()(지상 기지 + Air 패드 4곳 공군기지).
 --     더해지는 것: world.addAirPilot·addAircraft·setAircraftGroundY·moveVehicle·stepAircraft·crashAircraft·flyAircraft.
+-- ■ 7a단계 확장(함선 시험 부품. 전부 추가 옵션이고 opts.ship 을 켤 때만 동작한다. 계약: docs/stages/stage-7a.md §9.1. 자세한 사용법은 tests/support/ShipWorld.luau 머리말)
+-- opts.ship = true | { vehicle = { 6a 차량 옵션 }, fakes, fakeRelation, diedMode, skipDefaultVehicles, randomSequence }
+--     opts.projectile 을 안 주면 ship 옵션에서 6b 부품을 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). opts.aircraft 와 함께 켤 수도 있다. 기지(bases)를 안 주면 ShipWorld.defaultBases()(지상 기지 + 함선 지점 3곳 해군기지).
+--     더해지는 것: world.addShipCaptain·addShip·setNavigable·setWaterY·waterY·hullCenterY·setShipSpawns·moveVehicle·stepShip·sailShip·anchoredWrites·isAnchored, 가짜 MapService 의 getPlan().Terrain.Water.
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local shipOpts = nil
+	if opts.ship ~= nil and opts.ship ~= false then
+		shipOpts = type(opts.ship) == "table" and opts.ship or {}
+		if opts.projectile == false then
+			error(
+				"opts.ship 는 6b 부품(opts.projectile)이 필요하다: opts.projectile = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+	end
 	local aircraftOpts = nil
 	if opts.aircraft ~= nil and opts.aircraft ~= false then
 		aircraftOpts = type(opts.aircraft) == "table" and opts.aircraft or {}
@@ -313,10 +328,14 @@ function ServiceWorld.new(opts)
 				2
 			)
 		end
-		if opts.projectile == nil then
+		if opts.projectile == nil and shipOpts == nil then
 			opts = table.clone(opts)
 			opts.projectile = AircraftWorld.projectileOptions(aircraftOpts)
 		end
+	end
+	if shipOpts ~= nil and opts.projectile == nil then
+		opts = table.clone(opts)
+		opts.projectile = ShipWorld.projectileOptions(shipOpts, aircraftOpts)
 	end
 	local projectileOpts = nil
 	if opts.projectile ~= nil and opts.projectile ~= false then
@@ -1331,6 +1350,10 @@ function ServiceWorld.new(opts)
 	if aircraftOpts ~= nil then
 		AircraftWorld.installServer(world, aircraftOpts)
 	end
+	-- 7a: 함선 시험 부품(6b 부품 위에, 6c 와 함께 켜면 그 뒤)
+	if shipOpts ~= nil then
+		ShipWorld.installServer(world, shipOpts)
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1355,6 +1378,9 @@ function ServiceWorld.new(opts)
 		end
 		if vehicleOpts ~= nil then
 			VehicleWorld.extendFakes(world, world.fakes, vehicleOpts) -- 6a: 기지 SummonPads·Spawn.Vehicles 계획·ModelFactory 감싸기
+		end
+		if shipOpts ~= nil then
+			ShipWorld.extendFakes(world, world.fakes, shipOpts) -- 7a: 기본 항행 판정·계획 Terrain.Water
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake

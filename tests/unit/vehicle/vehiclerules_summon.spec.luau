@@ -9,6 +9,9 @@ return function(t)
 
 	local Code = Rules.Code
 	local SUMMON = Config.Summon
+	-- 7a: 함선 소환이 켜져서 'Disabled' 경로는 종류 스위치를 끈 설정 사본으로 확인한다(소환이 꺼진 종류가 이제 기본 설정에는 없다)
+	local ShipsOff = TableUtil.deepCopy(Config)
+	ShipsOff.Summon.EnabledClasses.Ship = false
 
 	-- extra 에서 "<nil>" 은 그 키를 nil 로 지운다
 	local function overlay(base, extra)
@@ -48,8 +51,18 @@ return function(t)
 			{ "Invalid: ID 가 nil", { VehicleId = "<nil>" }, Code.Invalid },
 			{ "Invalid: ID 가 숫자", { VehicleId = 7 }, Code.Invalid },
 			{ "Invalid: ID 가 표", { VehicleId = { "Mil_Tank_T1" } }, Code.Invalid },
-			{ "Disabled: 항모는 7단계까지 소환 불가", { VehicleId = "Mil_Carrier_T1" }, Code.Disabled },
-			{ "Disabled: 함선도 불가", { VehicleId = "Mil_Destroyer_T1" }, Code.Disabled },
+			{
+				"Disabled: 함선 종류를 끄면 항모는 소환 불가",
+				{ VehicleId = "Mil_Carrier_T1" },
+				Code.Disabled,
+				ShipsOff,
+			},
+			{
+				"Disabled: 함선 종류를 끄면 구축함도 불가",
+				{ VehicleId = "Mil_Destroyer_T1" },
+				Code.Disabled,
+				ShipsOff,
+			},
 			{ "WrongFaction: 진영 없음", { Faction = "<nil>" }, Code.WrongFaction },
 			{ "WrongFaction: 괴수", { Faction = "Monster" }, Code.WrongFaction },
 			{ "WrongFaction: 민간인이 군 차량", { Faction = "Civilian" }, Code.WrongFaction },
@@ -69,7 +82,7 @@ return function(t)
 		}
 		for _, case in cases do
 			t.test(case[1], function()
-				local code, pad = Rules.checkSummon(Config, Registry, input(case[2]))
+				local code, pad = Rules.checkSummon(case[4] or Config, Registry, input(case[2]))
 				expect(code).toBe(case[3])
 				expect(pad).toBeNil()
 			end)
@@ -102,7 +115,7 @@ return function(t)
 					for later = #failures, index, -1 do -- 뒤쪽 실패부터 덮어써서 앞쪽(우선) 실패의 VehicleId 가 이긴다
 						overlay(data, failures[later][2])
 					end
-					expect((Rules.checkSummon(Config, Registry, data))).toBe(failure[1])
+					expect((Rules.checkSummon(ShipsOff, Registry, data))).toBe(failure[1])
 				end)
 			end
 

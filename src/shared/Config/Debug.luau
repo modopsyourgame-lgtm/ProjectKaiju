@@ -72,4 +72,10 @@ return {
 		VerboseLog = false, -- 임시값(불리언): true 면 항공 점검(속도·고도·경계 위반)·충돌 추정·피해를 Debug 로그로 자세히 남긴다
 		DisableCrashDamage = false, -- 임시값(불리언): true 면 충돌 피해를 주지 않는다(Studio 에서 이착륙·조종을 반복 확인할 때. Config.Aircraft.Crash.Enabled 와 별개의 개발용 스위치, 라이브에서는 반드시 false)
 	},
+
+	-- 7a단계 함선 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Ship = {
+		VerboseLog = false, -- 임시값(불리언): true 면 함선 점검(속도·항행 불가·수면 높이 위반)·소환 자세·항행 마스크 전송을 Debug 로그로 자세히 남긴다
+		DisableNavCheck = false, -- 임시값(불리언): true 면 서버가 항행 불가 점검(Reason Nav)을 하지 않는다(Studio 에서 지형·마스크 문제를 분리해 확인할 때. 라이브에서는 반드시 false)
+	},
 }

@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **7단계 시작 전 (6단계 완료)**
-- 마지막 완료 단계: 6c (6단계 3/3)
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 6587개, 스펙 244개 — 정적 점검 requires·apinames·rojo build 포함, 6c 마무리 단계, 전체 약 51초)
+- 현재 단계: **7단계 진행 중 (7a 완료) — 다음은 7b**
+- 마지막 완료 단계: 7a (7단계 1/2, 커밋 "7단계(1/2): 함선 3종과 항행 제한·해군기지 소환·함포")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 7135개, 스펙 270개 — 정적 점검 requires·apinames·rojo build 포함, 7a 마무리 단계, 전체 약 66초)
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
 
 ## 단계별 진행표
@@ -28,7 +28,8 @@
 | 6a | 차량 공통 기반(소환 규칙·패드·좌석·교차 탑승·내구도·기본 스폰 차량)과 지상 주행 | ✅ 완료 (`docs/stages/stage-6a.md`) |
 | 6b | 투사체 시스템(서버 권위 투사체·폭발 반경 피해·건물 파괴 훅 신호)과 전차 포·미사일 발사기 무기, 차량 무기 HUD·조준 입력 | ✅ 완료 (`docs/stages/stage-6b.md`) |
 | 6c | 군 항공 차량(전투기·헬리콥터)과 항공 무장 | ✅ 완료 (`docs/stages/stage-6c.md`) |
-| 7 | 함선 3종, 항행 제한, 항모(갑판 소환, 수리, 소환 규칙 예외) | 🔄 진행 중 |
+| 7a | 함선 3종·항행 제한·해군기지 소환·함포 | ✅ 완료 (`docs/stages/stage-7a.md`) |
+| 7b | 항공모함 갑판(갑판 항공 패드 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리) | 🔄 진행 중 |
 | 8 | 기지 방공, 반파 30분 재건 | ⬜ 대기 |
 | 9 | 건물 파괴(manifest 기반, 지지 붕괴, 30분 복구) + 조각 분할 도구(tools/fracture) | ⬜ 대기 |
 | 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | ⬜ 대기 |
@@ -49,6 +50,13 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+7a단계에서 남은 것(자세한 내용: `docs/stages/stage-7a.md` "결과 → 알려진 한계")
+
+- 함선 연결부(`VehicleService` 함선 점검·빈 배 고정·갑판 하차·항행 마스크 제공, `ShipDriveController`·`ShipController`·`ShipHudView`, 함포·슬롯 전환)는 **가짜 Roblox 환경(`ShipWorld`)에서만 시험**했다. 실제 엔진 위험 ①~⑩(빈 배 `Anchored`·`LinearVelocity`+수면 P 제어 안정성·탐침 1점 한계·약 42 KB 마스크 전송·지점 3곳 `PadBusy` 등)은 사용자 직접 확인 목록에 있다.
+- 항모 갑판 소환·`Size` 규칙·수리는 7b. 함선 충돌 피해·침몰 연출·소리·연료·파도·부력·함선 간 충돌·승객 사격·탐침 다점은 없다(D-181·D-185). 좁은 폰 화면 HUD 겹침 허용치(`shiphudstate.spec`)는 12단계에서 0 으로.
+- 점검 틱 공용화(D-180): `Config.Aircraft.Check.CheckInterval` 을 바꾸면 함선 점검 주기도 바뀐다.
+- 7a 리뷰에서 보류된 항목은 없다. 함선 소환 지점은 3곳이라 4척째는 `PadBusy` 다(지점 추가는 맵 계획 해시를 바꿔 3b 시험에 영향, 미결). 탐침은 선체 앞 1점이라 정지 중 선회로 선수·선미가 해안을 스칠 수 있고 서버는 선체 중심만 본다.
 
 6c단계에서 남은 것(자세한 내용: `docs/stages/stage-6c.md` "결과 → 알려진 한계")
 
@@ -200,10 +208,16 @@
 - [ ] (6c단계) 서버 점검·충돌: 정상 비행(급상승·급강하·고속 선회·지연이 큰 접속)에서 강제 정지(`Speed`/`Altitude`/`Bounds`)가 오탐으로 나오지 않는지, 고도 상한·맵 가장자리에서 강제 정지되는지, 착륙·이륙 활주는 피해가 없고 지면·건물 충돌만 속도에 비례한 피해가 나는지(미탐·오탐이면 `Config.Aircraft.Crash` 의 `AllowanceFactor`·`SafeHorizontalLoss`·`SafeVerticalLoss`·`Check` 의 `SpeedTolerance` 조정), **맵 가장자리 보이지 않는 벽 접촉이 충돌 피해로 추정되는지(전투기 최고 속도 접근 시)**, **천장(최고 고도) 접근 시 기수가 부드럽게 수평으로 돌아오는지**, `Debug.Aircraft`(`VerboseLog`·`DisableCrashDamage`) 로그
 - [ ] (6c단계) 실제 엔진 위험: `LinearVelocity` Vector 모드·`AlignOrientation` OneAttachment 가 큰 어셈블리(날개·꼬리 용접)에서 안정적인지·롤 방향(`-roll`), 공중 소환 직후 패드에 끼지 않는지·패드(주기장)에서 지상 활주 이륙이 되는지(공군기지 군인 스폰 패드에서 항공 패드까지 약 100 studs), 지면 프로브 Raycast 가 건물·나무·패드를 맞혔을 때의 지상 모드 판정, 고도 600 에서 `Atomic` 스트리밍·괴수 감지 대상, 괴수가 비행 중 항공기를 때리는 높이
 - [ ] (6c단계) 5b 감지에서 항공기를 탄 인간이 괴수 화면에 항공기 전체로 빨갛게 보이는지(괴수로 확인, 고도가 높을 때 스트리밍 포함), 휴대폰 에뮬레이터(세로·가로)에서 항공 HUD 버튼 크기와 6b 무기 HUD(발사·재장전)·하차·점프·이동 스틱과의 겹침(같은 층 42 라 겹침 영역은 생성 순서에 달림)
+- [ ] (7a단계) 함선 소환·조작: 군대로 해군기지 부두 끝에서 소환 창을 열어 구축함·전함·항모를 소환(상점에서 먼저 해금) — 소환 위치(동쪽 앞바다)·방향·부두/다른 함선과 겹치지 않는지, 지상 패드·기지 군인 스폰 위치에서는 소환 안 되는지(`NoPad`), 조작감(구축함 > 전함 > 항모 가속·선회·후진 차이, 정지 중 느린 선회), PC(`1`/`2`/`Q` 무기·`Space` 하차)·모바일 전환 버튼 위치(좁은 폰 화면 알려진 겹침)
+- [ ] (7a단계) 항행 제한: 해안·좁은 강 앞에서 멈추고 6a 운전 HUD 에 '항행 불가 구간' 문구가 뜨는지, 후진·선회는 되는지, 정지 중 선회로 선수·선미가 해안을 스치는지(탐침 1점 한계), 서버가 정상 항해를 `Nav`/`Speed`/`Water` 로 오탐 강제 정지하지 않는지(`Debug.Ship.DisableNavCheck`·`VerboseLog`), 클라이언트 항행 마스크 조회(`MapReady` 신호 직후, 약 42 KB 응답)가 접속 직후 끊김 없이 되는지
+- [ ] (7a단계) 실제 엔진 위험: 빈 배 `Anchored`(용접 어셈블리 전체 고정·`Anchored=false` 직후 `SetNetworkOwner`·고정된 배 위 승객/하차한 사람이 서 있는지), `LinearVelocity`+수면 P 제어로 200 studs 선체가 `Terrain` 물에서 안정적인지(부력·해저 접촉)·`AlignOrientation` yaw 추종, 움직이는 배 위 캐릭터 미끄러짐, 갑판 하차(물에 빠지지 않음)
+- [ ] (7a단계) 항모 소환 규칙: 항모를 소환해도 전차가 사라지지 않고 전차 소환이 항모를 지우지 않으며 새 항모는 이전 항모만 교체하는지, 함선 3척 초과 소환 시 `PadBusy`
+- [ ] (7a단계) 함포: 함포·주포·미사일 발사 감과 포탑 회전, 투사체가 자기 선체·포탑에 맞지 않는지, 바다형 괴수가 함선을 때리는 높이, 편대 밸런스 체감(전부 임시값 — `Config.VehicleWeapons`·`Config.Ship`)
+- [ ] (7a단계) 하차·피해·화면: 함선에서 하차한 위치가 갑판 위(물에 빠지지 않음)인지, 바다형 괴수가 함선을 공격할 때 피해가 들어가는지, 휴대폰 에뮬레이터(세로·가로)에서 함선 HUD(무기 전환 버튼·'항행 불가 구간' 문구)가 6a 운전 HUD·6b 무기 HUD·하차·점프·이동 스틱과 겹치지 않는지(좁은 화면 겹침은 12단계에서 해소 예정)
 
 ## 다음 할 일
 
-1. **7단계: 함선 3종(구축함·전함·항공모함)** — 해군기지 앞바다 소환(`getBase('BaseNaval').ShipSpawns`·`SummonPad` Kind `'Ship'`)·항행 제한 `MapService.isNavigable`·항모 갑판 소환(항공 유닛, `Data/Vehicles.Info[항공기].Size` 가 `Oversized` 면 거부)·항모 수리(반경·회복량은 Config)·소환 규칙 예외 `KeepOnResummon`(항모는 새로 소환하면 같은 ID 만 교체, D-136)·6a 소환 코드 `Disabled` 해제 대상 함선(`Config.Vehicle.Summon.EnabledClasses.Ship`)·6b 함포는 `ProjectileService` 재사용·PC/모바일 조종. 시작 전에 읽을 문서: `docs/stages/stage-6c.md` 인수인계(§8·결과), `docs/stages/stage-6a.md` §8, `docs/stages/stage-6b.md` §8, `docs/stages/stage-3b.md` §8, `docs/SPEC.md` 군대·차량 공통 섹션, `docs/DECISIONS.md`(D-129~D-171). 항공기 `AircraftHudView` 와 6b 무기 HUD 는 `DisplayOrder` 가 같아(42) 겹침 영역은 생성 순서에 달린다(12단계 이월).
+1. **7b단계: 항공모함 갑판(갑판 항공 패드 소환·`Size` 규칙·갑판 스폰 지점 선택·아군 함선 수리)** — (가) 갑판 소환 지점: 이동하는 항모에 붙은 항공 패드를 소환 지점(`Pads`)으로 고르는 경로. (나) 항공기 `Size` 필드(`Data/Vehicles.Info[항공기].Size`)가 `Oversized` 이면 갑판 소환을 거부하는 코드와 UI 문구. (다) 모든 군인이 항모 갑판을 스폰 지점으로 고르는 선택 UI 와 `SpawnService` 연동. (라) 항모 반경 안 아군 함선의 체력을 주기적으로 수리·회복(반경·회복량·주기는 `Config`, `VehicleService` 에 `heal` 류 추가). (마) `KeepOnResummon` 예외 최종 확인. (바) 갑판 위 항공기 이륙(6c `AircraftDrive` 지면 프로브가 갑판을 지면으로 보는지, `Config.Aircraft.Altitude.MinHeight` 는 지면 기준이라 갑판 높이(수면 + 8) 확인). (사) 모바일·PC. 항모는 `Mil_Carrier_T1`(7a 선체 40×14×200, 윗면 = 중심 + 7)이고 7a 의 `record.Ship`·`Anchored`(빈 배 고정)·`ShipDrive.hullCenterY` 에 의존한다. **시작 전에 읽을 문서**: `docs/stages/stage-7a.md`(§8·13 결과 인수인계), `docs/stages/stage-6c.md` §8, `docs/stages/stage-6a.md` §3·§8, `docs/stages/stage-3b.md` §8, `docs/SPEC.md` 군대 섹션의 항공모함 항목, `SpawnService`·`FactionService` 의 스폰 선택 흐름, `docs/DECISIONS.md` D-172~D-187. 결정 번호는 D-188 부터.
 2. 그다음 8(기지 방공), 9(건물 파괴 — `ProjectileService.Exploded` 구독), 10(파밍·해금·건설·개조).
 
 ## 작업 기록
@@ -232,3 +246,5 @@
 - 6b단계 검증: 게이트 전체 통과(테스트 6099개, 스펙 221개, 6a 이후 +768개·+27 스펙). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`ProjectileWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 `Projectile.Ended` 의 `FireSeq` 를 발사자 본인 사본에만 넣도록 고쳤다. 결정 D-142~D-155, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(포탑 회전·발사 감·폭발 피해 체감·모바일 버튼 배치)은 사용자 직접 확인 목록에 있다.
 - 6c단계(6단계 3/3): 군 항공 차량(전투기·헬리콥터)과 항공 무장을 만들었다. 항공 소환(공군기지 Air 패드)을 켜고, 클라이언트 물리 조종(`AircraftDriveController` — `LinearVelocity`·`AlignOrientation`, 순수 `AircraftDrive` 가 기종별 규칙: 전투기 지상 활주·이륙 속도·최저 비행 속도 / 헬기 호버·수직 이동, 맵 가장자리 일정 감속)과 서버 3차원 점검(`AircraftCheck`)·속도 급감 충돌 피해 추정(`AircraftCrash`, `VehicleService` 항공 점검 누적기·강제 정지 공용화)을 더했다. 항공 무장 4종(기관포·공대공 미사일·로켓 포드·체인건)은 6b `ProjectileService`·`VehicleWeaponService` 를 재사용하고 고정 포 조준 원뿔(`VehicleWeapon.clampFixed`/`clamp`)과 무기 슬롯 전환(`1`/`2`/`Q`·터치 버튼)을 추가, 항공 HUD(`AircraftHudView`)·PC `Space`/`Ctrl` 상승·하강(점프 키 먹기)·`X` 하차·터치 버튼을 만들었다. 결정 D-157~D-171.
 - 6c단계 검증: 게이트 전체 통과(테스트 6587개, 스펙 244개, 6b 이후 +488개·+23 스펙). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`AircraftWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 리뷰 보류 1건(항공 HUD 와 6b 무기 HUD 의 `DisplayOrder` 분리, 이득 없어 유지). 6단계가 끝났고 다음은 7단계(함선·항모)다.
+- 7a단계(7단계 1/2, 통합까지): 함선 3종(구축함·전함·항모 선체)과 항행 제한·해군기지 소환·함포를 만들었다. 해군기지 `ShipSpawns` 3곳에서 종류별 범위(`RangeByKind.Ship`)로 함선을 소환하고(자세 높이 = `ShipDrive.hullCenterY`), 빈 배는 `Anchored`·운전석에 앉으면 해제+네트워크 소유권 이전, 갑판 하차(`VehicleRules.deckExitCandidates`)를 넣었다. 조종은 클라이언트 물리(`ShipDriveController` 73 — `LinearVelocity`·`AlignOrientation`, 순수 `ShipDrive`: 가감속·정지 중 느린 선회·수면 P 제어·탐침 항행 차단). 항행 제한 3층 = 클라이언트 탐침 + `Ship.GetNavMask`(순수 `NavPack` 비트맵 base64, 서버가 한 번 만들어 캐시) + 서버 `ShipCheck`(수평 속도·수면 대역·항행 불가 연속)로 공용 고속 점검 틱(항공과 같은 누적기)에서 `runShipChecks`. 함포 3종은 6b `VehicleWeaponService` 를 코드 변경 없이 재사용하고 `ShipController` 74·`ShipHudView`·순수 `ShipHudState` 로 슬롯 전환(`1`/`2`/`Q`·터치 버튼)과 6a 운전 HUD '항행 불가 구간' 문구를 더했다. 결정 D-172~D-186.
+- 7a단계 검증: 게이트 전체 통과(테스트 7135개, 스펙 270개, 6c 이후 +548개·+26 스펙 — 정적 점검 requires·apinames·rojo build 포함, 약 64초). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`ShipWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 스텁 미구현 잔존 없음·구현자 보고 불일치(`ship_flow_sim` 의 selene 1건) 해소 확인. 리뷰 후 최종 마무리에서 `apinames` 허용 목록에 `CFrame.RightVector` 를 등재(D-187)하고 게이트를 다시 통과(테스트 7135개)해 커밋했다. 다음은 7b(항모 갑판).

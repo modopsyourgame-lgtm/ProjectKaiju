@@ -16,6 +16,11 @@
 --   8) NoPad / PadBusy  pickPad 규칙(아래)
 --   9) LimitReached   LiveCount - ReplacedCount >= cfg.Summon.MaxTotalVehicles (새 차량이 대체하는 이전 차량 몫을 뺀 뒤 비교)
 -- 통과하면 (Ok, 선택된 패드).
+--
+-- (7a 추가 — 위 6a 규칙을 바꾸지 않는다. 계약: docs/stages/stage-7a.md §3.5, 결정 D-172·D-179·D-183)
+--   · 패드 종류별 소환 범위: 8) 의 범위 = rangeFor(cfg, kind) = cfg.Summon.RangeByKind[kind] 가 유한한 숫자면 그 값, 없으면(RangeByKind 자체가 없어도) cfg.Summon.Range. 다른 종류의 범위는 서로 영향이 없다.
+--     함선 소환 지점(해군기지 ShipSpawns, 종류 "Ship")은 앞바다에 있어 기본 Range 로는 부두에서 닿지 않으므로 Ship 만 더 크다(Config.Vehicle.Summon.RangeByKind). pickPad(소환 창 스냅샷의 Pads 상태 포함)가 이 범위를 쓴다.
+--   · 함선 하차 위치: deckExitCandidates — 좌석 곁 갑판 위 후보(물에 빠지지 않게). 지상 차량용 exitCandidates 는 그대로다.
 
 local VehicleRules = {}
 
@@ -46,7 +51,9 @@ local function horizontalDistance(ax: number, az: number, bx: number, bz: number
 end
 
 export type Vec3 = { x: number, y: number, z: number }
-export type Point = { x: number, z: number }
+-- Hull(선택, 차량 점에만): 차량 선체의 수평 상자. HalfX·HalfZ = 선체 로컬 X·Z 방향 반 크기, (AxisX, AxisZ) = 로컬 X 축의 월드 수평 방향(정규화는 규칙이 한다. 로컬 Z 축은 그에 수직). 함선 같은 긴 선체가 중심은 멀어도 패드에 걸치는지 판정하는 pickPad 점유 검사에서만 쓴다.
+export type Hull = { HalfX: number, HalfZ: number, AxisX: number, AxisZ: number }
+export type Point = { x: number, z: number, Hull: Hull? }
 
 -- Data/Vehicles.Info[ID] 의 모양
 export type VehicleInfo = {
@@ -91,7 +98,7 @@ export type SummonInput = {
 	LastSummonAt: number?, -- 이 플레이어의 마지막 성공 소환 시각
 	PlayerPos: Point?, -- 플레이어 루트의 수평 위치(없으면 패드를 못 찾는다 = NoPad)
 	Pads: { Pad }, -- 플랜의 모든 기지 SummonPads(종류 필터는 규칙이 한다)
-	Vehicles: { Point }, -- 지금 살아 있는 모든 차량의 PrimaryPart 수평 위치(패드 점유 판정)
+	Vehicles: { Point }, -- 지금 살아 있는 모든 차량의 PrimaryPart 수평 위치(패드 점유 판정). 함선은 선체 상자 Hull 을 함께 넘긴다(occupiesPad)
 	LiveCount: number, -- 지금 살아 있는 차량 수(소환 + 기본)
 	ReplacedCount: number, -- 이번 소환으로 대체(디스폰)될 이 플레이어의 이전 차량 수(planResummon 결과 길이)
 }
@@ -149,8 +156,9 @@ function VehicleRules.checkSummon(cfg: any, registry: Registry, input: SummonInp
 end
 
 -- 패드 선택/상태. kind 종류의 패드 중 playerPos 와의 수평 거리 <= cfg.Summon.Range 인 것만 후보.
---   후보 없음 → (NoPad, nil). 후보 중 "자유"(vehicles 중 패드 중심과의 수평 거리 <= cfg.Summon.PadOccupyRadius 인 차량이 없음)인 것이 없음 → (Busy, nil).
---   자유 후보가 있으면 (Ready, 플레이어에 가장 가까운 자유 패드 — 거리가 같으면 Id 사전순). playerPos 가 nil 이면 (NoPad, nil).
+--   후보 없음 → (NoPad, nil). 후보 중 "자유"(vehicles 중 occupiesPad 가 참인 차량이 없음 = 패드 중심과의 수평 거리 <= cfg.Summon.PadOccupyRadius 인 차량도, 선체 상자 Hull 이 있으면 패드 중심 둘레 PadOccupyRadius 원에 닿는 차량도 없음)인 것이 없음 → (Busy, nil).
+--   (7a 보강) Hull 이 있는 차량(함선: 구축함 90·전함 120·항모 200 studs 길이)은 중심이 멀어도 선체가 패드 위에 걸치면 그 패드를 사용 중으로 본다. 상자는 방향을 따르므로 나란한 지점(Z 간격 90)의 옆 선체는 막지 않는다. 지상·항공은 Hull 을 안 넘기므로 6a 규칙 그대로다.
+--   playerPos 가 nil 이면 (NoPad, nil). 자유 후보가 있으면 (Ready, 플레이어에 가장 가까운 자유 패드 — 거리가 같으면 Id 사전순).
 function VehicleRules.pickPad(
 	cfg: any,
 	kind: string,
@@ -159,7 +167,7 @@ function VehicleRules.pickPad(
 	vehicles: { Point }
 ): (string, Pad?)
 	local summon = sectionOf(cfg, "Summon")
-	local range = numberOf(summon, "Range", "Summon")
+	local range = VehicleRules.rangeFor(cfg, kind)
 	local occupyRadius = numberOf(summon, "PadOccupyRadius", "Summon")
 	local status = VehicleRules.PadStatus
 	if playerPos == nil or not isFinite(playerPos.x) or not isFinite(playerPos.z) then
@@ -176,7 +184,7 @@ function VehicleRules.pickPad(
 				anyCandidate = true
 				local occupied = false
 				for _, vehicle in vehicles do
-					if horizontalDistance(vehicle.x, vehicle.z, pad.x, pad.z) <= occupyRadius then
+					if VehicleRules.occupiesPad(vehicle, pad.x, pad.z, occupyRadius) then
 						occupied = true
 						break
 					end
@@ -196,6 +204,50 @@ function VehicleRules.pickPad(
 		return status.Busy, nil
 	end
 	return status.NoPad, nil
+end
+
+-- (7a) 차량 점 vehicle 이 패드 (padX, padZ)(둘레 occupyRadius 원)를 점유하는가. 차량 중심이 원 안(경계 포함)이거나, vehicle.Hull 이 유효하면 선체 상자가 원에 닿을 때(경계 포함) true.
+--   Hull 이 없거나 값이 유한하지 않거나 반 크기가 음수면 중심 거리만 본다. 축 길이가 0 이거나 유한하지 않으면 방향을 모르므로 상자의 수평 대각선 반을 반경으로 하는 원(어느 방향이든 덮는 보수적 값)으로 본다.
+function VehicleRules.occupiesPad(vehicle: Point, padX: number, padZ: number, occupyRadius: number): boolean
+	local dx, dz = padX - vehicle.x, padZ - vehicle.z
+	if horizontalDistance(vehicle.x, vehicle.z, padX, padZ) <= occupyRadius then
+		return true
+	end
+	local hull: any = vehicle.Hull
+	if
+		type(hull) ~= "table"
+		or not isFinite(hull.HalfX)
+		or not isFinite(hull.HalfZ)
+		or hull.HalfX < 0
+		or hull.HalfZ < 0
+	then
+		return false
+	end
+	local halfX, halfZ = hull.HalfX :: number, hull.HalfZ :: number
+	local ax, az = hull.AxisX, hull.AxisZ
+	local axisLength = if isFinite(ax) and isFinite(az) then math.sqrt(ax * ax + az * az) else 0
+	if not (axisLength > 0) then
+		local circle = math.sqrt(halfX * halfX + halfZ * halfZ) + occupyRadius
+		return dx * dx + dz * dz <= circle * circle
+	end
+	ax, az = ax / axisLength, az / axisLength
+	local localX = math.abs(dx * ax + dz * az)
+	local localZ = math.abs(-dx * az + dz * ax)
+	local outX, outZ = math.max(0, localX - halfX), math.max(0, localZ - halfZ)
+	return outX * outX + outZ * outZ <= occupyRadius * occupyRadius
+end
+
+-- (7a) 패드 종류 kind 의 소환 범위(studs). cfg.Summon.RangeByKind[kind] 가 유한한 숫자면 그 값, 아니면 cfg.Summon.Range(유한한 숫자여야 함, 아니면 error). pickPad 가 이 함수로 범위를 읽는다.
+function VehicleRules.rangeFor(cfg: any, kind: string): number
+	local summon = sectionOf(cfg, "Summon")
+	local byKind: any = summon.RangeByKind
+	if type(byKind) == "table" then
+		local specific = byKind[kind]
+		if isFinite(specific) then
+			return specific
+		end
+	end
+	return numberOf(summon, "Range", "Summon")
 end
 
 -- 소환 쿨다운이 남은 시간(초, 0 이상). lastSummonAt == nil 이면 0.
@@ -363,6 +415,47 @@ function VehicleRules.exitCandidates(
 			position = { x = center.x, y = center.y + half.h + topLift, z = center.z }
 		else
 			error("VehicleRules.exitCandidates: 모르는 하차 후보 이름: " .. tostring(name), 2)
+		end
+		table.insert(result, { Name = name, Position = position })
+	end
+	return result
+end
+
+-- (7a) 함선 하차 후보(좌석 곁 갑판 위). seatPos = 내리는 좌석 파트의 월드 위치, forward = 차량이 앞을 향하는 수평 단위 벡터(x, z). shipExitCfg = Config.Ship.Exit.
+--   right = (-forward.z, forward.x)(exitCandidates 와 같다. forward 가 단위가 아니면 정규화, 길이 0·비유한이면 (0, -1)). 후보 이름은 shipExitCfg.Candidates 순서:
+--   Right = 좌석 + right × SideOffset, Left = 좌석 - right × SideOffset, Back = 좌석 - forward × SideOffset, Front = 좌석 + forward × SideOffset. 모든 후보의 y = seatPos.y + shipExitCfg.Lift.
+--   모르는 후보 이름·숫자 아닌 SideOffset/Lift 는 error. 입력 불변. 반환 모양은 exitCandidates 와 같다(ExitCandidate). 연결부는 순서대로 비어 있는지(GetPartBoundsInBox) 보고 첫 빈 후보, 모두 막혔으면 마지막 후보를 쓴다.
+function VehicleRules.deckExitCandidates(shipExitCfg: any, seatPos: Vec3, forward: Point): { ExitCandidate }
+	local names: any = if type(shipExitCfg) == "table" then shipExitCfg.Candidates else nil
+	if type(names) ~= "table" then
+		error("VehicleRules.deckExitCandidates: shipExitCfg.Candidates 표가 없다", 2)
+	end
+	local sideOffset = numberOf(shipExitCfg, "SideOffset", "Ship.Exit")
+	local lift = numberOf(shipExitCfg, "Lift", "Ship.Exit")
+
+	local fx, fz = forward.x, forward.z
+	local length = math.sqrt(fx * fx + fz * fz)
+	if isFinite(length) and length > 0 then
+		fx, fz = fx / length, fz / length
+	else
+		fx, fz = 0, -1
+	end
+	local rx, rz = -fz, fx
+	local y = seatPos.y + lift
+
+	local result: { ExitCandidate } = {}
+	for _, name in names do
+		local position: Vec3
+		if name == "Right" then
+			position = { x = seatPos.x + rx * sideOffset, y = y, z = seatPos.z + rz * sideOffset }
+		elseif name == "Left" then
+			position = { x = seatPos.x - rx * sideOffset, y = y, z = seatPos.z - rz * sideOffset }
+		elseif name == "Back" then
+			position = { x = seatPos.x - fx * sideOffset, y = y, z = seatPos.z - fz * sideOffset }
+		elseif name == "Front" then
+			position = { x = seatPos.x + fx * sideOffset, y = y, z = seatPos.z + fz * sideOffset }
+		else
+			error("VehicleRules.deckExitCandidates: 모르는 하차 후보 이름: " .. tostring(name), 2)
 		end
 		table.insert(result, { Name = name, Position = position })
 	end

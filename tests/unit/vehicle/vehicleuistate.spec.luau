@@ -14,6 +14,9 @@ return function(t)
 	local TableUtil = t.load("shared/Util/TableUtil")
 
 	local V = Strings.Vehicle
+	-- 7a: 함선 소환이 켜졌으므로 'Disabled'(소환이 꺼진 종류) 경로는 종류 스위치를 끈 설정 사본으로 확인한다
+	local ShipsOffConfig = TableUtil.deepCopy(Config)
+	ShipsOffConfig.Summon.EnabledClasses.Ship = false
 	local SUMMON_UI, HUD_UI = Ui.VehicleSummon, Ui.VehicleHud
 
 	----------------------------------------------------------------------
@@ -104,10 +107,10 @@ return function(t)
 		end)
 
 		t.test(
-			"Disabled: 소환이 꺼진 종류(함선, 7단계)는 해금·패드와 무관하게 비활성",
+			"Disabled: 소환이 꺼진 종류(함선 스위치를 끈 설정)는 해금·패드와 무관하게 비활성",
 			function()
 				for _, id in { "Mil_Destroyer_T1", "Mil_Battleship_T1", "Mil_Carrier_T1" } do
-					local row = rowOf(State.summonCompute(summonInput()), id)
+					local row = rowOf(State.summonCompute(summonInput({ Cfg = ShipsOffConfig })), id)
 					expect(row.Status).toBe("Disabled")
 					expect(row.StatusText).toBe(V.StatusDisabled)
 					expect(row.CanSummon).toBe(false)
@@ -176,7 +179,7 @@ return function(t)
 			"상태 결정 순서: Disabled → Locked → Cooldown → 패드(서버 checkSummon 순서와 같다)",
 			function()
 				local busyCooldown = { Seq = 1, Pads = { Ground = "Busy", Air = "Busy" }, CooldownEndsAt = 130 }
-				local data = summonInput({ Unlocked = {}, Snapshot = busyCooldown })
+				local data = summonInput({ Cfg = ShipsOffConfig, Unlocked = {}, Snapshot = busyCooldown })
 				expect(rowOf(State.summonCompute(data), "Mil_Destroyer_T1").Status).toBe("Disabled") -- 함선: 꺼짐이 잠김보다 먼저
 				expect(rowOf(State.summonCompute(data), "Mil_Tank_T1").Status).toBe("Locked") -- 잠김이 쿨다운보다 먼저
 				data.Unlocked = { Mil_Tank_T1 = true }

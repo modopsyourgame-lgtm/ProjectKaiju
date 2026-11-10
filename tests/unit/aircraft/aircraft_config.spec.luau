@@ -116,10 +116,10 @@ return function(t)
 		)
 
 		t.test(
-			"Config.Vehicle: 항공 소환이 켜져 있고(함선은 아직 꺼짐) 항공기 내구도는 있되 Drive 표는 없다",
+			"Config.Vehicle: 항공 소환이 켜져 있고(함선은 7a 가 켰다) 항공기 내구도는 있되 Drive 표는 없다",
 			function()
 				t.expect(Vehicle.Summon.EnabledClasses.Air).toBe(true)
-				t.expect(Vehicle.Summon.EnabledClasses.Ship).toBe(false)
+				t.expect(Vehicle.Summon.EnabledClasses.Ship).toBe(true) -- 7a 가 켰다(6c 에서는 false)
 				for _, id in airVehicles() do
 					t.expect(isPositive(Vehicle.Stats[id].MaxHealth)).toBe(true)
 					t.expect(Vehicle.Stats[id].Drive).toBeNil() -- 지상 Drive 점검 경로가 항공을 건너뛰게

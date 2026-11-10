@@ -20,7 +20,7 @@ return function(t)
 	local GUI, OPEN_GUI = "VehicleSummon", "VehicleSummonOpen"
 	local GET_STATE, SUMMON = Names.Remote.VehicleGetState, Names.Remote.VehicleSummon
 	local TANK, LAUNCHER, FIGHTER = Names.Item.Mil_Tank_T1, Names.Item.Mil_MissileLauncher_T1, Names.Item.Mil_Fighter_T1
-	local DESTROYER = Names.Item.Mil_Destroyer_T1 -- 6c: 항공은 켜졌고 소환이 꺼진 종류는 함선(7단계)뿐이다
+	local DESTROYER = Names.Item.Mil_Destroyer_T1 -- 7a: 함선도 켜졌다(소환이 꺼진 종류는 이제 기본 설정에 없다 — Disabled 는 설정을 끄고 확인)
 	local POLL = VehicleConfig.Client.SnapshotPollSeconds
 	local CLEAR = VehicleConfig.Client.ResultClearSeconds
 
@@ -286,14 +286,14 @@ return function(t)
 		)
 
 		t.test(
-			"줄 = 군대 차량 7종(Data/Vehicles 순서). 지상 둘·항공은 소환 가능, 함선은 '아직 소환할 수 없음'",
+			"줄 = 군대 차량 7종(Data/Vehicles 순서). 지상 둘·항공은 소환 가능, 해금 전 함선은 '상점에서 해금 필요'",
 			function()
 				local world = buildWorld({ unlocked = { [TANK] = true, [LAUNCHER] = true, [FIGHTER] = true } })
 				open(world)
 				expect(statusOf(world, TANK)).toBe(Strings.StatusReady)
 				expect(statusOf(world, LAUNCHER)).toBe(Strings.StatusReady)
 				expect(statusOf(world, FIGHTER)).toBe(Strings.StatusReady) -- 6c: 항공 소환이 켜졌다
-				expect(statusOf(world, DESTROYER)).toBe(Strings.StatusDisabled) -- 함선은 7단계까지 막힘
+				expect(statusOf(world, DESTROYER)).toBe(Strings.StatusLocked) -- 7a: 함선도 소환이 켜졌다(해금 전이라 잠김)
 				expect(rowPart(world, TANK, "Name").Text).toBe(ItemStrings[TANK].Name)
 				expect(rowPart(world, TANK, "Desc").Text).toBe(ItemStrings[TANK].Desc)
 				local rows = 0
@@ -305,6 +305,21 @@ return function(t)
 				expect(rows).toBe(7)
 				expect(world.playerGui:FindFirstChild(GUI):FindFirstChild("Row_Civ_Vehicle_1", true)).toBeNil() -- 민간 차량 줄은 없다
 				expect(world.get(GUI, "Empty").Visible).toBe(false)
+			end
+		)
+
+		t.test(
+			"종류 스위치(EnabledClasses.Ship)를 끈 설정이면 함선 줄은 해금해도 '아직 소환할 수 없음'(7a: 설정을 끄고 Disabled 확인)",
+			function()
+				local world = buildWorld({
+					unlocked = { [TANK] = true, [DESTROYER] = true },
+					config = function(config)
+						config.Vehicle.Summon.EnabledClasses.Ship = false
+					end,
+				})
+				open(world)
+				expect(statusOf(world, DESTROYER)).toBe(Strings.StatusDisabled)
+				expect(statusOf(world, TANK)).toBe(Strings.StatusReady)
 			end
 		)
 

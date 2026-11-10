@@ -10,12 +10,13 @@ return {
 	----------------------------------------------------------------------
 	Summon = {
 		Cooldown = 10, -- 임시값 (초): 마지막 "성공한" 소환 뒤 다음 소환까지(플레이어마다). 실패한 요청은 쿨다운을 쓰지 않는다
-		Range = 90, -- 임시값 (studs): 플레이어 루트와 패드 중심의 수평 거리가 이 값 이하인 패드만 쓴다(기지 안에 있어야 한다)
+		Range = 90, -- 임시값 (studs): 플레이어 루트와 패드 중심의 수평 거리가 이 값 이하인 패드만 쓴다(기지 안에 있어야 한다). 종류별 범위가 따로 있으면 RangeByKind 가 우선한다
+		RangeByKind = { Ship = 220 }, -- 임시값 (studs): 패드 종류별 소환 범위(없는 종류는 Range). 함선 소환 지점은 부두 끝에서 140~166 studs 앞 바다에 있어 기본 90 으로는 부두에서 닿지 않는다(ship_config.spec 이 '부두 끝에서 최소 한 지점에 닿고 기지 군인 스폰 패드에서는 안 닿는다'를 검사)
 		PadOccupyRadius = 14, -- 임시값 (studs): 패드 중심에서 수평 거리가 이 값 이하인 곳에 다른 차량의 PrimaryPart 가 있으면 그 패드는 "사용 중"(PadBusy)
 		SpawnClearance = 0.5, -- 임시값 (studs): 패드 윗면과 차량 바닥 사이 여유(차량이 박히지 않게 살짝 띄워 떨어뜨린다)
 		PadTopThickness = 1, -- 임시값 (studs): 패드 윗면 = GroundY + 이 값. Assets/Map 의 MapPad_Ground·MapPad_Air 높이(1)와 같아야 한다(tests 가 검사)
 		MaxTotalVehicles = 160, -- 임시값 (대): 서버 전체 차량 수 상한(소환 + 기본). 새 차량이 이전 차량을 대체하는 몫을 뺀 뒤 비교한다(LimitReached)
-		EnabledClasses = { Ground = true, Air = true, Ship = false }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air 를 켰다(항공은 Air 패드에서만), 7단계가 Ship 을 true 로 바꾼다
+		EnabledClasses = { Ground = true, Air = true, Ship = true }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air 를 켰고(Air 패드에서만) 7a 가 Ship 을 켰다(항모 포함 세 척, 해군기지 ShipSpawns 에서만 — 항모 갑판 기능은 7b)
 		SummonFactions = { Monster = false, Military = true, Civilian = false }, -- 임시값(불리언): 소환할 수 있는 진영. 민간 차량은 6a 에서 소환 불가(10단계가 켠다)
 	},
 
@@ -159,7 +160,7 @@ return {
 				TurnSpeedFalloff = 0.5, -- 임시값
 			},
 		},
-		-- 항공(6c): 내구도만 여기 두고 조종 표는 Config.Aircraft.Stats(Drive 표 아님 — 지상 Drive 점검 경로가 항공을 건너뛴다). 함선(7): 데이터만 미리. Drive 표는 7단계가 더한다.
+		-- 항공(6c)·함선(7a): 내구도만 여기 두고 조종 표는 Config.Aircraft.Stats·Config.Ship.Stats(Drive 표 아님 — 지상 Drive 점검 경로가 항공·함선을 건너뛴다).
 		Mil_Fighter_T1 = { MaxHealth = 1200 }, -- 임시값
 		Mil_Heli_T1 = { MaxHealth = 1500 }, -- 임시값
 		Mil_Destroyer_T1 = { MaxHealth = 8000 }, -- 임시값

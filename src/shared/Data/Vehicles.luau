@@ -4,7 +4,7 @@
 -- 사양: "소환 규칙 = 가장 최근 소환 1대만 남는다. 예외 = 항공모함." "군 차량에 민간인, 민간 차량에 군인이 탈 수 있다."
 --
 -- 필드
---   Class           "Ground" | "Air" | "Ship". 6a 는 Ground 만 소환·주행한다(Air = 6c, Ship = 7 — 데이터만 미리 있고 Config.Vehicle.Summon.EnabledClasses 가 막는다)
+--   Class           "Ground" | "Air" | "Ship". 6a 는 Ground, 6c 가 Air, 7a 가 Ship 을 소환·조종한다(Config.Vehicle.Summon.EnabledClasses 가 종류별로 켠다). 함선 조종 수치는 Config.Ship.Stats[ID](Drive 표 아님)
 --   Faction         "Military" | "Civilian" — 차량 진영. 소환 자격과 피아 판정(운전자·소유자가 없을 때)에 쓴다. 탑승은 진영과 무관하게 교차 가능하다
 --   SummonPadKind   소환 패드 종류. 3b 계획 SummonPads 의 Kind("Ground" | "Air") 또는 함선 소환 지점("Ship"). 민간 차량은 소환하지 않아도 값을 둔다(10단계에서 도시 소환이 생길 때 쓴다)
 --   KeepOnResummon  true 면 "가장 최근 1대만 남는다" 규칙으로 사라지지 않는다(항공모함). 새로 소환하면 같은 차량 ID 의 이전 것만 교체된다(Logic/VehicleRules.planResummon)
@@ -78,6 +78,8 @@ return {
 			SummonPadKind = "Ship",
 			KeepOnResummon = false,
 			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3" } },
+			Weapons = { { Slot = 1, WeaponId = "VWpn_NavalGun_T1" }, { Slot = 2, WeaponId = "VWpn_ShipMissile_T1" } }, -- 7a: 함포·함대지 미사일(포탑 무기)
+			TurretPart = "Turret",
 			Sort = 150,
 		},
 		Mil_Battleship_T1 = {
@@ -86,6 +88,8 @@ return {
 			SummonPadKind = "Ship",
 			KeepOnResummon = false,
 			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3" } },
+			Weapons = { { Slot = 1, WeaponId = "VWpn_HeavyNavalGun_T1" }, { Slot = 2, WeaponId = "VWpn_NavalGun_T1" } }, -- 7a: 주포·함포(포탑 무기)
+			TurretPart = "Turret",
 			Sort = 160,
 		},
 		Mil_Carrier_T1 = {

@@ -59,6 +59,19 @@ return function(t)
 
 	t.describe("소환 거절(서버가 서버 사실로 정한다)", function()
 		t.test(
+			"Disabled: 종류 스위치(EnabledClasses)를 끈 차량은 해금해도 거절된다(7a 부터 함선도 켜져 있어 설정을 끄고 확인)",
+			function()
+				local world = newWorld(function(section)
+					section.Summon.EnabledClasses.Ship = false
+				end)
+				local player = addSoldier(world, "A")
+				world.unlock(player, "Mil_Destroyer_T1")
+				expect({ summon(world, player, "Mil_Destroyer_T1") }).toEqual({ false, "Disabled" })
+				expect(#world.vehicles()).toBe(0)
+			end
+		)
+
+		t.test(
 			"규칙 코드마다 (false, 코드)이고 차량이 생기지 않으며 거절 카운터가 센다",
 			function()
 				local world = newWorld()
@@ -70,7 +83,7 @@ return function(t)
 					expect({ summon(world, player, bad) }).toEqual({ false, "Invalid" })
 				end
 				expect({ summon(world, player, nil) }).toEqual({ false, "Invalid" })
-				expect({ summon(world, player, "Mil_Destroyer_T1") }).toEqual({ false, "Disabled" }) -- 함선은 7단계가 켠다(항공은 6c 가 켰다)
+				expect({ summon(world, player, "Mil_Destroyer_T1") }).toEqual({ false, "NotUnlocked" }) -- 7a: 함선도 켜졌다(해금 전). 'Disabled' 는 종류 스위치를 끈 아래 시험이 본다
 				expect({ summon(world, player, "Civ_Vehicle_1") }).toEqual({ false, "WrongFaction" }) -- 민간 차량은 6a 에서 소환 불가
 				world.setPhase(player, "Dead")
 				expect({ summon(world, player, "Mil_Tank_T1") }).toEqual({ false, "NotAlive" })
@@ -83,9 +96,10 @@ return function(t)
 				expect(#world.vehicles()).toBe(0)
 				local rejected = world.Vehicle.getCounters().SummonRejected
 				expect(rejected.Invalid).toBe(5)
-				for _, code in { "Disabled", "WrongFaction", "NotAlive", "NotReady", "NotUnlocked" } do
+				for _, code in { "WrongFaction", "NotAlive", "NotReady" } do
 					expect(rejected[code]).toBe(1)
 				end
+				expect(rejected.NotUnlocked).toBe(2) -- 7a: 해금 전 구축함 + 해금을 잠근 전차(Disabled 는 별도 시험)
 				expect(world.Vehicle.getCounters().Summons).toBe(0)
 			end
 		)
@@ -384,8 +398,8 @@ return function(t)
 				base.setSummonPads("BaseA", {
 					VehicleWorld.pad("BaseA/SM01", "Ground", 100, 130, 0),
 					VehicleWorld.pad("BaseA/SM02", "Ground", 130, 130, 0),
-					VehicleWorld.pad("BaseA/SH01", "Ship", 100, 90, 0),
-					VehicleWorld.pad("BaseA/SH02", "Ship", 130, 90, 0),
+					VehicleWorld.pad("BaseA/SH01", "Ship", 100, 90, 270),
+					VehicleWorld.pad("BaseA/SH02", "Ship", 100, 50, 270),
 				})
 				local player = addSoldier(world, "A")
 				for _, id in { "Mil_Carrier_T1", "Mil_Tank_T1", "Mil_MissileLauncher_T1" } do

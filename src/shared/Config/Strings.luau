@@ -304,6 +304,9 @@ return {
 		RoleDriver = "운전석",
 		RolePassenger = "승객석",
 		Speed = "속도 %d", -- %d = 수평 속도(반올림 정수, Config.Vehicle.Client.SpeedDisplayScale 적용)
+		-- 7a 함선: 항행 불가 구간 앞에서 막혔을 때 속도 문구 뒤에 붙는다(Logic/VehicleUiState.hudCompute 의 NavBlocked). 형식 = format(SpeedWithWarning, 속도 문구, ShipNavBlocked)
+		SpeedWithWarning = "%s · %s",
+		ShipNavBlocked = "항행 불가 구간",
 		Health = "내구도 %d / %d", -- 현재 / 최대(반올림 정수)
 		ExitButton = "하차", -- 터치 하차 버튼
 		HintPc = "[%s] 하차", -- PC 안내. %s = 키 표시 이름(KeyNames)
@@ -322,6 +325,9 @@ return {
 			VWpn_AirMissile_T1 = "공대지 미사일",
 			VWpn_RocketPod_T1 = "로켓 포드",
 			VWpn_ChainGun_T1 = "체인 건",
+			VWpn_NavalGun_T1 = "함포",
+			VWpn_HeavyNavalGun_T1 = "주포",
+			VWpn_ShipMissile_T1 = "함대지 미사일",
 		},
 		Ammo = "%d / %d", -- 현재 탄창 / 예비 탄(반올림 정수)
 		Reloading = "재장전 중", -- 재장전 중일 때 이름 아래 문구
@@ -358,5 +364,13 @@ return {
 			Two = "2",
 			Q = "Q",
 		}, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
+	},
+
+	-- 7a단계 함선 HUD(docs/stages/stage-7a.md §3.4, Logic/ShipHudState). 6a 운전 HUD(역할·속도·내구도·하차·항행 불가 경고)·6b 무기 HUD(탄약·조준선)는 그대로 두고 함선은 무기 전환 버튼·PC 안내만 더한다.
+	Ship = {
+		SwitchButton = "무기 전환", -- 터치 무기 전환 버튼(무기 슬롯이 둘 이상일 때만 보인다)
+		-- PC 안내. %s = 키 표시 이름(KeyNames): 무기 슬롯 키 2개, 무기 순환 키. (하차는 6a 운전 HUD 안내 '[Space] 하차'가 이미 있다)
+		HintPc = "[W/S] 전진·후진 · [A/D] 선회 · [%s/%s] 무기 · [%s] 무기 전환",
+		KeyNames = { One = "1", Two = "2", Q = "Q" }, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
 	},
 }

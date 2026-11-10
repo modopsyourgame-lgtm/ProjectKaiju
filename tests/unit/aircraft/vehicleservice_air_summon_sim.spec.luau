@@ -153,12 +153,20 @@ return function(t)
 			expect(#world.vehicles()).toBe(0)
 		end)
 
-		t.test("함선은 6c 에서도 소환되지 않는다(Disabled, 7단계가 켠다)", function()
-			local world = newWorld()
-			local player = world.addAirPilot("P", { unlock = { "Mil_Destroyer_T1" } })
-			expect({ world.Vehicle.summon(player, "Mil_Destroyer_T1") }).toEqual({ false, "Disabled" })
-			expect(#world.vehicles()).toBe(0)
-		end)
+		t.test(
+			"함선은 7a 가 켰다: 공군기지에는 함선 소환 지점이 없으니 NoPad, 종류 스위치를 끄면 Disabled",
+			function()
+				local world = newWorld()
+				local player = world.addAirPilot("P", { unlock = { "Mil_Destroyer_T1" } })
+				expect({ world.Vehicle.summon(player, "Mil_Destroyer_T1") }).toEqual({ false, "NoPad" })
+				expect(#world.vehicles()).toBe(0)
+				local off = newWorld(function(section)
+					section.Summon.EnabledClasses.Ship = false
+				end)
+				local other = off.addAirPilot("P", { unlock = { "Mil_Destroyer_T1" } })
+				expect({ off.Vehicle.summon(other, "Mil_Destroyer_T1") }).toEqual({ false, "Disabled" })
+			end
+		)
 
 		t.test(
 			"Config.Vehicle.Summon.EnabledClasses.Air = false 로 되돌리면 항공은 Disabled 다(한 값 스위치)",

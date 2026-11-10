@@ -17,6 +17,9 @@ return {
 		"VWpn_AirMissile_T1",
 		"VWpn_RocketPod_T1",
 		"VWpn_ChainGun_T1",
+		"VWpn_NavalGun_T1",
+		"VWpn_HeavyNavalGun_T1",
+		"VWpn_ShipMissile_T1",
 	}, -- 표시·검사 순서
 	Classes = { "Cannon", "RocketLauncher" },
 	Info = {
@@ -35,5 +38,9 @@ return {
 		VWpn_AirMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false }, -- 전투기 미사일(장약 큰 로켓)
 		VWpn_RocketPod_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false }, -- 헬기 로켓 포드(연발 로켓)
 		VWpn_ChainGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false }, -- 헬기 기관포(아래로 기울어진 넓은 원뿔)
+		-- 7a 함포(포탑 무기). 함포는 중화기(Heavy, 건물 파괴 9단계). 한 차량의 포탑 무기들은 PivotOffset 이 같아야 한다(차량당 Turret 파트 하나)
+		VWpn_NavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true }, -- 함포(구축함 슬롯 1·전함 슬롯 2): 연발
+		VWpn_HeavyNavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true }, -- 주포(전함 슬롯 1): 느린 대구경 단발
+		VWpn_ShipMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = true }, -- 함대지 미사일(구축함 슬롯 2)
 	},
 }

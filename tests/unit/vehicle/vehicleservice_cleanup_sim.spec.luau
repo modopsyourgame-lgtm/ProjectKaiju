@@ -104,7 +104,7 @@ return function(t)
 				end)
 				world.fakes.MapService.setSummonPads("BaseA", {
 					VehicleWorld.pad("BaseA/SM01", "Ground", 100, 130, 0),
-					VehicleWorld.pad("BaseA/SH01", "Ship", 100, 90, 0),
+					VehicleWorld.pad("BaseA/SH01", "Ship", 100, 90, 270),
 				})
 				local owner = addSoldier(world, "Owner")
 				world.unlock(owner, "Mil_Carrier_T1")

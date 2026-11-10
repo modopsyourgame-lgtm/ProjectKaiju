@@ -63,6 +63,7 @@ local DetectFlightWorld = require("./DetectFlightWorld")
 local VehicleWorld = require("./VehicleWorld")
 local ProjectileWorld = require("./ProjectileWorld")
 local AircraftWorld = require("./AircraftWorld")
+local ShipWorld = require("./ShipWorld")
 
 local ClientWorld = {}
 
@@ -96,8 +97,21 @@ end
 --   opts.projectile 을 안 주면 projectile = true 를 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 더해지는 것: 가짜 game:GetService("ContextActionService")(world.actionBindings/
 --   actionBinding/actionBindCalls/actionUnbindCalls/pressSunk), 닫힌 Enum.ContextActionResult·ContextActionPriority, world.setGround(지면 Raycast 주입), world.addDrivenAircraft,
 --   world.integrateAircraft(LinearVelocity Vector 모드·AlignOrientation 대로 모델을 옮기고 돌린다).
+-- ■ 7a단계 확장(opts.ship = true 일 때만. 계약: docs/stages/stage-7a.md §9.1. 자세한 사용법은 tests/support/ShipWorld.luau 머리말)
+--   opts.projectile 을 안 주면 projectile = true 를 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 더해지는 것: Net.invokeServer("Ship.GetNavMask") 가짜 응답(world.setNavMaskResponse·navMaskCalls·navMaskPacked),
+--   world.setMapReady(Workspace Attr MapReady), 가짜 ContextActionService(6c 와 같은 것, 호출 0 확인용), world.addDrivenShip, world.integrateShip(LinearVelocity Vector 모드·AlignOrientation 대로 모델을 옮기고 돌린다).
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local shipOpts = nil
+	if opts.ship ~= nil and opts.ship ~= false then
+		shipOpts = type(opts.ship) == "table" and opts.ship or {}
+		if opts.projectile == false then
+			error(
+				"opts.ship 는 6b 부품(opts.projectile)이 필요하다: opts.projectile = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+	end
 	local aircraftOpts = nil
 	if opts.aircraft ~= nil and opts.aircraft ~= false then
 		aircraftOpts = type(opts.aircraft) == "table" and opts.aircraft or {}
@@ -111,6 +125,10 @@ function ClientWorld.new(opts)
 			opts = table.clone(opts)
 			opts.projectile = true
 		end
+	end
+	if shipOpts ~= nil and opts.projectile == nil then
+		opts = table.clone(opts)
+		opts.projectile = true
 	end
 	local projectileOpts = nil
 	if opts.projectile ~= nil and opts.projectile ~= false then
@@ -889,6 +907,25 @@ function ClientWorld.new(opts)
 	-- 6단계(6c) 항공 시험 부품(6b 투사체 부품 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
 	if aircraftOpts ~= nil then
 		AircraftWorld.installClient(world, aircraftOpts, {
+			newInstance = newInstance,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			services = services,
+			Enum = fakeEnum,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 7단계(7a) 함선 시험 부품(6b 투사체 부품 뒤, 6c 와 함께 켜면 그 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
+	if shipOpts ~= nil then
+		ShipWorld.installClient(world, shipOpts, {
 			newInstance = newInstance,
 			flush = function()
 				world.flush()

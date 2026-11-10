@@ -446,4 +446,24 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 7a단계 함선 HUD(Logic/ShipHudState·Ui/ShipHudView). 무기 전환 터치 버튼 하나와 PC 조종 안내 알약 하나뿐이다(속도·내구도·하차·항행 불가 경고는 6a 운전 HUD).
+	ShipHud = {
+		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (6a 운전 HUD 41 이상, 열기 버튼 43 미만 — 6b 무기 HUD·6c 항공 HUD 와 같은 층. 항공 HUD 와 함선 HUD 는 동시에 보이지 않는다)
+		SwitchButtonSize = { 110, 110 }, -- 임시값 (px): 터치 무기 전환 버튼(높이 100px 이상)
+		HintSize = { 520, 28 }, -- 임시값 (px): PC 조종 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다)
+		HintOffsetY = 24, -- 임시값 (px): 화면 위쪽 가장자리에서 PC 안내 알약 윗면까지
+		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 16, -- 임시값 (px): 버튼과 점프 영역 사이 간격
+		MenuReserve = { 150, 56 }, -- 임시값 (px, 너비·높이): 화면 왼쪽 위 모서리 Roblox 메뉴·채팅 아이콘 자리(터치 버튼은 이 영역을 반드시 피한다)
+		HintTextSize = 16, -- 임시값
+		TouchTextSize = 22, -- 임시값
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		PanelTransparency = 0.35, -- 임시값 (0~1)
+		TouchSwitchColor = { 46, 96, 150 }, -- 임시값: 무기 전환 버튼
+		TouchButtonTransparency = 0.25, -- 임시값 (0~1)
+		TextColor = { 240, 240, 240 }, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

@@ -69,6 +69,7 @@ GetFocusedTextBox  # UserInputService:GetFocusedTextBox(): TextBox 채팅 입력
 # (Model:GetBoundingBox 는 roblox.yml 에 이미 있어 등재가 필요 없다 — 통합 단계가 점검기로 확인) (WorldRoot:GetPartBoundsInRadius·OverlapParams·Humanoid.HipHeight/AutoRotate/DisplayDistanceType/HealthDisplayType/BreakJointsOnDeath/RequiresNeck/UseJumpPower/JumpPower/CameraOffset·
 #  Player.CameraMaxZoomDistance/CameraMinZoomDistance·Model:GetExtentsSize 는 roblox.yml 또는 문서로 확인 — 문서: classes/Humanoid, classes/WorldRoot, classes/Player, classes/Model)
 LookVector  # CFrame.LookVector: Vector3 (속성) 루트가 바라보는 방향·카메라 시선 — https://create.roblox.com/docs/reference/engine/datatypes/CFrame
+RightVector  # CFrame.RightVector: Vector3 (속성) CFrame 의 오른쪽(+X) 단위 방향 — 함선 선체 상자 축(VehicleService.collectVehiclePoints) — https://create.roblox.com/docs/reference/engine/datatypes/CFrame
 GetInstanceAddedSignal  # CollectionService:GetInstanceAddedSignal(tag: string): RBXScriptSignal 클라이언트가 괴수 캐릭터(Tag.Monster) 추가를 추적 — https://create.roblox.com/docs/reference/engine/classes/CollectionService
 GetInstanceRemovedSignal  # CollectionService:GetInstanceRemovedSignal(tag: string): RBXScriptSignal 같은 문서, 태그가 빠질 때
 

@@ -12,6 +12,8 @@
 --          Names.Remote 이벤트 수신은 없다(상태는 Attribute·Humanoid.SeatPart). 서버 조회(Net.invokeServer)는 창을 열 때부터 별도 스레드에서만 한다.
 -- 갱신은 이벤트가 있을 때만 한다(변경은 task.defer 로 모아서 한 번). Heartbeat 연결은 "차량에 앉아 있는 동안만" 하나(속도·내구도 글자 갱신, HudRefreshInterval 누적기).
 -- (6c 추가 — 동작 보존) 항공기 운전석이면 운전 HUD 의 PC 하차 안내를 Config.Aircraft.Client.Keys.Exit(X)로 바꿔 보인다(VehicleUiState.hudCompute 의 ExitKey). 그 밖은 6a 와 같다.
+-- (7a 추가 — 동작 보존) 함선 운전 중 항행 불가 구간에 막히면(ctx.Controllers.ShipDriveController.getShipInfo().Blocked) 운전 HUD 속도 문구 뒤에 경고를 붙인다(VehicleUiState.hudCompute 의 NavBlocked).
+--   같은 HUD 갱신 누적기를 쓴다(새 Heartbeat 연결 없음). 컨트롤러가 없으면 6a 와 같다.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -408,6 +410,16 @@ local function aircraftExitKey(s: State, role: string?, vehicle: Model): string?
 	return nil
 end
 
+-- (7a 추가) 함선 운전 중 항행 불가 구간에 막혀 있는가(ShipDriveController.getShipInfo().Blocked). 컨트롤러·함수가 없거나 운전 중이 아니면 false.
+local function shipNavBlocked(s: State): boolean
+	local ship: any = s.controllers.ShipDriveController
+	if ship == nil or type(ship.getShipInfo) ~= "function" then
+		return false
+	end
+	local info: any = ship.getShipInfo()
+	return type(info) == "table" and info.Blocked == true
+end
+
 -- 지금 HUD 상태(VehicleUiState.hudCompute). 내 좌석(역할)·차량 Attribute(내구도)·차량 속도로 계산한다.
 local function computeHud(s: State): VehicleUiState.HudViewModel
 	local seat, vehicle = seatedVehicle(s.player)
@@ -445,6 +457,7 @@ local function computeHud(s: State): VehicleUiState.HudViewModel
 		Ui = s.config.Ui.VehicleHud,
 		Strings = s.config.Strings,
 		ExitKey = exitKey,
+		NavBlocked = shipNavBlocked(s),
 	})
 end
 

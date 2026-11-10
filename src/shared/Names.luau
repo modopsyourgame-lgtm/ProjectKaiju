@@ -109,6 +109,8 @@ return {
 		VehicleWeaponState = "Vehicle.WeaponState", -- RemoteEvent, 서버→현재 운전자 본인만: 차량 무기 상태 스냅샷(Seq 로 순서 보장)
 		ProjectileSpawned = "Projectile.Spawned", -- RemoteEvent, 서버→투사체 궤적 주변(FxRadius 안) 클라이언트만(발사자 본인 제외): 투사체 발사 (Id, WeaponId, 원점, 속도, 중력, 수명, 서버 시각)
 		ProjectileEnded = "Projectile.Ended", -- RemoteEvent, 서버→Spawned 를 받은 사람 + 폭발 지점 주변 + 발사자 본인: 투사체 끝(폭발) (Id, 위치, 폭발 반경, WeaponId, FireSeq?)
+		-- 7a단계 함선(docs/stages/stage-7a.md §6)
+		ShipGetNavMask = "Ship.GetNavMask", -- RemoteFunction, 클라이언트→서버: 항행 마스크(Logic/NavPack.Packed, 1비트/셀) 조회 → Packed? (인자 없음. 서버가 한 번 만들어 캐시. 맵 계획이 없으면 nil)
 	},
 
 	-- Workspace 등에 만드는 폴더 이름
@@ -136,6 +138,10 @@ return {
 		AirMissile = "VWpn_AirMissile_T1", -- 전투기 미사일: 장약 큰 로켓, 느린 연사
 		RocketPod = "VWpn_RocketPod_T1", -- 헬기 로켓 포드: 로켓 연발
 		ChainGun = "VWpn_ChainGun_T1", -- 헬기 기관포: 아래로 기울어진 넓은 조준 원뿔
+		-- 7a 함포(포탑 무기)
+		NavalGun = "VWpn_NavalGun_T1", -- 함포: 중력 있는 연발 포탄, 중간 폭발 반경(구축함 슬롯 1·전함 슬롯 2)
+		HeavyNavalGun = "VWpn_HeavyNavalGun_T1", -- 주포: 느린 대구경 단발, 큰 폭발 반경(전함 슬롯 1)
+		ShipMissile = "VWpn_ShipMissile_T1", -- 함대지 미사일: 직진 위주 로켓(구축함 슬롯 2)
 	},
 
 	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다

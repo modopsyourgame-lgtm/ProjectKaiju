@@ -487,8 +487,12 @@ return function(t)
 			return summonVm(M, { Phase = "Dead" }).ButtonVisible == false
 		end,
 		["줄 상태: 소환이 꺼진 차량은 해금과 무관하게 Disabled"] = function(M)
-			return rowStatus(summonVm(M), "Mil_Destroyer_T1") == "Disabled"
-				and rowStatus(summonVm(M, { Unlocked = {} }), "Mil_Destroyer_T1") == "Disabled"
+			-- 7a: 함선도 켜져서 종류 스위치를 끈 설정 사본(함선 Ship = false)으로 확인한다
+			local off = table.clone(VehicleConfig)
+			off.Summon = table.clone(VehicleConfig.Summon)
+			off.Summon.EnabledClasses = { Ground = true, Air = true, Ship = false }
+			return rowStatus(summonVm(M, { Cfg = off }), "Mil_Destroyer_T1") == "Disabled"
+				and rowStatus(summonVm(M, { Cfg = off, Unlocked = {} }), "Mil_Destroyer_T1") == "Disabled"
 		end,
 		["줄 상태: 쿨다운 중에는 패드가 비어 있어도 Cooldown"] = function(M)
 			local snapshot = { Seq = 1, Pads = { Ground = "Ready" }, CooldownEndsAt = 105 }

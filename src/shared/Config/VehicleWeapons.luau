@@ -254,4 +254,112 @@ return {
 		VisualSize = { 0.3, 0.3, 2 }, -- 임시값 (studs)
 		VisualColor = { 255, 235, 150 }, -- 임시값
 	},
+
+	----------------------------------------------------------------------
+	-- 7a 함포(포탑 무기: Data/VehicleWeapons.Turret = true). 구축함 = 함포(슬롯 1)·함대지 미사일(슬롯 2), 전함 = 주포(슬롯 1)·함포(슬롯 2), 항모 = 무기 없음. 모두 Kind = Heavy(사양: 함포는 중화기, 9단계).
+	-- 포탑 파트는 차량당 하나(Data/Vehicles.TurretPart)라서 같은 차량의 포탑 무기들은 PivotOffset·방위 한계를 같게 둔다. 함포는 구축함·전함이 같이 쓰므로 두 함선의 Turret 파트 중심이 같다(Assets/Vehicles: {0, 7.5, -34}).
+	-- 발사 상태 기계·탄창은 6b 와 같다(차량 한 대에 귀속). 탄속은 함선 최고 속도(Config.Ship.Stats)보다 충분히 빠르고(투사체는 함선 속도를 물려받지 않는다, D-166) 중력 보정은 클라이언트가 한다.
+	----------------------------------------------------------------------
+	VWpn_NavalGun_T1 = {
+		FireMode = "Auto",
+		RoundsPerMinute = 150, -- 임시값 (0.4초 간격 연발)
+		MagazineSize = 30, -- 임시값
+		ReserveAmmo = 120, -- 임시값
+		ReloadTime = 5, -- 임시값 (초)
+		EquipTime = 0.5, -- 임시값 (초)
+		Spread = 0.5, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0.05, -- 임시값 (도)
+		SpreadRecoverPerSecond = 2, -- 임시값 (도/초)
+		MaxSpread = 2, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 380, -- 임시값 (studs/초)
+			Gravity = 40, -- 임시값 (studs/초²): 사거리 1100 에서 약 2.9초 날아 낙하 약 170 → 클라이언트가 고각을 보정한다
+			Lifetime = 3.5, -- 임시값 (초): 발사자 상한(Limits.MaxPerOwner 16)을 넘지 않게(2.5발/초 × 3.5초 = 약 9발 + 미사일 3발)
+			MaxRange = 1100, -- 임시값 (studs)
+			ExplosionRadius = 8, -- 임시값 (studs)
+			ExplosionFullRadius = 2.5, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.3, -- 임시값
+			ExplosionDamage = 260, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, 7.5, -34 }, -- 임시값 (studs): Assets/Vehicles 구축함·전함 Turret 파트 중심(두 함선 공통)
+			MuzzleLength = 5, -- 임시값 (studs)
+			YawMin = -180, -- 임시값 (도): 전방위 회전
+			YawMax = 180, -- 임시값 (도)
+			PitchMin = -5, -- 임시값 (도)
+			PitchMax = 40, -- 임시값 (도)
+		},
+		VisualSize = { 0.7, 0.7, 2.4 }, -- 임시값 (studs)
+		VisualColor = { 200, 200, 205 }, -- 임시값
+	},
+	VWpn_HeavyNavalGun_T1 = {
+		FireMode = "Semi",
+		RoundsPerMinute = 20, -- 임시값 (느린 단발: 3초 간격)
+		MagazineSize = 4, -- 임시값
+		ReserveAmmo = 24, -- 임시값
+		ReloadTime = 8, -- 임시값 (초)
+		EquipTime = 0.8, -- 임시값 (초)
+		Spread = 0.2, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0, -- 임시값 (도)
+		SpreadRecoverPerSecond = 1, -- 임시값 (도/초)
+		MaxSpread = 0.2, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 330, -- 임시값 (studs/초)
+			Gravity = 45, -- 임시값 (studs/초²)
+			Lifetime = 7, -- 임시값 (초)
+			MaxRange = 1600, -- 임시값 (studs): 사거리 1600 에서 약 4.8초
+			ExplosionRadius = 20, -- 임시값 (studs): 큰 폭발
+			ExplosionFullRadius = 6, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.2, -- 임시값
+			ExplosionDamage = 3200, -- 임시값: 대구경 주포(heavy_balance.spec 가 괴수 대비 목표를 검사)
+		},
+		Mount = {
+			PivotOffset = { 0, 7.5, -34 }, -- 임시값 (studs): Assets/Vehicles 전함 Turret 파트 중심(함포와 같다)
+			MuzzleLength = 9, -- 임시값 (studs)
+			YawMin = -180, -- 임시값 (도)
+			YawMax = 180, -- 임시값 (도)
+			PitchMin = -5, -- 임시값 (도)
+			PitchMax = 40, -- 임시값 (도): 같은 차량의 포탑 무기와 같게(Vehicle.Aim 은 슬롯 1 한계로 포탑 Attribute 를 쓰므로 어긋나면 표시가 떨린다; ship_config.spec 이 검사)
+		},
+		VisualSize = { 1.2, 1.2, 4 }, -- 임시값 (studs)
+		VisualColor = { 190, 190, 195 }, -- 임시값
+	},
+	VWpn_ShipMissile_T1 = {
+		FireMode = "Auto",
+		RoundsPerMinute = 30, -- 임시값 (2초 간격)
+		MagazineSize = 4, -- 임시값
+		ReserveAmmo = 16, -- 임시값
+		ReloadTime = 8, -- 임시값 (초)
+		EquipTime = 0.6, -- 임시값 (초)
+		Spread = 0.8, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0.2, -- 임시값 (도)
+		SpreadRecoverPerSecond = 2, -- 임시값 (도/초)
+		MaxSpread = 2.5, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 260, -- 임시값 (studs/초)
+			Gravity = 6, -- 임시값 (studs/초²): 직진 위주
+			Lifetime = 6, -- 임시값 (초)
+			MaxRange = 1500, -- 임시값 (studs)
+			ExplosionRadius = 12, -- 임시값 (studs): 중간 폭발
+			ExplosionFullRadius = 3.5, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 1800, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, 7.5, -34 }, -- 임시값 (studs): Assets/Vehicles 구축함 Turret 파트 중심(함포와 같다)
+			MuzzleLength = 4, -- 임시값 (studs)
+			YawMin = -180, -- 임시값 (도)
+			YawMax = 180, -- 임시값 (도)
+			PitchMin = -5, -- 임시값 (도)
+			PitchMax = 40, -- 임시값 (도): 같은 차량의 포탑 무기(함포)와 같게(위 주석 참고; ship_config.spec 이 검사)
+		},
+		VisualSize = { 0.6, 0.6, 2.8 }, -- 임시값 (studs)
+		VisualColor = { 215, 215, 220 }, -- 임시값
+	},
 }

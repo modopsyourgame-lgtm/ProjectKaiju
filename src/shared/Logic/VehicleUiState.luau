@@ -235,11 +235,12 @@ export type HudInput = {
 	Ui: any, -- Config.Ui.VehicleHud
 	Strings: any, -- Config.Strings
 	ExitKey: string?, -- (6c 추가) PC 하차 안내에 쓸 KeyCode 이름. nil 이면 Strings.Vehicle.ExitKey(Space). 항공기 운전석은 Space 를 상승에 쓰므로 AircraftHudState.compute 의 ExitKey 를 넘긴다
+	NavBlocked: boolean?, -- (7a 추가) 함선이 항행 불가 구간 앞에서 막혔는가(ShipDrive.step Output.Blocked, 컨트롤러가 ShipDriveController.getShipInfo().Blocked 를 넘긴다). nil·false 면 6a 와 같다
 }
 export type HudViewModel = {
 	Visible: boolean, -- Role ~= nil
 	RoleText: string, -- Driver → Strings.Vehicle.RoleDriver, Passenger → RolePassenger
-	SpeedText: string, -- format(Strings.Vehicle.Speed, 반올림(|SpeedStuds| × Cfg.Client.SpeedDisplayScale)). SpeedStuds 가 nil 이면 0
+	SpeedText: string, -- format(Strings.Vehicle.Speed, 반올림(|SpeedStuds| × Cfg.Client.SpeedDisplayScale)). SpeedStuds 가 nil 이면 0. (7a) Visible ∧ NavBlocked == true 이면 format(Strings.Vehicle.SpeedWithWarning, 위 문구, Strings.Vehicle.ShipNavBlocked) — 두 문자열 키는 NavBlocked 일 때만 필요하다(다른 입력은 6a 와 완전히 같다)
 	HealthText: string, -- format(Strings.Vehicle.Health, 반올림 현재, 반올림 최대). 값을 모르면 0 / 0
 	HealthFraction: number, -- 0~1 (최대가 0 이하이거나 모르면 0)
 	HealthLow: boolean, -- HealthFraction <= Ui.HealthLowFraction (보이는 동안)
@@ -249,6 +250,7 @@ export type HudViewModel = {
 }
 
 local HUD_STRING_KEYS = { "RoleDriver", "RolePassenger", "Speed", "Health", "HintPc", "ExitKey" }
+local NAV_STRING_KEYS = { "SpeedWithWarning", "ShipNavBlocked" } -- (7a) NavBlocked 일 때만 필요
 
 function VehicleUiState.hudCompute(input: HudInput): HudViewModel
 	local strings = requireStrings(input.Strings, HUD_STRING_KEYS)
@@ -277,10 +279,16 @@ function VehicleUiState.hudCompute(input: HudInput): HudViewModel
 		else strings.ExitKey
 	local keyLabel: any = keyNames[exitKey]
 
+	local speedText = string.format(strings.Speed, roundedDisplay(speed))
+	if visible and input.NavBlocked == true then
+		local warning = requireStrings(input.Strings, NAV_STRING_KEYS)
+		speedText = string.format(warning.SpeedWithWarning, speedText, warning.ShipNavBlocked)
+	end
+
 	return {
 		Visible = visible,
 		RoleText = roleText,
-		SpeedText = string.format(strings.Speed, roundedDisplay(speed)),
+		SpeedText = speedText,
 		HealthText = string.format(strings.Health, roundedDisplay(health), roundedDisplay(maxHealth)),
 		HealthFraction = fraction,
 		HealthLow = visible and fraction <= lowFraction,

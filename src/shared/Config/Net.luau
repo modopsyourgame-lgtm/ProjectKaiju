@@ -46,5 +46,7 @@ return {
 		["Vehicle.Reload"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 차량 무기 재장전 요청
 		["Vehicle.Aim"] = { PerSecond = 20, Burst = 30 }, -- 임시값: 포탑 조준 방향(0.1초 간격 = 10/초 × 2 여유)
 		["Vehicle.WeaponGetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 탑승·재접속 직후 차량 무기 상태 조회
+		-- 7a 함선. 항행 마스크는 클라이언트가 접속 뒤 한 번(실패 시 Config.Ship.Client.NavFetchRetrySeconds 간격 재시도)만 부른다. 응답이 약 40KB 라 연타를 막는다.
+		["Ship.GetNavMask"] = { PerSecond = 1, Burst = 2 }, -- 임시값: 함선 항행 마스크 조회
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

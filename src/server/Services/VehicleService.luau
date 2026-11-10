@@ -10,6 +10,8 @@
 -- 주행은 클라이언트 물리(운전자에게 네트워크 소유권)라서 서버의 방어는 Heartbeat 한 곳의 속도·높이 점검(VehicleCheck)뿐이다.
 -- 차량 Attribute·소유 규칙은 이 서비스만 바꾼다. 차량 피해는 CombatService.applyDamage 가 차량 분기에서 VehicleService.damage 로 넘긴다(직접 VehicleHealth 쓰기 금지).
 -- 서비스끼리 require 하지 않고 ctx.Services 로 쓴다(FactionService 필수, 나머지는 없으면 건너뛴다: ShopService 없으면 NotUnlocked, MapService 없으면 NotReady).
+-- 7a 함선(계약 docs/stages/stage-7a.md §3.6, D-172~D-183): 해군기지 ShipSpawns 를 Ship 패드로 편다 · 소환 자세 = 수면 - 흘수 · 빈 배는 Anchored(운전석 점유 때 풀고 소유권 이전) ·
+-- 갑판 하차 · 공용 고속 점검 틱에서 runShipChecks(수평 속도·수면 대역·항행 불가) · Ship.GetNavMask(캐시된 NavPack).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -20,11 +22,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
-local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
+local DataFolder = Shared:WaitForChild("Data")
+local VehiclesData = require(DataFolder:WaitForChild("Vehicles"))
+local MapKinds = require(DataFolder:WaitForChild("MapKinds"))
 local Logic = Shared:WaitForChild("Logic")
 local AircraftCheck = require(Logic:WaitForChild("AircraftCheck"))
 local AircraftCrash = require(Logic:WaitForChild("AircraftCrash"))
 local AircraftDrive = require(Logic:WaitForChild("AircraftDrive"))
+local NavPack = require(Logic:WaitForChild("NavPack"))
+local ShipCheck = require(Logic:WaitForChild("ShipCheck"))
+local ShipDrive = require(Logic:WaitForChild("ShipDrive"))
 local VehicleCheck = require(Logic:WaitForChild("VehicleCheck"))
 local VehicleDamage = require(Logic:WaitForChild("VehicleDamage"))
 local VehicleDrive = require(Logic:WaitForChild("VehicleDrive"))
@@ -62,6 +69,13 @@ type AirState = {
 	Crash: AircraftCrash.State?,
 }
 
+-- 함선 상태(7a). 운전자가 앉은 동안만 Check 가 있다(내리면 nil).
+type ShipState = {
+	Stats: any, -- Config.Ship.Stats[ID]
+	HalfHeight: number, -- 선체 반높이(Primary.Size.Y / 2): 수면 높이 점검이 쓴다
+	Check: ShipCheck.Check?,
+}
+
 -- 등록된 차량 하나. 약한 키가 아니다: 제거·파괴 때 직접 지운다.
 type VehicleRecord = {
 	Id: string,
@@ -75,6 +89,7 @@ type VehicleRecord = {
 	Driver: Player?,
 	Check: VehicleCheck.Check?,
 	Air: AirState?, -- 항공기(Info.Class == "Air" 이고 Config.Aircraft.Stats[ID] 가 있을 때)만
+	Ship: ShipState?, -- 함선(Info.Class == "Ship" 이고 Config.Ship.Stats[ID] 가 있을 때)만
 	Destroyed: boolean,
 	Janitor: Janitor.Janitor,
 }
@@ -95,6 +110,7 @@ type Counters = {
 	Forced: { [string]: number },
 	Checks: number,
 	AirChecks: number,
+	ShipChecks: number,
 	Crashes: number,
 	CrashDamage: number,
 }
@@ -150,6 +166,7 @@ local REASON_OWNER_LEFT = "OwnerLeft"
 local REASON_FACTION = "Faction"
 local REASON_SERVER = "Server"
 local REASON_WRECK = "Wreck"
+local PAD_KIND_SHIP = "Ship" -- Data/Vehicles.PadKinds 의 함선 지점 종류(기지 ShipSpawns 를 이 종류 패드로 편다)
 local EXIT_EJECT = "Eject"
 local EXIT_DESPAWN = "Despawn"
 local EXIT_DESTROYED = "Destroyed"
@@ -167,9 +184,11 @@ local pendingBoard: { [BasePart]: Player } = {} -- 탑승 승인 표시(Triggere
 local pendingExit: { [BasePart]: string } = {} -- 서버가 시작한 하차의 사유(좌석 점유 변화 처리기가 읽는다)
 local janitor = Janitor.new() -- 서비스 수명 동안 유지되는 연결(Init 을 다시 불러도 겹치지 않게 모아 둔다)
 local checkElapsed = 0
-local airElapsed = 0
+local fastElapsed = 0 -- 공용 고속 점검 누적기(항공 + 함선, 주기 = Config.Aircraft.Check.CheckInterval)
 local defaultElapsed = 0
 local snapshotSeq = 0
+local navMaskPlan: any = nil -- 항행 마스크 캐시를 만든 계획(참조가 바뀌면 다시 만든다)
+local navMaskPacked: NavPack.Packed? = nil
 local counters: Counters = {
 	Summons = 0,
 	SummonRejected = {},
@@ -180,6 +199,7 @@ local counters: Counters = {
 	Forced = {},
 	Checks = 0,
 	AirChecks = 0,
+	ShipChecks = 0,
 	Crashes = 0,
 	CrashDamage = 0,
 }
@@ -288,26 +308,39 @@ local function releaseSeat(record: VehicleRecord, seatRec: SeatRecord, reason: s
 			record.Air.Check = nil
 			record.Air.Crash = nil
 		end
+		if record.Ship ~= nil then
+			record.Ship.Check = nil
+		end
 		record.Model:SetAttribute(Names.Attr.VehicleDriver, nil)
 		pcall(function()
 			record.Primary:SetNetworkOwner(nil)
 		end)
+		-- 빈 배는 고정한다(D-177): 소유권을 서버로 돌린 뒤에 고정(앵커된 파트는 SetNetworkOwner 가 오류)
+		if record.Ship ~= nil then
+			record.Primary.Anchored = true
+		end
 	end
 	verbose("%s 하차(%s, %s)", player.Name, seatRec.Role, reason)
 	VehicleService.Exited:Fire(player, record.Model, seatRec.Role, reason)
 end
 
--- 하차 위치: VehicleRules.exitCandidates 순서대로 GetPartBoundsInBox 로 비어 있는지 보고 첫 빈 후보, 모두 막혔으면 Top(없으면 마지막 후보)
-local function pickExitPosition(record: VehicleRecord, character: Model): Vector3
+-- 하차 위치: 후보 순서대로 GetPartBoundsInBox 로 비어 있는지 보고 첫 빈 후보, 모두 막혔으면 Top(없으면 마지막 후보).
+-- 지상·항공은 VehicleRules.exitCandidates(차체 둘레), 함선(7a, D-183)은 VehicleRules.deckExitCandidates(내리는 좌석 곁 갑판 위 — 물에 빠지지 않게)
+local function pickExitPosition(record: VehicleRecord, character: Model, seat: BasePart): Vector3
 	local cfg = Config.Vehicle
 	local boxCFrame, boxSize = record.Model:GetBoundingBox()
 	local look = record.Primary.CFrame.LookVector
-	local candidates = VehicleRules.exitCandidates(
-		cfg,
-		toVec(boxCFrame.Position),
-		{ x = look.X, z = look.Z },
-		{ w = boxSize.X / 2, h = boxSize.Y / 2, l = boxSize.Z / 2 }
-	)
+	local candidates: { VehicleRules.ExitCandidate }
+	if record.Ship ~= nil then
+		candidates = VehicleRules.deckExitCandidates(Config.Ship.Exit, toVec(seat.Position), { x = look.X, z = look.Z })
+	else
+		candidates = VehicleRules.exitCandidates(
+			cfg,
+			toVec(boxCFrame.Position),
+			{ x = look.X, z = look.Z },
+			{ w = boxSize.X / 2, h = boxSize.Y / 2, l = boxSize.Z / 2 }
+		)
+	end
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { record.Model, character }
@@ -325,7 +358,8 @@ local function pickExitPosition(record: VehicleRecord, character: Model): Vector
 		if not blocked then
 			return position
 		end
-		if candidate.Name == "Top" or fallback == nil then
+		-- 모두 막혔을 때의 자리: 지상은 Top(없으면 첫 후보), 함선은 마지막 후보(D-183)
+		if candidate.Name == "Top" or fallback == nil or record.Ship ~= nil then
 			fallback = position
 		end
 	end
@@ -354,7 +388,7 @@ local function ejectPlayer(player: Player, reason: string, at: Vector3?): boolea
 		return false
 	end
 
-	local position = at or pickExitPosition(record, character)
+	local position = at or pickExitPosition(record, character, seat)
 	pendingExit[seat] = reason
 	-- 순서: SeatWeld 제거 → Sit = false → 같은 구간에서 안전 위치로 이동
 	local weld = seat:FindFirstChild(SEAT_WELD)
@@ -488,6 +522,15 @@ local function startAirSamples(record: VehicleRecord, now: number)
 	air.Crash = AircraftCrash.newState(toVec(record.Primary.AssemblyLinearVelocity), now)
 end
 
+-- 함선 점검 표본을 지금 상태로 새로 시작한다(운전자가 앉은 순간·강제 정지 뒤). 함선이 아니면 아무것도 안 한다.
+local function startShipSamples(record: VehicleRecord, now: number)
+	local ship = record.Ship
+	if ship == nil then
+		return
+	end
+	ship.Check = ShipCheck.newCheck(toVec(record.Primary.Position), now)
+end
+
 -- 승인된 탑승 확정(운전석이면 운전자·네트워크 소유권·점검 시작)
 local function enterSeat(record: VehicleRecord, seatRec: SeatRecord, player: Player, humanoid: Humanoid)
 	seatRec.Occupant = player
@@ -496,6 +539,10 @@ local function enterSeat(record: VehicleRecord, seatRec: SeatRecord, player: Pla
 	if seatRec.Role == ROLE_DRIVER then
 		record.Driver = player
 		record.Model:SetAttribute(Names.Attr.VehicleDriver, player.UserId)
+		-- 함선은 빈 배일 때 고정이라(D-177) 먼저 풀고 소유권을 넘긴다(앵커된 파트는 SetNetworkOwner 가 오류)
+		if record.Ship ~= nil then
+			record.Primary.Anchored = false
+		end
 		pcall(function()
 			record.Primary:SetNetworkOwner(player)
 		end)
@@ -503,6 +550,7 @@ local function enterSeat(record: VehicleRecord, seatRec: SeatRecord, player: Pla
 			record.Check = VehicleCheck.newCheck(toVec(record.Primary.Position), serverNow())
 		end
 		startAirSamples(record, serverNow())
+		startShipSamples(record, serverNow())
 	end
 	verbose("%s 탑승(%s, %s)", player.Name, record.Id, seatRec.Role)
 	VehicleService.Entered:Fire(player, record.Model, seatRec.Role, seatRec.Part)
@@ -564,6 +612,15 @@ local function airStateOf(vehicleId: string, info: VehicleRules.VehicleInfo): Ai
 	return { Model = model, Stats = stats, Check = nil, Crash = nil }
 end
 
+-- 함선 상태: 함선 차량이고 조종 수치(Config.Ship.Stats)가 있을 때만(7a)
+local function shipStateOf(vehicleId: string, info: VehicleRules.VehicleInfo, primary: BasePart): ShipState?
+	local stats = Config.Ship.Stats[vehicleId]
+	if info.Class ~= "Ship" or stats == nil then
+		return nil
+	end
+	return { Stats = stats, HalfHeight = primary.Size.Y / 2, Check = nil }
+end
+
 -- VehicleBody.create 로 몸을 만들고 서비스 장부에 등록한다. 실패하면 nil(경고 로그).
 local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOptions): Model?
 	local info = VehiclesData.Info[vehicleId]
@@ -594,9 +651,14 @@ local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOpti
 		Driver = nil,
 		Check = nil,
 		Air = airStateOf(vehicleId, info),
+		Ship = shipStateOf(vehicleId, info, primary),
 		Destroyed = false,
 		Janitor = Janitor.new(),
 	}
+	-- 빈 배는 고정한다(D-177): 운전석에 앉을 때 풀린다
+	if record.Ship ~= nil then
+		primary.Anchored = true
+	end
 	for _, entry in seats :: { VehicleBody.SeatEntry } do
 		local seatRec: SeatRecord = {
 			Part = entry.Part,
@@ -646,16 +708,30 @@ local function collectPads(): { VehicleRules.Pad }
 		for _, pad in base.SummonPads do
 			table.insert(pads, { Id = pad.Id, Kind = pad.Kind, x = pad.Center.x, z = pad.Center.z, Yaw = pad.Yaw })
 		end
+		-- 해군기지 앞바다의 함선 소환 지점(D-172·D-179)
+		for _, spawn in base.ShipSpawns or {} do
+			table.insert(
+				pads,
+				{ Id = spawn.Id, Kind = PAD_KIND_SHIP, x = spawn.Center.x, z = spawn.Center.z, Yaw = spawn.Yaw }
+			)
+		end
 	end
 	return pads
 end
 
--- 지금 있는 모든 차량(파괴 뒤 잔해 포함 — 패드 위에 실제로 놓여 있다)의 수평 위치
+-- 지금 있는 모든 차량(파괴 뒤 잔해 포함 — 패드 위에 실제로 놓여 있다)의 수평 위치. 함선은 선체가 길어 중심이 멀어도 다른 지점에 걸치므로 선체 상자(Hull)를 함께 넘긴다.
 local function collectVehiclePoints(): { VehicleRules.Point }
 	local points: { VehicleRules.Point } = {}
 	for _, record in vehicles do
-		local position = record.Primary.Position
-		table.insert(points, { x = position.X, z = position.Z })
+		local cframe = record.Primary.CFrame
+		local position = cframe.Position
+		local hull: VehicleRules.Hull? = nil
+		if record.Info.Class == "Ship" then
+			local size = record.Primary.Size
+			local right = cframe.RightVector
+			hull = { HalfX = size.X / 2, HalfZ = size.Z / 2, AxisX = right.X, AxisZ = right.Z }
+		end
+		table.insert(points, { x = position.X, z = position.Z, Hull = hull })
 	end
 	return points
 end
@@ -726,7 +802,15 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	local summon = Config.Vehicle.Summon
 	local bottom = CFrame.new(pad.x, mapService.getGroundY() + summon.PadTopThickness, pad.z)
 		* CFrame.Angles(0, math.rad(pad.Yaw), 0)
-	local model = createVehicle(vehicleId, bottom, { Owner = player, Lift = summon.SpawnClearance })
+	local lift = summon.SpawnClearance
+	local shipStats = if VehiclesData.Info[vehicleId].Class == "Ship" then Config.Ship.Stats[vehicleId] else nil
+	if shipStats ~= nil then
+		-- 함선(D-172·D-177): 바닥 = 수면 - 흘수, 띄우지 않는다(Lift 0) → 선체 중심 높이 = ShipDrive.hullCenterY
+		bottom = CFrame.new(pad.x, mapService.getWaterY() - shipStats.Draft, pad.z)
+			* CFrame.Angles(0, math.rad(pad.Yaw), 0)
+		lift = 0
+	end
+	local model = createVehicle(vehicleId, bottom, { Owner = player, Lift = lift })
 	if model == nil then
 		return rejectSummon(CODE.Failed)
 	end
@@ -742,6 +826,29 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	verbose("%s 소환 %s (패드 %s)", player.Name, vehicleId, pad.Id)
 	VehicleService.Summoned:Fire(player, model, vehicleId)
 	return true, CODE.Ok
+end
+
+-- Ship.GetNavMask: 맵 계획의 항행 격자를 NavPack 으로 압축한 값. 첫 요청 때 한 번 만들어 캐시하고 계획 참조가 바뀌면 다시 만든다. 계획(또는 항행 격자)이 없으면 nil.
+local function getNavMask(): NavPack.Packed?
+	local plan = if mapService ~= nil then mapService.getPlan() else nil
+	if plan == nil or plan.Terrain == nil or plan.Terrain.Water == nil then
+		return nil
+	end
+	if navMaskPacked == nil or navMaskPlan ~= plan then
+		navMaskPacked =
+			NavPack.encode(plan.Terrain.Water, { MapKinds.WaterClass.Sea, MapKinds.WaterClass.RiverNavigable })
+		navMaskPlan = plan
+		if Config.Debug.Ship.VerboseLog then
+			Log.debug(
+				LOG_TAG,
+				"항행 마스크 압축: %d x %d 셀, %d 글자",
+				navMaskPacked.Cols,
+				navMaskPacked.Rows,
+				#navMaskPacked.Data
+			)
+		end
+	end
+	return navMaskPacked
 end
 
 -- Vehicle.GetState: 소환 창용 스냅샷. 접속·진영 Military·살아 있음이 아니면 nil.
@@ -875,11 +982,11 @@ local function isFiniteVector(vector: Vector3): boolean
 	return true
 end
 
--- 지상(6a, Config.Vehicle.Check)과 항공(6c, Config.Aircraft.Check)이 같이 쓴다. cfg = { StopOnViolation, ForcedLockSeconds }, verdict = 두 점검의 Verdict(필드 이름이 같다)
+-- 지상(6a, Config.Vehicle.Check)·항공(6c, Config.Aircraft.Check)·함선(7a, Config.Ship.Check)이 같이 쓴다. cfg = { StopOnViolation, ForcedLockSeconds }, verdict = 세 점검의 Verdict(필드 이름이 같다)
 local function forceStop(
 	record: VehicleRecord,
 	driver: Player,
-	verdict: VehicleCheck.Verdict | AircraftCheck.Verdict,
+	verdict: VehicleCheck.Verdict | AircraftCheck.Verdict | ShipCheck.Verdict,
 	now: number,
 	cfg: { StopOnViolation: boolean, ForcedLockSeconds: number }
 )
@@ -1024,16 +1131,63 @@ local function runAirChecks(now: number)
 	end
 end
 
+-- 함선 점검 틱(7a, D-180): 운전자 있는 살아 있는 함선마다 수평 속도·수면 높이·항행 가능 점검(위반이면 강제 정지). 충돌 추정은 없다(D-181).
+local function runShipChecks(now: number)
+	local shipCfg = Config.Ship
+	local planned = mapService ~= nil and mapService.getPlan() ~= nil
+	local checkNav = planned and not Config.Debug.Ship.DisableNavCheck
+	local waterY: number? = if mapService ~= nil then mapService.getWaterY() else nil
+	local targets: { VehicleRecord } = {}
+	for _, record in vehicles do
+		if record.Ship ~= nil and record.Driver ~= nil and record.Ship.Check ~= nil and not record.Destroyed then
+			table.insert(targets, record)
+		end
+	end
+	for _, record in targets do
+		local driver = record.Driver
+		local ship = record.Ship
+		local check = if ship ~= nil then ship.Check else nil
+		if driver ~= nil and ship ~= nil and check ~= nil then
+			counters.ShipChecks += 1
+			local position = record.Primary.Position
+			local scale = record.Model:GetAttribute(Names.Attr.VehicleSpeedScale)
+			local navigable: boolean? = nil
+			if checkNav then
+				navigable = mapService.isNavigable(position.X, position.Z) == true
+			end
+			local nextCheck, verdict = ShipCheck.checkStep(shipCfg, check, {
+				Position = toVec(position),
+				Now = now,
+				MaxSpeed = ShipDrive.maxSpeed(ship.Stats, scale),
+				SurfaceY = if waterY ~= nil then ShipDrive.hullCenterY(waterY, ship.Stats, ship.HalfHeight) else nil,
+				Navigable = navigable,
+			})
+			if verdict.Stop == true then
+				forceStop(record, driver, verdict, now, shipCfg.Check)
+				-- 서버가 배를 되돌리고 속도를 0 으로 만들었으니 표본을 새로 시작한다. 운전자가 내렸다면 releaseSeat 가 비웠으므로 다음에 앉을 때 새로 시작한다.
+				if vehicles[record.Model] == record and record.Driver ~= nil then
+					startShipSamples(record, now)
+				end
+			else
+				ship.Check = nextCheck
+			end
+		end
+	end
+end
+
 local function onHeartbeat(deltaTime: number)
 	checkElapsed += deltaTime
 	if checkElapsed >= Config.Vehicle.Check.CheckInterval then
 		checkElapsed = 0
 		runChecks(serverNow())
 	end
-	airElapsed += deltaTime
-	if airElapsed >= Config.Aircraft.Check.CheckInterval then
-		airElapsed = 0
-		runAirChecks(serverNow())
+	-- 항공·함선은 같은 누적기·같은 틱을 쓴다(D-180)
+	fastElapsed += deltaTime
+	if fastElapsed >= Config.Aircraft.Check.CheckInterval then
+		fastElapsed = 0
+		local now = serverNow()
+		runAirChecks(now)
+		runShipChecks(now)
 	end
 	defaultElapsed += deltaTime
 	if defaultElapsed >= Config.Vehicle.Default.CheckInterval then
@@ -1362,6 +1516,7 @@ function VehicleService.getCounters(): {
 	Forced: { [string]: number },
 	Checks: number,
 	AirChecks: number,
+	ShipChecks: number,
 	Crashes: number,
 	CrashDamage: number,
 	Live: number,
@@ -1377,6 +1532,7 @@ function VehicleService.getCounters(): {
 		Forced = table.clone(counters.Forced),
 		Checks = counters.Checks,
 		AirChecks = counters.AirChecks,
+		ShipChecks = counters.ShipChecks,
 		Crashes = counters.Crashes,
 		CrashDamage = counters.CrashDamage,
 		Live = liveCount(),
@@ -1406,8 +1562,10 @@ function VehicleService.Init(ctx: Context)
 	)
 	janitor:Cleanup()
 	checkElapsed = 0
-	airElapsed = 0
+	fastElapsed = 0
 	defaultElapsed = 0
+	navMaskPlan = nil
+	navMaskPacked = nil
 	getDefaults()
 
 	-- 클라이언트 요청은 이름마다 핸들러가 하나라 Init 을 다시 불러도 겹치지 않는다
@@ -1416,6 +1574,10 @@ function VehicleService.Init(ctx: Context)
 	end)
 	Net.onServerInvoke(Names.Remote.VehicleGetState, function(player: Player): any?
 		return getSnapshot(player)
+	end)
+	-- 항행 마스크(7a, D-175): 인자 무시, 응답에 클라이언트 값 없음, 동기 구간(대기 금지)
+	Net.onServerInvoke(Names.Remote.ShipGetNavMask, function(_player: Player): NavPack.Packed?
+		return getNavMask()
 	end)
 	janitor:Add(Net.onServerEvent(Names.Remote.VehicleExit, function(player: Player)
 		ejectPlayer(player, EXIT_EJECT)

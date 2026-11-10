@@ -124,8 +124,18 @@ function VehicleWorld.pad(id, kind, x, z, yaw)
 	})
 end
 
+-- 7a: 3a BaseLayout 의 함선 소환 지점 모양({ Id, Center = { x, z }, Yaw })을 얼려서 만든다.
+function VehicleWorld.shipSpawn(id, x, z, yaw)
+	return table.freeze({
+		Id = id,
+		Center = table.freeze({ x = x, z = z }),
+		Yaw = yaw or 0,
+	})
+end
+
 -- 3a BaseLayout.Base 의 차량 시험에 필요한 부분({ Id, Kind, Center, Yaw, SpawnPads, SummonPads, ShipSpawns })
-function VehicleWorld.base(id, kind, x, z, yaw, summonPads)
+-- 7a: shipSpawns(선택, VehicleWorld.shipSpawn 목록)를 주면 ShipSpawns 에 넣는다(안 주면 빈 목록 — 기존 동작 그대로).
+function VehicleWorld.base(id, kind, x, z, yaw, summonPads, shipSpawns)
 	return table.freeze({
 		Id = id,
 		Kind = kind,
@@ -133,7 +143,7 @@ function VehicleWorld.base(id, kind, x, z, yaw, summonPads)
 		Yaw = yaw or 0,
 		SpawnPads = table.freeze({}),
 		SummonPads = table.freeze(table.clone(summonPads or {})),
-		ShipSpawns = table.freeze({}),
+		ShipSpawns = table.freeze(table.clone(shipSpawns or {})),
 	})
 end
 

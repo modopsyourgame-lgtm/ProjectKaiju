@@ -34,6 +34,7 @@ local DestructionWorld = require("./DestructionWorld")
 local FarmWorld = require("./FarmWorld")
 local BuildWorld = require("./BuildWorld")
 local ModWorld = require("./ModWorld")
+local RadioWorld = require("./RadioWorld")
 
 local ServiceWorld = {}
 
@@ -341,6 +342,10 @@ end
 --            world.stepBuild(경보 점검 시계)·가짜 ClanService(진짜 ClanService 가 목록에 없을 때만, 진짜 RelationService.areSameClan 에 훅 — world.setClan)·world.buildModels/buildModel. src/server/Build 도 world.serverBuildFolder 로 마운트된다.
 --     mod:   개조 시험 자리·world.addModder/addModVehicle/addDefaultVehicle/boardDriver/moveVehicleTo·world.grantMod/unlockMod/giveLoadoutWeapon·world.modInstall/modGetState(호출 기록 world.modCalls)·
 --            world.modsOf/mountedWeapon/camoOf/mountVisuals·world.fireMounted·world.setCamoSurface/setTerrainColor(위장막 지면 Raycast 주입)·world.stepCamo(샘플링 시계).
+-- ■ 11단계 확장(무전 시험 부품. 추가 옵션이고 opts.radio 를 켤 때만 동작한다. 계약: docs/stages/stage-11.md §9.1. 자세한 사용법은 tests/support/RadioWorld.luau 머리말)
+-- opts.radio = true | { voiceDefault = true, addDelay = 0, voiceDelay = 0 }   opts.scheduler 를 안 주면 true 로 켠다(AddUserAsync·음성 조회가 yield 한다. opts.scheduler = false 와는 함께 못 쓴다).
+--     가짜 game:GetService("TextChatService"/"VoiceChatService")·Instance.new("TextChannel")·world.text.channels/membersOf/failAddFor·world.voice.setEnabled/addMic·world.audio.wires/audibleTo·
+--     world.radioCall/radioFire/radioState/radioStates/stepRadio. src/server/Radio 도 world.serverRadioFolder 로 마운트된다. 다른 부품(진영·단계·클랜)은 시험이 opts.services·opts.combat 로 고른다.
 -- opts.patches = { ["Shared/Data/Vehicles"] = function(module) ... end }   모듈 경로(Shared/... 또는 Server/...)별로, 그 모듈을 읽은 직후(Config 섹션 변경과 같은 시점) 반환 표를 고치는 함수.
 --     ServiceWorld.oversizedAircraft(ID 또는 목록) 가 항공기 Size = "Oversized" 주입 값을 만든다(= CarrierWorld.oversizedAircraft).
 -- opts.patches 용: 항공기 ID(목록)의 Data/Vehicles Size 를 "Oversized" 로 바꾸는 값(CarrierWorld.oversizedAircraft)
@@ -521,6 +526,20 @@ function ServiceWorld.new(opts)
 		if opts.combat == nil then
 			opts = table.clone(opts)
 			opts.combat = { fakes = monsterOpts.fakes, diedMode = monsterOpts.diedMode }
+		end
+	end
+	local radioOpts = nil
+	if opts.radio ~= nil and opts.radio ~= false then
+		radioOpts = type(opts.radio) == "table" and opts.radio or {}
+		if opts.scheduler == false then
+			error(
+				"opts.radio 는 가짜 시계(opts.scheduler)가 필요하다: opts.scheduler = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.scheduler == nil then
+			opts = table.clone(opts)
+			opts.scheduler = true
 		end
 	end
 	local world = {}
@@ -1438,6 +1457,11 @@ function ServiceWorld.new(opts)
 		world.serverBuildFolder = mountDir("src/server/Build", "Build")
 		world.serverBuildFolder.Parent = world.serverFolder
 	end
+	-- 11: 무전 텍스트 채널·음성 연결 도우미(src/server/Radio). RadioService 가 script.Parent.Parent:WaitForChild("Radio") 로 찾는다(폴더가 없으면 마운트하지 않는다)
+	if fs.isDir("src/server/Radio") then
+		world.serverRadioFolder = mountDir("src/server/Radio", "Radio")
+		world.serverRadioFolder.Parent = world.serverFolder
+	end
 
 	-- 트리에서 "Shared/Logic/X" · "Server/Map/MapBuilder" · "Server/Services/X" 경로의 인스턴스를 찾는다(없으면 오류)
 	function world.moduleAt(path)
@@ -1533,6 +1557,11 @@ function ServiceWorld.new(opts)
 	end
 	if modOpts ~= nil then
 		ModWorld.installServer(world, modOpts)
+	end
+
+	-- 11: 무전 시험 부품(가짜 TextChatService·VoiceChatService·오디오 객체). 모듈을 읽기 전에 서비스 표에 넣는다
+	if radioOpts ~= nil then
+		RadioWorld.installServer(world, radioOpts, services)
 	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))

@@ -147,6 +147,13 @@ return {
 		BuildAlarm = "Build.Alarm", -- RemoteEvent, 서버→경보 수신자(설치자 + 같은 클랜 온라인 멤버)만: 경보 알림 ({ DeviceId: string, Kind: string, X: number, Z: number, ServerTime: number }). 응답 없음
 		ModGetState = "Mod.GetState", -- RemoteFunction, 클라이언트→서버: 차고 창 '개조' 탭용 스냅샷(가장 가까운 개조 가능 차량·설치된 부품) 조회 → Snapshot?. 민간인·살아 있음이 아니면 nil. 인자 없음
 		ModInstall = "Mod.Install", -- RemoteFunction, 클라이언트→서버: 개조 설치 요청 (vehicle: Instance(차량 Model), modId: string, option: string?(무기 거치만: 거치할 무기 상품 ID)) → (ok, code)
+		-- 11단계 무전(docs/stages/stage-11.md §6). 송신 상태·대상·멤버는 서버가 정하고 클라이언트는 의도(주파수 번호·채널 ID·대상 종류·키 눌림)만 보낸다
+		RadioGetState = "Radio.GetState", -- RemoteFunction, 클라이언트→서버: 무전 스냅샷(내 주파수·클랜 채널 목록·대상·음성 자격·송신 중) 조회 → Snapshot?. 괴수·진영 미선택이면 nil. 인자 없음(있어도 무시)
+		RadioState = "Radio.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무전 스냅샷 갱신(Snapshot, Seq 로 순서 보장)
+		RadioTune = "Radio.Tune", -- RemoteFunction, 클라이언트→서버: 주파수 맞추기 (frequency: number?) nil = 끊기 → (ok, code). 민간인만(군인 Fixed·괴수 거절)
+		RadioJoinClan = "Radio.JoinClanChannel", -- RemoteFunction, 클라이언트→서버: 내 활성 클랜의 하위 채널 참가 (channelId: string?) nil = 나가기 → (ok, code)
+		RadioSetTarget = "Radio.SetTarget", -- RemoteFunction, 클라이언트→서버: 송신·무전 채팅 대상 종류 (target: Names.RadioTarget 값) → (ok, code)
+		RadioTransmit = "Radio.Transmit", -- RemoteEvent, 클라이언트→서버: 송신 키 의도 (active: boolean). 응답 없음(결과는 Radio.State 의 Transmitting·Notice)
 		BaseStatusChanged = "Base.StatusChanged", -- RemoteEvent, 서버→군인(Config.Base.Notify.Factions) 클라이언트만: 기지가 반파되었거나 재건되었음 ({ BaseId: string, Event: "HalfDestroyed"|"Rebuilt"(Names.BaseEvent), RebuildAt: number(Rebuilt 면 0), ServerTime: number }). 응답 없음
 	},
 
@@ -165,6 +172,7 @@ return {
 		DebrisFx = "DebrisFx", -- Workspace: 클라이언트가 로컬로 만드는 건물 잔해 연출 파트 폴더(복제되지 않는다, 9a DebrisFx)
 		BuildingPieces = "BuildingPieces", -- Workspace: 분할된 건물·기지 구조물의 조각 폴더들의 부모(9a DestructionService 가 만든다. 건물마다 하위 폴더 = 건물 Id/구조물 Id. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 		PlayerBuilds = "PlayerBuilds", -- Workspace: 민간인 건설물 Model 들의 부모 폴더(10b BuildService 가 처음 필요할 때 만든다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
+		RadioAudio = "RadioAudio", -- Workspace: 무전 음성 연결 객체(청취자별 AudioDeviceOutput·송신 중 AudioEqualizer·Wire)의 부모 폴더(11단계 RadioService 가 처음 필요할 때 만든다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 		AntiAir = "AntiAirTurrets", -- Workspace: 기지 방공 포탑 Model 들의 부모 폴더(8단계 AntiAirService 가 맵 준비 때 만들고, 맵을 다시 만들면 비운다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 	},
 
@@ -236,6 +244,19 @@ return {
 		MaxHealth = "MaxHealth", -- 최대 체력
 		DetectionRange = "DetectionRange", -- 감지 범위
 		Regen = "Regen", -- 재생력
+	},
+
+	-- 무전 송신·채팅 대상 종류(11단계, Data/RadioAccess.Targets 와 같다). Remote RadioSetTarget 의 인자·Snapshot.Target 의 값
+	RadioTarget = {
+		Frequency = "Frequency", -- 내가 맞춘 주파수(군인은 군 공용 주파수)
+		Clan = "Clan", -- 내가 참가한 클랜 하위 채널
+	},
+
+	-- 음성 자격 상태(11단계). Snapshot.Voice 의 값. Unknown = 서버가 아직 확인 중이거나 조회에 실패해 재시도 대기 중
+	RadioVoice = {
+		Yes = "Yes",
+		No = "No",
+		Unknown = "Unknown",
 	},
 
 	-- 데미지 종류(4단계). CombatService.applyDamage 의 req.Kind. 5~9단계가 같은 경로를 쓰고 Kind 로 구분한다.

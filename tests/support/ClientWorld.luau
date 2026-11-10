@@ -70,6 +70,7 @@ local DestructionWorld = require("./DestructionWorld")
 local FarmWorld = require("./FarmWorld")
 local BuildWorld = require("./BuildWorld")
 local ModWorld = require("./ModWorld")
+local RadioWorld = require("./RadioWorld")
 
 local ClientWorld = {}
 
@@ -125,8 +126,16 @@ end
 --   build 가 더하는 것: world.buildSnapshot·setBuildSnapshot(Build.GetState)·setBuildPlaceResult·setBuildRemoveResult(Build.Place·Build.Remove 가짜 응답)·buildAlarmPayload·fireBuildAlarm(Build.Alarm 수신)·
 --     addBuildModel·removeBuildModel(가짜 건설물 Model), 가짜 Player.UserId(비어 있을 때만).
 --   mod 가 더하는 것: world.modSnapshot·setModSnapshot(Mod.GetState)·setModInstallResult(Mod.Install 가짜 응답)·addModVehicleModel·setVehicleMods·setMountedWeapon·setCamo(가짜 차량 Attribute).
+-- ■ 11단계 확장(opts.radio = true 일 때만. 계약: docs/stages/stage-11.md §9.1. 자세한 사용법은 tests/support/RadioWorld.luau 머리말)
+--   다른 부품을 따로 켜지 않는다. 더해지는 것: 가짜 game:GetService("TextChatService")(ChatInputBarConfiguration·RBXGeneral 채널·world.chat.addChannel/removeChannel/target/targetName)·
+--   가짜 StarterGui:SetCore(world.chat.notifications/failSetCore)·world.radioSnapshot/setRadioSnapshot/fireRadioState(Radio.GetState·Radio.State)·setRadioResult(Radio.Tune·JoinClanChannel·SetTarget 가짜 응답)·
+--   radioTransmits(Radio.Transmit 기록)·setRadioFaction/setRadioPhase(내 Player Attribute).
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local radioOpts = nil
+	if opts.radio ~= nil and opts.radio ~= false then
+		radioOpts = type(opts.radio) == "table" and opts.radio or {}
+	end
 	local buildOpts = nil
 	if opts.build ~= nil and opts.build ~= false then
 		buildOpts = type(opts.build) == "table" and opts.build or {}
@@ -1108,6 +1117,23 @@ function ClientWorld.new(opts)
 				world.flush()
 			end,
 			workspace = fakeWorkspace,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 11단계 무전 시험 부품(TextChatService·StarterGui·Radio.* 가짜 응답). 켜지 않으면 아무것도 바뀌지 않는다.
+	if radioOpts ~= nil then
+		RadioWorld.installClient(world, radioOpts, {
+			newInstance = newInstance,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			services = services,
+			game = fakeGame,
 			loadShared = function(name)
 				return world.loadShared(name)
 			end,

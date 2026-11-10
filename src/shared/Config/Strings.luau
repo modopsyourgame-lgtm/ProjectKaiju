@@ -596,4 +596,77 @@ return {
 		},
 		OkMessage = "개조를 설치했습니다",
 	},
+
+	-- 11단계 무전(Logic/RadioUiState·Ui/Radio*View). 코드 → 문구 표 Results 는 RadioRules.Code 의 모든 키 + Throttled·Error 를 덮는다(radio_config.spec 가 검사). %d / %s 는 string.format 자리표시자.
+	Radio = {
+		ButtonText = "무전", -- 무전 버튼(PC 는 주파수가 붙는다: ButtonTextPc)
+		ButtonTextPc = "무전 %d", -- 주파수가 있을 때 PC 버튼 글자(%d = 주파수 번호)
+		ButtonTalking = "송신 중", -- 송신 중인 버튼 글자
+		ButtonNoVoice = "무전(텍스트)", -- 음성 자격이 없을 때 버튼 글자(텍스트 무전만)
+		PanelTitle = "무전",
+		NoticeTitle = "무전", -- 패널이 닫혀 있을 때 알림(SetCore SendNotification)의 제목
+		CloseButton = "닫기",
+		FrequencyHeader = "주파수",
+		FrequencyNone = "맞춘 주파수가 없습니다",
+		FrequencyFormat = "%d", -- 주파수 표시(번호)
+		FrequencyFixed = "군 공용 주파수 %d (고정)", -- 군인: 바꿀 수 없다
+		FrequencyTuned = "주파수 %d", -- 민간인: 맞춰 둔 번호
+		TuneDown = "-",
+		TuneUp = "+",
+		TuneInputPlaceholder = "번호",
+		TuneSet = "맞추기",
+		TuneLeave = "끊기",
+		MemberCount = "접속자 %d명", -- 같은 채널에 있는 인간 수(나 포함)
+		ClanHeader = "클랜 채널",
+		ClanNoClan = "클랜에 가입하면 클랜 전용 채널을 쓸 수 있습니다",
+		ClanNoChannels = "클랜장이 만든 하위 채널이 없습니다",
+		ClanUnsupported = "이 진영은 클랜 채널이 없습니다",
+		ClanJoin = "참가",
+		ClanLeave = "나가기",
+		ClanJoined = "참가 중",
+		TargetHeader = "송신 대상",
+		TargetNone = "대상 없음",
+		Targets = { Frequency = "주파수", Clan = "클랜 채널" }, -- 키 = Names.RadioTarget
+		ChatHeader = "채팅 입력창 대상",
+		ChatGeneral = "일반 채팅",
+		ChatRadio = "무전 채팅",
+		Voice = { -- 키 = Names.RadioVoice
+			Yes = "음성 무전 사용 가능",
+			No = "음성 자격이 없어 텍스트 무전만 쓸 수 있습니다",
+			Unknown = "음성 자격을 확인하는 중입니다",
+		},
+		HintPc = "[%s] 패널 · [%s] 누르고 있는 동안 송신", -- %s = 키 표시 이름(KeyNames)
+		HintTouch = "무전 버튼을 길게 누르는 동안 송신, 짧게 누르면 패널이 열립니다",
+		KeyNames = { H = "H", Z = "Z" }, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
+		-- 서버가 송신을 끊었을 때(Snapshot.Notice.Code → 문구)
+		Notices = {
+			MaxSeconds = "송신 시간이 너무 길어 끊었습니다",
+			Death = "사망해서 송신이 끊겼습니다",
+			Faction = "진영이 바뀌어 무전이 정리되었습니다",
+			ChannelGone = "채널이 사라져 송신이 끊겼습니다",
+			Voice = "음성 연결이 끊겨 송신이 끊겼습니다",
+		},
+		-- 요청 결과(서버 코드 → 문구). Throttled = 서버 호출 제한, Error = 클라이언트 표시용(요청 실패)
+		Results = {
+			Invalid = "올바르지 않은 요청입니다",
+			WrongFaction = "이 진영은 무전을 쓸 수 없습니다",
+			Fixed = "군인은 군 공용 주파수에서 바꿀 수 없습니다",
+			Reserved = "군 공용 주파수에는 맞출 수 없습니다",
+			NoClan = "활성 클랜이 없습니다",
+			NoChannel = "그런 채널이 없습니다",
+			NoTarget = "송신할 대상이 없습니다",
+			NotAlive = "지금은 송신할 수 없습니다",
+			NoVoice = "음성 자격이 없어 텍스트 무전만 쓸 수 있습니다",
+			NoMic = "마이크 연결을 찾지 못했습니다",
+			Congested = "무전이 혼잡합니다. 잠시 뒤에 다시 누르세요",
+			Failed = "처리하지 못했습니다",
+			Throttled = "잠시 뒤에 다시 시도하세요",
+			Error = "요청에 실패했습니다",
+		},
+		OkTuned = "주파수를 맞췄습니다",
+		OkLeft = "무전을 끊었습니다",
+		OkClanJoined = "클랜 채널에 참가했습니다",
+		OkClanLeft = "클랜 채널에서 나갔습니다",
+		OkTarget = "송신 대상을 바꿨습니다",
+	},
 }

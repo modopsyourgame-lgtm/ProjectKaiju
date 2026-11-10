@@ -59,5 +59,11 @@ return {
 		["Build.Remove"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 건설물 철거 요청
 		["Mod.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 개조 탭 상태 조회
 		["Mod.Install"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 개조 설치 요청
+		-- 11단계 무전. 송신 키 눌림(true)만 호출 제한을 받는다(연타 방지용). 뗌(false)은 RadioService 가 Net.onServerEvent 의 limitExempt 로 제한에서 빼서, 연타 중에도 마지막 뗌이 버려져 송신이 남는 일이 없다. 조회는 클라이언트가 접속 직후와 서버 미준비일 때만(Config.Radio.Client.SnapshotRetrySeconds) 부른다.
+		["Radio.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 무전 패널 상태 조회
+		["Radio.Tune"] = { PerSecond = 2, Burst = 6 }, -- 임시값: 주파수 맞추기(+/- 버튼을 빠르게 눌러도 서버는 마지막 값만 의미 있게 처리)
+		["Radio.JoinClanChannel"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 클랜 하위 채널 참가·나가기
+		["Radio.SetTarget"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 송신 대상 바꾸기
+		["Radio.Transmit"] = { PerSecond = 6, Burst = 10 }, -- 임시값: 송신 키 눌림 의도(초당 3번 누르는 연타 × 여유). 뗌(false)은 제한 제외
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

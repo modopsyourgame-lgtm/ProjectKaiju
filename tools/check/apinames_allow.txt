@@ -114,3 +114,10 @@ RespectCanCollide  # OverlapParams.RespectCanCollide: boolean — 점검 상자(
 
 # --- 10b단계 건설 고스트 클라이언트 (docs/stages/stage-10b.md) — bm-client 가 공식 문서로 실재를 확인하고 등재 ---
 GetMouseLocation  # UserInputService:GetMouseLocation(): Vector2 — PC 건설 고스트가 마우스 조준 레이를 만든다(BuildController). 문서 확인: classes/UserInputService — https://create.roblox.com/docs/reference/engine/classes/UserInputService
+
+# --- 11단계 무전 (docs/stages/stage-11.md) — 설계자가 공식 문서(2026-11-11)와 API 목록(roblox.yml)으로 실재를 확인하고 미리 등재 ---
+# (TextChannel.AddPlayersOnJoin·TextSource.UserId/CanSend·TextChatService.CreateDefaultTextChannels·ChatInputBarConfiguration.TargetTextChannel·AudioDeviceInput/AudioDeviceOutput(.Player)·AudioEqualizer(.LowGain/MidGain/HighGain/MidRange/Bypass)·
+#  Wire(.SourceInstance/TargetInstance/SourceName/TargetName/Connected)·VoiceChatService.UseAudioApi 는 roblox.yml 의 클래스 속성이라 등재가 필요 없다. RemoveUserAsync 는 문서에 없다 — 멤버 제거는 TextSource:Destroy() 로 한다.)
+AddUserAsync  # TextChannel:AddUserAsync(userId: number): (TextSource?, boolean) 사용자를 채널 멤버로 추가(yield, 서버). 새 멤버면 (TextSource, true), 이미 멤버면 (TextSource, false), 채팅이 꺼졌거나 서버에 없으면 (nil, false) — https://create.roblox.com/docs/reference/engine/classes/TextChannel
+IsVoiceEnabledForUserIdAsync  # VoiceChatService:IsVoiceEnabledForUserIdAsync(userId: number): boolean 음성 자격 조회(yield, 서버는 이 서버의 플레이어만, HTTP 실패 시 예외 가능 — pcall) — https://create.roblox.com/docs/reference/engine/classes/VoiceChatService
+SetCore  # StarterGui:SetCore("SendNotification", {Title, Text, Duration}) 패널이 닫혀 있을 때 무전 안내(송신 끊김·거절)를 기본 알림으로 띄운다(클라이언트, 코어 스크립트가 준비되기 전에는 예외 — pcall 재시도) — https://create.roblox.com/docs/reference/engine/classes/StarterGui

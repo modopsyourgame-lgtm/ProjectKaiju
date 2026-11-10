@@ -50,6 +50,13 @@
       }
     },
 
+    "VoiceChatService": {
+      "$className": "VoiceChatService",
+      "$properties": {
+        "UseAudioApi": "Enabled"
+      }
+    },
+
     "Players": {
       "$className": "Players",
       "$properties": {

@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **11단계 시작 전 (10단계 완료)**
-- 마지막 완료 단계: 10b (10단계 완료 — 민간인 건설·클랜 경보·차량 개조 5종; 커밋 "10단계(2/2): 민간인 건설(벽·감압판·레이저 트립와이어)·클랜 경보·차량 개조 5종")
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 10387개, 스펙 407개 — 정적 점검 requires·apinames·rojo build 포함, 10b 마무리 단계, 전체 약 120초). 9b 의 순수 Python·`scripts/fracture selftest` 는 이번 단계에서 건드리지 않았다
+- 현재 단계: **12·13단계 시작 전 (11단계 완료)**
+- 마지막 완료 단계: 11 (무전 — 주파수별 텍스트 채널·군 공용 주파수·민간 주파수 맞추기·클랜 하위 채널·음성 무전; 커밋 "11단계: 무전(주파수별 텍스트 채널·군 공용 주파수·민간 주파수 맞추기·클랜 하위 채널·음성 무전)")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 10983개, 스펙 430개 — 정적 점검 requires·apinames·rojo build 포함, 11단계 마무리 단계, 전체 약 130초; 무전 스펙만 `tests/run radio` 596개·23 스펙). 9b 의 순수 Python·`scripts/fracture selftest` 는 이번 단계에서 건드리지 않았다
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨, Python 3.13, **Blender 5.3.0**(오케스트레이터가 `winget install --id BlenderFoundation.Blender` 로 2026-11-10 설치, 사용자가 Windows 권한 확인 창 승인; 경로 `C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`; D-246)
 
 ## 단계별 진행표
@@ -35,9 +35,9 @@
 | 9b | 조각 분할 도구(tools/fracture, Blender 헤드리스) | ✅ 완료 (docs/stages/stage-9b.md) |
 | 10a | 민간인 파밍·해금·민간 차량 소환(마을 집 파밍 지점·파밍품 정리 규칙·소지품 패널) | ✅ 완료 (docs/stages/stage-10a.md) |
 | 10b | 민간인 건설(벽·감압판·레이저 트립와이어)·클랜 경보·차량 개조 5종 | ✅ 완료 (docs/stages/stage-10b.md) |
-| 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | 🔄 진행 중 |
-| 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | ⬜ 대기 |
-| 13 | 성능 점검: 파트 수와 스크립트 부하 로그, 상위 병목 보고 | ⬜ 대기 |
+| 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | ✅ 완료 (docs/stages/stage-11.md) |
+| 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | 🔄 진행 중 |
+| 13 | 성능 점검: 파트 수와 스크립트 부하 로그, 상위 병목 보고 | 🔄 진행 중 (12 와 함께) |
 
 ## 단계 진행 절차 (모든 단계 공통)
 
@@ -52,6 +52,14 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+11단계에서 남은 것(자세한 내용: `docs/stages/stage-11.md` §12 "결과 (마무리 단계)" → 알려진 한계; 리뷰 보류 항목 없음)
+
+- **음성 무전은 Studio 에서 확인되지 않는다**: `Workspace.RadioAudio` 의 `AudioDeviceOutput`·`Wire`·`AudioEqualizer` 가 청취자에게 실제로 들리는지, `UseAudioApi`(프로젝트 파일 속성) 반영, 음성 자격 조회(`IsVoiceEnabledForUserIdAsync`)는 게시 후 계정 2개로만 확인된다(`Debug.Radio.ForceVoiceEnabled` 는 Studio 에서 송신·Wire 조정만 보는 용도). 근거리 음성은 엔진 기본 배선 그대로라 송신자 가까이 있는 청취자는 근거리와 무전이 겹쳐 들린다(D-298).
+- 무전 연결부(`RadioService`·`TextChannels`·`AudioRouter`·`RadioController`·`RadioButtonView`·`RadioPanelView`)는 **가짜 Roblox 환경(`RadioWorld`)에서만 시험**했다. 실제 `TextChatService` 의 `AddUserAsync`·`TextSource:Destroy()` 멤버 제거·채팅 입력창 대상(`TargetTextChannel`) 전환 동작은 Studio 에서만 확인된다.
+- 무전 설정(주파수·클랜 채널 선택)은 영속 저장하지 않는다. `/` 채팅 명령·말하는 사람 표시·참가자 명단·교신음·서버 간 무전은 없다. 무전 버튼은 서 있을 때 HUD 와 겹침 0 이지만 차량·항공기·함선 탑승 중 HUD 와는 터치 화면에서 겹칠 수 있다(허용 목록을 늘리지 않음, D-300 — 12단계에서 정리).
+
+아래는 10b단계에서 남은 것이다.
 
 10b단계에서 남은 것(자세한 내용: `docs/stages/stage-10b.md` §13 "결과 (마무리 단계)" → 알려진 한계; 리뷰 보류 항목 없음)
 
@@ -287,15 +295,27 @@
 - [ ] (10b단계) 모양·오발(사람만 확인): 벽·감압판·레이저 트립와이어가 **회색 박스 플레이스홀더**로 보이는지(트립와이어 두 기둥 사이가 선으로 보이는지), 감압판을 밟거나 트립와이어를 달려 지나갈 때의 발동 느낌이 자연스러운지, 서 있기만 해도 다시 울리거나 괴수·차량이 지나가도 안 울리는 오발·누락이 없는지.
 - [ ] (10b단계) 개조 육안·조작감: 반사판을 달면 괴수 시야의 **빨간 테두리가 줄어드는지**(차량·탑승자), 위장막이 주변 지형·바닥과 어울려 보이는지, 거치한 무기로 쏠 때의 사격감, PC·모바일(에뮬레이터)에서 건설 메뉴·차고 창 개조 탭의 버튼 크기·조작감.
 
+- [ ] (11단계) 무전 패널 조작감(PC·모바일 에뮬레이터): 무전 버튼을 짧게 누르면 패널이 열리고 길게 누르는 동안만 송신 표시가 켜지는지(터치·PC 마우스), PC 키 `H`(패널)·`Z`(누르는 동안 송신)가 다른 키와 겹치지 않고 자연스러운지, 버튼 자리가 점프·이동 스틱·다른 HUD 를 가리지 않는지, 번호 칸·+/-·끊기·클랜 채널·송신 대상·채팅 대상 토글이 쓰기 편한지.
+- [ ] (11단계) 텍스트 무전이 주파수별로 갈리는지와 군 공용 주파수 보호(Studio 에서 플레이어 2명 로컬 서버로 확인 가능): 군대로 시작하면 군 공용 주파수에 자동으로 들어가 끊기·바꾸기가 안 되고, 민간인은 처음에 채널이 없다가 번호를 맞추면 그 주파수 사람끼리만 채팅이 보이는지, 민간인이 군 공용 번호를 맞추려 하면 막히는지(+/- 가 그 번호를 건너뛰는지), 채팅 입력창을 무전 채팅으로 바꿨을 때만 무전으로 가고 기본은 일반 채팅인지.
+- [ ] (11단계) 클랜 하위 채널: 같은 클랜 구성원(군대·민간인)이 클랜 패널에서 만든 하위 채널에 무전 패널에서 참가·나가기를 할 수 있고, 클랜이 다른 사람·괴수는 못 들어가는지, 클랜을 바꾸거나 채널이 지워지면 자동으로 빠지는지, 사망·재스폰 뒤 주파수·선택한 채널이 유지되는지.
+- [ ] (11단계) 음성 무전(**게임 게시 후 계정 2개**, 둘 다 음성 채팅 사용 가능한 계정): 송신 키(`Z`·버튼 길게 누르기)를 누르는 동안만 같은 주파수 상대에게 거리와 무관하게 들리고 떼면 끊기는지, 다른 주파수·무전 없는 상대에게는 안 들리는지, 무전 이퀄라이저(좁은 대역 라디오 느낌)가 자연스러운지(`Config.Radio.Voice.Equalizer` 로 조절), 가까이 있을 때 근거리 음성과 겹쳐 들리는 정도가 견딜 만한지, **음성 자격이 없는 계정**은 송신이 거절되고 텍스트 무전만 되는지, 게임 설정(Creator Dashboard)의 음성 채팅이 켜져 있는지.
+
 ## 다음 할 일
 
-1. **11단계: 무전.** 시작 전에 읽을 것: `docs/SPEC.md` "무전기(인간 전용)" 섹션·"단계" 11번, `docs/stages/stage-2b.md`(클랜 하위 채널 데이터), `docs/DECISIONS.md`(D-009 클랜 채널 생성 권한 확정·D-051 하위 채널 데이터). 결정 번호는 D-292 부터(D-291 까지 사용). 범위(사양 요약):
-   - **텍스트**: `TextChatService` 로 **주파수마다 `TextChannel`** 을 만든다. Roblox 기본 필터링과 자동 번역이 그대로 적용되게 하고 **자체 번역은 구현하지 않는다**.
-   - **참가 규칙**: 군대는 **공용 군 주파수에 자동 참가**한다. 민간인은 무전기를 얻어도 채널이 없고 **주파수 번호를 맞춰야** 대화할 수 있다. 기본 지급은 소총 + 무전기(군 공용 주파수에 자동 참가).
-   - **클랜 하위 채널**: 클랜 섹션 규칙을 따른다 — 2b `ClanService.getChannels(clanId)`·`Config.Clan.ChannelManageOwnerOnly`(D-009: 기본 클랜장만 생성, 11단계에서 확정).
-   - **음성**: `VoiceChatService` 의 `UseAudioApi` 를 쓴다. 근거리 음성은 유지하고 **무전 송신 키를 누르는 동안만 같은 주파수 전원에게 거리와 무관하게** 전달한다(무전 느낌의 이퀄라이저 적용). **음성 자격이 없는 유저는 텍스트 무전만** 쓴다. 모바일은 무전 송신 버튼을 함께 만든다.
-   - 서버 권한·PC/모바일 지원·수치 Config 규칙은 그대로. 음성은 게임 게시 후 계정 2개로만 확인할 수 있으므로 사용자 확인 목록에 넣는다(사양 체크리스트 규칙).
-2. 그다음 12(모바일 — `Ui.BaseToast`·`BaseUiState.toastRects` 겹침 0(8단계 토스트 KNOWN 표)·`Ui.SpawnChoice` 겹침 허용치 0·`Ui.FarmGarage` 열기 버튼 자리 이동과 `client_farm_layout_sim` 허용치 0·**건설 모드 막대 터치 겹침 0(D-288)**·`Ui.BuildMenu`/`BuildToast`/`ModTab` 최종 배치), 13(성능 — 9b 리포트 `Totals` 와 `MaxLivePieces` 비교, `FarmService.getCounters()`, `BuildService.getCounters()`(`AlarmScans·AlarmChecked`)·`ModService.getCounters()`(`CamoSamples`)).
+1. **12단계 + 13단계(합본, 12 먼저).** 시작 전에 읽을 것: `docs/SPEC.md` "단계" 12·13번·"모바일" 문장(16행), `docs/stages/stage-11.md` §12·§8, 각 단계 결과 섹션의 알려진 한계, `docs/DECISIONS.md`(D-264·D-288·D-300 등 겹침 결정). 결정 번호는 D-303 부터(D-302 까지 사용).
+   - **12 — 모바일 터치 조작 전체 점검과 모바일 품질 설정**(사양: "모바일 터치 조작(이동, 조준·사격, 차량·항공기·함선 조종, 건설, 무전 송신 버튼)을 PC 조작과 함께 만든다. 모바일은 그래픽 품질과 표시 거리를 낮추는 설정을 Config로 둔다."): 터치 화면 전체 HUD 배치 점검과 **알려진 UI 겹침을 허용치 0 으로** 만들기, 모바일 품질 설정(그래픽 품질·표시 거리 등)을 Config 로.
+   - **13 — 성능 점검**(사양: "파트 수와 스크립트 부하를 로그로 측정하고 상위 병목을 보고"): 파트 수(맵 3b·9a 조각 `MaxLivePieces`·9b 리포트 `Totals`)와 서비스별 스크립트 부하를 로그로 측정하고 상위 병목을 보고. 카운터: `FarmService.getCounters()`·`BuildService.getCounters()`(`AlarmScans·AlarmChecked`)·`ModService.getCounters()`(`CamoSamples`)·`RadioService.getCounters()`(`Outputs·Equalizers·Wires·TextChannels·Reconciles·VoiceChecks`)·Heartbeat 누적기.
+   - **알려진 UI 겹침 목록(12단계가 0 으로, 테스트가 현재 값을 상한으로 고정 중 — 상한을 낮출 때 해당 스펙의 표를 같이 고친다)**:
+     - 비행 HUD(`flighthudstate.spec` `KNOWN_OVERLAP`): 터치 360x640 9600·667x375 8000·844x390 1100 px²(그 외 0).
+     - 항공 HUD(`aircrafthudstate.spec` `KNOWN_OVERLAP_TOUCH/PC`, `client_aircraft_hud_sim`): 터치 23770·24000·9816·7340 px²(360x640·667x375·844x390·932x430), PC 7480·2445·704(앞 세 화면).
+     - 함선 HUD(`shiphudstate.spec` `KNOWN_OVERLAP_TOUCH/PC`, `client_ship_hud_sim`): 터치 3336·2496·1776, PC 2380·5840·864·480.
+     - 차량 HUD(`vehicleuistate.spec` `KNOWN_OVERLAP`, `client_vehicle_hud_sim`): 360x640 5600·667x375 4100 / 차량 무기 HUD(`client_vehicleweapon_hud_sim`): 1800·200·250.
+     - 스폰 선택 열기 버튼(`spawnchoiceuistate.spec`·`client_spawnchoice_layout_sim` `KNOWN_OVERLAP`): 360x640 4911 px²(포인트 표시와 겹침).
+     - 기지 알림 토스트(`BaseToast`, `client_basetoast_layout_sim`): 좁은 화면에서 `MaxVisible` 3 보다 적게 보인다(`BaseUiState.toastRects` 빈자리 탐색).
+     - 10a 차고 열기 버튼(`client_farm_layout_sim` `SCREENS` 허용 상한): 터치 3개 화면 약 3.8k·5.2k·3.1k px²(군인 '차량 소환' 버튼과 같은 자리, D-264).
+     - 10b 건설 모드 막대(`client_build_layout_sim` `KNOWN_BAR_OVERLAP`): 터치 360x640 7728·667x375 17628·844x390 13736 px²(PC 0, D-288).
+     - 11 무전 패널·버튼: 서 있을 때 HUD 겹침 0(`client_radio_layout_sim`, 허용 목록 없음). 패널은 가운데 모달이라 수치 없음. **차량·항공기·함선 탑승 중 HUD 와의 겹침은 12단계가 정리**(D-300).
+   - **검사 시간 정보**: 전체 게이트 `lune run scripts/check` 약 2분(테스트가 대부분 — Bash 호출에 `timeout 600000`), 항공·지도 스펙이 가장 느리다. 일부만 보려면 `lune run tests/run <필터>`(맵 쪽을 건드리지 않았다면 맵 스펙은 필터로 제외).
 
 ## 작업 기록
 
@@ -341,3 +361,6 @@
 - 10a단계 검증: 게이트 `lune run scripts/check fix` 전체 통과(테스트 9307개, 스펙 369개, 9b 이후 +601개·+23 스펙, 약 110초). 순수 로직 스펙·가짜 Roblox 환경(`FarmWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트), 기존 군·괴수 소환 시험 불변. 결정 D-247~D-266, 리뷰 보류 항목 없음. 실제 Studio 에서만 확인되는 것(프롬프트 표시·소환 위치·조작감)은 사용자 직접 확인 목록에 있다. 다음은 10b(건설·경보·차량 개조).
 - 10b단계(통합·리뷰 포함): 민간인 건설 3종(벽·감압판·레이저 트립와이어, 회색 박스)을 서버 검증 배치(지면 Raycast·물/경사·겹침·기지/스폰 금지 반경·개수 상한·쿨다운)로 만들었다. 벽·경보 장치는 HP 가 있어 괴수 근접·중화기 폭발만 부술 수 있고, 경보는 Heartbeat 누적기 하나가 근처 후보만 점검해 설치자와 같은 클랜원에게 토스트·소리 자리표를 보낸다. 차량 개조 5종(체력·속도·무기 거치·반사판·위장막)은 `ModService` 가 맵 기본/민간 소환 차량 인스턴스에 붙이고 차량이 사라지면 함께 지운다. 클라이언트는 건설 메뉴·고스트·토스트·차고 창 개조 탭·위장막 칠하기. 결정 D-267~D-291.
 - 10b단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 10387개, 스펙 407개, 약 120초), 결정 D-289~D-291(리뷰 수정 포함) 추가, `docs/stages/stage-10b.md` 에 §13 "결과 (마무리 단계)" 를 더하고 커밋했다. 리뷰 보류 항목 없음. 10단계(민간인 파밍·건설·개조)가 끝났고 다음은 11(무전)이다.
+- 11단계(통합·리뷰 포함): 무전을 만들었다. 서버 `RadioService`(90: 순수 장부 `RadioLedger` 가 정본·텍스트 채널 조정(reconcile)·송신 판정·음성 자격 캐시)와 보조 `TextChannels`(주파수·클랜 채널마다 `TextChannel`, 멤버는 `AddUserAsync`/`TextSource:Destroy()`)·`AudioRouter`(`RadioAudio` 폴더의 `AudioDeviceOutput`·`AudioEqualizer`·`Wire`), 군인은 군 공용 주파수 자동 참가·고정, 민간인은 번호(+/-·입력)로 맞추기, 클랜 하위 채널 선택 참가, 송신 키를 누르는 동안만 같은 대상에 음성, 음성 자격 없으면 텍스트만. 클라이언트 `RadioController`(81)·무전 버튼 한 개(짧게 = 패널, 길게 = 송신)·가운데 모달 패널, PC 키 `H`·`Z`. 모든 문구·수치는 Config. 결정 D-292~D-301.
+- 11단계 검증: 게이트 `lune run scripts/check fix` 전체 통과(테스트 10983개, 스펙 430개, 10b 이후 +596개·+23 스펙, 약 130초). 순수 로직 스펙·가짜 Roblox 환경(`RadioWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트)·서버·클라이언트 통합(`radio_flow_sim`). 서 있을 때 HUD 겹침 0 을 시험으로 고정. 음성 연결은 게시 후 계정 2개로만 확인된다(사용자 확인 목록).
+- 11단계 최종 마무리: 게이트 재통과, 결정 D-302 추가, `docs/stages/stage-11.md` §12 "결과 (마무리 단계)" 를 더하고 12·13단계 시작 상태로 이 파일을 갱신한 뒤 커밋했다. 리뷰 보류 항목 없음. 다음은 12(모바일 점검·품질 설정)·13(성능 점검)이다.

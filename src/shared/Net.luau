@@ -86,16 +86,21 @@ local function getLimiter(name: string): RateLimiter.RateLimiter
 end
 
 -- 클라이언트→서버 이벤트 수신. validate 가 있으면 인자를 먼저 검사하고, false 면 호출을 버린다.
+-- limitExempt 가 있고 true 를 돌려주는 호출은 호출 제한을 받지 않는다(제한 버킷도 쓰지 않는다).
+-- '끝내기·해제' 같은 멱등·저비용 신호가 제한에 걸려 버려져 서버 상태가 남는 것을 막는 용도다.
+-- limitExempt 는 인자 모양이 뭐든(검증 전) 오류 없이 불리언을 돌려줘야 하고, 핸들러는 값싸고 멱등이어야 한다.
 function Net.onServerEvent(
 	name: string,
 	handler: (player: Player, ...any) -> (),
-	validate: ((...any) -> boolean)?
+	validate: ((...any) -> boolean)?,
+	limitExempt: ((...any) -> boolean)?
 ): RBXScriptConnection
 	assert(IS_SERVER, "Net.onServerEvent 는 서버에서만 사용한다")
 	local remote = Net.event(name)
 	local limiter = getLimiter(name)
 	return remote.OnServerEvent:Connect(function(player: Player, ...: any)
-		if not limiter:allow(player, workspace:GetServerTimeNow()) then
+		local exempt = limitExempt ~= nil and limitExempt(...) == true
+		if not exempt and not limiter:allow(player, workspace:GetServerTimeNow()) then
 			Log.debug("Net", "%s: 호출 제한 초과 (%s)", name, player.Name)
 			return
 		end

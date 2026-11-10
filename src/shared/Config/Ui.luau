@@ -642,4 +642,57 @@ return {
 		TabActiveColor = { 46, 96, 150 }, -- 임시값
 		TabInactiveColor = { 52, 58, 72 }, -- 임시값
 	},
+
+	-- 11단계 무전(Logic/RadioUiState·Ui/RadioButtonView·RadioPanelView). 무전 버튼은 '한 개'다: 짧게 누르면 패널, 길게(Client.TouchHoldSeconds) 누르는 동안 송신(터치·PC 마우스 공통).
+	-- 이유: 터치 화면은 이미 빽빽해(360x640·667x375·844x390 에서 56x56 한 개가 들어갈 빈자리만 있다) 버튼을 둘로 나눌 수 없다. 자리는 순수 규칙 RadioUiState.buttonRect 가
+	-- 다른 HUD(MapLoadingState.otherHudRects·전투 터치 버튼·차고/스폰 열기 버튼·건설 열기 버튼·점프·이동 스틱 예약 영역)를 피해 격자 탐색으로 고른다(Roblox 기본 채팅·플레이어 목록 예약 영역은 피하지 않는다).
+	Radio = {
+		DisplayOrder = 51, -- 임시값: 패널·막 ScreenGui.DisplayOrder (진영 선택 50 위 — 무전은 캐릭터가 있을 때만 쓰이므로 진영 선택 패널과 같이 뜨지 않는다. 다른 모달(상점 45·클랜 46·차고/건설 47) 위에 열린다)
+		ButtonDisplayOrder = 43, -- 임시값: 무전 버튼 ScreenGui.DisplayOrder (다른 열기 버튼과 같은 층)
+		TouchButtonSize = { 56, 56 }, -- 임시값 (px): 터치 화면 무전 버튼(터치 최소 44 이상. 360x640 에서 들어가는 가장 큰 정사각형에 가깝다)
+		PcButtonSize = { 150, 48 }, -- 임시값 (px): PC 무전 버튼(주파수 글자가 들어간다)
+		ButtonMargin = 8, -- 임시값 (px): 화면 가장자리·다른 HUD 와의 최소 간격(격자 탐색의 부풀림)
+		ScanStep = 8, -- 임시값 (px): 빈자리 탐색 격자 간격
+		PreferredAnchorTouch = { 1, 0 }, -- 임시값 (화면 비율 x, y): 터치에서 버튼이 가까이 놓이고 싶은 점(오른쪽 위 — 점프·발사 버튼에서 멀다)
+		PreferredAnchorPc = { 1, 0.5 }, -- 임시값 (화면 비율 x, y): PC 에서 가까이 놓이고 싶은 점(오른쪽 가운데)
+		PanelWidth = 520, -- 임시값 (px): 패널 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 패널 최대 높이(넘으면 안쪽이 스크롤)
+		Padding = 14, -- 임시값 (px)
+		TitleHeight = 56, -- 임시값 (px)
+		HeaderHeight = 36, -- 임시값 (px): 구역 제목 줄
+		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
+		RowHeight = 72, -- 임시값 (px): 클랜 채널·대상·채팅 대상 줄(터치 친화적)
+		RowGap = 10, -- 임시값 (px)
+		TuneButtonSize = { 72, 64 }, -- 임시값 (px): + / - 버튼
+		TuneDisplayHeight = 64, -- 임시값 (px): 주파수 숫자 칸 높이
+		InputHeight = 56, -- 임시값 (px): 번호 입력 칸
+		ActionButtonSize = { 150, 56 }, -- 임시값 (px): 맞추기·끊기·참가·나가기·대상·채팅 대상 버튼(높이 44 이상)
+		CloseButtonSize = { 140, 56 }, -- 임시값 (px): 닫기 버튼
+		ScrollBarThickness = 8, -- 임시값 (px)
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		CornerRadius = 10, -- 임시값 (px)
+		TitleTextSize = 30, -- 임시값
+		HeaderTextSize = 22, -- 임시값
+		FrequencyTextSize = 40, -- 임시값
+		NameTextSize = 24, -- 임시값
+		ButtonTextSize = 22, -- 임시값
+		HintTextSize = 18, -- 임시값
+		ButtonTextSizeTouch = 18, -- 임시값: 56x56 버튼 글자 크기
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 52, 58, 72 }, -- 임시값
+		RowSelectedColor = { 46, 96, 150 }, -- 임시값
+		InputColor = { 30, 33, 41 }, -- 임시값
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDisabledColor = { 60, 62, 70 }, -- 임시값
+		RadioIdleColor = { 52, 58, 72 }, -- 임시값: 무전 버튼 기본 색
+		RadioTalkingColor = { 150, 60, 52 }, -- 임시값: 송신 중 색
+		RadioNoChannelColor = { 60, 62, 70 }, -- 임시값: 채널이 없을 때(송신 불가) 색
+		NoticeRetryAttempts = 5, -- 임시값 (회): 코어 스크립트가 준비되기 전이라 SetCore("SendNotification") 가 실패할 때 총 시도 횟수(RadioController, 11단계 radio-client 가 더한 키)
+		NoticeRetrySeconds = 1, -- 임시값 (초): 그 재시도 간격
+		ButtonTransparency = 0.25, -- 임시값 (0~1)
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		ErrorTextColor = { 235, 110, 100 }, -- 임시값
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

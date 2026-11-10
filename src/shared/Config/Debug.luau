@@ -118,4 +118,11 @@ return {
 		VerboseLog = false, -- 임시값(불리언): true 면 설치·효과 적용·위장막 샘플링을 Debug 로그로 자세히 남긴다
 		FreeInstall = false, -- 임시값(불리언, 라이브 false): true 면 해금·파밍 부품 없이도 설치할 수 있다(Studio 확인용. 소모도 하지 않는다)
 	},
+
+	-- 11단계 무전 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Radio = {
+		VerboseLog = false, -- 임시값(불리언): true 면 채널 생성·삭제·멤버 조정·송신 시작/끝·음성 자격·Wire 조정을 Debug 로그로 자세히 남긴다
+		DisableVoice = false, -- 임시값(불리언, 라이브 false): true 면 음성 Wire 를 만들지 않는다(텍스트 무전만 확인할 때)
+		ForceVoiceEnabled = false, -- 임시값(불리언, 라이브 false): true 면 음성 자격 조회를 건너뛰고 모두 자격 있음(Yes)으로 본다(Studio 에서 송신·Wire 조정을 확인하는 용도. 실제 음성은 게시 후 계정 2개로만 확인된다)
+	},
 }

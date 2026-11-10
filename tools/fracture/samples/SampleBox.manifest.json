@@ -1,0 +1,3979 @@
+{
+  "Version": 1,
+  "Name": "SampleBox",
+  "Size": {
+    "x": 48,
+    "y": 60,
+    "z": 40
+  },
+  "Floors": 5,
+  "FloorHeight": 12,
+  "Pieces": [
+    {
+      "Name": "SampleBox_00_01",
+      "Center": {
+        "x": -19.9931,
+        "y": 6.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12.0137,
+        "z": 8.0137
+      },
+      "Volume": 626.3036,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_02",
+        "SampleBox_00_07",
+        "SampleBox_01_01"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_02",
+      "Center": {
+        "x": -11.9863,
+        "y": 6.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 8.0137
+      },
+      "Volume": 480.7673,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_01",
+        "SampleBox_00_03",
+        "SampleBox_00_08",
+        "SampleBox_01_02"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_03",
+      "Center": {
+        "x": -3.9863,
+        "y": 6.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 8.0137
+      },
+      "Volume": 480.7672,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_02",
+        "SampleBox_00_04",
+        "SampleBox_00_09",
+        "SampleBox_01_03"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_04",
+      "Center": {
+        "x": 4.0137,
+        "y": 6.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 8.0137
+      },
+      "Volume": 480.7672,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_03",
+        "SampleBox_00_05",
+        "SampleBox_00_10",
+        "SampleBox_01_04"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_05",
+      "Center": {
+        "x": 12.0137,
+        "y": 6.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 8.0137
+      },
+      "Volume": 480.7672,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_04",
+        "SampleBox_00_06",
+        "SampleBox_00_11",
+        "SampleBox_01_05"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_06",
+      "Center": {
+        "x": 20.0069,
+        "y": 6.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12.0137,
+        "z": 8.0137
+      },
+      "Volume": 624.6571,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_05",
+        "SampleBox_00_12",
+        "SampleBox_01_06"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_07",
+      "Center": {
+        "x": -19.9931,
+        "y": 6.0068,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12.0137,
+        "z": 8
+      },
+      "Volume": 480.767,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_01",
+        "SampleBox_00_08",
+        "SampleBox_00_13",
+        "SampleBox_01_07"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_08",
+      "Center": {
+        "x": -11.9863,
+        "y": 6,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_02",
+        "SampleBox_00_07",
+        "SampleBox_00_09",
+        "SampleBox_00_14"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_09",
+      "Center": {
+        "x": -3.9863,
+        "y": 6,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_03",
+        "SampleBox_00_08",
+        "SampleBox_00_10",
+        "SampleBox_00_15"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_10",
+      "Center": {
+        "x": 4.0137,
+        "y": 6,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_04",
+        "SampleBox_00_09",
+        "SampleBox_00_11",
+        "SampleBox_00_16"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_11",
+      "Center": {
+        "x": 12.0137,
+        "y": 6,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_05",
+        "SampleBox_00_10",
+        "SampleBox_00_12",
+        "SampleBox_00_17"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_12",
+      "Center": {
+        "x": 20.0069,
+        "y": 6.0068,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12.0137,
+        "z": 8
+      },
+      "Volume": 480.1096,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_06",
+        "SampleBox_00_11",
+        "SampleBox_00_18",
+        "SampleBox_01_12"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_13",
+      "Center": {
+        "x": -19.9931,
+        "y": 6.0068,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12.0137,
+        "z": 8
+      },
+      "Volume": 480.7671,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_07",
+        "SampleBox_00_14",
+        "SampleBox_00_19",
+        "SampleBox_01_13"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_14",
+      "Center": {
+        "x": -11.9863,
+        "y": 6,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_08",
+        "SampleBox_00_13",
+        "SampleBox_00_15",
+        "SampleBox_00_20"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_15",
+      "Center": {
+        "x": -3.9863,
+        "y": 6,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_09",
+        "SampleBox_00_14",
+        "SampleBox_00_16",
+        "SampleBox_00_21"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_16",
+      "Center": {
+        "x": 4.0137,
+        "y": 6,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_10",
+        "SampleBox_00_15",
+        "SampleBox_00_17",
+        "SampleBox_00_22"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_17",
+      "Center": {
+        "x": 12.0137,
+        "y": 6,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_11",
+        "SampleBox_00_16",
+        "SampleBox_00_18",
+        "SampleBox_00_23"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_18",
+      "Center": {
+        "x": 20.0069,
+        "y": 6.0068,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12.0137,
+        "z": 8
+      },
+      "Volume": 480.1096,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_12",
+        "SampleBox_00_17",
+        "SampleBox_00_24",
+        "SampleBox_01_18"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_19",
+      "Center": {
+        "x": -19.9931,
+        "y": 6.0068,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12.0137,
+        "z": 8
+      },
+      "Volume": 480.767,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_13",
+        "SampleBox_00_20",
+        "SampleBox_00_25",
+        "SampleBox_01_19"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_20",
+      "Center": {
+        "x": -11.9863,
+        "y": 6,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_14",
+        "SampleBox_00_19",
+        "SampleBox_00_21",
+        "SampleBox_00_26"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_21",
+      "Center": {
+        "x": -3.9863,
+        "y": 6,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_15",
+        "SampleBox_00_20",
+        "SampleBox_00_22",
+        "SampleBox_00_27"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_22",
+      "Center": {
+        "x": 4.0137,
+        "y": 6,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_16",
+        "SampleBox_00_21",
+        "SampleBox_00_23",
+        "SampleBox_00_28"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_23",
+      "Center": {
+        "x": 12.0137,
+        "y": 6,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 192,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_17",
+        "SampleBox_00_22",
+        "SampleBox_00_24",
+        "SampleBox_00_29"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_24",
+      "Center": {
+        "x": 20.0069,
+        "y": 6.0068,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12.0137,
+        "z": 8
+      },
+      "Volume": 480.1093,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_18",
+        "SampleBox_00_23",
+        "SampleBox_00_30",
+        "SampleBox_01_24"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_25",
+      "Center": {
+        "x": -19.9931,
+        "y": 6.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12.0137,
+        "z": 7.9863
+      },
+      "Volume": 624.6571,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_19",
+        "SampleBox_00_26",
+        "SampleBox_01_25"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_26",
+      "Center": {
+        "x": -11.9863,
+        "y": 6.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 7.9863
+      },
+      "Volume": 480.1096,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_20",
+        "SampleBox_00_25",
+        "SampleBox_00_27",
+        "SampleBox_01_26"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_27",
+      "Center": {
+        "x": -3.9863,
+        "y": 6.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 7.9863
+      },
+      "Volume": 480.1096,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_21",
+        "SampleBox_00_26",
+        "SampleBox_00_28",
+        "SampleBox_01_27"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_28",
+      "Center": {
+        "x": 4.0137,
+        "y": 6.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 7.9863
+      },
+      "Volume": 480.1083,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_22",
+        "SampleBox_00_27",
+        "SampleBox_00_29",
+        "SampleBox_01_28"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_29",
+      "Center": {
+        "x": 12.0137,
+        "y": 6.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12.0137,
+        "z": 7.9863
+      },
+      "Volume": 480.1053,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_23",
+        "SampleBox_00_28",
+        "SampleBox_00_30",
+        "SampleBox_01_29"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_00_30",
+      "Center": {
+        "x": 20.0069,
+        "y": 6.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12.0137,
+        "z": 7.9863
+      },
+      "Volume": 623.0123,
+      "Floor": 0,
+      "Neighbors": [
+        "SampleBox_00_24",
+        "SampleBox_00_29",
+        "SampleBox_01_30"
+      ],
+      "SupportedBy": []
+    },
+    {
+      "Name": "SampleBox_01_01",
+      "Center": {
+        "x": -19.9931,
+        "y": 18.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 601.4799,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_01",
+        "SampleBox_01_02",
+        "SampleBox_01_07",
+        "SampleBox_02_01"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_01",
+        "SampleBox_00_02",
+        "SampleBox_00_07"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_02",
+      "Center": {
+        "x": -11.9863,
+        "y": 18.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1645,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_02",
+        "SampleBox_01_01",
+        "SampleBox_01_03",
+        "SampleBox_01_08",
+        "SampleBox_02_02"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_01",
+        "SampleBox_00_02",
+        "SampleBox_00_03",
+        "SampleBox_00_08"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_03",
+      "Center": {
+        "x": -3.9863,
+        "y": 18.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1645,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_03",
+        "SampleBox_01_02",
+        "SampleBox_01_04",
+        "SampleBox_01_09",
+        "SampleBox_02_03"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_02",
+        "SampleBox_00_03",
+        "SampleBox_00_04",
+        "SampleBox_00_09"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_04",
+      "Center": {
+        "x": 4.0137,
+        "y": 18.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1645,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_04",
+        "SampleBox_01_03",
+        "SampleBox_01_05",
+        "SampleBox_01_10",
+        "SampleBox_02_04"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_03",
+        "SampleBox_00_04",
+        "SampleBox_00_05",
+        "SampleBox_00_10"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_05",
+      "Center": {
+        "x": 12.0137,
+        "y": 18.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1645,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_05",
+        "SampleBox_01_04",
+        "SampleBox_01_06",
+        "SampleBox_01_11",
+        "SampleBox_02_05"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_04",
+        "SampleBox_00_05",
+        "SampleBox_00_06",
+        "SampleBox_00_11"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_06",
+      "Center": {
+        "x": 20.0069,
+        "y": 18.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 599.9999,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_06",
+        "SampleBox_01_05",
+        "SampleBox_01_12",
+        "SampleBox_02_06"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_05",
+        "SampleBox_00_06",
+        "SampleBox_00_12"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_07",
+      "Center": {
+        "x": -19.9932,
+        "y": 18.0137,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1643,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_07",
+        "SampleBox_01_01",
+        "SampleBox_01_08",
+        "SampleBox_01_13",
+        "SampleBox_02_07"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_01",
+        "SampleBox_00_07",
+        "SampleBox_00_08",
+        "SampleBox_00_13"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_08",
+      "Center": {
+        "x": -11.9863,
+        "y": 23.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_02",
+        "SampleBox_01_07",
+        "SampleBox_01_09",
+        "SampleBox_01_14"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_02",
+        "SampleBox_00_07",
+        "SampleBox_00_08",
+        "SampleBox_00_09",
+        "SampleBox_00_14"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_09",
+      "Center": {
+        "x": -3.9863,
+        "y": 23.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_03",
+        "SampleBox_01_08",
+        "SampleBox_01_10",
+        "SampleBox_01_15"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_03",
+        "SampleBox_00_08",
+        "SampleBox_00_09",
+        "SampleBox_00_10",
+        "SampleBox_00_15"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_10",
+      "Center": {
+        "x": 4.0137,
+        "y": 23.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_04",
+        "SampleBox_01_09",
+        "SampleBox_01_11",
+        "SampleBox_01_16"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_04",
+        "SampleBox_00_09",
+        "SampleBox_00_10",
+        "SampleBox_00_11",
+        "SampleBox_00_16"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_11",
+      "Center": {
+        "x": 12.0137,
+        "y": 23.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_05",
+        "SampleBox_01_10",
+        "SampleBox_01_12",
+        "SampleBox_01_17"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_05",
+        "SampleBox_00_10",
+        "SampleBox_00_11",
+        "SampleBox_00_12",
+        "SampleBox_00_17"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_12",
+      "Center": {
+        "x": 20.0069,
+        "y": 18.0137,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8278,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_12",
+        "SampleBox_01_06",
+        "SampleBox_01_11",
+        "SampleBox_01_18",
+        "SampleBox_02_12"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_06",
+        "SampleBox_00_11",
+        "SampleBox_00_12",
+        "SampleBox_00_18"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_13",
+      "Center": {
+        "x": -19.9931,
+        "y": 18.0137,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1643,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_13",
+        "SampleBox_01_07",
+        "SampleBox_01_14",
+        "SampleBox_01_19",
+        "SampleBox_02_13"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_07",
+        "SampleBox_00_13",
+        "SampleBox_00_14",
+        "SampleBox_00_19"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_14",
+      "Center": {
+        "x": -11.9863,
+        "y": 23.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_08",
+        "SampleBox_01_13",
+        "SampleBox_01_15",
+        "SampleBox_01_20"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_08",
+        "SampleBox_00_13",
+        "SampleBox_00_14",
+        "SampleBox_00_15",
+        "SampleBox_00_20"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_15",
+      "Center": {
+        "x": -3.9863,
+        "y": 23.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_09",
+        "SampleBox_01_14",
+        "SampleBox_01_16",
+        "SampleBox_01_21"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_09",
+        "SampleBox_00_14",
+        "SampleBox_00_15",
+        "SampleBox_00_16",
+        "SampleBox_00_21"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_16",
+      "Center": {
+        "x": 4.0137,
+        "y": 23.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_10",
+        "SampleBox_01_15",
+        "SampleBox_01_17",
+        "SampleBox_01_22"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_10",
+        "SampleBox_00_15",
+        "SampleBox_00_16",
+        "SampleBox_00_17",
+        "SampleBox_00_22"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_17",
+      "Center": {
+        "x": 12.0137,
+        "y": 23.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_11",
+        "SampleBox_01_16",
+        "SampleBox_01_18",
+        "SampleBox_01_23"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_11",
+        "SampleBox_00_16",
+        "SampleBox_00_17",
+        "SampleBox_00_18",
+        "SampleBox_00_23"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_18",
+      "Center": {
+        "x": 20.0069,
+        "y": 18.0137,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8192,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_18",
+        "SampleBox_01_12",
+        "SampleBox_01_17",
+        "SampleBox_01_24",
+        "SampleBox_02_18"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_12",
+        "SampleBox_00_17",
+        "SampleBox_00_18",
+        "SampleBox_00_24"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_19",
+      "Center": {
+        "x": -19.9931,
+        "y": 18.0137,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1643,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_19",
+        "SampleBox_01_13",
+        "SampleBox_01_20",
+        "SampleBox_01_25",
+        "SampleBox_02_19"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_13",
+        "SampleBox_00_19",
+        "SampleBox_00_20",
+        "SampleBox_00_25"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_20",
+      "Center": {
+        "x": -11.9863,
+        "y": 23.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_14",
+        "SampleBox_01_19",
+        "SampleBox_01_21",
+        "SampleBox_01_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_14",
+        "SampleBox_00_19",
+        "SampleBox_00_20",
+        "SampleBox_00_21",
+        "SampleBox_00_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_21",
+      "Center": {
+        "x": -3.9863,
+        "y": 23.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_15",
+        "SampleBox_01_20",
+        "SampleBox_01_22",
+        "SampleBox_01_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_15",
+        "SampleBox_00_20",
+        "SampleBox_00_21",
+        "SampleBox_00_22",
+        "SampleBox_00_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_22",
+      "Center": {
+        "x": 4.0137,
+        "y": 23.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_16",
+        "SampleBox_01_21",
+        "SampleBox_01_23",
+        "SampleBox_01_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_16",
+        "SampleBox_00_21",
+        "SampleBox_00_22",
+        "SampleBox_00_23",
+        "SampleBox_00_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_23",
+      "Center": {
+        "x": 12.0137,
+        "y": 23.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_01_17",
+        "SampleBox_01_22",
+        "SampleBox_01_24",
+        "SampleBox_01_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_17",
+        "SampleBox_00_22",
+        "SampleBox_00_23",
+        "SampleBox_00_24",
+        "SampleBox_00_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_24",
+      "Center": {
+        "x": 20.0069,
+        "y": 18.0137,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8296,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_24",
+        "SampleBox_01_18",
+        "SampleBox_01_23",
+        "SampleBox_01_30",
+        "SampleBox_02_24"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_18",
+        "SampleBox_00_23",
+        "SampleBox_00_24",
+        "SampleBox_00_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_25",
+      "Center": {
+        "x": -19.9931,
+        "y": 18.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 599.9999,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_25",
+        "SampleBox_01_19",
+        "SampleBox_01_26",
+        "SampleBox_02_25"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_19",
+        "SampleBox_00_25",
+        "SampleBox_00_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_26",
+      "Center": {
+        "x": -11.9863,
+        "y": 18.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8357,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_26",
+        "SampleBox_01_20",
+        "SampleBox_01_25",
+        "SampleBox_01_27",
+        "SampleBox_02_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_20",
+        "SampleBox_00_25",
+        "SampleBox_00_26",
+        "SampleBox_00_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_27",
+      "Center": {
+        "x": -3.9863,
+        "y": 18.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8357,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_27",
+        "SampleBox_01_21",
+        "SampleBox_01_26",
+        "SampleBox_01_28",
+        "SampleBox_02_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_21",
+        "SampleBox_00_26",
+        "SampleBox_00_27",
+        "SampleBox_00_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_28",
+      "Center": {
+        "x": 4.0137,
+        "y": 18.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8325,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_28",
+        "SampleBox_01_22",
+        "SampleBox_01_27",
+        "SampleBox_01_29",
+        "SampleBox_02_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_22",
+        "SampleBox_00_27",
+        "SampleBox_00_28",
+        "SampleBox_00_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_29",
+      "Center": {
+        "x": 12.0137,
+        "y": 18.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8306,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_29",
+        "SampleBox_01_23",
+        "SampleBox_01_28",
+        "SampleBox_01_30",
+        "SampleBox_02_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_23",
+        "SampleBox_00_28",
+        "SampleBox_00_29",
+        "SampleBox_00_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_01_30",
+      "Center": {
+        "x": 20.0069,
+        "y": 18.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 598.5195,
+      "Floor": 1,
+      "Neighbors": [
+        "SampleBox_00_30",
+        "SampleBox_01_24",
+        "SampleBox_01_29",
+        "SampleBox_02_30"
+      ],
+      "SupportedBy": [
+        "SampleBox_00_24",
+        "SampleBox_00_29",
+        "SampleBox_00_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_01",
+      "Center": {
+        "x": -19.9931,
+        "y": 30.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 601.4797,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_01",
+        "SampleBox_02_02",
+        "SampleBox_02_07",
+        "SampleBox_03_01"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_01",
+        "SampleBox_01_02",
+        "SampleBox_01_07"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_02",
+      "Center": {
+        "x": -11.9863,
+        "y": 30.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1644,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_02",
+        "SampleBox_02_01",
+        "SampleBox_02_03",
+        "SampleBox_02_08",
+        "SampleBox_03_02"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_01",
+        "SampleBox_01_02",
+        "SampleBox_01_03",
+        "SampleBox_01_08"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_03",
+      "Center": {
+        "x": -3.9863,
+        "y": 30.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1643,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_03",
+        "SampleBox_02_02",
+        "SampleBox_02_04",
+        "SampleBox_02_09",
+        "SampleBox_03_03"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_02",
+        "SampleBox_01_03",
+        "SampleBox_01_04",
+        "SampleBox_01_09"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_04",
+      "Center": {
+        "x": 4.0137,
+        "y": 30.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1643,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_04",
+        "SampleBox_02_03",
+        "SampleBox_02_05",
+        "SampleBox_02_10",
+        "SampleBox_03_04"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_03",
+        "SampleBox_01_04",
+        "SampleBox_01_05",
+        "SampleBox_01_10"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_05",
+      "Center": {
+        "x": 12.0137,
+        "y": 30.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1644,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_05",
+        "SampleBox_02_04",
+        "SampleBox_02_06",
+        "SampleBox_02_11",
+        "SampleBox_03_05"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_04",
+        "SampleBox_01_05",
+        "SampleBox_01_06",
+        "SampleBox_01_11"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_06",
+      "Center": {
+        "x": 20.0069,
+        "y": 30.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 599.9996,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_06",
+        "SampleBox_02_05",
+        "SampleBox_02_12",
+        "SampleBox_03_06"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_05",
+        "SampleBox_01_06",
+        "SampleBox_01_12"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_07",
+      "Center": {
+        "x": -19.9932,
+        "y": 30.0137,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1641,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_07",
+        "SampleBox_02_01",
+        "SampleBox_02_08",
+        "SampleBox_02_13",
+        "SampleBox_03_07"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_01",
+        "SampleBox_01_07",
+        "SampleBox_01_08",
+        "SampleBox_01_13"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_08",
+      "Center": {
+        "x": -11.9863,
+        "y": 35.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_02",
+        "SampleBox_02_07",
+        "SampleBox_02_09",
+        "SampleBox_02_14"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_02",
+        "SampleBox_01_07",
+        "SampleBox_01_08",
+        "SampleBox_01_09",
+        "SampleBox_01_14"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_09",
+      "Center": {
+        "x": -3.9863,
+        "y": 35.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_03",
+        "SampleBox_02_08",
+        "SampleBox_02_10",
+        "SampleBox_02_15"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_03",
+        "SampleBox_01_08",
+        "SampleBox_01_09",
+        "SampleBox_01_10",
+        "SampleBox_01_15"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_10",
+      "Center": {
+        "x": 4.0137,
+        "y": 35.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_04",
+        "SampleBox_02_09",
+        "SampleBox_02_11",
+        "SampleBox_02_16"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_04",
+        "SampleBox_01_09",
+        "SampleBox_01_10",
+        "SampleBox_01_11",
+        "SampleBox_01_16"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_11",
+      "Center": {
+        "x": 12.0137,
+        "y": 35.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_05",
+        "SampleBox_02_10",
+        "SampleBox_02_12",
+        "SampleBox_02_17"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_05",
+        "SampleBox_01_10",
+        "SampleBox_01_11",
+        "SampleBox_01_12",
+        "SampleBox_01_17"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_12",
+      "Center": {
+        "x": 20.0069,
+        "y": 30.0137,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8355,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_12",
+        "SampleBox_02_06",
+        "SampleBox_02_11",
+        "SampleBox_02_18",
+        "SampleBox_03_12"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_06",
+        "SampleBox_01_11",
+        "SampleBox_01_12",
+        "SampleBox_01_18"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_13",
+      "Center": {
+        "x": -19.9931,
+        "y": 30.0137,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1641,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_13",
+        "SampleBox_02_07",
+        "SampleBox_02_14",
+        "SampleBox_02_19",
+        "SampleBox_03_13"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_07",
+        "SampleBox_01_13",
+        "SampleBox_01_14",
+        "SampleBox_01_19"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_14",
+      "Center": {
+        "x": -11.9863,
+        "y": 35.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_08",
+        "SampleBox_02_13",
+        "SampleBox_02_15",
+        "SampleBox_02_20"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_08",
+        "SampleBox_01_13",
+        "SampleBox_01_14",
+        "SampleBox_01_15",
+        "SampleBox_01_20"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_15",
+      "Center": {
+        "x": -3.9863,
+        "y": 35.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_09",
+        "SampleBox_02_14",
+        "SampleBox_02_16",
+        "SampleBox_02_21"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_09",
+        "SampleBox_01_14",
+        "SampleBox_01_15",
+        "SampleBox_01_16",
+        "SampleBox_01_21"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_16",
+      "Center": {
+        "x": 4.0137,
+        "y": 35.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_10",
+        "SampleBox_02_15",
+        "SampleBox_02_17",
+        "SampleBox_02_22"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_10",
+        "SampleBox_01_15",
+        "SampleBox_01_16",
+        "SampleBox_01_17",
+        "SampleBox_01_22"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_17",
+      "Center": {
+        "x": 12.0137,
+        "y": 35.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_11",
+        "SampleBox_02_16",
+        "SampleBox_02_18",
+        "SampleBox_02_23"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_11",
+        "SampleBox_01_16",
+        "SampleBox_01_17",
+        "SampleBox_01_18",
+        "SampleBox_01_23"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_18",
+      "Center": {
+        "x": 20.0069,
+        "y": 30.0137,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8355,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_18",
+        "SampleBox_02_12",
+        "SampleBox_02_17",
+        "SampleBox_02_24",
+        "SampleBox_03_18"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_12",
+        "SampleBox_01_17",
+        "SampleBox_01_18",
+        "SampleBox_01_24"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_19",
+      "Center": {
+        "x": -19.9931,
+        "y": 30.0137,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1641,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_19",
+        "SampleBox_02_13",
+        "SampleBox_02_20",
+        "SampleBox_02_25",
+        "SampleBox_03_19"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_13",
+        "SampleBox_01_19",
+        "SampleBox_01_20",
+        "SampleBox_01_25"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_20",
+      "Center": {
+        "x": -11.9863,
+        "y": 35.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_14",
+        "SampleBox_02_19",
+        "SampleBox_02_21",
+        "SampleBox_02_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_14",
+        "SampleBox_01_19",
+        "SampleBox_01_20",
+        "SampleBox_01_21",
+        "SampleBox_01_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_21",
+      "Center": {
+        "x": -3.9863,
+        "y": 35.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_15",
+        "SampleBox_02_20",
+        "SampleBox_02_22",
+        "SampleBox_02_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_15",
+        "SampleBox_01_20",
+        "SampleBox_01_21",
+        "SampleBox_01_22",
+        "SampleBox_01_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_22",
+      "Center": {
+        "x": 4.0137,
+        "y": 35.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_16",
+        "SampleBox_02_21",
+        "SampleBox_02_23",
+        "SampleBox_02_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_16",
+        "SampleBox_01_21",
+        "SampleBox_01_22",
+        "SampleBox_01_23",
+        "SampleBox_01_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_23",
+      "Center": {
+        "x": 12.0137,
+        "y": 35.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_02_17",
+        "SampleBox_02_22",
+        "SampleBox_02_24",
+        "SampleBox_02_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_17",
+        "SampleBox_01_22",
+        "SampleBox_01_23",
+        "SampleBox_01_24",
+        "SampleBox_01_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_24",
+      "Center": {
+        "x": 20.0069,
+        "y": 30.0137,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8282,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_24",
+        "SampleBox_02_18",
+        "SampleBox_02_23",
+        "SampleBox_02_30",
+        "SampleBox_03_24"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_18",
+        "SampleBox_01_23",
+        "SampleBox_01_24",
+        "SampleBox_01_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_25",
+      "Center": {
+        "x": -19.9931,
+        "y": 30.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 599.9996,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_25",
+        "SampleBox_02_19",
+        "SampleBox_02_26",
+        "SampleBox_03_25"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_19",
+        "SampleBox_01_25",
+        "SampleBox_01_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_26",
+      "Center": {
+        "x": -11.9863,
+        "y": 30.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8356,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_26",
+        "SampleBox_02_20",
+        "SampleBox_02_25",
+        "SampleBox_02_27",
+        "SampleBox_03_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_20",
+        "SampleBox_01_25",
+        "SampleBox_01_26",
+        "SampleBox_01_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_27",
+      "Center": {
+        "x": -3.9863,
+        "y": 30.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8355,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_27",
+        "SampleBox_02_21",
+        "SampleBox_02_26",
+        "SampleBox_02_28",
+        "SampleBox_03_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_21",
+        "SampleBox_01_26",
+        "SampleBox_01_27",
+        "SampleBox_01_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_28",
+      "Center": {
+        "x": 4.0137,
+        "y": 30.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8355,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_28",
+        "SampleBox_02_22",
+        "SampleBox_02_27",
+        "SampleBox_02_29",
+        "SampleBox_03_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_22",
+        "SampleBox_01_27",
+        "SampleBox_01_28",
+        "SampleBox_01_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_29",
+      "Center": {
+        "x": 12.0137,
+        "y": 30.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8356,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_29",
+        "SampleBox_02_23",
+        "SampleBox_02_28",
+        "SampleBox_02_30",
+        "SampleBox_03_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_23",
+        "SampleBox_01_28",
+        "SampleBox_01_29",
+        "SampleBox_01_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_02_30",
+      "Center": {
+        "x": 20.0069,
+        "y": 30.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 598.5182,
+      "Floor": 2,
+      "Neighbors": [
+        "SampleBox_01_30",
+        "SampleBox_02_24",
+        "SampleBox_02_29",
+        "SampleBox_03_30"
+      ],
+      "SupportedBy": [
+        "SampleBox_01_24",
+        "SampleBox_01_29",
+        "SampleBox_01_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_01",
+      "Center": {
+        "x": -19.9931,
+        "y": 42.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 601.4798,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_01",
+        "SampleBox_03_02",
+        "SampleBox_03_07",
+        "SampleBox_04_01"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_01",
+        "SampleBox_02_02",
+        "SampleBox_02_07"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_02",
+      "Center": {
+        "x": -11.9863,
+        "y": 42.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1645,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_02",
+        "SampleBox_03_01",
+        "SampleBox_03_03",
+        "SampleBox_03_08",
+        "SampleBox_04_02"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_01",
+        "SampleBox_02_02",
+        "SampleBox_02_03",
+        "SampleBox_02_08"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_03",
+      "Center": {
+        "x": -3.9863,
+        "y": 42.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1644,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_03",
+        "SampleBox_03_02",
+        "SampleBox_03_04",
+        "SampleBox_03_09",
+        "SampleBox_04_03"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_02",
+        "SampleBox_02_03",
+        "SampleBox_02_04",
+        "SampleBox_02_09"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_04",
+      "Center": {
+        "x": 4.0137,
+        "y": 42.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1644,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_04",
+        "SampleBox_03_03",
+        "SampleBox_03_05",
+        "SampleBox_03_10",
+        "SampleBox_04_04"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_03",
+        "SampleBox_02_04",
+        "SampleBox_02_05",
+        "SampleBox_02_10"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_05",
+      "Center": {
+        "x": 12.0137,
+        "y": 42.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 432.1644,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_05",
+        "SampleBox_03_04",
+        "SampleBox_03_06",
+        "SampleBox_03_11",
+        "SampleBox_04_05"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_04",
+        "SampleBox_02_05",
+        "SampleBox_02_06",
+        "SampleBox_02_11"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_06",
+      "Center": {
+        "x": 20.0069,
+        "y": 42.0137,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8.0137
+      },
+      "Volume": 599.9998,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_06",
+        "SampleBox_03_05",
+        "SampleBox_03_12",
+        "SampleBox_04_06"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_05",
+        "SampleBox_02_06",
+        "SampleBox_02_12"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_07",
+      "Center": {
+        "x": -19.9932,
+        "y": 42.0137,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1642,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_07",
+        "SampleBox_03_01",
+        "SampleBox_03_08",
+        "SampleBox_03_13",
+        "SampleBox_04_07"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_01",
+        "SampleBox_02_07",
+        "SampleBox_02_08",
+        "SampleBox_02_13"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_08",
+      "Center": {
+        "x": -11.9863,
+        "y": 47.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_02",
+        "SampleBox_03_07",
+        "SampleBox_03_09",
+        "SampleBox_03_14"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_02",
+        "SampleBox_02_07",
+        "SampleBox_02_08",
+        "SampleBox_02_09",
+        "SampleBox_02_14"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_09",
+      "Center": {
+        "x": -3.9863,
+        "y": 47.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_03",
+        "SampleBox_03_08",
+        "SampleBox_03_10",
+        "SampleBox_03_15"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_03",
+        "SampleBox_02_08",
+        "SampleBox_02_09",
+        "SampleBox_02_10",
+        "SampleBox_02_15"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_10",
+      "Center": {
+        "x": 4.0137,
+        "y": 47.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_04",
+        "SampleBox_03_09",
+        "SampleBox_03_11",
+        "SampleBox_03_16"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_04",
+        "SampleBox_02_09",
+        "SampleBox_02_10",
+        "SampleBox_02_11",
+        "SampleBox_02_16"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_11",
+      "Center": {
+        "x": 12.0137,
+        "y": 47.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_05",
+        "SampleBox_03_10",
+        "SampleBox_03_12",
+        "SampleBox_03_17"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_05",
+        "SampleBox_02_10",
+        "SampleBox_02_11",
+        "SampleBox_02_12",
+        "SampleBox_02_17"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_12",
+      "Center": {
+        "x": 20.0069,
+        "y": 42.0137,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8356,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_12",
+        "SampleBox_03_06",
+        "SampleBox_03_11",
+        "SampleBox_03_18",
+        "SampleBox_04_12"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_06",
+        "SampleBox_02_11",
+        "SampleBox_02_12",
+        "SampleBox_02_18"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_13",
+      "Center": {
+        "x": -19.9931,
+        "y": 42.0137,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1642,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_13",
+        "SampleBox_03_07",
+        "SampleBox_03_14",
+        "SampleBox_03_19",
+        "SampleBox_04_13"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_07",
+        "SampleBox_02_13",
+        "SampleBox_02_14",
+        "SampleBox_02_19"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_14",
+      "Center": {
+        "x": -11.9863,
+        "y": 47.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_08",
+        "SampleBox_03_13",
+        "SampleBox_03_15",
+        "SampleBox_03_20"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_08",
+        "SampleBox_02_13",
+        "SampleBox_02_14",
+        "SampleBox_02_15",
+        "SampleBox_02_20"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_15",
+      "Center": {
+        "x": -3.9863,
+        "y": 47.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_09",
+        "SampleBox_03_14",
+        "SampleBox_03_16",
+        "SampleBox_03_21"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_09",
+        "SampleBox_02_14",
+        "SampleBox_02_15",
+        "SampleBox_02_16",
+        "SampleBox_02_21"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_16",
+      "Center": {
+        "x": 4.0137,
+        "y": 47.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_10",
+        "SampleBox_03_15",
+        "SampleBox_03_17",
+        "SampleBox_03_22"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_10",
+        "SampleBox_02_15",
+        "SampleBox_02_16",
+        "SampleBox_02_17",
+        "SampleBox_02_22"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_17",
+      "Center": {
+        "x": 12.0137,
+        "y": 47.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_11",
+        "SampleBox_03_16",
+        "SampleBox_03_18",
+        "SampleBox_03_23"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_11",
+        "SampleBox_02_16",
+        "SampleBox_02_17",
+        "SampleBox_02_18",
+        "SampleBox_02_23"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_18",
+      "Center": {
+        "x": 20.0069,
+        "y": 42.0137,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8356,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_18",
+        "SampleBox_03_12",
+        "SampleBox_03_17",
+        "SampleBox_03_24",
+        "SampleBox_04_18"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_12",
+        "SampleBox_02_17",
+        "SampleBox_02_18",
+        "SampleBox_02_24"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_19",
+      "Center": {
+        "x": -19.9931,
+        "y": 42.0137,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 432.1642,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_19",
+        "SampleBox_03_13",
+        "SampleBox_03_20",
+        "SampleBox_03_25",
+        "SampleBox_04_19"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_13",
+        "SampleBox_02_19",
+        "SampleBox_02_20",
+        "SampleBox_02_25"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_20",
+      "Center": {
+        "x": -11.9863,
+        "y": 47.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_14",
+        "SampleBox_03_19",
+        "SampleBox_03_21",
+        "SampleBox_03_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_14",
+        "SampleBox_02_19",
+        "SampleBox_02_20",
+        "SampleBox_02_21",
+        "SampleBox_02_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_21",
+      "Center": {
+        "x": -3.9863,
+        "y": 47.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_15",
+        "SampleBox_03_20",
+        "SampleBox_03_22",
+        "SampleBox_03_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_15",
+        "SampleBox_02_20",
+        "SampleBox_02_21",
+        "SampleBox_02_22",
+        "SampleBox_02_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_22",
+      "Center": {
+        "x": 4.0137,
+        "y": 47.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_16",
+        "SampleBox_03_21",
+        "SampleBox_03_23",
+        "SampleBox_03_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_16",
+        "SampleBox_02_21",
+        "SampleBox_02_22",
+        "SampleBox_02_23",
+        "SampleBox_02_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_23",
+      "Center": {
+        "x": 12.0137,
+        "y": 47.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_03_17",
+        "SampleBox_03_22",
+        "SampleBox_03_24",
+        "SampleBox_03_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_17",
+        "SampleBox_02_22",
+        "SampleBox_02_23",
+        "SampleBox_02_24",
+        "SampleBox_02_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_24",
+      "Center": {
+        "x": 20.0069,
+        "y": 42.0137,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 8
+      },
+      "Volume": 431.8343,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_24",
+        "SampleBox_03_18",
+        "SampleBox_03_23",
+        "SampleBox_03_30",
+        "SampleBox_04_24"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_18",
+        "SampleBox_02_23",
+        "SampleBox_02_24",
+        "SampleBox_02_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_25",
+      "Center": {
+        "x": -19.9931,
+        "y": 42.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 599.9998,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_25",
+        "SampleBox_03_19",
+        "SampleBox_03_26",
+        "SampleBox_04_25"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_19",
+        "SampleBox_02_25",
+        "SampleBox_02_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_26",
+      "Center": {
+        "x": -11.9863,
+        "y": 42.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8356,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_26",
+        "SampleBox_03_20",
+        "SampleBox_03_25",
+        "SampleBox_03_27",
+        "SampleBox_04_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_20",
+        "SampleBox_02_25",
+        "SampleBox_02_26",
+        "SampleBox_02_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_27",
+      "Center": {
+        "x": -3.9863,
+        "y": 42.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8356,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_27",
+        "SampleBox_03_21",
+        "SampleBox_03_26",
+        "SampleBox_03_28",
+        "SampleBox_04_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_21",
+        "SampleBox_02_26",
+        "SampleBox_02_27",
+        "SampleBox_02_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_28",
+      "Center": {
+        "x": 4.0137,
+        "y": 42.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8336,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_28",
+        "SampleBox_03_22",
+        "SampleBox_03_27",
+        "SampleBox_03_29",
+        "SampleBox_04_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_22",
+        "SampleBox_02_27",
+        "SampleBox_02_28",
+        "SampleBox_02_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_29",
+      "Center": {
+        "x": 12.0137,
+        "y": 42.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 431.8318,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_29",
+        "SampleBox_03_23",
+        "SampleBox_03_28",
+        "SampleBox_03_30",
+        "SampleBox_04_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_23",
+        "SampleBox_02_28",
+        "SampleBox_02_29",
+        "SampleBox_02_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_03_30",
+      "Center": {
+        "x": 20.0069,
+        "y": 42.0137,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 12,
+        "z": 7.9863
+      },
+      "Volume": 598.52,
+      "Floor": 3,
+      "Neighbors": [
+        "SampleBox_02_30",
+        "SampleBox_03_24",
+        "SampleBox_03_29",
+        "SampleBox_04_30"
+      ],
+      "SupportedBy": [
+        "SampleBox_02_24",
+        "SampleBox_02_29",
+        "SampleBox_02_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_01",
+      "Center": {
+        "x": -19.9931,
+        "y": 54.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 11.9863,
+        "z": 8.0137
+      },
+      "Volume": 600.8208,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_01",
+        "SampleBox_04_02",
+        "SampleBox_04_07"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_01",
+        "SampleBox_03_02",
+        "SampleBox_03_07"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_02",
+      "Center": {
+        "x": -11.9863,
+        "y": 54.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 8.0137
+      },
+      "Volume": 431.7261,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_02",
+        "SampleBox_04_01",
+        "SampleBox_04_03",
+        "SampleBox_04_08"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_01",
+        "SampleBox_03_02",
+        "SampleBox_03_03",
+        "SampleBox_03_08"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_03",
+      "Center": {
+        "x": -3.9863,
+        "y": 54.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 8.0137
+      },
+      "Volume": 431.7261,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_03",
+        "SampleBox_04_02",
+        "SampleBox_04_04",
+        "SampleBox_04_09"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_02",
+        "SampleBox_03_03",
+        "SampleBox_03_04",
+        "SampleBox_03_09"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_04",
+      "Center": {
+        "x": 4.0137,
+        "y": 54.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 8.0137
+      },
+      "Volume": 431.726,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_04",
+        "SampleBox_04_03",
+        "SampleBox_04_05",
+        "SampleBox_04_10"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_03",
+        "SampleBox_03_04",
+        "SampleBox_03_05",
+        "SampleBox_03_10"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_05",
+      "Center": {
+        "x": 12.0137,
+        "y": 54.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 8.0137
+      },
+      "Volume": 431.7261,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_05",
+        "SampleBox_04_04",
+        "SampleBox_04_06",
+        "SampleBox_04_11"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_04",
+        "SampleBox_03_05",
+        "SampleBox_03_06",
+        "SampleBox_03_11"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_06",
+      "Center": {
+        "x": 20.0069,
+        "y": 54.0068,
+        "z": -15.9932
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 11.9863,
+        "z": 8.0137
+      },
+      "Volume": 599.3422,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_06",
+        "SampleBox_04_05",
+        "SampleBox_04_12"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_05",
+        "SampleBox_03_06",
+        "SampleBox_03_12"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_07",
+      "Center": {
+        "x": -19.9931,
+        "y": 54.0068,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 11.9863,
+        "z": 8
+      },
+      "Volume": 431.7259,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_07",
+        "SampleBox_04_01",
+        "SampleBox_04_08",
+        "SampleBox_04_13"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_01",
+        "SampleBox_03_07",
+        "SampleBox_03_08",
+        "SampleBox_03_13"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_08",
+      "Center": {
+        "x": -11.9863,
+        "y": 59.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_02",
+        "SampleBox_04_07",
+        "SampleBox_04_09",
+        "SampleBox_04_14"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_02",
+        "SampleBox_03_07",
+        "SampleBox_03_08",
+        "SampleBox_03_09",
+        "SampleBox_03_14"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_09",
+      "Center": {
+        "x": -3.9863,
+        "y": 59.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_03",
+        "SampleBox_04_08",
+        "SampleBox_04_10",
+        "SampleBox_04_15"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_03",
+        "SampleBox_03_08",
+        "SampleBox_03_09",
+        "SampleBox_03_10",
+        "SampleBox_03_15"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_10",
+      "Center": {
+        "x": 4.0137,
+        "y": 59.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_04",
+        "SampleBox_04_09",
+        "SampleBox_04_11",
+        "SampleBox_04_16"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_04",
+        "SampleBox_03_09",
+        "SampleBox_03_10",
+        "SampleBox_03_11",
+        "SampleBox_03_16"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_11",
+      "Center": {
+        "x": 12.0137,
+        "y": 59.25,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_05",
+        "SampleBox_04_10",
+        "SampleBox_04_12",
+        "SampleBox_04_17"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_05",
+        "SampleBox_03_10",
+        "SampleBox_03_11",
+        "SampleBox_03_12",
+        "SampleBox_03_17"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_12",
+      "Center": {
+        "x": 20.0069,
+        "y": 54.0068,
+        "z": -7.9863
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 11.9863,
+        "z": 8
+      },
+      "Volume": 431.3972,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_12",
+        "SampleBox_04_06",
+        "SampleBox_04_11",
+        "SampleBox_04_18"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_06",
+        "SampleBox_03_11",
+        "SampleBox_03_12",
+        "SampleBox_03_18"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_13",
+      "Center": {
+        "x": -19.9931,
+        "y": 54.0068,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 11.9863,
+        "z": 8
+      },
+      "Volume": 431.7259,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_13",
+        "SampleBox_04_07",
+        "SampleBox_04_14",
+        "SampleBox_04_19"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_07",
+        "SampleBox_03_13",
+        "SampleBox_03_14",
+        "SampleBox_03_19"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_14",
+      "Center": {
+        "x": -11.9863,
+        "y": 59.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_08",
+        "SampleBox_04_13",
+        "SampleBox_04_15",
+        "SampleBox_04_20"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_08",
+        "SampleBox_03_13",
+        "SampleBox_03_14",
+        "SampleBox_03_15",
+        "SampleBox_03_20"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_15",
+      "Center": {
+        "x": -3.9863,
+        "y": 59.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_09",
+        "SampleBox_04_14",
+        "SampleBox_04_16",
+        "SampleBox_04_21"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_09",
+        "SampleBox_03_14",
+        "SampleBox_03_15",
+        "SampleBox_03_16",
+        "SampleBox_03_21"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_16",
+      "Center": {
+        "x": 4.0137,
+        "y": 59.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_10",
+        "SampleBox_04_15",
+        "SampleBox_04_17",
+        "SampleBox_04_22"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_10",
+        "SampleBox_03_15",
+        "SampleBox_03_16",
+        "SampleBox_03_17",
+        "SampleBox_03_22"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_17",
+      "Center": {
+        "x": 12.0137,
+        "y": 59.25,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_11",
+        "SampleBox_04_16",
+        "SampleBox_04_18",
+        "SampleBox_04_23"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_11",
+        "SampleBox_03_16",
+        "SampleBox_03_17",
+        "SampleBox_03_18",
+        "SampleBox_03_23"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_18",
+      "Center": {
+        "x": 20.0069,
+        "y": 54.0068,
+        "z": 0.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 11.9863,
+        "z": 8
+      },
+      "Volume": 431.3972,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_18",
+        "SampleBox_04_12",
+        "SampleBox_04_17",
+        "SampleBox_04_24"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_12",
+        "SampleBox_03_17",
+        "SampleBox_03_18",
+        "SampleBox_03_24"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_19",
+      "Center": {
+        "x": -19.9931,
+        "y": 54.0068,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 11.9863,
+        "z": 8
+      },
+      "Volume": 431.7259,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_19",
+        "SampleBox_04_13",
+        "SampleBox_04_20",
+        "SampleBox_04_25"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_13",
+        "SampleBox_03_19",
+        "SampleBox_03_20",
+        "SampleBox_03_25"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_20",
+      "Center": {
+        "x": -11.9863,
+        "y": 59.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_14",
+        "SampleBox_04_19",
+        "SampleBox_04_21",
+        "SampleBox_04_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_14",
+        "SampleBox_03_19",
+        "SampleBox_03_20",
+        "SampleBox_03_21",
+        "SampleBox_03_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_21",
+      "Center": {
+        "x": -3.9863,
+        "y": 59.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_15",
+        "SampleBox_04_20",
+        "SampleBox_04_22",
+        "SampleBox_04_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_15",
+        "SampleBox_03_20",
+        "SampleBox_03_21",
+        "SampleBox_03_22",
+        "SampleBox_03_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_22",
+      "Center": {
+        "x": 4.0137,
+        "y": 59.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_16",
+        "SampleBox_04_21",
+        "SampleBox_04_23",
+        "SampleBox_04_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_16",
+        "SampleBox_03_21",
+        "SampleBox_03_22",
+        "SampleBox_03_23",
+        "SampleBox_03_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_23",
+      "Center": {
+        "x": 12.0137,
+        "y": 59.25,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 8,
+        "y": 1.5,
+        "z": 8
+      },
+      "Volume": 96,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_04_17",
+        "SampleBox_04_22",
+        "SampleBox_04_24",
+        "SampleBox_04_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_17",
+        "SampleBox_03_22",
+        "SampleBox_03_23",
+        "SampleBox_03_24",
+        "SampleBox_03_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_24",
+      "Center": {
+        "x": 20.0069,
+        "y": 54.0068,
+        "z": 8.0137
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 11.9863,
+        "z": 8
+      },
+      "Volume": 431.3972,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_24",
+        "SampleBox_04_18",
+        "SampleBox_04_23",
+        "SampleBox_04_30"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_18",
+        "SampleBox_03_23",
+        "SampleBox_03_24",
+        "SampleBox_03_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_25",
+      "Center": {
+        "x": -19.9931,
+        "y": 54.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8.0137,
+        "y": 11.9863,
+        "z": 7.9863
+      },
+      "Volume": 599.3422,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_25",
+        "SampleBox_04_19",
+        "SampleBox_04_26"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_19",
+        "SampleBox_03_25",
+        "SampleBox_03_26"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_26",
+      "Center": {
+        "x": -11.9863,
+        "y": 54.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 7.9863
+      },
+      "Volume": 431.3973,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_26",
+        "SampleBox_04_20",
+        "SampleBox_04_25",
+        "SampleBox_04_27"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_20",
+        "SampleBox_03_25",
+        "SampleBox_03_26",
+        "SampleBox_03_27"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_27",
+      "Center": {
+        "x": -3.9863,
+        "y": 54.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 7.9863
+      },
+      "Volume": 431.3972,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_27",
+        "SampleBox_04_21",
+        "SampleBox_04_26",
+        "SampleBox_04_28"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_21",
+        "SampleBox_03_26",
+        "SampleBox_03_27",
+        "SampleBox_03_28"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_28",
+      "Center": {
+        "x": 4.0137,
+        "y": 54.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 7.9863
+      },
+      "Volume": 431.3972,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_28",
+        "SampleBox_04_22",
+        "SampleBox_04_27",
+        "SampleBox_04_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_22",
+        "SampleBox_03_27",
+        "SampleBox_03_28",
+        "SampleBox_03_29"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_29",
+      "Center": {
+        "x": 12.0137,
+        "y": 54.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 8,
+        "y": 11.9863,
+        "z": 7.9863
+      },
+      "Volume": 431.3973,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_29",
+        "SampleBox_04_23",
+        "SampleBox_04_28",
+        "SampleBox_04_30"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_23",
+        "SampleBox_03_28",
+        "SampleBox_03_29",
+        "SampleBox_03_30"
+      ]
+    },
+    {
+      "Name": "SampleBox_04_30",
+      "Center": {
+        "x": 20.0069,
+        "y": 54.0068,
+        "z": 16.0069
+      },
+      "Size": {
+        "x": 7.9863,
+        "y": 11.9863,
+        "z": 7.9863
+      },
+      "Volume": 597.8647,
+      "Floor": 4,
+      "Neighbors": [
+        "SampleBox_03_30",
+        "SampleBox_04_24",
+        "SampleBox_04_29"
+      ],
+      "SupportedBy": [
+        "SampleBox_03_24",
+        "SampleBox_03_29",
+        "SampleBox_03_30"
+      ]
+    }
+  ]
+}

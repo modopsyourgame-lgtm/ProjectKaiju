@@ -5,10 +5,10 @@
 
 ## 현재 상태
 
-- 현재 단계: **9단계 진행 중 (9a 완료) — 다음은 9b**
-- 마지막 완료 단계: 9a (건물 파괴 런타임; 커밋 "9단계(1/2): 건물 파괴 런타임(manifest 기반 조각·지지 붕괴·30분 복구·잔해)")
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 8660개, 스펙 343개 — 정적 점검 requires·apinames·rojo build 포함, 9a 마무리 단계, 전체 약 104초)
-- 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
+- 현재 단계: **10단계 시작 전 (9단계 완료)**
+- 마지막 완료 단계: 9b (9단계 완료 — 조각 분할 도구; 커밋 "9단계(2/2): 조각 분할 도구(tools/fracture: Blender 헤드리스 분할·manifest 출력·자체 검증 리포트)")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 8706개, 스펙 346개 — 정적 점검 requires·apinames·rojo build 포함, 9b 마무리 단계, 전체 약 150초). 별도로 순수 Python 197개 통과(1 건너뜀)·`lune run scripts/fracture selftest` 22/22 통과(Blender 5.3.0, 약 20초; 게이트에는 들어 있지 않다)
+- 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨, Python 3.13, **Blender 5.3.0**(오케스트레이터가 `winget install --id BlenderFoundation.Blender` 로 2026-11-10 설치, 사용자가 Windows 권한 확인 창 승인; 경로 `C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`; D-246)
 
 ## 단계별 진행표
 
@@ -32,8 +32,8 @@
 | 7b | 항공모함 갑판(갑판 항공 패드 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리) | ✅ 완료 (`docs/stages/stage-7b.md`) |
 | 8 | 기지 방공(자동 포탑)·기지 구조물 HP 장부·반파 판정·30분 뒤 원상 재건·군인 알림 | ✅ 완료 (docs/stages/stage-8.md) |
 | 9a | 건물 파괴 런타임(manifest 형식, 괴수 접촉·중화기 폭발 파괴, 지지 붕괴, 30분 복구, 기지 구조물 연결) | ✅ 완료 (docs/stages/stage-9a.md) |
-| 9b | 조각 분할 도구(tools/fracture, Blender 헤드리스) | 🔄 진행 중 |
-| 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | ⬜ 대기 |
+| 9b | 조각 분할 도구(tools/fracture, Blender 헤드리스) | ✅ 완료 (docs/stages/stage-9b.md) |
+| 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | 🔄 진행 중 |
 | 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | ⬜ 대기 |
 | 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | ⬜ 대기 |
 | 13 | 성능 점검: 파트 수와 스크립트 부하 로그, 상위 병목 보고 | ⬜ 대기 |
@@ -51,6 +51,12 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+9b단계에서 남은 것(자세한 내용: `docs/stages/stage-9b.md` "결과 (마무리 단계)" → 알려진 한계; 리뷰 보류 항목 없음)
+
+- **실제 건물 GLB 로는 아직 돌려 보지 않았다**(GLB 없음). 도구는 샘플 박스 2종(속 빈 박스·L자 탑)과 selftest 22개(열린 원본·겹친 껍질·깨진 입력 포함)로만 확인했다. 실제 GLB 의 열린 메시·여러 오브젝트·큰 텍스처·창문 개구부는 경고(`SourceOpenEdges` 등)나 실패로 나올 수 있다 — 실제 GLB 가 생기면 `lune run scripts/fracture run` 리포트를 본다.
+- FBX 는 `UnitScaleFactor` 1(cm)·파일 안 좌표 숫자 = stud 다(D-245). Studio 가 이를 1:1 로 읽는지, MeshPart 피벗이 manifest `Center` 와 맞는지(계약 위험 ⑨⑩)는 Blender 왕복 검사로 확인되지 않는다(사용자 확인 목록). 다중 재질(`Interior` + 원래 재질)이 Studio 에서 어떻게 나오는지도 미확인.
+- Blender 필요 시험(selftest)은 게이트(`scripts/check`)에 들어 있지 않다(D-232). 도구(`tools/fracture`)를 고치면 `lune run scripts/fracture selftest` 를 직접 돌린다. 건물 GLB 여러 개 합치기·조각 LOD·Studio 자동 임포트는 없다. 병합된 조각은 격자 한 칸보다 커질 수 있다(서버 쪽 `MaxPieceSize` 상한 적용은 9a 에 있다).
 
 9a단계에서 남은 것(자세한 내용: `docs/stages/stage-9a.md` "결과 (마무리 단계)" → 알려진 한계)
 
@@ -252,11 +258,20 @@
 - [ ] (9a단계) 실제 엔진 위험(계약 §10 ①~⑩): ① 프록시→조각 전환 순간이 눈에 띄는지(깜박임) ② 큰 건물(조각 1천+) 분할 때 서버가 끊기는지 ③ 조각 파트 수(분할 상한 30채·1.2만 개)가 스트리밍·충돌에 주는 부담 ④ `Model:GetBoundingBox` 가 큰 괴수·비행 괴수에 너무 넓은 접촉 상자를 주는지 ⑤ 잔해가 지면까지만 떨어지는 것(위층 파편이 아래 조각을 통과) ⑥ 괴수가 기지 안을 걸을 때 구조물이 접촉으로 안 부서지는 것이 어색한지 ⑦ 중화기의 기지 구조물 피해량(전차 포 2400 vs 사령부 4000) 체감 ⑧ 조각 `CanCollide` 가 캐릭터·차량 이동을 막는 정도 ⑩ `HttpService:JSONDecode` 가 `HttpEnabled` 와 무관하게 동작하는지(실제 모델 훅, 9b 이후).
 - [ ] (9a단계) 복구 직후 옛 조각 폴더(`<Id>#Cleanup`)가 삭제될 때까지 잠깐 남는 것(큰 건물은 수 프레임 겹쳐 보일 수 있음)과, 분할 큐가 가득 찰 때 조각 없이 프록시만 남는 건물(다음 피해 때 다시 시도)이 눈에 띄는지.
 - [ ] (9a단계) 건물 파괴 체감(사람만 확인): 괴수(다른 계정)로 건물에 닿거나 근접 공격해 조각이 떨어져 나가고 위층이 무너지는 모습, 전차 포·미사일·함포·항공 무장 폭발로 건물이 부서지고 소총으로는 안 부서지는지, 연출 잔해가 일정 시간 뒤 사라지는지, 많은 건물을 한꺼번에 부술 때 끊김이 없는지, 모바일(에뮬레이터)에서 잔해 연출 양이 적당한지, 30분(`Config.Debug.Destruction.RestoreTimeScale` 를 줄여서) 뒤 원상 복구되는지, 기지 구조물을 부수면 8단계 HP·반파가 같이 움직이는지.
+- [ ] (9b단계) 미리보기 PNG 육안 확인: `tools/fracture/preview/` 의 `SampleBox_original.png`·`SampleBox_exploded.png`·`SampleLTower_original.png`·`SampleLTower_exploded.png` 를 열어 원본이 건물로 보이고 분해도가 조각별로 벌어져 보이는지. 이후 **실제 GLB 를 `assets_raw/buildings/` 에 넣고** `lune run scripts/fracture run` 으로 만든 원본·분해도 PNG 의 모양(실루엣 유지·조각 경계)과 리포트(`out/<건물>/report.md`)의 `Passed` 여부.
+- [ ] (9b단계) Studio 에서 FBX 임포트(`docs/FRACTURE.md` §5 수동 단계): 임포트한 건물의 크기가 manifest 와 1:1(stud)로 맞는지(스케일 설정 확인), 조각 MeshPart 이름 = manifest 조각 이름인지, 조각 피벗이 manifest `Center`(건물 로컬 원점 = 바닥 중심)와 1 stud 안에서 맞는지 — 안 맞으면 FBX 내보내기 단위(`Config.Fracture.Output.Fbx.GlobalScale`)를 조정한다.
+- [ ] (9b단계) `Interior` 재질(단면)이 Studio 임포트 결과에서 어떻게 보이는지: 재질별로 분리되는지, 원래 텍스처는 유지되는지, 조각이 부서져 나갈 때 단면 모양이 어색하지 않은지(Studio 가 다중 재질 개체를 어떻게 읽는지에 달렸다).
 
 ## 다음 할 일
 
-1. **9b: `tools/fracture` Blender 헤드리스(`blender -b -P`) 조각 분할 도구.** 입력 `assets_raw/buildings/*.glb` 와 같은 이름 `.json`(목표 높이 studs·층수; json 이 없으면 처리하지 말고 목록 보고). 처리: 임포트 → 중복 정점 병합 → 바닥 중심 원점·위쪽 축 정렬 → 목표 높이 스케일(1 stud = 0.28m) → 삼각형 Config 목표치로 감소 → 층 높이×벽 구간 폭 격자 bisect 조각화·잘린 단면 막기('Interior' 재질, 원래 텍스처·UV 유지) → 부피 기준 미만 조각은 인접 조각에 합침·조각당 삼각형 Config 상한(임시 2000) 이하 → 한 FBX 에 개별 오브젝트(건물명_층_구간)와 `manifest.json` 출력(형식은 `docs/MANIFEST_FORMAT.md` 와 같아야 하며 `BuildingManifest.validate` 통과). 원본 모양 수정 금지. 자체 검증 리포트(건물별 조각 수·삼각형 수·빈 조각 0·경계 합집합 오차 1% 이내·단면 막힘)와 원본 1장·분해도 1장 PNG 를 `tools/fracture/preview` 에 저장. 샘플 박스 건물 테스트 포함. Blender 가 없으면 `winget install --id BlenderFoundation.Blender` 로 설치(Windows UAC 창이 뜰 수 있으니 시작 전에 사용자에게 알린다). 시작 전에 읽을 문서: `docs/stages/stage-9a.md`(§8·결과 인수인계), `docs/MANIFEST_FORMAT.md`, `docs/SPEC.md` 조각 분할 도구 섹션. 결정 번호는 D-231 부터(D-230 까지 사용).
-2. 그다음 10(파밍·해금·건설·개조 — `VehicleService.repair`·`setHealthScale` 재사용), 12(모바일 — `Ui.BaseToast`·`BaseUiState.toastRects` 겹침 0(8단계 토스트 KNOWN 표) · `Ui.SpawnChoice` 겹침 허용치 0).
+1. **10단계: 민간인 파밍·해금·건설·경보 장치·민간 차량·개조 5종.** 시작 전에 읽을 것: `docs/SPEC.md` "민간인" 섹션·"단계" 10번·"끝나면", `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`(D-129~D-141 차량 공통, D-172~D-186 함선, D-218~D-229 건물 파괴), 직전 `docs/stages/stage-9a.md`·`stage-9b.md`. 사양 요약:
+   - **파밍·해금**: 민간인 무기(권총~소총 등 총기류까지)·민간 차량(임시 2종)·개조 부품은 두 경로로 얻는다. 맵의 **집에서 파밍**한 것은 잃으면(사망·진영 전환·차량 파괴) 사라지고, **포인트로 해금**한 것은 영구라 언제든 다시 꺼내 쓴다. 파밍 지점은 일정 시간 뒤 다시 채워진다(Config). 4단계 `WeaponService`(사망·전환 때 파밍품 제거 훅 이미 있음)·2a 상점·해금 구조를 재사용한다.
+   - **건설(민간인만)**: 벽, 경보 장치 2종(밟으면 울리는 감압판 / 지나가면 울리는 레이저 트립와이어). 경보가 울리면 **설치자와 같은 클랜원**에게 알림과 소리를 보낸다(2b 클랜 판정 사용). 건설·소환은 서버가 확정·검증(규칙 ⑥).
+   - **민간 차량**(임시 2종): 6a 차량 공통(소환 규칙·좌석·내구도)과 맞춘다. 군대는 건설·개조를 할 수 없다.
+   - **차량 개조 5종(민간인만, 대상 = 맵 기본 스폰 차량과 민간인이 소환한 차량)**: ① 체력 증가(`VehicleService.setHealthScale`) ② 속도 증가 ③ 차량 위 무기 거치(민간인이 얻을 수 있는 무기만) ④ 반사판(그 차량·탑승자가 괴수 감지에 걸리는 거리를 줄임, 배율 Config — 5b `DetectionService`) ⑤ 위장막(주변과 동화되어 보이는 시각 효과만, 차량 아래 지형·바닥 재질을 주기적으로 샘플링해 색·재질 맞춤, 다른 게임 효과 없음). 개조는 **그 차량 인스턴스에 붙고 차량이 사라지면 함께 사라진다**.
+   - 재사용할 것: `VehicleService.repair`·`setHealthScale`, 5b 감지 거리 계산, 4단계 무기 로드아웃, 6b 차량 무기 거치, 9a 건물 파괴와의 연결(벽 건설물이 건물 파괴 대상인지는 미결 — 9a 알려진 한계 '건설물 충돌의 건물 피해').
+   - 결정 번호는 D-247 부터(D-246 까지 사용).
+2. 그다음 11(무전 — 텍스트 채널·주파수·클랜 하위 채널·음성), 12(모바일 — `Ui.BaseToast`·`BaseUiState.toastRects` 겹침 0(8단계 토스트 KNOWN 표) · `Ui.SpawnChoice` 겹침 허용치 0), 13(성능 — 9b 리포트 `Totals` 와 `MaxLivePieces` 비교).
 
 ## 작업 기록
 
@@ -295,4 +310,6 @@
 - 9a단계(통합까지): 건물 파괴 런타임을 만들었다. manifest 형식·검증·박스 격자 생성기(`BuildingManifest`), 접지·붕괴(`Support`, 선형 시간), XZ 격자 색인(`SpatialGrid`), 폭발·접촉·부채꼴·HP 비율 → 조각 선택(`PieceSelect`), 첫 파괴 시각·30분 복구·분할 상한(`RestorePlan`), 잔해 묶음·수신자·클라이언트 낙하 계산(`DebrisPlan`)의 순수 로직 6종과, 서버 `DestructionService`(85: 지연 분할·괴수 근접·접촉·중화기 폭발 피해·지지 붕괴·30분 복구·기지 구조물 HP 연동 — HP 정본은 `BaseService`, 복구는 `BaseRebuilt` 에 맞춤·잔해 전송)·`SiteBuilder`·`PieceFactory`(실제 모델 훅·폴백), 클라이언트 `DebrisController`(77)·`Ui/DebrisFx`(로컬 잔해 연출, 모바일 배율), 시험 지원 `DestructionWorld`.
 - 9a단계 검증: 게이트 전체 통과(테스트 8659개, 스펙 343개, 8단계 이후 +438개·+23 스펙, 약 90초). 순수 로직 스펙·가짜 Roblox 환경(`DestructionWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 `DestructionWorld.payload` 의 `Color` 를 서버 형식(배열 0~255)으로 고치고 계약 문서(`Start` 연결·`math.random`·페이로드 형식)를 코드에 맞췄다. `MapWorld.CFrame.fromAxisAngle` 은 시험 지원이 추가한 최소 확장(3b 소유 파일). 결정 D-218~D-229. 실제 Studio 에서만 확인되는 것은 사용자 직접 확인 목록에 있다. 다음은 9b(조각 분할 도구).
 - 9a단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 8660개, 스펙 343개, 약 104초), 결정 D-230 추가, `docs/stages/stage-9a.md` 에 "결과 (마무리 단계)" 를 더하고 9b 시작 상태로 문서를 갱신한 뒤 커밋했다. 리뷰 보류 1건(조각 최대 변 확인 스펙)은 알려진 문제에 적었다.
-- 다음은 9b(Blender 헤드리스 조각 분할 도구)이며, 산출 `manifest.json` 은 9a 의 `docs/MANIFEST_FORMAT.md`·`BuildingManifest.validate` 기준을 따른다.
+- 9b단계(통합까지): Blender 헤드리스 조각 분할 도구를 만들었다. 순수 Python `fracture_core`(격자·병합 계획·지지 관계·manifest 조립/검증·리포트·입력 탐색·미리보기 계획), bpy 파이프라인 `fracture_bpy`(임포트·정규화·감소·bisect 자르기·단면 막기·병합·FBX·왕복·렌더·샘플·selftest)와 `blender_main.py`, Lune 진입점 `scripts/fracture`(run·selftest·check·install, 시간 제한·요약)·순수 `FractureCli`, 커밋 샘플 manifest 2종·미리보기 PNG 4장, 사용 안내 `docs/FRACTURE.md`·`assets_raw/buildings/README.md`.
+- 9b단계 검증: 게이트 `lune run scripts/check fix` 전체 통과(테스트 약 130초 포함 148초), 순수 Python 197개 통과, `lune run scripts/fracture selftest` 17/17 통과(Blender 5.3.0, 샘플 manifest·PNG 바이트 동일; 리뷰 수정 뒤 22/22). 결정 D-231~D-245. 사용자 직접 확인: Studio 에서 FBX 임포트(1:1 크기·조각 이름·피벗)·`Interior` 재질 표시·무너지는 모습, 실제 GLB 가 생긴 뒤 `lune run scripts/fracture run` 리포트 `Passed` 여부(`docs/FRACTURE.md` §5).
+- 9b단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 8706개, 스펙 346개, 약 150초), 순수 Python 197개·selftest 22/22(Blender 5.3.0) 재확인, 결정 D-246(Blender 설치 사실 포함) 추가, `docs/stages/stage-9b.md` 에 "결과 (마무리 단계)" 를 더하고 커밋했다. 리뷰 보류 항목 없음. 9단계(건물 파괴·조각 분할 도구)가 끝났고 다음은 10(민간인 파밍·건설·개조)이다.

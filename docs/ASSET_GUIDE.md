@@ -19,4 +19,10 @@
 - 되돌리려면 그 `.rbxm` 파일을 지우면 됩니다.
 
 ## 4. 건물
-- 건물은 조각 단위로 부서집니다. 실제 건물 GLB 는 `assets_raw/buildings/` 에 넣고 `tools/fracture` 도구로 조각으로 나눕니다(9단계에서 사용법 정리).
+건물은 조각 단위로 부서집니다. 지금은 회색 박스 조각 격자(플레이스홀더)이고, 3D AI 로 만든 실제 건물은 **분할 도구**로 조각으로 나눠 같은 형식으로 교체합니다. 도구 사용법 전체는 `docs/FRACTURE.md`, 조각 목록(manifest) 형식은 `docs/MANIFEST_FORMAT.md` 입니다.
+
+1. **원본 넣기** — 건물 GLB 와 **같은 이름의 `.json`**(`{ "HeightStuds": 72, "Floors": 6 }`)을 `assets_raw/buildings/` 에 넣습니다. `.json` 이 없으면 처리하지 않고 목록으로 알려 줍니다(예시는 `assets_raw/buildings/README.md`).
+2. **분할 실행** — 프로젝트 루트에서 `lune run scripts/fracture run`(Blender 5.3 이 설치돼 있습니다. 상태 확인은 `lune run scripts/fracture check`). 건물마다 `tools/fracture/out/<건물명>/` 에 조각 FBX·`manifest.json`·검증 리포트가 생기고, 원본·분해도 미리보기 PNG 는 `tools/fracture/preview/` 에 생깁니다. 리포트가 `Passed` 여야 합니다.
+3. **Studio 에서 모델로 묶기(손으로)** — FBX 를 임포트(크기 1:1 확인) → 조각 파트 이름이 manifest 와 같은지 확인 → 폴더 피벗을 건물 바닥 중심으로 → `Manifest` StringValue 에 `manifest.json` 전문을 붙여 넣기 → **Export Selection** 으로 `ProjectKaiju/models/Buildings/<건물명>.rbxm` 저장 → 조각 단면 재질(`Interior`)이 Studio 에서 어떻게 보이는지 확인. 단계별 설명은 `docs/FRACTURE.md` 5번.
+4. **게임에 연결** — `src/shared/Data/BuildingModels.luau` 에서 해당 건물 종류를 `{ Source = "Model", ModelName = "<건물명>" }` 로 바꿉니다(코드 수정 없이 값만, Claude 에게 요청하면 됩니다). 모델이 없거나 검증에 실패하면 게임이 경고를 내고 플레이스홀더로 되돌아갑니다.
+5. **되돌리기** — `models/Buildings/<건물명>.rbxm` 을 지우고 `BuildingModels` 값을 `{ Source = "Generated" }` 로 되돌립니다.

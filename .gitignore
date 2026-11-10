@@ -18,6 +18,8 @@ Thumbs.db
 # Blender 백업 / 조각 분할 도구 중간 산출물
 *.blend1
 /tools/fracture/out/
+__pycache__/
+*.pyc
 
 # Claude Code 로컬 설정
 /.claude/settings.local.json

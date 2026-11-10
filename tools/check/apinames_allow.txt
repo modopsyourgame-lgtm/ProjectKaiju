@@ -102,3 +102,7 @@ Lerp  # CFrame:Lerp(goal: CFrame, alpha: number): CFrame — 같은 문서(클�
 #  Enum.ContextActionResult.Sink·Enum.ContextActionPriority 는 enum 값 이름이라 점검 대상이 아니다. ContextActionService:BindActionAtPriority 의 우선순위 High = 3000 은 문서 본문에서 확인하지 못했다 — Studio 확인, 값은 Config.Aircraft.Client.SinkPriority 한 곳.)
 BindActionAtPriority  # ContextActionService:BindActionAtPriority(actionName: string, functionToBind: function, createTouchButton: boolean, priorityLevel: number, ...inputTypes) 항공기 운전 중 Space·Ctrl 을 먹어 기본 점프(= 좌석 하차)를 막는다 — https://create.roblox.com/docs/reference/engine/classes/ContextActionService
 UnbindAction  # ContextActionService:UnbindAction(actionName: string) 운전을 마치면 바인딩 해제 — 같은 문서
+
+# --- 9a단계 건물 파괴 런타임 (docs/stages/stage-9a.md) — 설계자가 공식 문서(2026-11-10)로 실재를 확인하고 미리 등재 ---
+# (Model:GetBoundingBox/GetPivot·CollectionService:GetTagged·Instance:Destroy·CFrame:ToObjectSpace·BasePart.CanQuery/CanCollide/CanTouch/Transparency/CastShadow 는 roblox.yml 에 이미 있거나 이전 단계에서 쓰는 이름 — 새 이름이 걸리면 통합 단계가 확인 후 추가)
+JSONDecode  # HttpService:JSONDecode(input: string): Variant — 실제 건물 모델의 Manifest(StringValue) JSON 을 표로 읽는다(Data/BuildingModels Source = "Model"일 때만). 문서 확인: classes/HttpService (HttpEnabled 와 무관한지는 문서가 명시하지 않음 — Studio 확인) — https://create.roblox.com/docs/reference/engine/classes/HttpService

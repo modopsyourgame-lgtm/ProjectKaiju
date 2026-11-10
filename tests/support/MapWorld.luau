@@ -202,6 +202,28 @@ function CFrame.Angles(rx, ry, rz)
 	return newCFrame(0, 0, 0, matMul(matMul(rotX, rotY), rotZ))
 end
 
+-- 9a: 축(Vector3, 길이는 무시) 둘레로 angle(라디안) 만큼 도는 회전(오른손 규칙, Roblox 의 CFrame.fromAxisAngle). 축이 0 이면 항등 회전.
+function CFrame.fromAxisAngle(axis, angle)
+	local length = math.sqrt(axis.X * axis.X + axis.Y * axis.Y + axis.Z * axis.Z)
+	if length == 0 then
+		return newCFrame(0, 0, 0, IDENTITY_ROTATION)
+	end
+	local kx, ky, kz = axis.X / length, axis.Y / length, axis.Z / length
+	local c, s = math.cos(angle), math.sin(angle)
+	local t = 1 - c
+	return newCFrame(0, 0, 0, {
+		c + kx * kx * t,
+		kx * ky * t - kz * s,
+		kx * kz * t + ky * s,
+		ky * kx * t + kz * s,
+		c + ky * ky * t,
+		ky * kz * t - kx * s,
+		kz * kx * t - ky * s,
+		kz * ky * t + kx * s,
+		c + kz * kz * t,
+	})
+end
+
 function CFrame.fromEulerAnglesXYZ(rx, ry, rz)
 	return CFrame.Angles(rx, ry, rz)
 end

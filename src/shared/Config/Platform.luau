@@ -8,11 +8,13 @@ return {
 		ViewDistanceScale = 0.6, -- 임시값: 표시 거리 배율(PC = 1). 안개·이름표·감지 표시 등에 곱한다
 		NameplateMaxDistance = 150, -- 임시값 (studs)
 		UiScale = 1.2, -- 임시값: 터치 버튼 등 UI 확대 배율
+		DebrisScale = 0.5, -- 임시값: 9a 건물 파괴 잔해 연출 개수 배율(PC = 1). 이벤트당 조각 수와 동시 잔해 상한에 곱한다
 	},
 	Pc = {
 		GraphicsQualityLevel = 0, -- 임시값: 0 = 사용자 설정을 그대로 둔다
 		ViewDistanceScale = 1.0, -- 임시값
 		NameplateMaxDistance = 400, -- 임시값 (studs)
 		UiScale = 1.0, -- 임시값
+		DebrisScale = 1.0, -- 임시값: 9a 건물 파괴 잔해 연출 개수 배율
 	},
 }

@@ -30,6 +30,7 @@ local AircraftWorld = require("./AircraftWorld")
 local ShipWorld = require("./ShipWorld")
 local CarrierWorld = require("./CarrierWorld")
 local BaseWorld = require("./BaseWorld")
+local DestructionWorld = require("./DestructionWorld")
 
 local ServiceWorld = {}
 
@@ -264,6 +265,7 @@ end
 -- world.CollectionService(AddTag/RemoveTag/HasTag/GetTags/GetTagged: DataModel 에 붙은 인스턴스만, 등록 순서), game:GetService("CollectionService"/"Workspace"/"ServerStorage"/"ServerScriptService").
 -- world.serverFolder = ServerScriptService/Server 폴더: Services 와(src/server/Map 이 있으면) Map 이 들어 있다 → 서비스의 script.Parent.Parent:WaitForChild("Map") 이 풀린다.
 --     opts.serverMapDir 로 Map 폴더의 디스크 경로를 바꾼다(기본 "src/server/Map"; 폴더가 없으면 마운트하지 않는다).
+--     9a: src/server/Destruction(PieceFactory·SiteBuilder)도 같은 방식으로 world.serverDestructionFolder 에 마운트된다(DestructionService 가 script.Parent.Parent:WaitForChild("Destruction") 로 찾는다).
 -- world.addRealModel(id, partCount?) = ServerStorage/Models/<id> 실제 모델 흉내(ModelFactory.hasReal 이 참이 된다). world.load("Shared/Logic/X") · world.load("Server/Map/MapBuilder") =
 --     트리에서 ModuleScript 를 찾아 같은 가짜 환경에서 require 한다(world.require 와 같은 캐시). world.moduleAt(경로) = 인스턴스. world.isDestroyed(instance).
 -- world.defineGetter(instance, 이름, fn): 그 이름의 속성을 읽을 때마다 fn() 을 부른다(Terrain.MaxExtents 처럼 살아 있는 값).
@@ -319,6 +321,11 @@ end
 --     opts.projectile 을 안 주면 base 옵션에서 6b 부품을 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 기지(bases)를 안 주면 BaseWorld.defaultBases()(지상·공군·해군 기지 셋).
 --     더해지는 것: 구조물·방공 패드가 있는 가짜 기지와 인스턴스(Workspace.Map.Bases)·가짜 MapService 계획(Hash)·가짜 MonsterService(Attacked·isMonster·getStats)·world.addMonster({ ... })·monsterAttack·setMonsterStats·
 --     stepBase·stepAntiAir·fastForward·installBases·regenerateMap·structureHp·baseFolderAttrs·structureAttr·statusEvents·shots·damageLog 등.
+-- ■ 9a단계 확장(건물 파괴 시험 부품. 전부 추가 옵션이고 opts.destruction 을 켤 때만 동작한다. 계약: docs/stages/stage-9a.md §9.1. 자세한 사용법은 tests/support/DestructionWorld.luau 머리말)
+-- opts.destruction = true | { buildings = { 건물 레코드... }, base = { 8단계 옵션 }, models = { [건물 종류] = 모델 이름 } }
+--     opts.base 를 안 주면 destruction 옵션에서 base = true 를 같이 켠다(opts.base = false 와는 함께 못 쓴다).
+--     더해지는 것: 가짜 plan.Buildings 4채와 프록시 파트(Tag.MapBuilding·Attr.BuildingId)·world.proxy/pieces/pieceCount/siteInfo/explode(Exploded 발화, 진짜 ProjectileService 가 없으면 가짜 신호)/
+--     moveMonster/stepDestruction/fastForward(복구 1800초용)/debrisSent/removedSignals/installBuildingModel(가짜 ServerStorage.Models.Buildings·StringValue·HttpService:JSONDecode) 등.
 -- opts.patches = { ["Shared/Data/Vehicles"] = function(module) ... end }   모듈 경로(Shared/... 또는 Server/...)별로, 그 모듈을 읽은 직후(Config 섹션 변경과 같은 시점) 반환 표를 고치는 함수.
 --     ServiceWorld.oversizedAircraft(ID 또는 목록) 가 항공기 Size = "Oversized" 주입 값을 만든다(= CarrierWorld.oversizedAircraft).
 -- opts.patches 용: 항공기 ID(목록)의 Data/Vehicles Size 를 "Oversized" 로 바꾸는 값(CarrierWorld.oversizedAircraft)
@@ -326,6 +333,20 @@ ServiceWorld.oversizedAircraft = CarrierWorld.oversizedAircraft
 
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local destructionOpts = nil
+	if opts.destruction ~= nil and opts.destruction ~= false then
+		destructionOpts = type(opts.destruction) == "table" and opts.destruction or {}
+		if opts.base == false then
+			error(
+				"opts.destruction 은 8단계 기지 부품(opts.base)이 필요하다: opts.base = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.base == nil then
+			opts = table.clone(opts)
+			opts.base = DestructionWorld.baseOptions(destructionOpts)
+		end
+	end
 	local baseOpts = nil
 	if opts.base ~= nil and opts.base ~= false then
 		baseOpts = type(opts.base) == "table" and opts.base or {}
@@ -1353,6 +1374,11 @@ function ServiceWorld.new(opts)
 		world.serverVehicleFolder = mountDir("src/server/Vehicle", "Vehicle")
 		world.serverVehicleFolder.Parent = world.serverFolder
 	end
+	-- 9a: 건물 파괴 도우미(src/server/Destruction). DestructionService 가 script.Parent.Parent:WaitForChild("Destruction") 로 찾는다
+	if fs.isDir("src/server/Destruction") then
+		world.serverDestructionFolder = mountDir("src/server/Destruction", "Destruction")
+		world.serverDestructionFolder.Parent = world.serverFolder
+	end
 
 	-- 트리에서 "Shared/Logic/X" · "Server/Map/MapBuilder" · "Server/Services/X" 경로의 인스턴스를 찾는다(없으면 오류)
 	function world.moduleAt(path)
@@ -1434,6 +1460,10 @@ function ServiceWorld.new(opts)
 	if baseOpts ~= nil then
 		BaseWorld.installServer(world, baseOpts)
 	end
+	-- 9a: 건물 파괴 시험 부품(8단계 기지 부품 위에)
+	if destructionOpts ~= nil then
+		DestructionWorld.installServer(world, destructionOpts)
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1467,6 +1497,13 @@ function ServiceWorld.new(opts)
 		end
 		if baseOpts ~= nil then
 			BaseWorld.extendFakes(world, world.fakes, baseOpts) -- 8: 가짜 MapService 계획 Hash·가짜 MonsterService
+		end
+		if destructionOpts ~= nil then
+			local listed = {}
+			for _, listedName in opts.services or { "FactionService", "RelationService" } do
+				listed[listedName] = true
+			end
+			DestructionWorld.extendFakes(world, world.fakes, destructionOpts, listed) -- 9a: 가짜 plan.Buildings·(진짜가 없으면) 가짜 ProjectileService.Exploded
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake
@@ -1521,6 +1558,9 @@ function ServiceWorld.new(opts)
 	end
 	if baseOpts ~= nil then
 		BaseWorld.attachServices(world, baseOpts) -- 8: ProjectileService.spawn 호출 기록·CombatService.Damaged 기록
+	end
+	if destructionOpts ~= nil then
+		DestructionWorld.attachServices(world, destructionOpts) -- 9a: DestructionService.PiecesRemoved·SiteRestored 기록
 	end
 
 	world.ctx = {
@@ -1839,6 +1879,9 @@ function ServiceWorld.new(opts)
 	end
 	if baseOpts ~= nil then
 		BaseWorld.finish(world, baseOpts) -- 8: 가짜 기지 인스턴스(Workspace.Map.Bases)
+	end
+	if destructionOpts ~= nil then
+		DestructionWorld.finish(world, destructionOpts) -- 9a: 가짜 건물 프록시(Workspace.Map.Buildings)
 	end
 
 	return world

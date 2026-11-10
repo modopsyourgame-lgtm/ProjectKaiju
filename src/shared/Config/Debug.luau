@@ -93,4 +93,11 @@ return {
 		VerboseLog = false, -- 임시값(불리언): true 면 포탑 생성·표적 선택·발사·거절을 Debug 로그로 자세히 남긴다
 		Disabled = false, -- 임시값(불리언, 라이브 false): true 면 모든 포탑이 쏘지 않는다(Studio 에서 괴수 시험을 포탑 없이 할 때)
 	},
+
+	-- 9a단계 건물 파괴 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Destruction = {
+		VerboseLog = false, -- 임시값(불리언): true 면 분할·조각 제거·붕괴·복구·접촉 점검을 Debug 로그로 자세히 남긴다
+		Disabled = false, -- 임시값(불리언, 라이브 false): true 면 건물 파괴를 하지 않는다(Studio 에서 괴수 시험을 건물 그대로 둘 때). 모든 피해 입력을 무시하므로 중화기(전차·미사일·함포)의 기지 구조물 HP 피해도 함께 꺼진다(괴수 근접은 BaseService 가 직접 처리해 계속 깎임)
+		RestoreTimeScale = 1, -- 임시값 (배, 라이브 1): Config.Destruction.RestoreSeconds 에 곱한다(Studio 에서 30분 복구를 빨리 보려면 줄인다. 첫 파괴 때 복구 시각 계산에만 쓴다)
+	},
 }

@@ -70,6 +70,7 @@ return {
 		Monster = "Monster", -- 괴수 캐릭터 Model(5a MonsterService 가 부여). 5b 감지 공유·9단계 건물 파괴가 CollectionService:GetTagged 로 수집한다
 		MonsterBody = "MonsterBody", -- 괴수 몸 파트(BasePart, 5a 가 모든 몸 파트에 부여). 9단계 건물 파괴가 접촉 감지에 쓴다
 		Vehicle = "Vehicle", -- 차량 Model(6단계가 맵 기본 차량·소환 차량에 부여, 7단계 함선·항공기도 같다). 5b 감지 공유가 "좌석의 조상 Model 에 이 태그가 있으면 차량 전체가 감지 대상"으로 쓴다
+		BuildingPiece = "BuildingPiece", -- 건물·기지 구조물 조각 파트(9a DestructionService 가 분할 때 부여. Attr.BuildingId 또는 Attr.StructureId 가 소속을 알려 준다). 프록시 파트의 Tag.MapBuilding·Tag.BaseStructure 는 그대로 둔다
 		AntiAirTurret = "AntiAirTurret", -- 기지 방공 포탑 Model(8단계 AntiAirService 가 부여). HP 가 없고 구조물이 아니다(Tag.BaseStructure 아님) — 9단계 건물 파괴·괴수 근접이 이 태그를 대상에서 뺀다
 	},
 
@@ -122,6 +123,7 @@ return {
 		SpawnSetChoice = "Spawn.SetChoice", -- RemoteFunction, 클라이언트→서버: 부활 위치 선택 (choice: string? — nil = 기지(자동), 문자열 = 항모 식별자) → (ok, code, current?). 서버가 검증·확정
 		SpawnChoiceChanged = "Spawn.ChoiceChanged", -- RemoteEvent, 서버→해당 본인 클라이언트만: 서버가 선택을 바꿨음을 알림 ({ Seq, Current = nil, Reason }). 선택한 항모가 사라져 기지로 되돌렸을 때만
 		-- 8단계 기지 반파·재건 알림(docs/stages/stage-8.md §6)
+		DestructionDebris = "Destruction.Debris", -- RemoteEvent, 서버→조각이 떨어진 자리 주변(Config.Destruction.Debris.RecipientRadius 안) 클라이언트만: 잔해 연출 ({ Seq, Yaw, GroundY, Color = { r, g, b }(배열 [1]~[3], 0~255), Dir = { x, y, z }(이름 키), Total, Pieces = { x, y, z, sx, sy, sz, ... 6개씩 평평한 배열 } }). 응답 없음, 클라이언트는 아무것도 확정하지 않는다(9a)
 		BaseStatusChanged = "Base.StatusChanged", -- RemoteEvent, 서버→군인(Config.Base.Notify.Factions) 클라이언트만: 기지가 반파되었거나 재건되었음 ({ BaseId: string, Event: "HalfDestroyed"|"Rebuilt"(Names.BaseEvent), RebuildAt: number(Rebuilt 면 0), ServerTime: number }). 응답 없음
 	},
 
@@ -137,6 +139,8 @@ return {
 		CombatFx = "CombatFx", -- Workspace: 클라이언트가 로컬로 만드는 총구 섬광·탄도 선 파트 폴더(복제되지 않는다, 4단계 CombatFx)
 		Vehicles = "Vehicles", -- Workspace: 모든 차량 Model(소환·맵 기본)의 부모 폴더(6a VehicleService 가 처음 필요할 때 만든다)
 		ProjectileFx = "ProjectileFx", -- Workspace: 클라이언트가 로컬로 만드는 투사체·폭발 표시 파트 폴더(복제되지 않는다, 6b ProjectileFx)
+		DebrisFx = "DebrisFx", -- Workspace: 클라이언트가 로컬로 만드는 건물 잔해 연출 파트 폴더(복제되지 않는다, 9a DebrisFx)
+		BuildingPieces = "BuildingPieces", -- Workspace: 분할된 건물·기지 구조물의 조각 폴더들의 부모(9a DestructionService 가 만든다. 건물마다 하위 폴더 = 건물 Id/구조물 Id. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 		AntiAir = "AntiAirTurrets", -- Workspace: 기지 방공 포탑 Model 들의 부모 폴더(8단계 AntiAirService 가 맵 준비 때 만들고, 맵을 다시 만들면 비운다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 	},
 

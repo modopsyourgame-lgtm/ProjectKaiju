@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **9단계 시작 전 (8단계 완료)**
-- 마지막 완료 단계: 8 (기지 방공·반파 30분 재건; 커밋 "8단계: 기지 방공(자동 포탑)과 기지 구조물 HP·반파 30분 재건")
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 8221개, 스펙 320개 — 정적 점검 requires·apinames·rojo build 포함, 8단계 최종 마무리, 전체 약 70초)
+- 현재 단계: **9단계 진행 중 (9a 완료) — 다음은 9b**
+- 마지막 완료 단계: 9a (건물 파괴 런타임; 커밋 "9단계(1/2): 건물 파괴 런타임(manifest 기반 조각·지지 붕괴·30분 복구·잔해)")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 8660개, 스펙 343개 — 정적 점검 requires·apinames·rojo build 포함, 9a 마무리 단계, 전체 약 104초)
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
 
 ## 단계별 진행표
@@ -31,8 +31,8 @@
 | 7a | 함선 3종·항행 제한·해군기지 소환·함포 | ✅ 완료 (`docs/stages/stage-7a.md`) |
 | 7b | 항공모함 갑판(갑판 항공 패드 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리) | ✅ 완료 (`docs/stages/stage-7b.md`) |
 | 8 | 기지 방공(자동 포탑)·기지 구조물 HP 장부·반파 판정·30분 뒤 원상 재건·군인 알림 | ✅ 완료 (docs/stages/stage-8.md) |
-| 9a | 건물 파괴 런타임(manifest 형식, 괴수 접촉·중화기 폭발 파괴, 지지 붕괴, 30분 복구, 기지 구조물 연결) | 🔄 진행 중 |
-| 9b | 조각 분할 도구(tools/fracture, Blender 헤드리스) | ⬜ 대기 |
+| 9a | 건물 파괴 런타임(manifest 형식, 괴수 접촉·중화기 폭발 파괴, 지지 붕괴, 30분 복구, 기지 구조물 연결) | ✅ 완료 (docs/stages/stage-9a.md) |
+| 9b | 조각 분할 도구(tools/fracture, Blender 헤드리스) | 🔄 진행 중 |
 | 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | ⬜ 대기 |
 | 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | ⬜ 대기 |
 | 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | ⬜ 대기 |
@@ -51,6 +51,13 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+9a단계에서 남은 것(자세한 내용: `docs/stages/stage-9a.md` "결과 (마무리 단계)" → 알려진 한계)
+
+- **[리뷰 보류] 모든 구조물의 조각 최대 변 <= `MaxPieceSize` 를 확인하는 스펙(`generateBox` 분할)이 없다.** `BuildingManifest` 와 스펙 파일이 수정 담당 소유가 아니라 보류했다. 서버 쪽 크기 상한 적용만으로 연출 손실은 해소됐고, `DestructionService` 는 Roblox 의존이라 Lune 순수 시험을 못 붙인다. 필요하면 `DebrisPlan.push` 로 상한 적용을 옮기고 스펙을 추가한다. (같은 리뷰 중 `debrisplan.spec` launch 시험 5건이 `cfg.Client.SpeedScaleMin` 오류로 실패한다는 보고가 있었으나, 마무리 단계 전체 게이트에서는 재현되지 않고 통과했다.)
+- 건물 파괴 연결부(`DestructionService`·`DebrisController`)는 **가짜 Roblox 환경(`DestructionWorld`)에서만** 시험했다. 프록시→조각 전환 깜박임·큰 건물 분할 끊김·조각 파트 수 부담·`GetBoundingBox` 상자 크기·잔해 착지 높이(지면만 앎)·`HttpService:JSONDecode` 동작은 Studio 에서만 확인된다(계약 §10, 아래 사용자 확인 목록).
+- 복구 직후 옛 조각 폴더(`<Id>#Cleanup`)가 잠깐 남고, 분할 큐가 가득 찬 건물은 프록시만 남아 다음 피해 때 재시도한다. 미결: 건설물·차량 충돌의 건물 피해, 사람이 안에 있을 때 낙석 피해, 복구 시각 영속, 잔해 소리, 서버 물리 잔해, 분할 상한 초과 건물의 점진 복구.
+- 9b 가 만드는 실제 모델의 조각 피벗·`Center` 일치(위험 ⑨)는 9b 도구 검증과 Studio 확인에 의존한다.
 
 8단계에서 남은 것(자세한 내용: `docs/stages/stage-8.md` "결과 → 알려진 한계"; 리뷰 보류 항목 없음)
 
@@ -239,10 +246,16 @@
 - [ ] (8단계) 구조물·반파: 괴수로 기지 구조물을 때리면 HP 가 줄고(괴수 한 마리가 반파까지 약 1분 내외 예상) 반파 때 군인에게 토스트 '<기지> 반파 — N분 뒤 재건'이 뜨는지, `Debug.Base.RebuildTimeScale` 을 줄여 재건 토스트·포탑 재가동을 확인, 접속 직후(스트리밍) 기지 폴더 Attribute 로 이미 반파인 기지 알림이 뜨는지.
 - [ ] (8단계) 아군 오사: 군인·민간인·차량이 포탑 사격 한가운데 있어도 안 맞는지(포탑 포탄은 인간을 통과), 포탑 포탄(피해 200·2.5초 주기)에 괴수가 맞는 정도의 체감('압박'이지 '처치' 아님).
 - [ ] (8단계) **모바일·좁은 화면 알림 위치 확인**: 토스트는 스폰 위치 버튼 아래가 기본이고 자리가 모자라면 다른 HUD 를 피해 빈자리(위쪽 왼쪽·화면 아래쪽 등)로 옮긴다(`BaseUiState.toastRects` 의 `Avoid`·`MinWidth`; 6개 화면 × PC/터치에서 첫 줄 이상·겹침 0 을 시험으로 고정). 실제 폰에서 가로 모드(667x375·844x390)·세로 360x640 일 때 알림이 보이고 조이스틱·점프 버튼 등 Roblox 기본 컨트롤을 가리지 않는지 확인(좁은 화면은 3줄보다 적게 보임, 12단계에서 HUD 배치 확정 시 `Avoid` 목록에 새 HUD 추가).
+- [ ] (9a단계) 괴수가 도시를 지나갈 때 건물이 부서지는 모습: 접촉·근접으로 조각이 떨어지고, 아래층이 뚫리면 위층이 무너지는지, 소총으로 쏴도 건물이 안 부서지는지, 전차 포·미사일 폭발로 건물이 뚫리는지(방공 포탄은 안 부숨).
+- [ ] (9a단계) 복구: `Config.Debug.Destruction.RestoreTimeScale` 을 줄여(예: 0.01) 부서진 건물이 원상 복구되는지(조각 삭제·프록시 복원), 잔해가 10초 뒤 사라지는지(PC·모바일 에뮬레이터에서 개수 차이 — 모바일은 절반).
+- [ ] (9a단계) 기지 구조물: 중화기·괴수로 구조물 HP 가 줄면서 조각이 같이 줄어드는지, 반파·30분 재건(`BaseRebuilt`) 때 조각이 복원되는지.
+- [ ] (9a단계) 실제 엔진 위험(계약 §10 ①~⑩): ① 프록시→조각 전환 순간이 눈에 띄는지(깜박임) ② 큰 건물(조각 1천+) 분할 때 서버가 끊기는지 ③ 조각 파트 수(분할 상한 30채·1.2만 개)가 스트리밍·충돌에 주는 부담 ④ `Model:GetBoundingBox` 가 큰 괴수·비행 괴수에 너무 넓은 접촉 상자를 주는지 ⑤ 잔해가 지면까지만 떨어지는 것(위층 파편이 아래 조각을 통과) ⑥ 괴수가 기지 안을 걸을 때 구조물이 접촉으로 안 부서지는 것이 어색한지 ⑦ 중화기의 기지 구조물 피해량(전차 포 2400 vs 사령부 4000) 체감 ⑧ 조각 `CanCollide` 가 캐릭터·차량 이동을 막는 정도 ⑩ `HttpService:JSONDecode` 가 `HttpEnabled` 와 무관하게 동작하는지(실제 모델 훅, 9b 이후).
+- [ ] (9a단계) 복구 직후 옛 조각 폴더(`<Id>#Cleanup`)가 삭제될 때까지 잠깐 남는 것(큰 건물은 수 프레임 겹쳐 보일 수 있음)과, 분할 큐가 가득 찰 때 조각 없이 프록시만 남는 건물(다음 피해 때 다시 시도)이 눈에 띄는지.
+- [ ] (9a단계) 건물 파괴 체감(사람만 확인): 괴수(다른 계정)로 건물에 닿거나 근접 공격해 조각이 떨어져 나가고 위층이 무너지는 모습, 전차 포·미사일·함포·항공 무장 폭발로 건물이 부서지고 소총으로는 안 부서지는지, 연출 잔해가 일정 시간 뒤 사라지는지, 많은 건물을 한꺼번에 부술 때 끊김이 없는지, 모바일(에뮬레이터)에서 잔해 연출 양이 적당한지, 30분(`Config.Debug.Destruction.RestoreTimeScale` 를 줄여서) 뒤 원상 복구되는지, 기지 구조물을 부수면 8단계 HP·반파가 같이 움직이는지.
 
 ## 다음 할 일
 
-1. **9단계(9a → 9b) 시작.** **9a: 건물 파괴 런타임** — manifest.json 형식(조각별 이름·경계 상자·부피·층 번호·인접·지지 관계), 플레이스홀더 건물과 기지 구조물을 같은 manifest 형식의 박스 조각 격자로 생성, 괴수 접촉(`MonsterBody`)과 중화기 폭발(`ProjectileService.Exploded` 의 `Kind` Heavy)로 조각 파괴, 소총은 파괴 불가, 지지를 잃은 위층 조각 붕괴, 파괴된 건물 30분 뒤 원상 복구, 잔해 일정 시간 뒤 제거, 기지 구조물은 8단계 `BaseService.damageStructure`/`StructureDamaged`/`BaseRebuilt` 와 연결. **9b: `tools/fracture` Blender 헤드리스 조각 분할 도구** — Blender 가 없으면 `winget install --id BlenderFoundation.Blender` 로 설치(Windows UAC 창이 뜰 수 있으니 사용자에게 먼저 알린다), 샘플 박스 건물 테스트·리포트·PNG 미리보기. **시작 전에 읽을 문서**: `docs/stages/stage-8.md`(인수인계 §8·§13), `docs/stages/stage-3b.md`(§3.2·§8), `docs/stages/stage-5a.md`·`stage-5b.md`(`MonsterService.Attacked`·`Tag.MonsterBody`), `docs/stages/stage-6b.md`(`Exploded`), `docs/SPEC.md` 건물 파괴·조각 분할 도구 섹션. 세부 메모 — 입구는 `BaseService.damageStructure(structureId, amount, source)`(중화기 폭발 `ProjectileService.Exploded` 의 `Kind` Heavy·접촉 파괴), 조각 떼기는 `BaseService.StructureDamaged`, **30분 뒤 조각 복원은 `BaseService.BaseRebuilt` 신호에 맞춘다(따로 타이머 금지)**. 구조물 인스턴스는 HP 0 이어도 남아 있다(조각으로 대체). `Tag.AntiAirTurret` 포탑은 파괴 대상 아님. 방공 포탄은 `Kind = Explosion`·`WeaponId = Config.AntiAir.Weapon.Id` 라 `Heavy` 만 대상으로 삼으면 자동으로 빠진다. 미결: 중화기 구조물 피해 종류(`Heavy` 만? `Explosion` 포함?), 군인이 자기 기지를 부수는 것, 괴수 접촉 파괴와 장부의 이중 피해(D-202). 읽을 문서: `docs/stages/stage-8.md`(§8·§13), `docs/SPEC.md` 건물 파괴 섹션. 결정 번호는 D-218 부터(D-217 까지 사용; 8단계는 D-202~D-217).
+1. **9b: `tools/fracture` Blender 헤드리스(`blender -b -P`) 조각 분할 도구.** 입력 `assets_raw/buildings/*.glb` 와 같은 이름 `.json`(목표 높이 studs·층수; json 이 없으면 처리하지 말고 목록 보고). 처리: 임포트 → 중복 정점 병합 → 바닥 중심 원점·위쪽 축 정렬 → 목표 높이 스케일(1 stud = 0.28m) → 삼각형 Config 목표치로 감소 → 층 높이×벽 구간 폭 격자 bisect 조각화·잘린 단면 막기('Interior' 재질, 원래 텍스처·UV 유지) → 부피 기준 미만 조각은 인접 조각에 합침·조각당 삼각형 Config 상한(임시 2000) 이하 → 한 FBX 에 개별 오브젝트(건물명_층_구간)와 `manifest.json` 출력(형식은 `docs/MANIFEST_FORMAT.md` 와 같아야 하며 `BuildingManifest.validate` 통과). 원본 모양 수정 금지. 자체 검증 리포트(건물별 조각 수·삼각형 수·빈 조각 0·경계 합집합 오차 1% 이내·단면 막힘)와 원본 1장·분해도 1장 PNG 를 `tools/fracture/preview` 에 저장. 샘플 박스 건물 테스트 포함. Blender 가 없으면 `winget install --id BlenderFoundation.Blender` 로 설치(Windows UAC 창이 뜰 수 있으니 시작 전에 사용자에게 알린다). 시작 전에 읽을 문서: `docs/stages/stage-9a.md`(§8·결과 인수인계), `docs/MANIFEST_FORMAT.md`, `docs/SPEC.md` 조각 분할 도구 섹션. 결정 번호는 D-231 부터(D-230 까지 사용).
 2. 그다음 10(파밍·해금·건설·개조 — `VehicleService.repair`·`setHealthScale` 재사용), 12(모바일 — `Ui.BaseToast`·`BaseUiState.toastRects` 겹침 0(8단계 토스트 KNOWN 표) · `Ui.SpawnChoice` 겹침 허용치 0).
 
 ## 작업 기록
@@ -279,3 +292,7 @@
 - 8단계(통합까지): 기지 방공과 구조물 HP·반파·재건을 만들었다. 서버 `BaseService`(71: 구조물 HP 장부·반파 한 번 진입·30분 뒤 전체 재건·괴수 근접 → 구조물 피해·복제 Attribute 스로틀·군인 알림·신호 3종)·`AntiAirService`(80: 기지마다 방공 자리 위 회색 포탑·괴수만 자동 조준·선행 조준·포신 스로틀·반파 중 꺼짐)·`ProjectileService.TargetFactions`(아군 오사 금지, 동작 보존 추가), 순수 `BaseLedger`·`BaseStatus`·`StructureMelee`·`AntiAir`·`BaseUiState`·`Projectile.victimAllowed`, 클라이언트 `BaseController`·`Ui/BaseToastView`(위쪽 가운데 토스트), 시험 지원 `BaseWorld`.
 - 8단계 검증: 게이트 전체 통과(테스트 8196개, 스펙 320개, 7b 이후 +468개·+25 스펙, 약 70초). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`BaseWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 `BaseLedger.quantize` 를 칸 번호 기반으로 고쳐(같은 칸이 항상 같은 값) `BaseService` 의 우회 코드를 단순화했다. 결정 D-202~D-216. 알려진 한계: 토스트가 가로 폰·좁은 화면에서 겹치거나 안 들어간다(12단계에서 0). 실제 Studio 에서만 확인되는 것은 사용자 직접 확인 목록에 있다. 다음은 9(건물 파괴).
 - 8단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 8221개, 스펙 320개), 결정 D-217 추가, `docs/stages/stage-8.md` 결과 섹션 최종 갱신, 커밋. 8단계(기지 방공·반파 30분 재건)가 끝났고 다음은 9a(건물 파괴 런타임)·9b(조각 분할 도구)다.
+- 9a단계(통합까지): 건물 파괴 런타임을 만들었다. manifest 형식·검증·박스 격자 생성기(`BuildingManifest`), 접지·붕괴(`Support`, 선형 시간), XZ 격자 색인(`SpatialGrid`), 폭발·접촉·부채꼴·HP 비율 → 조각 선택(`PieceSelect`), 첫 파괴 시각·30분 복구·분할 상한(`RestorePlan`), 잔해 묶음·수신자·클라이언트 낙하 계산(`DebrisPlan`)의 순수 로직 6종과, 서버 `DestructionService`(85: 지연 분할·괴수 근접·접촉·중화기 폭발 피해·지지 붕괴·30분 복구·기지 구조물 HP 연동 — HP 정본은 `BaseService`, 복구는 `BaseRebuilt` 에 맞춤·잔해 전송)·`SiteBuilder`·`PieceFactory`(실제 모델 훅·폴백), 클라이언트 `DebrisController`(77)·`Ui/DebrisFx`(로컬 잔해 연출, 모바일 배율), 시험 지원 `DestructionWorld`.
+- 9a단계 검증: 게이트 전체 통과(테스트 8659개, 스펙 343개, 8단계 이후 +438개·+23 스펙, 약 90초). 순수 로직 스펙·가짜 Roblox 환경(`DestructionWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 `DestructionWorld.payload` 의 `Color` 를 서버 형식(배열 0~255)으로 고치고 계약 문서(`Start` 연결·`math.random`·페이로드 형식)를 코드에 맞췄다. `MapWorld.CFrame.fromAxisAngle` 은 시험 지원이 추가한 최소 확장(3b 소유 파일). 결정 D-218~D-229. 실제 Studio 에서만 확인되는 것은 사용자 직접 확인 목록에 있다. 다음은 9b(조각 분할 도구).
+- 9a단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 8660개, 스펙 343개, 약 104초), 결정 D-230 추가, `docs/stages/stage-9a.md` 에 "결과 (마무리 단계)" 를 더하고 9b 시작 상태로 문서를 갱신한 뒤 커밋했다. 리뷰 보류 1건(조각 최대 변 확인 스펙)은 알려진 문제에 적었다.
+- 다음은 9b(Blender 헤드리스 조각 분할 도구)이며, 산출 `manifest.json` 은 9a 의 `docs/MANIFEST_FORMAT.md`·`BuildingManifest.validate` 기준을 따른다.

@@ -66,6 +66,7 @@ local AircraftWorld = require("./AircraftWorld")
 local ShipWorld = require("./ShipWorld")
 local CarrierWorld = require("./CarrierWorld")
 local BaseWorld = require("./BaseWorld")
+local DestructionWorld = require("./DestructionWorld")
 
 local ClientWorld = {}
 
@@ -109,8 +110,15 @@ end
 -- ■ 8단계 확장(opts.base = true 일 때만. 계약: docs/stages/stage-8.md §9.1. 자세한 사용법은 tests/support/BaseWorld.luau 머리말)
 --   다른 부품을 따로 켜지 않는다(순수 클라이언트 토스트 시험용). 더해지는 것: world.baseStatusPayload·fireBaseStatus(Base.StatusChanged 수신)·setBaseFolder(가짜 Workspace.Map.Bases.<BaseId> Attribute)·
 --   setFaction(5b 가 켜졌으면 그것 그대로)·toastRows(ScreenGui "BaseToast" 의 보이는 줄)·stepClient(초).
+-- ■ 9a단계 확장(opts.destruction = true 일 때만. 계약: docs/stages/stage-9a.md §9.1. 자세한 사용법은 tests/support/DestructionWorld.luau 머리말)
+--   다른 부품을 따로 켜지 않는다(순수 클라이언트 잔해 연출 시험용). 더해지는 것: world.debrisPayload(o?)(유효한 Destruction.Debris 페이로드)·world.fireDebris(payload)(수신)·
+--   world.debrisParts()(Workspace.DebrisFx 의 잔해 파트 목록)·world.stepClient(초, 걸음?)(8단계가 이미 만들었으면 그것 그대로). 모바일 판정은 기존 opts.touchOnly. CFrame.fromAxisAngle 가짜가 있다(MapWorld).
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local destructionOpts = nil
+	if opts.destruction ~= nil and opts.destruction ~= false then
+		destructionOpts = type(opts.destruction) == "table" and opts.destruction or {}
+	end
 	local baseOpts = nil
 	if opts.base ~= nil and opts.base ~= false then
 		baseOpts = type(opts.base) == "table" and opts.base or {}
@@ -1000,6 +1008,25 @@ function ClientWorld.new(opts)
 	-- 8단계 기지 알림 시험 부품. 켜지 않으면 아무것도 바뀌지 않는다.
 	if baseOpts ~= nil then
 		BaseWorld.installClient(world, baseOpts, {
+			newInstance = newInstance,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			services = services,
+			Enum = fakeEnum,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 9단계(9a) 건물 잔해 시험 부품. 켜지 않으면 아무것도 바뀌지 않는다.
+	if destructionOpts ~= nil then
+		DestructionWorld.installClient(world, destructionOpts, {
 			newInstance = newInstance,
 			flush = function()
 				world.flush()

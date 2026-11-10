@@ -216,4 +216,76 @@ return {
 		SlotTextSize = 22, -- 임시값
 		TouchTextSize = 22, -- 임시값
 	},
+
+	-- 5a단계: 괴수 선택 창 + '괴수 선택' 열기 버튼 + 공격 HUD. docs/stages/stage-5a.md §4·§3.9.
+	-- 배치 원칙(최종은 12단계): 선택 창은 화면 가운데 모달(진영 선택 50 과 같은 높이 대, 상점·클랜 모달과 같은 방식), '괴수 선택' 열기 버튼은 위쪽 가운데(1단계 '진영 변경'+카운트다운 바로 아래),
+	-- 공격 버튼(모바일)은 오른쪽 아래 점프 버튼 근처(괴수에게는 4단계 전투 HUD 가 숨겨져 같은 자리를 쓴다). 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용.
+	MonsterSelect = {
+		DisplayOrder = 47, -- 임시값: 선택 창·막 ScreenGui.DisplayOrder (클랜 46 위, 진영 선택 50 아래)
+		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (전투 HUD 42 위, 상점 열기 45 아래: 상점 모달 뒤로 간다)
+		OpenButtonSize = { 190, 56 }, -- 임시값 (px): 위쪽 가운데 '괴수 선택' 버튼
+		OpenButtonGap = 14, -- 임시값 (px): 카운트다운 알약과 이 버튼 사이 간격(위치 = 진영 선택 Ui 의 카운트다운 아래)
+		OpenButtonCountdownLines = 2, -- 임시값 (줄): 카운트다운 알약이 줄바꿈으로 자랄 수 있는 좁은 화면에서 열기 버튼이 비켜 갈 줄 수(그 밖의 화면은 한 줄)
+		OpenButtonWrapMaxWidth = 480, -- 임시값 (px): 화면 너비가 이보다 좁으면(세로 폰) 카운트다운이 두 줄이 될 수 있다고 본다. 가로 폰·PC 는 한 줄이라 공간을 아낀다
+		PanelWidth = 640, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
+		Padding = 14, -- 임시값 (px)
+		TitleHeight = 56, -- 임시값 (px)
+		CountdownHeight = 36, -- 임시값 (px): 카운트다운·안내 줄
+		CardHeight = 104, -- 임시값 (px): 괴수 카드(터치 친화적)
+		CardGap = 10, -- 임시값 (px)
+		ConfirmButtonSize = { 220, 64 }, -- 임시값 (px): 확인 버튼
+		CloseButtonSize = { 140, 64 }, -- 임시값 (px): 닫기 버튼
+		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
+		MessageClearSeconds = 3, -- 임시값 (초)
+		CornerRadius = 10, -- 임시값 (px)
+		TitleTextSize = 30, -- 임시값
+		NameTextSize = 26, -- 임시값
+		DescTextSize = 20, -- 임시값
+		ButtonTextSize = 24, -- 임시값
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		ScrollBarThickness = 8, -- 임시값 (px)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		CardColor = { 40, 44, 54 }, -- 임시값
+		CardPendingColor = { 46, 96, 150 }, -- 임시값: 선택 중(확인 전) 카드
+		CardCurrentOutlineColor = { 255, 226, 120 }, -- 임시값: 서버가 확정한 현재 선택 외곽선
+		CardOutlineThickness = 3, -- 임시값 (px)
+		CardLockedColor = { 36, 38, 44 }, -- 임시값
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDisabledColor = { 52, 54, 60 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		WaitForChildTimeout = 10, -- 임시값 (초): PlayerGui 등 WaitForChild 대기 한도
+		StateRetrySeconds = 2, -- 임시값 (초): 상태 조회 실패 뒤 재시도 간격(서버 호출 제한 1/초보다 길게)
+	},
+
+	MonsterHud = {
+		DisplayOrder = 41, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 위, 전투 HUD 42 아래)
+		AttackButtonSize = { 140, 140 }, -- 임시값 (px): 모바일 공격 버튼(높이 100px 이상)
+		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 16, -- 임시값 (px): 점프 영역과 버튼 사이 간격
+		CooldownBarSize = { 160, 8 }, -- 임시값 (px): 조준선 없이 화면 가운데 아래에 놓는 쿨다운 막대
+		CooldownBarOffsetY = 80, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리
+		WarningSize = { 360, 44 }, -- 임시값 (px): 물 밖 경고 알약
+		WarningAnchorY = 0.2, -- 임시값 (화면 높이 비율): 경고 알약 세로 위치의 최소 기준(알약 중심). 위쪽 가운데 '진영 변경'·카운트다운·'괴수 선택' 버튼과 겹치면 그 아래로 밀린다
+		WarningGap = 8, -- 임시값 (px): 경고 알약을 위쪽 가운데 버튼 아래로 밀 때 두는 간격
+		WarningTextSize = 22, -- 임시값
+		WarningColor = { 255, 180, 120 }, -- 임시값
+		AttackFxLifetime = 0.25, -- 임시값 (초): 공격 이펙트(회색 반투명 부채꼴 평면) 수명
+		AttackFxColor = { 255, 220, 120 }, -- 임시값
+		AttackFxTransparency = 0.5, -- 임시값 (0~1)
+		AttackFxThickness = 0.5, -- 임시값 (studs): 부채꼴 평면 두께
+		AttackFxMaxLive = 8, -- 임시값 (개): 동시에 살려 두는 이펙트 수 상한
+		AttackFxMaxDistance = 600, -- 임시값 (studs): 이 거리 밖의 타인 공격은 이펙트를 만들지 않는다
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		PanelTransparency = 0.35, -- 임시값 (0~1)
+		TouchButtonColor = { 150, 60, 52 }, -- 임시값
+		TouchButtonTransparency = 0.25, -- 임시값 (0~1)
+		TouchButtonDisabledTransparency = 0.6, -- 임시값 (0~1)
+		CooldownBarColor = { 255, 226, 120 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TouchTextSize = 24, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

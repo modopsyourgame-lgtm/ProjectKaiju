@@ -36,11 +36,18 @@
 --   RunService.RenderStepped·BindToRenderStep/UnbindFromRenderStep(world.step 이 Heartbeat 앞에서 부른다). world.renderSteppedCount()·world.renderBindCount().
 --   Net.fireServer 기록: world.firedServer("Combat.Fire") = { { name, args(table.pack), time }, ... }, world.serverEvents[이름] = 서버 흉내(선택).
 --   Vector2 에 + - * / 와 Magnitude 가 생겼다(기존 비교·필드는 그대로). Instance: BasePart 계열 IsA·Position(CFrame 에서)·IsDescendantOf·FindFirstChild(이름, 재귀).
+--
+-- ■ 5a단계 확장(opts.monster = true 일 때만. 계약: docs/stages/stage-5a.md §9.1. 자세한 사용법은 tests/support/MonsterWorld.luau 머리말)
+--   game:GetService("CollectionService")(= world.CollectionService: AddTag/GetTagged/HasTag/GetInstanceAddedSignal/GetInstanceRemovedSignal)와 Instance:AddTag/RemoveTag/HasTag/GetTags,
+--     Model:GetBoundingBox/GetExtentsSize. Player.CameraMaxZoomDistance/CameraMinZoomDistance(기본 128/0.5)와 바뀐 기록 world.zoomLog.
+--   world.mouse1Down/mouse1Up/mouse1Click(gameProcessed?), world.aimCamera(방향)·world.cameraLook(). 괴수 캐릭터: world.addLocalMonster({ monsterId, position, health })(내 캐릭터),
+--     world.addMonster({ name, monsterId, position })(남의 괴수), world.removeMonster(모델), world.setMonsterAttr(모델, 이름, 값).
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local MapWorld = require("./MapWorld")
 local CombatWorld = require("./CombatWorld")
+local MonsterWorld = require("./MonsterWorld")
 
 local ClientWorld = {}
 
@@ -371,6 +378,9 @@ function ClientWorld.new(opts)
 		if newParent ~= nil then
 			table.insert(instanceData[newParent].children, instance)
 		end
+		if world.parentHook ~= nil then
+			world.parentHook(instance) -- 5a: 태그 시그널(GetInstanceAddedSignal)이 workspace 에 들어오고 나감을 알아챈다(opts.monster 일 때만 있다)
+		end
 	end
 
 	local function newInstance(className)
@@ -694,6 +704,27 @@ function ClientWorld.new(opts)
 			return world.loadShared(name)
 		end,
 	})
+
+	-- 5단계(5a) 괴수 시험 부품(CollectionService·Player 줌 거리·마우스 왼쪽·카메라 방향·괴수 캐릭터). 켜지 않으면 아무것도 바뀌지 않는다.
+	if opts.monster ~= nil and opts.monster ~= false then
+		MonsterWorld.installClient(world, {
+			newInstance = newInstance,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			services = services,
+			instanceMethods = instanceMethods,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			player = world.player,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
 
 	-- 서버가 (본인에게) 이벤트를 쏜다. 아직 구독하지 않았다면 시험 오류.
 	function world.fire(name, ...)

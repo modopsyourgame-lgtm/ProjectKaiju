@@ -24,6 +24,7 @@ local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local Ballistics = require(Shared:WaitForChild("Logic"):WaitForChild("Ballistics"))
 local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local MonsterHudState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterHudState"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
 local WeaponRegistry = require(Shared:WaitForChild("Data"):WaitForChild("Weapons"))
@@ -752,8 +753,14 @@ end
 -- 수명주기
 ----------------------------------------------------------------------
 
+-- 전투 HUD·입력을 받을 상태인가 = 살아 있고(서버가 정한 스폰 단계) 괴수 진영이 아니다(괴수는 무기가 없다. 괴수 공격은 MonsterController 가 받는다, 5a).
 local function readAlive(player: Player): boolean
+	local faction = player:GetAttribute(Names.Attr.Faction)
 	return player:GetAttribute(Names.Attr.SpawnPhase) == SpawnFlow.Phase.Alive
+		and not MonsterHudState.shouldHideCombatHud(
+			if type(faction) == "string" then faction else nil,
+			Names.Faction.Monster
+		)
 end
 
 -- View·Fx 를 만들고 버튼 신호를 연결한다. 대기하지 않는다(PlayerGui 는 호출한 쪽이 구해서 넘긴다).
@@ -878,15 +885,17 @@ function CombatController.Init(ctx: Context)
 		onInputChanged(s, input, gameProcessed)
 	end))
 
-	-- 살아 있음(서버가 정한 스폰 단계). 죽거나 스폰 중이면 입력·HUD 를 막고 연사를 끝낸다.
-	s.janitor:Add(player:GetAttributeChangedSignal(Names.Attr.SpawnPhase):Connect(function()
-		s.alive = readAlive(player)
-		if not s.alive then
-			s.firing = false
-			unbindRecoil(s)
-		end
-		s.dirty = true
-	end))
+	-- 살아 있음(서버가 정한 스폰 단계)·괴수 진영 여부(Faction). 죽거나 스폰 중이거나 괴수이면 입력·HUD 를 막고 연사를 끝낸다.
+	for _, attribute in { Names.Attr.SpawnPhase, Names.Attr.Faction } do
+		s.janitor:Add(player:GetAttributeChangedSignal(attribute):Connect(function()
+			s.alive = readAlive(player)
+			if not s.alive then
+				s.firing = false
+				unbindRecoil(s)
+			end
+			s.dirty = true
+		end))
+	end
 	s.janitor:Add(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 		watchCamera(s)
 	end))

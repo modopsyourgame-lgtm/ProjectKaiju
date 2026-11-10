@@ -22,6 +22,7 @@ local FakeTextService = require("./FakeTextService")
 local FakeTerrain = require("./FakeTerrain")
 local MapWorld = require("./MapWorld")
 local CombatWorld = require("./CombatWorld")
+local MonsterWorld = require("./MonsterWorld")
 
 local ServiceWorld = {}
 
@@ -269,8 +270,29 @@ end
 --     가짜 workspace:Raycast·RaycastParams·Enum.RaycastFilterType, 가짜 캐릭터·Humanoid·더미(world.addCharacter/addDummy/addPart/spawnCharacter),
 --     world.fireEvent(player, 리모트이름, ...), 진짜 같은 지연 큐(world.task.defer → world.flush), 가짜 서비스(world.fakes). fakes 는 overrides 보다 약하다.
 -- world.defineSetter(instance, 이름, fn): 그 이름의 속성에 값을 쓸 때마다 fn(값) 을 부른다(Humanoid.Health 처럼 쓰기에 규칙이 있는 속성).
+--
+-- ■ 5a단계 확장(괴수 시험 부품. 전부 추가 옵션이고 opts.monster 를 켤 때만 동작한다. 계약: docs/stages/stage-5a.md §9.1. 자세한 사용법은 tests/support/MonsterWorld.luau 머리말)
+-- opts.monster = true | { fakes = { "SpawnService", ... } | "all", diedMode = ..., spawnPoints = { 점... } | "default" }
+--     opts.combat 를 안 주면 { fakes = monster.fakes, diedMode = monster.diedMode } 로 전투 부품을 같이 켠다(opts.combat = false 와는 함께 못 쓴다).
+--     더해지는 것: 가짜 workspace:GetPartBoundsInRadius + OverlapParams, 모델 GetBoundingBox/GetExtentsSize, CollectionService:GetInstanceAddedSignal/RemovedSignal,
+--     Instance.new("Humanoid") 가 체력 규칙을 가진 가짜 Humanoid(속성 쓰기 기록), world.addMonster/spawnMonster, 가짜 서비스 확장(ShopService 업그레이드 레벨·
+--     MapService isNavigable 주입·괴수 스폰 점·SpawnService 게이트 기록).
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local monsterOpts = nil
+	if opts.monster ~= nil and opts.monster ~= false then
+		monsterOpts = type(opts.monster) == "table" and opts.monster or {}
+		if opts.combat == false then
+			error(
+				"opts.monster 는 전투 부품(opts.combat)이 필요하다: opts.combat = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.combat == nil then
+			opts = table.clone(opts)
+			opts.combat = { fakes = monsterOpts.fakes, diedMode = monsterOpts.diedMode }
+		end
+	end
 	local world = {}
 
 	-- 시간은 시간선(timeline)이 갖고, world.clock / world.serverTime / world.epoch 는 그 값을 읽고 쓴다(시간선을 공유하는 세계들이 같은 값을 본다)
@@ -647,6 +669,9 @@ function ServiceWorld.new(opts)
 				newData.signals.ChildAdded:Fire(instance)
 			end
 		end
+		if world.parentHook ~= nil then
+			world.parentHook(instance) -- 5a: 태그 시그널(GetInstanceAddedSignal)이 세계에 들어오고 나감을 알아챈다(opts.monster 일 때만 있다)
+		end
 	end
 
 	-- 자손까지 파괴 표시(Destroying 발화 → 자식 → 부모 끊기). 파괴된 인스턴스도 다시 Parent 를 줄 수 있다(기존 시험을 깨지 않으려는 관대함).
@@ -936,18 +961,17 @@ function ServiceWorld.new(opts)
 		[world.ServerScriptService] = true,
 		[world.Players] = true,
 	}
-	world.CollectionService = MapWorld.newCollectionService({
-		isLive = function(instance)
-			if instanceData[instance].destroyed then
-				return false
-			end
-			local current = instance
-			while instanceData[current].parent ~= nil do
-				current = instanceData[current].parent
-			end
-			return dataModelRoots[current] == true
-		end,
-	})
+	local function isLiveInstance(instance)
+		if instanceData[instance].destroyed then
+			return false
+		end
+		local current = instance
+		while instanceData[current].parent ~= nil do
+			current = instanceData[current].parent
+		end
+		return dataModelRoots[current] == true
+	end
+	world.CollectionService = MapWorld.newCollectionService({ isLive = isLiveInstance })
 
 	local terrainOptions = table.clone(opts.terrain or {})
 	if terrainOptions.Shift == nil then
@@ -1070,6 +1094,7 @@ function ServiceWorld.new(opts)
 			}, { __index = os }),
 			Random = { new = newFakeRandom },
 			RaycastParams = world.RaycastParams, -- opts.combat 일 때만 있다(CombatWorld.installServer)
+			OverlapParams = world.OverlapParams, -- opts.monster 일 때만 있다(MonsterWorld.installServer)
 			print = function(...)
 				table.insert(world.logs, joinArgs(...))
 			end,
@@ -1132,6 +1157,11 @@ function ServiceWorld.new(opts)
 		world.serverMapFolder = mountDir(serverMapDir, "Map")
 		world.serverMapFolder.Parent = world.serverFolder
 	end
+	-- 5a: 괴수 몸 도우미(src/server/Monster). 서비스 폴더 밖이라 자동 로드되지 않고 MonsterService 가 script.Parent.Parent:WaitForChild("Monster") 로 찾는다
+	if fs.isDir("src/server/Monster") then
+		world.serverMonsterFolder = mountDir("src/server/Monster", "Monster")
+		world.serverMonsterFolder.Parent = world.serverFolder
+	end
 
 	-- 트리에서 "Shared/Logic/X" · "Server/Map/MapBuilder" · "Server/Services/X" 경로의 인스턴스를 찾는다(없으면 오류)
 	function world.moduleAt(path)
@@ -1181,6 +1211,10 @@ function ServiceWorld.new(opts)
 	if opts.combat ~= nil and opts.combat ~= false then
 		CombatWorld.installServer(world, opts.combat)
 	end
+	-- 5a: 괴수 시험 부품(전투 부품 뒤, 모듈을 읽기 전)
+	if monsterOpts ~= nil then
+		MonsterWorld.installServer(world, monsterOpts, { methods = methods, isLive = isLiveInstance })
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1197,6 +1231,9 @@ function ServiceWorld.new(opts)
 	local overrideTable = {}
 	if opts.combat ~= nil and opts.combat ~= false then
 		world.fakes = CombatWorld.makeFakes(world, opts.combat)
+		if monsterOpts ~= nil then
+			MonsterWorld.extendFakes(world, world.fakes, monsterOpts) -- 5a: 업그레이드 레벨·isNavigable 주입·게이트 기록 등
+		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake
 		end

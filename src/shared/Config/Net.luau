@@ -31,5 +31,9 @@ return {
 		["Combat.Reload"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 재장전 요청
 		["Combat.Equip"] = { PerSecond = 6, Burst = 10 }, -- 임시값: 무기 장착(휠을 빨리 돌려도 서버가 마지막 것만 의미 있게 처리)
 		["Combat.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 접속·스폰 직후 무기 상태 조회
+		-- 5a 괴수. 공격은 가장 짧은 쿨다운(Family 최소 쿨다운 ÷ 최대 AttackRate)의 초당 횟수 × 여유보다 커야 한다(tests/unit/monster/monster_config.spec 가 검사).
+		["Monster.Select"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 괴수 선택·확인
+		["Monster.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 접속·진영 변경 직후 선택 상태 조회
+		["Monster.Attack"] = { PerSecond = 4, Burst = 6 }, -- 임시값: 근접 공격(쿨다운 약 0.86초 = 초당 1.2회 × 여유)
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

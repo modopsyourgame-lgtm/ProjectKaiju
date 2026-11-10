@@ -12,6 +12,7 @@
 -- 낡은 사건: doSpawn 은 yield 할 수 있는 호출(공급자, RequestStreamAroundAsync, LoadCharacterAsync)마다 플레이어 record 가
 -- 아직 유효하고 Gen 이 같은지 다시 확인한다. 그 사이에 진영 전환·이탈이 있었다면 만든 것을 버리고 조용히 끝낸다.
 -- 캐릭터 생성은 이 서비스만 한다. 다른 단계는 registerSpawnProvider / registerCharacterProvider 로 끼어든다.
+-- 스폰 시작 보류: 전역 열쇠(holdSpawns, 3b 맵 준비)와 플레이어별 게이트(registerSpawnGate, 5a 괴수 선택 창)가 있다. 둘 다 tryBegin 에서 평가하고 상태를 바꾸지 않는다.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -51,6 +52,7 @@ type Ticket = {
 }
 
 type ProviderEntry = { Fn: any }
+type GateEntry = { Fn: (player: Player, faction: string) -> boolean }
 
 type PadInfo = {
 	Center: SpawnPlacement.Vec3,
@@ -72,6 +74,10 @@ local serviceJanitor = Janitor.new() -- 서비스 수명 동안 유지되는 연
 -- 스폰 게이트(3b, D-073): 열쇠가 하나라도 있으면 새 스폰을 시작하지 않는다(진행 중인 스폰은 막지 않는다). 기본은 열림(열쇠 없음).
 -- MapService 가 맵이 준비될 때까지 닫아 둔다. Init 은 열쇠를 지우지 않는다(다른 서비스의 Init 이 먼저 닫을 수 있다).
 local spawnHolds: { [string]: boolean } = {}
+-- 플레이어별 스폰 게이트(5a, D-108): fn(player, faction) 이 true 면 그 플레이어의 이번 스폰 시작을 보류한다(전역 열쇠와 독립).
+-- 게이트는 tryBegin 이 대기자를 처리할 때마다 다시 평가한다(pull 방식이라 FactionChanged 처리 순서와 무관하다). Init 은 지우지 않는다.
+local spawnGates: { [string]: GateEntry } = {}
+local gateWarned: { [string]: boolean } = {} -- 같은 게이트의 오류 경고를 계속 찍지 않으려는 기록(성공하면 지운다)
 
 local SpawnService = {}
 SpawnService.Name = "SpawnService"
@@ -590,14 +596,54 @@ local function runSpawn(ticket: Ticket)
 	end
 end
 
+-- 플레이어별 게이트(registerSpawnGate)가 이 플레이어의 스폰을 붙잡는가. 키 순서로 평가해 결정적이다. 상태를 바꾸지 않는다.
+-- 게이트 안의 오류는 경고 뒤 "열림"으로 취급한다(스폰이 영원히 막히지 않게). 불리언이 아닌 값도 열림이다. 같은 게이트의 오류 경고는 한 번만 찍는다.
+local function isGateHolding(player: Player, faction: string): boolean
+	if next(spawnGates) == nil then
+		return false
+	end
+	local keys: { string } = {}
+	for key in spawnGates do
+		table.insert(keys, key)
+	end
+	table.sort(keys)
+	for _, key in keys do
+		local entry = spawnGates[key]
+		if entry ~= nil then
+			local ok, result = pcall(entry.Fn, player, faction)
+			if not ok then
+				if not gateWarned[key] then
+					gateWarned[key] = true
+					Log.warn(
+						"Spawn",
+						"%s 스폰 게이트 오류, 열림으로 취급한다: %s",
+						key,
+						tostring(result)
+					)
+				end
+			else
+				gateWarned[key] = nil
+				if result == true then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+
 -- 준비된 대기자를 Spawning 으로 올리고 스폰 작업을 별도 스레드에서 시작한다.
--- 게이트가 닫혀 있으면(isSpawnHeld) 상태를 바꾸지 않고 돌아간다: 대기 단계·SpawnAt·Gen 이 그대로라서 열리면 곧바로 같은 경로로 시작한다.
+-- 게이트(전역 열쇠 spawnHolds, 플레이어별 spawnGates)가 닫혀 있으면 상태를 바꾸지 않고 돌아간다:
+-- 대기 단계·SpawnAt·Gen 이 그대로라서 열리면 곧바로 같은 경로로 시작한다.
 local function tryBegin(player: Player, record: Record)
 	if next(spawnHolds) ~= nil then
 		return
 	end
 	local faction = record.State.Faction
 	if faction == nil then
+		return
+	end
+	if isGateHolding(player, faction) then
 		return
 	end
 	local nextState = SpawnFlow.beginSpawn(record.State, serverNow())
@@ -700,9 +746,44 @@ function SpawnService.releaseSpawns(key: string)
 	end
 end
 
--- 게이트가 닫혀 있는가(열쇠가 하나라도 있는가).
+-- 게이트가 닫혀 있는가(열쇠가 하나라도 있는가). 플레이어별 게이트(registerSpawnGate)는 보지 않는다(전역 열쇠만).
 function SpawnService.isSpawnHeld(): boolean
 	return next(spawnHolds) ~= nil
+end
+
+----------------------------------------------------------------------
+-- 플레이어별 스폰 게이트(5a, D-108)
+----------------------------------------------------------------------
+
+-- 플레이어별 스폰 보류 게이트를 등록한다. fn(player, faction) 이 true 면 그 플레이어의 스폰을 시작하지 않는다(대기 상태는 그대로).
+-- 같은 key 는 교체한다. 반환 = 해제 함수(그 사이 같은 key 가 교체됐다면 새 게이트를 지우지 않는다). key 가 비어 있지 않은 문자열이 아니거나
+-- fn 이 함수가 아니면 error. 괴수 서비스(5a)가 선택 창 동안 괴수 스폰을 붙잡는 데 쓴다.
+function SpawnService.registerSpawnGate(key: string, fn: (player: Player, faction: string) -> boolean): () -> ()
+	if type(key) ~= "string" or key == "" then
+		error(
+			"SpawnService.registerSpawnGate: key 는 비어 있지 않은 문자열이어야 한다("
+				.. typeof(key)
+				.. ")",
+			2
+		)
+	end
+	if type(fn) ~= "function" then
+		error("SpawnService.registerSpawnGate: fn 은 함수여야 한다(" .. typeof(fn) .. ")", 2)
+	end
+	local entry: GateEntry = { Fn = fn }
+	spawnGates[key] = entry
+	gateWarned[key] = nil
+	return function()
+		if spawnGates[key] == entry then
+			spawnGates[key] = nil
+			gateWarned[key] = nil
+		end
+	end
+end
+
+-- 게이트가 열렸을 수 있다고 알린다: 다음 Heartbeat 에 폴링 간격을 기다리지 않고 대기자를 다시 검사한다.
+function SpawnService.recheckSpawns()
+	pollElapsed = Config.Spawn.PollInterval
 end
 
 ----------------------------------------------------------------------

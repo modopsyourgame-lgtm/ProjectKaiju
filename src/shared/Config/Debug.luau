@@ -38,4 +38,11 @@ return {
 		MapWaitTimeout = 120, -- 임시값 (초): 맵 준비를 기다리는 한도(넘으면 Config.Spawn.Pads 근처로 둔다)
 		HeightOffset = 0.5, -- 임시값 (studs): 지면 윗면에서 더미 몸통 아랫면까지 띄우는 높이
 	},
+
+	-- 5a단계 괴수 진단(전부 임시값 시험용 스위치. 라이브에서는 기본값 그대로 둔다)
+	Monster = {
+		ForceMonsterId = "", -- 임시값(문자열): 비어 있지 않으면 모든 괴수 스폰이 이 괴수 ID 로 나온다(해금 검사·선택 무시. 시험·Studio 빠른 확인용). 라이브에서는 비워 둔다
+		SkipPickWindow = false, -- 임시값(불리언): true 면 괴수 선택 창 대기 없이 바로 스폰한다(Studio 에서 빠르게 확인할 때)
+		VerboseLog = false, -- 임시값(불리언): true 면 환경 전환·드레인·공격 판정을 Debug 로그로 자세히 남긴다
+	},
 }

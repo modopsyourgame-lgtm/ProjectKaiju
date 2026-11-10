@@ -222,4 +222,35 @@ return {
 		TouchReload = "재장전",
 		TouchSwitch = "교체",
 	},
+
+	-- 5a단계 괴수 선택 창·공격 HUD(docs/stages/stage-5a.md §4, Logic/{MonsterSelectState,MonsterHudState}). 괴수 이름·설명은 Items[괴수ID] 를 쓴다.
+	Monster = {
+		OpenButton = "괴수 선택", -- 괴수 진영일 때 위쪽 가운데에 보이는 작은 버튼(창을 다시 연다)
+		Title = "괴수를 선택하세요",
+		Close = "닫기",
+		Confirm = "확인",
+		ConfirmCurrent = "이 괴수로 출격", -- 선택 창이 스폰 전 대기 창일 때의 확인 버튼 문구
+		NextSpawnHint = "다음 출격부터 적용됩니다", -- 이미 살아 있는 동안 바꿀 때의 안내
+		Loading = "불러오는 중...",
+		Countdown = "%d초 뒤 자동 출격", -- 선택 대기 창 카운트다운. %d = 남은 초(올림)
+		CurrentMarker = "현재 선택", -- 서버가 확정한 선택 카드 표시
+		PendingMarker = "선택 중", -- 아직 확인 전인 로컬 강조 표시
+		LockedHint = "상점에서 구매 필요", -- 해금하지 않은 괴수 카드 문구
+		TierFormat = "%d단계",
+		FamilyNames = { Bio = "생물형", NonBio = "비생물형" },
+		HabitatNames = { Land = "육지", Sea = "바다", Air = "항공" },
+		AttackButton = "공격", -- 모바일 공격 버튼
+		AttackHint = "클릭으로 공격", -- PC 힌트(선택)
+		OffWaterWarning = "물 밖! 체력이 줄고 공격이 느려집니다", -- 바다형이 육지에 올라왔을 때 경고
+		-- 선택 결과 메시지. 키는 Logic/MonsterSelectState.Code 전부 + Throttled(서버 응답 없음, 클라이언트가 쓴다).
+		Result = {
+			Ok = "선택했습니다",
+			Same = "이미 선택한 괴수입니다",
+			NotFound = "존재하지 않는 괴수입니다",
+			NotUnlocked = "먼저 상점에서 구매해야 합니다",
+			WrongFaction = "괴수 진영에서만 선택할 수 있습니다",
+			Invalid = "잘못된 요청입니다",
+			Throttled = "잠시 후 다시 시도하세요",
+		},
+	},
 }

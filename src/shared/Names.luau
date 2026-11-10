@@ -28,6 +28,15 @@ return {
 		MapFailed = "MapFailed", -- Workspace: 맵 생성이 실패한 단계 이름(string: "Plan"|"Terrain"|"Instances"|"Timeout"|"Finish"). 성공이면 설정되지 않는다(nil). 이때 임시 패드가 유지된다(3b)
 		StructureId = "StructureId", -- 기지 구조물 인스턴스: 계획의 Structure.Id("<BaseId>/<이름>", string). 8단계가 구조물 HP 를 이 키로 묶는다(3b 가 설정)
 		EquippedWeapon = "EquippedWeapon", -- Character: 지금 손에 든 무기 ID(string, 4단계 WeaponService 가 설정). 들고 있지 않으면 설정되지 않는다(nil). 모든 클라이언트가 읽을 수 있다
+		-- 5a단계 괴수(MonsterService 가 괴수 캐릭터에 설정, 모든 클라이언트가 읽을 수 있다. 인간 캐릭터에는 없다). 5b 감지·9단계 건물 파괴가 의존한다.
+		MonsterId = "MonsterId", -- Character: 괴수 ID(string, 예 "Bio_Land_T1" = Names.Item)
+		MonsterFamily = "MonsterFamily", -- Character: 계열(string "Bio" | "NonBio")
+		MonsterHabitat = "MonsterHabitat", -- Character: 서식지(string "Land" | "Sea" | "Air")
+		MonsterTier = "MonsterTier", -- Character: 단계(number, 1~)
+		DetectionRange = "DetectionRange", -- Character: 지금 감지 범위(number, studs. 업그레이드·서식지 반영. 5b 감지 공유가 읽는다)
+		MonsterAttackCooldown = "MonsterAttackCooldown", -- Character: 지금 공격 간격(number, 초. 환경·업그레이드 반영. 클라이언트 쿨다운 표시용)
+		MonsterOffWater = "MonsterOffWater", -- Character: 바다형이 육지에 올라와 불이익 중인가(boolean). 아니면 false
+		MonsterAttackSeq = "MonsterAttackSeq", -- Character: 서버가 받아들인 공격 횟수(number, 증가만). 바뀌면 모든 클라이언트가 공격 이펙트를 보여 준다
 	},
 
 	-- CollectionService 태그
@@ -37,6 +46,8 @@ return {
 		BaseStructure = "BaseStructure", -- 기지 구조물 인스턴스(3b 가 부여, 8단계 HP 합계·9단계 파괴 대상 수집용)
 		BasePad = "BasePad", -- 기지 패드·함선 소환 표식·방공 자리 인스턴스(3b 가 부여, 6·7·8단계 수집용)
 		CombatDummy = "CombatDummy", -- Studio 확인용 더미 표적 Model(4단계 CombatDummyService 가 부여). 모든 진영의 적이고 포인트를 주지 않는다(피아 판정 우회)
+		Monster = "Monster", -- 괴수 캐릭터 Model(5a MonsterService 가 부여). 5b 감지 공유·9단계 건물 파괴가 CollectionService:GetTagged 로 수집한다
+		MonsterBody = "MonsterBody", -- 괴수 몸 파트(BasePart, 5a 가 모든 몸 파트에 부여). 9단계 건물 파괴가 접촉 감지에 쓴다
 	},
 
 	-- 리모트 이름(Net.event / Net.func 에 사용). "영역.동작" 형식.
@@ -64,6 +75,10 @@ return {
 		CombatState = "Combat.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무기 상태 스냅샷(Seq 로 순서 보장)
 		CombatFx = "Combat.Fx", -- RemoteEvent, 서버→사격자 주변(FxRadius 안) 클라이언트만(사격자 본인 제외): 총구 섬광·탄도 선 표시용
 		CombatHit = "Combat.Hit", -- RemoteEvent, 서버→사격자 본인만: 피격 확인(히트 마커)
+		MonsterSelect = "Monster.Select", -- RemoteFunction, 클라이언트→서버: 다음 스폰에 쓸 괴수 선택·확정 (monsterId) → (ok, code)
+		MonsterGetState = "Monster.GetState", -- RemoteFunction, 클라이언트→서버: 내 괴수 선택 상태 스냅샷 조회 → Snapshot?
+		MonsterState = "Monster.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 괴수 선택 상태 스냅샷(Seq 로 순서 보장)
+		MonsterAttack = "Monster.Attack", -- RemoteEvent, 클라이언트→서버: 근접 공격 의도 (direction: Vector3 단위벡터). 응답 없음
 	},
 
 	-- Workspace 등에 만드는 폴더 이름

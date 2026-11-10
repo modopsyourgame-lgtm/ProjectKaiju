@@ -12,6 +12,9 @@
 -- 서비스끼리 require 하지 않고 ctx.Services 로 쓴다(FactionService 필수, 나머지는 없으면 건너뛴다: ShopService 없으면 NotUnlocked, MapService 없으면 NotReady).
 -- 7a 함선(계약 docs/stages/stage-7a.md §3.6, D-172~D-183): 해군기지 ShipSpawns 를 Ship 패드로 편다 · 소환 자세 = 수면 - 흘수 · 빈 배는 Anchored(운전석 점유 때 풀고 소유권 이전) ·
 -- 갑판 하차 · 공용 고속 점검 틱에서 runShipChecks(수평 속도·수면 대역·항행 불가) · Ship.GetNavMask(캐시된 NavPack).
+-- 7b 항모 갑판(계약 docs/stages/stage-7b.md §3.4, D-188~D-199): 차량마다 일련번호(Serial)·항모 식별자(CarrierId) · collectPads 가 살아 있고 정지한 군 항모의 갑판 항공 패드를 더함 ·
+-- 갑판 소환 자세 · 스냅샷 BasePads/Deck · getCarriers/getCarrier(스폰 선택 서비스가 씀) · repair + 네 번째 누적기의 수리 틱(반경 안 아군 함선 회복).
+-- 갑판 필드가 없는 상황(항모 없음)에서는 7a 와 똑같이 동작한다(추가만).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -29,6 +32,8 @@ local Logic = Shared:WaitForChild("Logic")
 local AircraftCheck = require(Logic:WaitForChild("AircraftCheck"))
 local AircraftCrash = require(Logic:WaitForChild("AircraftCrash"))
 local AircraftDrive = require(Logic:WaitForChild("AircraftDrive"))
+local CarrierDeck = require(Logic:WaitForChild("CarrierDeck"))
+local CarrierRepair = require(Logic:WaitForChild("CarrierRepair"))
 local NavPack = require(Logic:WaitForChild("NavPack"))
 local ShipCheck = require(Logic:WaitForChild("ShipCheck"))
 local ShipDrive = require(Logic:WaitForChild("ShipDrive"))
@@ -90,6 +95,8 @@ type VehicleRecord = {
 	Check: VehicleCheck.Check?,
 	Air: AirState?, -- 항공기(Info.Class == "Air" 이고 Config.Aircraft.Stats[ID] 가 있을 때)만
 	Ship: ShipState?, -- 함선(Info.Class == "Ship" 이고 Config.Ship.Stats[ID] 가 있을 때)만
+	Serial: number, -- (7b) 차량 생성마다 +1 하는 일련번호(결정적 순서: 갑판 패드·수리 틱·항모 목록). Init 에서 리셋하지 않는다
+	CarrierId: string?, -- (7b) 항모(Info.Deck ~= nil)의 식별자 "C" .. Serial. 클라이언트가 스폰 선택 때 그대로 되돌려 보낸다
 	Destroyed: boolean,
 	Janitor: Janitor.Janitor,
 }
@@ -113,6 +120,21 @@ type Counters = {
 	ShipChecks: number,
 	Crashes: number,
 	CrashDamage: number,
+	DeckSummons: number, -- (7b) 갑판 패드로 성공한 소환
+	RepairTicks: number, -- (7b) 항모가 하나 이상 있던 수리 틱
+	Repaired: number, -- (7b) 회복 > 0 인 repair 호출 수(수리 틱·직접 호출 모두)
+	RepairedHealth: number, -- (7b) 실제 회복량 합계
+}
+
+-- (7b) 살아 있는 항모 한 척의 공개 정보(SpawnChoiceService 가 선택 목록·갑판 부활 위치에 쓴다)
+export type CarrierInfo = {
+	Id: string,
+	Model: Model,
+	OwnerUserId: number?,
+	Faction: string,
+	Position: Vector3,
+	Yaw: number, -- 라디안(CarrierDeck.yawOf)
+	Speed: number, -- 수평 속력(studs/초)
 }
 
 export type VehicleInfo = {
@@ -186,6 +208,8 @@ local janitor = Janitor.new() -- 서비스 수명 동안 유지되는 연결(Ini
 local checkElapsed = 0
 local fastElapsed = 0 -- 공용 고속 점검 누적기(항공 + 함선, 주기 = Config.Aircraft.Check.CheckInterval)
 local defaultElapsed = 0
+local repairElapsed = 0 -- (7b) 네 번째 누적기: 항모 수리 틱(주기 = Config.Carrier.Repair.Interval)
+local nextSerial = 0 -- (7b) 차량 일련번호 발급기. 서버 수명 동안 계속 늘어난다(Init 에서 리셋하지 않는다: 항모 식별자가 재사용되지 않게)
 local snapshotSeq = 0
 local navMaskPlan: any = nil -- 항행 마스크 캐시를 만든 계획(참조가 바뀌면 다시 만든다)
 local navMaskPacked: NavPack.Packed? = nil
@@ -202,6 +226,10 @@ local counters: Counters = {
 	ShipChecks = 0,
 	Crashes = 0,
 	CrashDamage = 0,
+	DeckSummons = 0,
+	RepairTicks = 0,
+	Repaired = 0,
+	RepairedHealth = 0,
 }
 local defaults: DefaultVehicles.Controller? = nil
 
@@ -639,6 +667,7 @@ local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOpti
 	end
 	local model = modelOrError :: Model
 	local primary = model.PrimaryPart :: BasePart
+	nextSerial += 1 -- (7b) 일련번호: 차량 생성마다 +1. 항모(Info.Deck)는 그 번호로 식별자를 만든다
 	local record: VehicleRecord = {
 		Id = vehicleId,
 		Info = info,
@@ -652,6 +681,8 @@ local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOpti
 		Check = nil,
 		Air = airStateOf(vehicleId, info),
 		Ship = shipStateOf(vehicleId, info, primary),
+		Serial = nextSerial,
+		CarrierId = if info.Deck ~= nil then CarrierDeck.carrierId(nextSerial) else nil,
 		Destroyed = false,
 		Janitor = Janitor.new(),
 	}
@@ -697,23 +728,63 @@ end
 -- 소환
 ----------------------------------------------------------------------
 
--- 3b 계획의 모든 기지 SummonPads 를 규칙이 읽는 모양으로 편다
+-- (7b) 조건을 만족하는 등록 차량을 일련번호(생성 순서) 순으로 모은다 — 갑판 패드·수리 틱·항모 목록이 같은 결정적 순서를 쓴다(vehicles 는 해시 표라 순회 순서가 불안정하다)
+local function recordsBySerial(include: (VehicleRecord) -> boolean): { VehicleRecord }
+	local list: { VehicleRecord } = {}
+	for _, record in vehicles do
+		if include(record) then
+			table.insert(list, record)
+		end
+	end
+	table.sort(list, function(a: VehicleRecord, b: VehicleRecord): boolean
+		return a.Serial < b.Serial
+	end)
+	return list
+end
+
+-- (7b) 살아 있는(파괴되지 않은) 항모. 일련번호 순
+local function aliveCarriers(): { VehicleRecord }
+	return recordsBySerial(function(record: VehicleRecord): boolean
+		return record.CarrierId ~= nil and not record.Destroyed
+	end)
+end
+
+-- (7b) 항모의 지금 자세(CarrierDeck.Carrier): 몸체 중심·방위(LookVector 수평 성분)·수평 속력(AssemblyLinearVelocity 의 x·z)
+local function carrierStateOf(record: VehicleRecord): CarrierDeck.Carrier
+	local primary = record.Primary
+	local look = primary.CFrame.LookVector
+	local velocity = primary.AssemblyLinearVelocity
+	return {
+		Id = record.CarrierId :: string,
+		Position = toVec(primary.Position),
+		Yaw = CarrierDeck.yawOf(look.X, look.Z),
+		Speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z),
+	}
+end
+
+-- 3b 계획의 모든 기지 SummonPads 를 규칙이 읽는 모양으로 편다. (7b) 그 뒤에 살아 있는 군 항모의 갑판 항공 패드를 일련번호 순으로 더한다(항모 "현재" 자세에서 계산, D-190)
 local function collectPads(): { VehicleRules.Pad }
 	local pads: { VehicleRules.Pad } = {}
 	local plan = if mapService ~= nil then mapService.getPlan() else nil
-	if plan == nil then
-		return pads
-	end
-	for _, base in plan.Bases do
-		for _, pad in base.SummonPads do
-			table.insert(pads, { Id = pad.Id, Kind = pad.Kind, x = pad.Center.x, z = pad.Center.z, Yaw = pad.Yaw })
+	if plan ~= nil then
+		for _, base in plan.Bases do
+			for _, pad in base.SummonPads do
+				table.insert(pads, { Id = pad.Id, Kind = pad.Kind, x = pad.Center.x, z = pad.Center.z, Yaw = pad.Yaw })
+			end
+			-- 해군기지 앞바다의 함선 소환 지점(D-172·D-179)
+			for _, spawn in base.ShipSpawns or {} do
+				table.insert(
+					pads,
+					{ Id = spawn.Id, Kind = PAD_KIND_SHIP, x = spawn.Center.x, z = spawn.Center.z, Yaw = spawn.Yaw }
+				)
+			end
 		end
-		-- 해군기지 앞바다의 함선 소환 지점(D-172·D-179)
-		for _, spawn in base.ShipSpawns or {} do
-			table.insert(
-				pads,
-				{ Id = spawn.Id, Kind = PAD_KIND_SHIP, x = spawn.Center.x, z = spawn.Center.z, Yaw = spawn.Yaw }
-			)
+	end
+	for _, record in aliveCarriers() do
+		if record.Info.Faction == FACTION_MILITARY and record.Info.Deck ~= nil then
+			for _, deckPad in CarrierDeck.worldPads(Config.Carrier, record.Info.Deck, carrierStateOf(record)) do
+				table.insert(pads, deckPad :: any)
+			end
 		end
 	end
 	return pads
@@ -731,7 +802,8 @@ local function collectVehiclePoints(): { VehicleRules.Point }
 			local right = cframe.RightVector
 			hull = { HalfX = size.X / 2, HalfZ = size.Z / 2, AxisX = right.X, AxisZ = right.Z }
 		end
-		table.insert(points, { x = position.X, z = position.Z, Hull = hull })
+		-- (7b) 항모 선체 점에는 항모 식별자를 단다: 자기 갑판 패드를 점유로 세지 않게 하려는 것(VehicleRules.pickPad)
+		table.insert(points, { x = position.X, z = position.Z, Hull = hull, Id = record.CarrierId })
 	end
 	return points
 end
@@ -752,7 +824,8 @@ local function playerPoint(character: Model?): VehicleRules.Point?
 	if root == nil then
 		return nil
 	end
-	return { x = root.Position.X, z = root.Position.Z }
+	-- (7b) y = 플레이어 루트 높이: 갑판 패드의 높이 검사(바다에서 헤엄치는 사람·낮은 배 위의 사람은 갑판 패드를 못 쓴다)
+	return { x = root.Position.X, z = root.Position.Z, y = root.Position.Y }
 end
 
 local function rejectSummon(code: string): (boolean, string)
@@ -800,9 +873,15 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 
 	-- ③ 모델 만들기(패드 중심·패드 방향, 윗면 + 여유 + 바닥 오프셋)
 	local summon = Config.Vehicle.Summon
-	local bottom = CFrame.new(pad.x, mapService.getGroundY() + summon.PadTopThickness, pad.z)
-		* CFrame.Angles(0, math.rad(pad.Yaw), 0)
 	local lift = summon.SpawnClearance
+	local bottom: CFrame
+	if pad.Deck == true then
+		-- 항모 갑판 패드(7b, D-190): 바닥 = 패드의 월드 높이(갑판 윗면 + 패드 두께), 방향 = 항모 방위 + 패드 Yaw(둘 다 패드 계산이 담았다). 지면 식은 쓰지 않는다
+		bottom = CFrame.new(pad.x, pad.Y :: number, pad.z) * CFrame.Angles(0, math.rad(pad.Yaw), 0)
+	else
+		bottom = CFrame.new(pad.x, mapService.getGroundY() + summon.PadTopThickness, pad.z)
+			* CFrame.Angles(0, math.rad(pad.Yaw), 0)
+	end
 	local shipStats = if VehiclesData.Info[vehicleId].Class == "Ship" then Config.Ship.Stats[vehicleId] else nil
 	if shipStats ~= nil then
 		-- 함선(D-172·D-177): 바닥 = 수면 - 흘수, 띄우지 않는다(Lift 0) → 선체 중심 높이 = ShipDrive.hullCenterY
@@ -823,6 +902,19 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	-- ⑤ 쿨다운 시작 ⑥ 시그널 ⑦ 성공
 	state.LastSummonAt = now
 	counters.Summons += 1
+	if pad.Deck == true then
+		counters.DeckSummons += 1
+		if Config.Debug.Carrier.VerboseLog then
+			Log.debug(
+				LOG_TAG,
+				"%s 갑판 소환 %s (패드 %s, 높이 %.1f)",
+				player.Name,
+				vehicleId,
+				pad.Id,
+				pad.Y or 0
+			)
+		end
+	end
 	verbose("%s 소환 %s (패드 %s)", player.Name, vehicleId, pad.Id)
 	VehicleService.Summoned:Fire(player, model, vehicleId)
 	return true, CODE.Ok
@@ -868,9 +960,12 @@ local function getSnapshot(player: Player): any?
 	local points = collectVehiclePoints()
 	local position = playerPoint(character)
 	local padStates: { [string]: string } = {}
+	local basePadStates: { [string]: string } = {} -- (7b) 갑판 패드를 뺀 상태: 클라이언트가 Oversized 줄(갑판만 가까움)을 가려내는 데 쓴다
 	for _, kind in VehiclesData.PadKinds do
 		local status = VehicleRules.pickPad(Config.Vehicle, kind, pads, position, points)
 		padStates[kind] = status
+		local baseStatus = VehicleRules.pickPad(Config.Vehicle, kind, pads, position, points, { ExcludeDeck = true })
+		basePadStates[kind] = baseStatus
 	end
 	local now = serverNow()
 	local cooldownEndsAt = 0
@@ -884,7 +979,14 @@ local function getSnapshot(player: Player): any?
 		currentId = if record ~= nil then record.Id else nil
 	end
 	snapshotSeq += 1
-	return { Seq = snapshotSeq, Pads = padStates, CooldownEndsAt = cooldownEndsAt, CurrentVehicleId = currentId }
+	return {
+		Seq = snapshotSeq,
+		Pads = padStates,
+		BasePads = basePadStates,
+		Deck = VehicleRules.deckStatus(Config.Vehicle, pads, position),
+		CooldownEndsAt = cooldownEndsAt,
+		CurrentVehicleId = currentId,
+	}
 end
 
 ----------------------------------------------------------------------
@@ -1175,6 +1277,56 @@ local function runShipChecks(now: number)
 	end
 end
 
+-- 항모 수리 틱(7b, D-196~D-199): 살아 있는 항모(Carrier)와 Class == "Ship" 인 모든 함선(Ship)을 일련번호 순으로 모아 CarrierRepair.plan 에 넘기고, 나온 주문마다 VehicleService.repair.
+-- 항모가 없으면 아무 일도 하지 않는다. 운전자 유무와 무관하다(차량 장부만 본다).
+local function runCarrierRepair()
+	local carriers = aliveCarriers()
+	if #carriers == 0 then
+		return
+	end
+	counters.RepairTicks += 1
+	local carrierInputs: { CarrierRepair.Carrier } = {}
+	for _, record in carriers do
+		local position = record.Primary.Position
+		table.insert(carrierInputs, {
+			Key = record.Model,
+			Faction = record.Info.Faction,
+			OwnerUserId = record.Owner,
+			X = position.X,
+			Z = position.Z,
+		})
+	end
+	local ships = recordsBySerial(function(candidate: VehicleRecord): boolean
+		return candidate.Info.Class == "Ship"
+	end)
+	local shipInputs: { CarrierRepair.Ship } = {}
+	for _, record in ships do
+		-- 파괴돼 잔해로 남은 함선은 건너뛴다: 어차피 수리 대상이 아니고, 넣으면 MaxShipsConsidered 창을 차지해
+		-- 일련번호가 큰 살아 있는 함선이 창 밖으로 밀릴 수 있다
+		if record.Destroyed then
+			continue
+		end
+		local position = record.Primary.Position
+		local maxHealth = record.Model:GetAttribute(Names.Attr.VehicleMaxHealth)
+		table.insert(shipInputs, {
+			Key = record.Model,
+			Faction = record.Info.Faction,
+			OwnerUserId = record.Owner,
+			X = position.X,
+			Z = position.Z,
+			Health = healthOf(record.Model),
+			MaxHealth = if type(maxHealth) == "number" then maxHealth else 0,
+			Alive = true, -- 파괴된 함선은 위에서 걸렀다
+		})
+	end
+	for _, order in CarrierRepair.plan(Config.Carrier.Repair, carrierInputs, shipInputs) do
+		local healed = VehicleService.repair(order.Key, order.Amount)
+		if healed > 0 and Config.Debug.Carrier.VerboseLog then
+			Log.debug(LOG_TAG, "수리: %s +%.1f", tostring(order.Key), healed)
+		end
+	end
+end
+
 local function onHeartbeat(deltaTime: number)
 	checkElapsed += deltaTime
 	if checkElapsed >= Config.Vehicle.Check.CheckInterval then
@@ -1195,6 +1347,12 @@ local function onHeartbeat(deltaTime: number)
 		if defaults ~= nil then
 			defaults.step(serverNow())
 		end
+	end
+	-- 네 번째 누적기(7b): 항모 수리(낮은 빈도)
+	repairElapsed += deltaTime
+	if repairElapsed >= Config.Carrier.Repair.Interval then
+		repairElapsed = 0
+		runCarrierRepair()
 	end
 end
 
@@ -1506,6 +1664,63 @@ function VehicleService.damage(
 	return { Applied = true, Effective = applied.Effective, Destroyed = applied.Destroyed }
 end
 
+-- 내구도 회복(7b, D-197): damage 와 대칭. VehicleHealth Attribute 만 바꾼다 — 포인트·킬 크레딧·Damaged/Destroyed 시그널·파괴 판정은 건드리지 않고, 운전자 유무와 무관하다.
+-- 차량이 아니거나 파괴됐거나(내구도 0 이하 포함) amount 가 비정상(유한한 양수가 아님)이면 0. 아니면 VehicleDamage.heal 로 최대 체력을 넘지 않게 올리고 실제 회복량을 돌려준다.
+function VehicleService.repair(vehicle: Instance, amount: number): number
+	local record = recordOf(vehicle)
+	if record == nil or record.Destroyed or not isPositiveFinite(amount) then
+		return 0
+	end
+	local maxHealth = record.Model:GetAttribute(Names.Attr.VehicleMaxHealth)
+	local health = record.Model:GetAttribute(Names.Attr.VehicleHealth)
+	if type(health) ~= "number" or health <= 0 then
+		return 0
+	end
+	local healed = VehicleDamage.heal(if type(maxHealth) == "number" then maxHealth else 0, health, amount)
+	if healed.Healed <= 0 then
+		return 0
+	end
+	record.Model:SetAttribute(Names.Attr.VehicleHealth, healed.Health)
+	counters.Repaired += 1
+	counters.RepairedHealth += healed.Healed
+	return healed.Healed
+end
+
+-- 살아 있는(파괴되지 않은) 항모의 공개 정보(7b). 일련번호 순
+local function carrierInfoOf(record: VehicleRecord): CarrierInfo
+	local state = carrierStateOf(record)
+	return {
+		Id = state.Id,
+		Model = record.Model,
+		OwnerUserId = record.Owner,
+		Faction = record.Info.Faction,
+		Position = record.Primary.Position,
+		Yaw = state.Yaw,
+		Speed = state.Speed,
+	}
+end
+
+function VehicleService.getCarriers(): { CarrierInfo }
+	local list: { CarrierInfo } = {}
+	for _, record in aliveCarriers() do
+		table.insert(list, carrierInfoOf(record))
+	end
+	return list
+end
+
+-- 항모 식별자로 찾는다. 없거나 파괴됐으면 nil
+function VehicleService.getCarrier(id: string): CarrierInfo?
+	if type(id) ~= "string" then
+		return nil
+	end
+	for _, record in aliveCarriers() do
+		if record.CarrierId == id then
+			return carrierInfoOf(record)
+		end
+	end
+	return nil
+end
+
 function VehicleService.getCounters(): {
 	Summons: number,
 	SummonRejected: { [string]: number },
@@ -1519,6 +1734,10 @@ function VehicleService.getCounters(): {
 	ShipChecks: number,
 	Crashes: number,
 	CrashDamage: number,
+	DeckSummons: number,
+	RepairTicks: number,
+	Repaired: number,
+	RepairedHealth: number,
 	Live: number,
 	Defaults: number,
 }
@@ -1535,6 +1754,10 @@ function VehicleService.getCounters(): {
 		ShipChecks = counters.ShipChecks,
 		Crashes = counters.Crashes,
 		CrashDamage = counters.CrashDamage,
+		DeckSummons = counters.DeckSummons,
+		RepairTicks = counters.RepairTicks,
+		Repaired = counters.Repaired,
+		RepairedHealth = counters.RepairedHealth,
 		Live = liveCount(),
 		Defaults = if defaults ~= nil then defaults.getCount() else 0,
 	}
@@ -1564,6 +1787,7 @@ function VehicleService.Init(ctx: Context)
 	checkElapsed = 0
 	fastElapsed = 0
 	defaultElapsed = 0
+	repairElapsed = 0
 	navMaskPlan = nil
 	navMaskPacked = nil
 	getDefaults()

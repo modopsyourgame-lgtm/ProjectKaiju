@@ -65,6 +65,23 @@ function VehicleDamage.apply(maxHealth: number, health: number, amount: number):
 	return { Health = remaining, Effective = effective, Destroyed = remaining <= 0 }
 end
 
+-- (7b 추가, 계약: docs/stages/stage-7b.md §3.4·D-197) 내구도 회복(항모 수리). apply 와 대칭: health 를 [0, maxHealth] 로 자른 뒤 amount(0 초과 유한, 아니면 0)를 더하되 maxHealth 를 넘지 않는다.
+--   반환 { Health(새 내구도), Healed(실제로 늘어난 양, 0 이상) }. health 가 이미 0 이하(파괴됨)면 되살리지 않는다: { Health = 0, Healed = 0 }. 이미 가득이면 Healed = 0. maxHealth 가 유한한 양수가 아니면 { Health = 0, Healed = 0 }.
+--   외부 값(maxHealth·health·amount)이 유한하지 않으면 안전한 값으로 처리한다(오류 없음). 입력을 바꾸지 않는다. 파괴 판정은 하지 않는다(회복은 파괴를 만들지 않는다).
+export type Healed = { Health: number, Healed: number }
+function VehicleDamage.heal(maxHealth: number, health: number, amount: number): Healed
+	if not isFinite(maxHealth) or maxHealth <= 0 then
+		return { Health = 0, Healed = 0 }
+	end
+	if not isFinite(health) or health <= 0 then
+		return { Health = 0, Healed = 0 } -- 파괴된 차량은 되살리지 않는다
+	end
+	local current = math.min(health, maxHealth)
+	local gain = if isFinite(amount) and amount > 0 then amount else 0
+	local healed = math.min(gain, maxHealth - current)
+	return { Health = current + healed, Healed = healed }
+end
+
 -- 최대 내구도를 바꿀 때(10단계 체력 개조) 현재 내구도를 비율로 유지: newHealth = health / oldMax × newMax. health 가 0 이하면 0(되살리지 않는다), 살아 있으면 최소 1. 비정상 값은 0.
 function VehicleDamage.rescaleHealth(oldMax: number, health: number, newMax: number): number
 	if

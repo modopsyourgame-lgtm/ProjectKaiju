@@ -21,6 +21,15 @@
 --   · 패드 종류별 소환 범위: 8) 의 범위 = rangeFor(cfg, kind) = cfg.Summon.RangeByKind[kind] 가 유한한 숫자면 그 값, 없으면(RangeByKind 자체가 없어도) cfg.Summon.Range. 다른 종류의 범위는 서로 영향이 없다.
 --     함선 소환 지점(해군기지 ShipSpawns, 종류 "Ship")은 앞바다에 있어 기본 Range 로는 부두에서 닿지 않으므로 Ship 만 더 크다(Config.Vehicle.Summon.RangeByKind). pickPad(소환 창 스냅샷의 Pads 상태 포함)가 이 범위를 쓴다.
 --   · 함선 하차 위치: deckExitCandidates — 좌석 곁 갑판 위 후보(물에 빠지지 않게). 지상 차량용 exitCandidates 는 그대로다.
+--
+-- (7b 추가 — 위 6a·7a 규칙을 바꾸지 않는다. 계약: docs/stages/stage-7b.md §3.3, 결정 D-188~D-191. 구현자는 이 머리말이 정본이다. 갑판 필드가 없는 입력(Pad.Deck 없음 등)은 모두 7a 와 똑같이 동작해야 한다)
+--   · 갑판 패드: Pad 에 선택 필드 { Y, Deck, Carrier, Moving, Range, MaxVerticalGap } 가 있으면 그 패드는 항모 갑판 항공 패드다(Kind = "Air", 연결부가 CarrierDeck.worldPads 로 만든다). Y = 소환 높이(갑판 윗면 + 패드 두께, 월드 Y),
+--     Carrier = 항모 식별자, Moving = 항모가 너무 빨라 지금은 못 쓴다, Range = 이 패드만의 소환 범위(없으면 rangeFor), MaxVerticalGap = 플레이어 루트와 패드 높이 차 허용(CarrierDeck.worldPads 가 Config.Carrier.Deck 값을 실어 보낸다). 점 Point 에는 선택 필드 { y, Id } — y = 플레이어 루트 높이(없으면 높이 검사 생략), Id = 항모 선체 점의 항모 식별자.
+--   · pickPad(…, opts?) 의 opts = { ExcludeDeck: boolean? }. 후보 조건(갑판 패드만 추가): Moving ~= true ∧ 수평 거리 <= (pad.Range 또는 rangeFor) ∧ (pad.Y 와 playerPos.y 와 pad.MaxVerticalGap 이 모두 있으면 |pad.Y - playerPos.y| <= pad.MaxVerticalGap, 하나라도 없으면 높이 검사 생략).
+--     opts.ExcludeDeck == true 이면 갑판 패드는 후보가 아니다(Size == "Oversized" 소환). 점유 판정: pad.Carrier ~= nil 이고 vehicle.Id == pad.Carrier 인 점(= 그 갑판의 항모 선체)은 점유로 보지 않는다(항모 자신의 Hull 이 자기 갑판 패드를 막지 않게). 다른 차량·다른 항모 선체는 그대로 점유 규칙.
+--   · Size 규칙(사양 "Oversized는 갑판 소환을 거부한다"): checkSummon 8) 에서 Info.Size == "Oversized" 이면 pickPad 를 ExcludeDeck 로 부른다. 그 결과가 NoPad 인데 갑판 패드를 허용하면 NoPad 가 아니었을 때(= 갑판 패드만 소환 범위 안에 있다) 코드는 Oversized,
+--     그 밖(기지 패드가 범위 안이면 그 패드, 기지 패드가 범위 안인데 모두 사용 중이면 PadBusy, 갑판 패드도 없으면 NoPad)은 그대로. Size 가 "Normal"·nil(항공기가 아님)이면 갑판 패드를 후보에 둔다. 순서·다른 코드는 불변(Oversized 는 NoPad/PadBusy 와 같은 8번째 자리).
+--   · deckStatus(cfg, pads, playerPos): 소환 창의 갑판 상태 — "None"(범위 안 갑판 패드 없음) | "Moving"(범위 안 갑판 패드가 모두 Moving) | "Ready"(하나 이상 Moving 아님). Kind = "Air" 인 갑판 패드만 본다.
 
 local VehicleRules = {}
 
@@ -53,7 +62,12 @@ end
 export type Vec3 = { x: number, y: number, z: number }
 -- Hull(선택, 차량 점에만): 차량 선체의 수평 상자. HalfX·HalfZ = 선체 로컬 X·Z 방향 반 크기, (AxisX, AxisZ) = 로컬 X 축의 월드 수평 방향(정규화는 규칙이 한다. 로컬 Z 축은 그에 수직). 함선 같은 긴 선체가 중심은 멀어도 패드에 걸치는지 판정하는 pickPad 점유 검사에서만 쓴다.
 export type Hull = { HalfX: number, HalfZ: number, AxisX: number, AxisZ: number }
-export type Point = { x: number, z: number, Hull: Hull? }
+-- (7b) y = 플레이어 루트 높이(갑판 패드 높이 검사용, 차량 점에서는 안 쓴다), Id = 항모 선체 점의 항모 식별자(자기 갑판 패드 점유 제외용)
+export type Point = { x: number, z: number, y: number?, Id: string?, Hull: Hull? }
+
+-- (7b) Data/Vehicles.Info[Mil_Carrier_T1].Deck 의 모양: 몸체 중심 기준 로컬 오프셋 { x(오른쪽), y(위), z(앞은 -Z) } 배열, Yaw 는 도(항모 앞 기준)
+export type DeckEntry = { Id: string, Offset: { number }, Yaw: number }
+export type DeckInfo = { TopY: number, Pads: { DeckEntry }, Spawns: { DeckEntry } }
 
 -- Data/Vehicles.Info[ID] 의 모양
 export type VehicleInfo = {
@@ -64,11 +78,25 @@ export type VehicleInfo = {
 	Seats: { Driver: string, Passengers: { string } },
 	Size: string?, -- 항공기만
 	Sort: number,
+	Deck: DeckInfo?, -- (7b) 항공모함만: Data/Vehicles.Info[ID].Deck 의 모양(Logic/CarrierDeck 가 읽는다)
 }
 export type Registry = { List: { string }, Classes: { string }, PadKinds: { string }, Info: { [string]: VehicleInfo } }
 
 -- 소환 패드 한 칸. 연결부가 3b 계획의 SummonPads(Id, Kind, Center = { x, z }, Yaw)를 이 모양으로 펴서 넘긴다.
-export type Pad = { Id: string, Kind: string, x: number, z: number, Yaw: number }
+-- (7b) 선택 필드(갑판 항공 패드만): Y = 소환 높이(월드), Deck = true, Carrier = 항모 식별자, Moving = 항모가 너무 빨라 지금 못 씀, Range = 이 패드의 소환 범위, MaxVerticalGap = 플레이어와의 높이 차 허용. 머리말 (7b 추가) 참고
+export type Pad = {
+	Id: string,
+	Kind: string,
+	x: number,
+	z: number,
+	Yaw: number,
+	Y: number?,
+	Deck: boolean?,
+	Carrier: string?,
+	Moving: boolean?,
+	Range: number?,
+	MaxVerticalGap: number?,
+}
 
 VehicleRules.Code = {
 	Ok = "Ok",
@@ -83,6 +111,7 @@ VehicleRules.Code = {
 	PadBusy = "PadBusy",
 	LimitReached = "LimitReached",
 	Failed = "Failed", -- 모델 생성 실패 등 서버 내부 실패(규칙은 돌려주지 않고 연결부가 쓴다)
+	Oversized = "Oversized", -- (7b) 항공기 Size 가 Oversized 인데 갑판 패드만 소환 범위 안에 있다(checkSummon 8번째 자리, NoPad/PadBusy 와 같은 자리)
 }
 
 -- 패드 상태(소환 창 스냅샷): Ready = 쓸 수 있는 자유 패드가 범위 안에 있다, NoPad = 이 종류 패드가 범위 안에 없다, Busy = 있지만 모두 다른 차량이 점유
@@ -142,8 +171,24 @@ function VehicleRules.checkSummon(cfg: any, registry: Registry, input: SummonInp
 		return code.Cooldown, nil
 	end
 	-- 8) NoPad / PadBusy
-	local status, pad = VehicleRules.pickPad(cfg, info.SummonPadKind, input.Pads, input.PlayerPos, input.Vehicles)
+	-- (7b) Size == "Oversized" 는 갑판 패드를 뺀 패드만 본다. 그것이 NoPad 인데 갑판 패드는 범위 안에 있으면 Oversized
+	local oversized = info.Size == "Oversized"
+	local status, pad = VehicleRules.pickPad(
+		cfg,
+		info.SummonPadKind,
+		input.Pads,
+		input.PlayerPos,
+		input.Vehicles,
+		if oversized then { ExcludeDeck = true } else nil
+	)
 	if status == VehicleRules.PadStatus.NoPad then
+		if oversized then
+			local withDeck =
+				VehicleRules.pickPad(cfg, info.SummonPadKind, input.Pads, input.PlayerPos, input.Vehicles, nil)
+			if withDeck ~= VehicleRules.PadStatus.NoPad then
+				return code.Oversized, nil
+			end
+		end
 		return code.NoPad, nil
 	elseif status == VehicleRules.PadStatus.Busy then
 		return code.PadBusy, nil
@@ -155,16 +200,55 @@ function VehicleRules.checkSummon(cfg: any, registry: Registry, input: SummonInp
 	return code.Ok, pad
 end
 
+-- (7b) 갑판 패드의 소환 범위: pad.Range 가 유한하면 그 값, 아니면 defaultRange(갑판 패드가 아니면 항상 defaultRange)
+local function deckRangeOf(pad: Pad, defaultRange: number): number
+	if pad.Deck == true and isFinite(pad.Range) then
+		return pad.Range :: number
+	end
+	return defaultRange
+end
+
+-- (7b) 높이 검사: pad.Y·playerPos.y·pad.MaxVerticalGap 이 모두 유한하면 |pad.Y - playerPos.y| <= pad.MaxVerticalGap, 하나라도 아니면 생략(통과)
+local function deckHeightOk(pad: Pad, playerPos: Point): boolean
+	local padY, playerY, gap = pad.Y, playerPos.y, pad.MaxVerticalGap
+	if isFinite(padY) and isFinite(playerY) and isFinite(gap) then
+		return math.abs((padY :: number) - (playerY :: number)) <= (gap :: number)
+	end
+	return true
+end
+
+-- (7b) 갑판 패드가 후보인가: ExcludeDeck 가 아니고, 정지(Moving ~= true)이며, 수평 거리 <= 패드 범위, 높이 검사 통과. distance = 플레이어와 패드의 수평 거리, defaultRange = 이 종류의 기본 범위.
+local function deckPadUsable(
+	pad: Pad,
+	playerPos: Point,
+	distance: number,
+	defaultRange: number,
+	excludeDeck: boolean
+): boolean
+	if excludeDeck then
+		return false
+	end
+	return pad.Moving ~= true and distance <= deckRangeOf(pad, defaultRange) and deckHeightOk(pad, playerPos)
+end
+
+-- 더 좋은 자유 패드인가: 아직 없거나, 더 가깝거나, 거리가 같고 Id 가 사전순으로 앞
+local function isBetterPad(best: Pad?, bestDistance: number, pad: Pad, distance: number): boolean
+	return best == nil or distance < bestDistance or (distance == bestDistance and pad.Id < best.Id)
+end
+
 -- 패드 선택/상태. kind 종류의 패드 중 playerPos 와의 수평 거리 <= cfg.Summon.Range 인 것만 후보.
 --   후보 없음 → (NoPad, nil). 후보 중 "자유"(vehicles 중 occupiesPad 가 참인 차량이 없음 = 패드 중심과의 수평 거리 <= cfg.Summon.PadOccupyRadius 인 차량도, 선체 상자 Hull 이 있으면 패드 중심 둘레 PadOccupyRadius 원에 닿는 차량도 없음)인 것이 없음 → (Busy, nil).
 --   (7a 보강) Hull 이 있는 차량(함선: 구축함 90·전함 120·항모 200 studs 길이)은 중심이 멀어도 선체가 패드 위에 걸치면 그 패드를 사용 중으로 본다. 상자는 방향을 따르므로 나란한 지점(Z 간격 90)의 옆 선체는 막지 않는다. 지상·항공은 Hull 을 안 넘기므로 6a 규칙 그대로다.
 --   playerPos 가 nil 이면 (NoPad, nil). 자유 후보가 있으면 (Ready, 플레이어에 가장 가까운 자유 패드 — 거리가 같으면 Id 사전순).
+--   (7b) opts = { ExcludeDeck } 와 갑판 패드(Pad.Deck == true) 후보 조건은 머리말 "(7b 추가)" 참고. opts 가 없고 갑판 패드가 없으면 7a 와 똑같다.
+export type PickOptions = { ExcludeDeck: boolean? }
 function VehicleRules.pickPad(
 	cfg: any,
 	kind: string,
 	pads: { Pad },
 	playerPos: Point?,
-	vehicles: { Point }
+	vehicles: { Point },
+	opts: PickOptions?
 ): (string, Pad?)
 	local summon = sectionOf(cfg, "Summon")
 	local range = VehicleRules.rangeFor(cfg, kind)
@@ -173,6 +257,7 @@ function VehicleRules.pickPad(
 	if playerPos == nil or not isFinite(playerPos.x) or not isFinite(playerPos.z) then
 		return status.NoPad, nil
 	end
+	local excludeDeck = opts ~= nil and opts.ExcludeDeck == true
 
 	local anyCandidate = false
 	local best: Pad? = nil
@@ -180,17 +265,24 @@ function VehicleRules.pickPad(
 	for _, pad in pads do
 		if pad.Kind == kind then
 			local distance = horizontalDistance(playerPos.x, playerPos.z, pad.x, pad.z)
-			if distance <= range then
+			local candidate = false
+			if pad.Deck == true then
+				candidate = deckPadUsable(pad, playerPos, distance, range, excludeDeck)
+			elseif distance <= range then
+				candidate = true
+			end
+			if candidate then
 				anyCandidate = true
 				local occupied = false
 				for _, vehicle in vehicles do
-					if VehicleRules.occupiesPad(vehicle, pad.x, pad.z, occupyRadius) then
+					local ownHull = pad.Carrier ~= nil and vehicle.Id == pad.Carrier -- (7b) 자기 갑판의 항모 선체는 점유가 아니다
+					if not ownHull and VehicleRules.occupiesPad(vehicle, pad.x, pad.z, occupyRadius) then
 						occupied = true
 						break
 					end
 				end
 				if not occupied then
-					if best == nil or distance < bestDistance or (distance == bestDistance and pad.Id < best.Id) then
+					if isBetterPad(best, bestDistance, pad, distance) then
 						best, bestDistance = pad, distance
 					end
 				end
@@ -248,6 +340,30 @@ function VehicleRules.rangeFor(cfg: any, kind: string): number
 		end
 	end
 	return numberOf(summon, "Range", "Summon")
+end
+
+-- (7b) 소환 창의 갑판 상태. pads 중 Deck == true ∧ Kind == "Air" 인 패드만 보고, playerPos 와의 수평 거리 <= (pad.Range 또는 rangeFor(cfg, "Air")) ∧ (높이 검사 조건이 되면) 높이 차 이내인 것을 '범위 안'으로 센다.
+--   범위 안 갑판 패드 없음 → "None", 있는데 모두 Moving → "Moving", 하나라도 Moving 이 아님 → "Ready". playerPos 가 nil·비유한이면 "None". 점유(PadBusy)는 보지 않는다(pickPad 상태가 맡는다).
+VehicleRules.DeckStatus = { None = "None", Moving = "Moving", Ready = "Ready" }
+function VehicleRules.deckStatus(cfg: any, pads: { Pad }, playerPos: Point?): string
+	local defaultRange = VehicleRules.rangeFor(cfg, "Air")
+	local result = VehicleRules.DeckStatus
+	if playerPos == nil or not isFinite(playerPos.x) or not isFinite(playerPos.z) then
+		return result.None
+	end
+	local anyInReach = false
+	for _, pad in pads do
+		if pad.Deck == true and pad.Kind == "Air" then
+			local distance = horizontalDistance(playerPos.x, playerPos.z, pad.x, pad.z)
+			if distance <= deckRangeOf(pad, defaultRange) and deckHeightOk(pad, playerPos) then
+				if pad.Moving ~= true then
+					return result.Ready
+				end
+				anyInReach = true
+			end
+		end
+	end
+	return if anyInReach then result.Moving else result.None
 end
 
 -- 소환 쿨다운이 남은 시간(초, 0 이상). lastSummonAt == nil 이면 0.

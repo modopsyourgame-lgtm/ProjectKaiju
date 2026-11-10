@@ -14,6 +14,7 @@
 -- (6c 추가 — 동작 보존) 항공기 운전석이면 운전 HUD 의 PC 하차 안내를 Config.Aircraft.Client.Keys.Exit(X)로 바꿔 보인다(VehicleUiState.hudCompute 의 ExitKey). 그 밖은 6a 와 같다.
 -- (7a 추가 — 동작 보존) 함선 운전 중 항행 불가 구간에 막히면(ctx.Controllers.ShipDriveController.getShipInfo().Blocked) 운전 HUD 속도 문구 뒤에 경고를 붙인다(VehicleUiState.hudCompute 의 NavBlocked).
 --   같은 HUD 갱신 누적기를 쓴다(새 Heartbeat 연결 없음). 컨트롤러가 없으면 6a 와 같다.
+-- (7b 추가 — 동작 보존) 서버 스냅샷의 BasePads(갑판 패드를 뺀 패드 상태)·Deck(갑판 상태)을 형식 검사해 summonCompute 입력에 그대로 담는다(소환 창의 Oversized·DeckMoving 줄 상태용). 없거나 형식 불량이면 nil(7a 와 같다).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -146,6 +147,31 @@ local function seatedVehicle(player: Player): (BasePart?, Model?)
 	return seat, vehicle
 end
 
+-- (7b) BasePads(문자열 표: 패드 종류 → "Ready" | "NoPad" | "Busy")를 복사해 돌려준다. 표가 아니거나 키가 문자열이 아니거나 값이 그 셋이 아니면 nil(= 7a 와 같다).
+local BASE_PAD_STATES: { [string]: boolean } = { Ready = true, NoPad = true, Busy = true }
+local function cleanBasePads(raw: any): { [string]: string }?
+	if type(raw) ~= "table" then
+		return nil
+	end
+	local pads: { [string]: string } = {}
+	for kind, status in raw :: { [any]: any } do
+		if type(kind) ~= "string" or type(status) ~= "string" or BASE_PAD_STATES[status] ~= true then
+			return nil
+		end
+		pads[kind] = status
+	end
+	return pads
+end
+
+-- (7b) Deck(갑판 상태): "None" | "Moving" | "Ready" 만 받는다. 아니면 nil(= 7a 와 같다).
+local DECK_STATES: { [string]: boolean } = { None = true, Moving = true, Ready = true }
+local function cleanDeck(raw: any): string?
+	if type(raw) == "string" and DECK_STATES[raw] == true then
+		return raw
+	end
+	return nil
+end
+
 -- 서버가 보낸 값이 스냅샷 형식이면 복사본, 아니면 nil. Pads 는 문자열 값만 받는다.
 local function cleanSnapshot(raw: any): Snapshot?
 	if type(raw) ~= "table" then
@@ -171,6 +197,8 @@ local function cleanSnapshot(raw: any): Snapshot?
 		Pads = pads,
 		CooldownEndsAt = fields.CooldownEndsAt,
 		CurrentVehicleId = fields.CurrentVehicleId,
+		BasePads = cleanBasePads(fields.BasePads),
+		Deck = cleanDeck(fields.Deck),
 	}
 end
 

@@ -28,6 +28,7 @@ local VehicleWorld = require("./VehicleWorld")
 local ProjectileWorld = require("./ProjectileWorld")
 local AircraftWorld = require("./AircraftWorld")
 local ShipWorld = require("./ShipWorld")
+local CarrierWorld = require("./CarrierWorld")
 
 local ServiceWorld = {}
 
@@ -307,8 +308,41 @@ end
 -- opts.ship = true | { vehicle = { 6a 차량 옵션 }, fakes, fakeRelation, diedMode, skipDefaultVehicles, randomSequence }
 --     opts.projectile 을 안 주면 ship 옵션에서 6b 부품을 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). opts.aircraft 와 함께 켤 수도 있다. 기지(bases)를 안 주면 ShipWorld.defaultBases()(지상 기지 + 함선 지점 3곳 해군기지).
 --     더해지는 것: world.addShipCaptain·addShip·setNavigable·setWaterY·waterY·hullCenterY·setShipSpawns·moveVehicle·stepShip·sailShip·anchoredWrites·isAnchored, 가짜 MapService 의 getPlan().Terrain.Water.
+-- ■ 7b단계 확장(항공모함 갑판 시험 부품. 전부 추가 옵션이고 opts.carrier 를 켤 때만 동작한다. 계약: docs/stages/stage-7b.md §9.1. 자세한 사용법은 tests/support/CarrierWorld.luau 머리말)
+-- opts.carrier = true | { vehicle = { 6a 차량 옵션 }, fakes, fakeRelation, diedMode, skipDefaultVehicles, randomSequence }
+--     opts.ship 과 opts.aircraft 를 (안 줬으면) 같은 옵션으로 같이 켠다(기본 기지 = 지상 기지 + 공군기지 + 해군기지). opts.ship = false 와는 함께 못 쓴다.
+--     더해지는 것: world.addCarrier·carrierId·deckPadWorld·deckSpawnWorld·standOnDeck·setCarrierSpeed·stepRepair·oversizedAircraft·spawnOverride·spawnPlayer·respawn·spawnChoiceCalls,
+--     가짜 SpawnService 의 registerSpawnOverride(없을 때만), 진짜 SpawnService 가 있으면 world.addPlayer 가 스폰용 플레이어(LoadCharacterAsync 등)를 만든다.
+-- opts.patches = { ["Shared/Data/Vehicles"] = function(module) ... end }   모듈 경로(Shared/... 또는 Server/...)별로, 그 모듈을 읽은 직후(Config 섹션 변경과 같은 시점) 반환 표를 고치는 함수.
+--     ServiceWorld.oversizedAircraft(ID 또는 목록) 가 항공기 Size = "Oversized" 주입 값을 만든다(= CarrierWorld.oversizedAircraft).
+-- opts.patches 용: 항공기 ID(목록)의 Data/Vehicles Size 를 "Oversized" 로 바꾸는 값(CarrierWorld.oversizedAircraft)
+ServiceWorld.oversizedAircraft = CarrierWorld.oversizedAircraft
+
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local carrierOpts = nil
+	if opts.carrier ~= nil and opts.carrier ~= false then
+		carrierOpts = type(opts.carrier) == "table" and opts.carrier or {}
+		if opts.ship == false or opts.aircraft == false then
+			error(
+				"opts.carrier 는 7a 함선(opts.ship)·6c 항공(opts.aircraft) 부품이 필요하다: false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.projectile == false then
+			error(
+				"opts.carrier 는 6b 부품(opts.projectile)이 필요하다: opts.projectile = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		opts = table.clone(opts)
+		if opts.ship == nil then
+			opts.ship = CarrierWorld.commonOptions(carrierOpts)
+		end
+		if opts.aircraft == nil then
+			opts.aircraft = CarrierWorld.commonOptions(carrierOpts)
+		end
+	end
 	local shipOpts = nil
 	if opts.ship ~= nil and opts.ship ~= false then
 		shipOpts = type(opts.ship) == "table" and opts.ship or {}
@@ -1163,6 +1197,7 @@ function ServiceWorld.new(opts)
 	----------------------------------------------------------------
 	local cache = {}
 	local configOverrides = opts.config or {}
+	local patches = opts.patches
 	local appliedOverrides = {}
 
 	local mapGlobals = MapWorld.globals() -- Vector3·CFrame·Region3·Color3·UDim2·typeof 등(상태 없는 값이라 모듈이 공유한다)
@@ -1243,6 +1278,23 @@ function ServiceWorld.new(opts)
 		local entry = {}
 		cache[target] = entry
 		entry.value = chunk()
+
+		-- opts.patches: 모듈 경로(Shared/... · Server/...)로 지정한 시험용 수정(Config 섹션 변경과 같은 시점, 반환 표가 얼기 전)
+		if patches ~= nil then
+			local names = {}
+			local current = target
+			while current ~= nil do
+				table.insert(names, 1, instanceData[current].Name)
+				current = instanceData[current].parent
+			end
+			local from = table.find(names, "Shared") or table.find(names, "Server")
+			if from ~= nil then
+				local patch = patches[table.concat(names, "/", from)]
+				if patch ~= nil then
+					patch(entry.value)
+				end
+			end
+		end
 
 		-- Config 섹션이면 집계가 얼리기 전에 시험용 설정 변경을 적용한다
 		local parent = target.Parent
@@ -1354,6 +1406,10 @@ function ServiceWorld.new(opts)
 	if shipOpts ~= nil then
 		ShipWorld.installServer(world, shipOpts)
 	end
+	-- 7b: 항모 갑판 시험 부품(7a 함선·6c 항공 부품 위에)
+	if carrierOpts ~= nil then
+		CarrierWorld.installServer(world, carrierOpts)
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1381,6 +1437,9 @@ function ServiceWorld.new(opts)
 		end
 		if shipOpts ~= nil then
 			ShipWorld.extendFakes(world, world.fakes, shipOpts) -- 7a: 기본 항행 판정·계획 Terrain.Water
+		end
+		if carrierOpts ~= nil then
+			CarrierWorld.extendFakes(world, world.fakes, carrierOpts) -- 7b: 가짜 SpawnService 의 registerSpawnOverride
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake
@@ -1430,6 +1489,9 @@ function ServiceWorld.new(opts)
 	end
 	world.Faction = world.Services.FactionService -- 1단계 별칭(로드했을 때만)
 	world.Relation = world.Services.RelationService
+	if carrierOpts ~= nil then
+		CarrierWorld.attachServices(world, carrierOpts) -- 7b: SpawnService.registerSpawnOverride 호출 기록
+	end
 
 	world.ctx = {
 		Config = world.Config,
@@ -1740,6 +1802,10 @@ function ServiceWorld.new(opts)
 			end
 		end
 		return false
+	end
+
+	if carrierOpts ~= nil then
+		CarrierWorld.finish(world, carrierOpts) -- 7b: 진짜 SpawnService 세계의 addPlayer
 	end
 
 	return world

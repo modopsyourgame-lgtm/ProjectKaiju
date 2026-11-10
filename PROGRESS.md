@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **7단계 진행 중 (7a 완료) — 다음은 7b**
-- 마지막 완료 단계: 7a (7단계 1/2, 커밋 "7단계(1/2): 함선 3종과 항행 제한·해군기지 소환·함포")
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 7135개, 스펙 270개 — 정적 점검 requires·apinames·rojo build 포함, 7a 마무리 단계, 전체 약 66초)
+- 현재 단계: **8단계 시작 전 (7단계 완료)**
+- 마지막 완료 단계: 7b (7단계 2/2, 커밋 "7단계(2/2): 항공모함 갑판(갑판 항공 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리)")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 7728개, 스펙 295개 — 정적 점검 requires·apinames·rojo build 포함, 7b 최종 마무리 단계, 전체 약 61초)
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
 
 ## 단계별 진행표
@@ -29,8 +29,8 @@
 | 6b | 투사체 시스템(서버 권위 투사체·폭발 반경 피해·건물 파괴 훅 신호)과 전차 포·미사일 발사기 무기, 차량 무기 HUD·조준 입력 | ✅ 완료 (`docs/stages/stage-6b.md`) |
 | 6c | 군 항공 차량(전투기·헬리콥터)과 항공 무장 | ✅ 완료 (`docs/stages/stage-6c.md`) |
 | 7a | 함선 3종·항행 제한·해군기지 소환·함포 | ✅ 완료 (`docs/stages/stage-7a.md`) |
-| 7b | 항공모함 갑판(갑판 항공 패드 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리) | 🔄 진행 중 |
-| 8 | 기지 방공, 반파 30분 재건 | ⬜ 대기 |
+| 7b | 항공모함 갑판(갑판 항공 패드 소환·Size 규칙·갑판 스폰 지점 선택·아군 함선 수리) | ✅ 완료 (`docs/stages/stage-7b.md`) |
+| 8 | 기지 방공, 반파 30분 재건 | 🔄 진행 중 |
 | 9 | 건물 파괴(manifest 기반, 지지 붕괴, 30분 복구) + 조각 분할 도구(tools/fracture) | ⬜ 대기 |
 | 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | ⬜ 대기 |
 | 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | ⬜ 대기 |
@@ -50,6 +50,13 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+7b단계에서 남은 것(자세한 내용: `docs/stages/stage-7b.md` "결과 → 알려진 한계")
+
+- 갑판 연결부(`VehicleService` 갑판 패드·소환·수리 틱, `SpawnService.registerSpawnOverride`, `SpawnChoiceService`, `SpawnChoiceController`·`SpawnChoiceView`)는 **가짜 Roblox 환경에서만 시험**했다. 움직이는 항모 갑판 부활·갑판 이륙/착지·갑판 위 사람 높이 등 실제 엔진 위험은 사용자 직접 확인 목록에 있다.
+- 모바일 겹침: 360x640 에서 스폰 선택 열기 버튼 ↔ 포인트 표시(약 4910px²), 모바일 가로(터치 배율 1.2)에서 열기 버튼 ↔ 상점·클랜 버튼. 12단계에서 허용치 0(`spawnchoiceuistate.spec`·`client_spawnchoice_layout_sim.spec` 의 `KNOWN_OVERLAP`)으로 줄인다.
+- 항모가 사라질 때 갑판 위 항공기·사람 처리, 이동 중 갑판 소환·이륙, 선택 영구 저장, 기지 5곳 중 선택, 갑판 패드 3곳 이상은 없다(D-200).
+- 7b 리뷰에서 보류된 항목은 없다.
 
 7a단계에서 남은 것(자세한 내용: `docs/stages/stage-7a.md` "결과 → 알려진 한계")
 
@@ -214,11 +221,17 @@
 - [ ] (7a단계) 항모 소환 규칙: 항모를 소환해도 전차가 사라지지 않고 전차 소환이 항모를 지우지 않으며 새 항모는 이전 항모만 교체하는지, 함선 3척 초과 소환 시 `PadBusy`
 - [ ] (7a단계) 함포: 함포·주포·미사일 발사 감과 포탑 회전, 투사체가 자기 선체·포탑에 맞지 않는지, 바다형 괴수가 함선을 때리는 높이, 편대 밸런스 체감(전부 임시값 — `Config.VehicleWeapons`·`Config.Ship`)
 - [ ] (7a단계) 하차·피해·화면: 함선에서 하차한 위치가 갑판 위(물에 빠지지 않음)인지, 바다형 괴수가 함선을 공격할 때 피해가 들어가는지, 휴대폰 에뮬레이터(세로·가로)에서 함선 HUD(무기 전환 버튼·'항행 불가 구간' 문구)가 6a 운전 HUD·6b 무기 HUD·하차·점프·이동 스틱과 겹치지 않는지(좁은 화면 겹침은 12단계에서 해소 예정)
+- [ ] (7b단계) 갑판 소환: 정지한 아군 항모 갑판 위에서 '차량 소환'(전투기·헬기)이 갑판 항공 패드에 놓이는 위치·방향·높이와 이륙 감, 갑판 패드 이름표 '항공 패드'·부활 지점 표식 모양, 소유자가 아닌 군인도 소환되는지, 갑판에서 멀리/바다/항모 이동 중이면 소환 안 되는지(`NoPad`)
+- [ ] (7b단계) 실제 엔진 위험: 빈 항모(`Anchored`)에서 항공기가 갑판 이륙·착지하는가(`GroundProbe` 가 갑판·패드 박스를 맞히는가, `GroundContactHeight` 3 안인가, `AircraftCrash` 오탐), 갑판 폭 40 에서 전투기 날개 20 의 차선·헬기 회전 날개가 좌석·표식과 부딪치는가, 갑판 위 사람의 높이 차(`MaxVerticalGap` 7 — HipHeight·R6/R15 차이), 클라이언트 소유 항모의 `AssemblyLinearVelocity` 복제 지연이 `MaxSummonSpeed` 판정·수리 반경에 주는 오차
+- [ ] (7b단계) 스폰 위치 선택: 군인으로 스폰 선택 버튼·목록(PC `B` 키·모바일 터치)의 위치와 크기, 항모 선택 후 사망 → 갑판에서 부활했을 때 서 있는 위치, 움직이는 항모에서 부활하면 물에 빠지지 않는지(스트리밍 대기 최대 3초 동안 항모가 이동하는 위험), 항모가 사라졌을 때 기지 폴백과 알림 문구가 부활 직전 화면에서 보이는지, 항모가 디스폰될 때 갑판 위 항공기·사람(처리 안 함)
+- [ ] (7b단계) 수리: 항모 곁 부상 함선의 체력이 서서히 차는 속도(`AmountRatio`)와 반경(`Radius` 250 — 선체가 길어 '곁에 정박' 판정이 어색할 수 있음)의 체감, `Debug.Carrier`
+- [ ] (7b단계) **모바일 겹침(12단계에서 허용치 0 으로)**: 360x640 화면에서 스폰 선택 열기 버튼이 왼쪽 가운데 포인트 표시와 약 4910px² 겹침, 모바일 가로 화면(터치 배율 1.2)에서 스폰 선택 열기 버튼이 상점·클랜 버튼과 겹침(`client_spawnchoice_layout_sim.spec` 의 `KNOWN_OVERLAP.touch` 도 12단계에서 함께 낮출 것)
+- [ ] (7b단계) 소유자·파괴: 항모 소유자가 서버를 나가거나 항모가 파괴된 뒤 그 갑판을 고른 군인이 죽으면 기지에서 부활하고 알림 문구가 보이는지, 항모 반경 안 아군 함선만 체력이 주기적으로 차고 **항모 자신은 회복되지 않는지**(체력 변화 육안), 갑판 패드·부활 지점이 갑판 위에 제대로 놓이는지
 
 ## 다음 할 일
 
-1. **7b단계: 항공모함 갑판(갑판 항공 패드 소환·`Size` 규칙·갑판 스폰 지점 선택·아군 함선 수리)** — (가) 갑판 소환 지점: 이동하는 항모에 붙은 항공 패드를 소환 지점(`Pads`)으로 고르는 경로. (나) 항공기 `Size` 필드(`Data/Vehicles.Info[항공기].Size`)가 `Oversized` 이면 갑판 소환을 거부하는 코드와 UI 문구. (다) 모든 군인이 항모 갑판을 스폰 지점으로 고르는 선택 UI 와 `SpawnService` 연동. (라) 항모 반경 안 아군 함선의 체력을 주기적으로 수리·회복(반경·회복량·주기는 `Config`, `VehicleService` 에 `heal` 류 추가). (마) `KeepOnResummon` 예외 최종 확인. (바) 갑판 위 항공기 이륙(6c `AircraftDrive` 지면 프로브가 갑판을 지면으로 보는지, `Config.Aircraft.Altitude.MinHeight` 는 지면 기준이라 갑판 높이(수면 + 8) 확인). (사) 모바일·PC. 항모는 `Mil_Carrier_T1`(7a 선체 40×14×200, 윗면 = 중심 + 7)이고 7a 의 `record.Ship`·`Anchored`(빈 배 고정)·`ShipDrive.hullCenterY` 에 의존한다. **시작 전에 읽을 문서**: `docs/stages/stage-7a.md`(§8·13 결과 인수인계), `docs/stages/stage-6c.md` §8, `docs/stages/stage-6a.md` §3·§8, `docs/stages/stage-3b.md` §8, `docs/SPEC.md` 군대 섹션의 항공모함 항목, `SpawnService`·`FactionService` 의 스폰 선택 흐름, `docs/DECISIONS.md` D-172~D-187. 결정 번호는 D-188 부터.
-2. 그다음 8(기지 방공), 9(건물 파괴 — `ProjectileService.Exploded` 구독), 10(파밍·해금·건설·개조).
+1. **8단계: 기지 방공·반파 30분 재건** — 기지마다 기본 방공시설(자동 포탑, 괴수 자동 조준). 방공 자리 = `Tag.BasePad` 중 `AntiAirSlots` Id(`<BaseId>/AA<n>`), 피해는 `CombatService.applyDamage` 의 `AttackerFaction` 경로, 괴수 조준·사거리·발사 주기·피해는 Config. 반파 판정 = 기지 구조물 HP 합계(`getBase(id).TotalMaxHp`, `Tag.BaseStructure`, `Attr.StructureId`)가 50% 이하이면 반파, 30분 뒤 기지 전체 원상 재건(구조물 복구·방공 포탑 복구), 반파/재건 상태 알림, 서버 권한, PC/모바일. **시작 전에 읽을 문서**: `docs/stages/stage-7b.md`(§8 인수인계·§13 결과), `docs/stages/stage-3b.md` §8(`BaseStructure`·`AntiAirSlots`), `docs/stages/stage-5a.md`·`stage-5b.md`(괴수 몸체 `Tag.MonsterBody`·`MonsterService` API), `docs/stages/stage-4.md`(`CombatService.applyDamage` `AttackerFaction`), `docs/SPEC.md` 군사기지 섹션. 7b 가 넘긴 것: `SpawnService.registerSpawnOverride` 는 반파·재건 중 부활 위치 대체에 쓸 수 있고, 갑판 항공기·항모도 `VehicleService.damage` 피해자다. 결정 번호는 D-202 부터(D-201 까지 사용).
+2. 그다음 9(건물 파괴 — `ProjectileService.Exploded` 구독), 10(파밍·해금·건설·개조 — `VehicleService.repair`·`setHealthScale` 재사용), 12(모바일 — `Ui.SpawnChoice` 겹침 허용치 0).
 
 ## 작업 기록
 
@@ -248,3 +261,6 @@
 - 6c단계 검증: 게이트 전체 통과(테스트 6587개, 스펙 244개, 6b 이후 +488개·+23 스펙). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`AircraftWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 리뷰 보류 1건(항공 HUD 와 6b 무기 HUD 의 `DisplayOrder` 분리, 이득 없어 유지). 6단계가 끝났고 다음은 7단계(함선·항모)다.
 - 7a단계(7단계 1/2, 통합까지): 함선 3종(구축함·전함·항모 선체)과 항행 제한·해군기지 소환·함포를 만들었다. 해군기지 `ShipSpawns` 3곳에서 종류별 범위(`RangeByKind.Ship`)로 함선을 소환하고(자세 높이 = `ShipDrive.hullCenterY`), 빈 배는 `Anchored`·운전석에 앉으면 해제+네트워크 소유권 이전, 갑판 하차(`VehicleRules.deckExitCandidates`)를 넣었다. 조종은 클라이언트 물리(`ShipDriveController` 73 — `LinearVelocity`·`AlignOrientation`, 순수 `ShipDrive`: 가감속·정지 중 느린 선회·수면 P 제어·탐침 항행 차단). 항행 제한 3층 = 클라이언트 탐침 + `Ship.GetNavMask`(순수 `NavPack` 비트맵 base64, 서버가 한 번 만들어 캐시) + 서버 `ShipCheck`(수평 속도·수면 대역·항행 불가 연속)로 공용 고속 점검 틱(항공과 같은 누적기)에서 `runShipChecks`. 함포 3종은 6b `VehicleWeaponService` 를 코드 변경 없이 재사용하고 `ShipController` 74·`ShipHudView`·순수 `ShipHudState` 로 슬롯 전환(`1`/`2`/`Q`·터치 버튼)과 6a 운전 HUD '항행 불가 구간' 문구를 더했다. 결정 D-172~D-186.
 - 7a단계 검증: 게이트 전체 통과(테스트 7135개, 스펙 270개, 6c 이후 +548개·+26 스펙 — 정적 점검 requires·apinames·rojo build 포함, 약 64초). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`ShipWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 스텁 미구현 잔존 없음·구현자 보고 불일치(`ship_flow_sim` 의 selene 1건) 해소 확인. 리뷰 후 최종 마무리에서 `apinames` 허용 목록에 `CFrame.RightVector` 를 등재(D-187)하고 게이트를 다시 통과(테스트 7135개)해 커밋했다. 다음은 7b(항모 갑판).
+- 7b단계(7단계 2/2, 통합까지): 항공모함 갑판 기능을 만들었다. 정지한 아군 항모 갑판 위(소유자가 아니어도)에서 항공 패드(`Kind = "Air"`, `Deck = true`)로 전투기·헬기를 소환하고(`CarrierDeck.worldPads`·`VehicleRules.pickPad` 갑판 후보 — 정지·범위·높이 차), `Size = "Oversized"` 항공기는 갑판 소환을 `Oversized` 코드로 거부(기지 패드 범위 안이면 기지로)한다. 모든 군인이 '기지(자동)' 또는 아군 항모 갑판을 부활 위치로 고르고(새 `SpawnChoiceService` 79 — `SpawnService.registerSpawnOverride` 훅, 서버 검증·폴백·알림, 접속 동안만), 항모는 낮은 빈도 틱(수리 누적기 4번째)으로 반경 안 아군 함선의 `VehicleHealth` 를 회복한다(`CarrierRepair.plan`·`VehicleDamage.heal`·`VehicleService.repair`). 클라이언트는 스폰 선택 열기 버튼·목록(PC `B` 키·모바일 터치, `SpawnChoiceController` 75)과 소환 창 상태 문구 2개를 더했다.
+- 7b단계 검증: 게이트 전체 통과(테스트 7726개, 스펙 295개, 7a 이후 +591개·+25 스펙, 약 61초). 순수 로직 스펙·가짜 Roblox 환경(`CarrierWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-188~D-200. 통합 단계에서 계약 해석 6건과 모바일 겹침 알려진 한계를 `docs/stages/stage-7b.md` §13 에 옮겼다. 실제 Studio 에서만 확인되는 것은 사용자 직접 확인 목록에 있다. 다음은 8(기지 방공).
+- 7b단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 7728개, 스펙 295개), 결정 D-201 추가, `docs/stages/stage-7b.md` 에 "결과" 섹션을 더하고 커밋했다. 7단계(함선·항모)가 끝났고 다음은 8(기지 방공·반파 재건)이다.

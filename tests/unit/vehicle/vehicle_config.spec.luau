@@ -480,9 +480,9 @@ return function(t)
 		end)
 
 		t.test(
-			"코드 표: 소환 코드 12개(Ok 포함)·탑승 코드 11개·패드 상태 3개·기본 차량 동작 3개",
+			"코드 표: 소환 코드 13개(Ok 포함, 7b 가 Oversized 를 더함)·탑승 코드 11개·패드 상태 3개·기본 차량 동작 3개",
 			function()
-				t.expect(#keysOf(VehicleRules.Code)).toBe(12)
+				t.expect(#keysOf(VehicleRules.Code)).toBe(13)
 				t.expect(#keysOf(VehicleRules.BoardCode)).toBe(11)
 				t.expect(#keysOf(VehicleRules.PadStatus)).toBe(3)
 				t.expect(#keysOf(VehicleRules.DefaultAction)).toBe(3)

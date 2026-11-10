@@ -89,7 +89,7 @@ local function makeNameplate(label: string, bodyHeight: number, maxDistance: num
 	return gui
 end
 
-local function addExtraPart(model: Model, body: Part, partSpec: PartSpec)
+local function addExtraPart(model: Model, body: Part, partSpec: PartSpec, labelOptions: Options)
 	-- Offset 은 "세워진 좌표계(= 모델 피벗)" 기준이다.
 	local worldCFrame = body:GetPivot() * CFrame.new(toVector3(partSpec.Offset))
 
@@ -113,6 +113,15 @@ local function addExtraPart(model: Model, body: Part, partSpec: PartSpec)
 	part.Size = if partSpec.Size then toVector3(partSpec.Size) else DEFAULT_PART_SIZE
 	part.CFrame = worldCFrame
 	styleBase(part, toColor3(nil))
+	if partSpec.CanCollide == false then
+		part.CanCollide = false -- 7b: 항모 갑판 패드·표식(이륙·보행을 방해하지 않는 표시용 박스)
+	end
+	if partSpec.Label ~= nil and labelOptions.Labels ~= false then
+		local nameplate =
+			makeNameplate(partSpec.Label, part.Size.Y, labelOptions.LabelMaxDistance or LABEL_DEFAULT_DISTANCE)
+		nameplate.Adornee = part
+		nameplate.Parent = part
+	end
 	part.Parent = model
 
 	local weld = Instance.new("WeldConstraint")
@@ -131,7 +140,7 @@ function Placeholder.build(id: string, spec: Spec, options: Options?): Model
 	model.PrimaryPart = body
 
 	for _, partSpec in spec.Parts or {} do
-		addExtraPart(model, body, partSpec)
+		addExtraPart(model, body, partSpec, opts)
 	end
 
 	if opts.Labels ~= false and spec.ShowLabel ~= false then

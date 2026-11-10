@@ -283,6 +283,9 @@ return {
 		StatusBusy = "%s 가 사용 중",
 		StatusCooldown = "대기 중 %d초",
 		StatusUnknown = "확인 중…", -- 서버 상태를 아직 못 받았을 때
+		-- 7b 항모 갑판(Logic/VehicleUiState.summonCompute 의 새 상태): 대형(Oversized) 기체는 갑판 패드만 가까울 때 소환 불가 / 항모가 움직이는 동안은 갑판 패드를 못 쓴다
+		StatusOversized = "대형 기체는 갑판 소환 불가",
+		StatusDeckMoving = "항모가 움직이는 중 (정지 후 소환)",
 		PadKinds = { Ground = "지상 소환 패드", Air = "항공 소환 패드", Ship = "함선 소환 지점" },
 		-- 소환 결과(서버 코드 → 문구). Logic/VehicleRules.Code 의 모든 코드(Ok 제외)가 있어야 한다.
 		Results = {
@@ -296,6 +299,7 @@ return {
 			Cooldown = "잠시 뒤에 다시 소환하세요",
 			NoPad = "가까운 소환 패드가 없습니다",
 			PadBusy = "패드 위에 다른 차량이 있습니다",
+			Oversized = "대형 기체는 항모 갑판에서 소환할 수 없습니다", -- 7b: VehicleRules.Code.Oversized
 			LimitReached = "서버에 차량이 너무 많습니다",
 			Failed = "소환에 실패했습니다",
 			Error = "요청에 실패했습니다", -- 서버 호출 오류(클라이언트 표시용)
@@ -372,5 +376,37 @@ return {
 		-- PC 안내. %s = 키 표시 이름(KeyNames): 무기 슬롯 키 2개, 무기 순환 키. (하차는 6a 운전 HUD 안내 '[Space] 하차'가 이미 있다)
 		HintPc = "[W/S] 전진·후진 · [A/D] 선회 · [%s/%s] 무기 · [%s] 무기 전환",
 		KeyNames = { One = "1", Two = "2", Q = "Q" }, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
+	},
+
+	-- 7b단계 스폰 위치 선택(docs/stages/stage-7b.md §3.5, Logic/SpawnChoiceUiState). 군인이 부활 위치로 '기지(자동)' 또는 아군 항공모함 갑판을 고른다.
+	SpawnChoice = {
+		OpenButton = "스폰 위치: %s", -- %s = 지금 선택(ButtonBase | ButtonCarrier)
+		ButtonBase = "기지",
+		ButtonCarrier = "항공모함",
+		WindowTitle = "스폰 위치 선택",
+		CloseButton = "닫기",
+		SelectButton = "선택",
+		SelectedLabel = "선택됨",
+		BaseRowName = "군사기지 (자동)",
+		BaseRowDesc = "가장 가까운 기지에서 부활합니다",
+		CarrierRowName = "항공모함 — %s", -- %s = 소유자 이름
+		CarrierRowNameNoOwner = "항공모함", -- 소유자 없음(시험·서버 소유)
+		CarrierRowMine = "내 항공모함", -- 줄 설명 앞 표시(IsMine)
+		DeckReady = "갑판에서 항공기 소환 가능", -- 항모가 정지해 갑판 패드를 쓸 수 있을 때(DeckUsable)
+		DeckMoving = "항해 중 — 갑판 소환은 정지 후", -- 항모가 움직여 갑판 패드를 못 쓸 때
+		NoCarriers = "떠 있는 항공모함이 없습니다", -- 항모 줄이 하나도 없을 때(기지 줄은 항상 있다)
+		Hint = "고른 곳에서 다음 부활부터 시작합니다. 항공모함이 없어지면 기지에서 부활합니다.",
+		-- 선택 결과(서버 코드 → 문구). Logic/SpawnChoice.Code 의 모든 코드(Ok 포함)와 클라이언트 전용 Error 가 있어야 한다.
+		Results = {
+			Ok = "스폰 위치를 바꿨습니다",
+			Invalid = "알 수 없는 선택입니다",
+			WrongFaction = "군대만 고를 수 있습니다",
+			NotFound = "그 항공모함은 지금 쓸 수 없습니다",
+			Error = "요청에 실패했습니다", -- 서버 호출 오류·호출 제한(클라이언트 표시용)
+		},
+		-- 서버 알림(Spawn.ChoiceChanged 의 Reason → 문구)
+		Notices = {
+			CarrierGone = "선택한 항공모함을 쓸 수 없어 기지에서 부활합니다",
+		},
 	},
 }

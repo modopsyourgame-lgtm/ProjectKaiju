@@ -48,5 +48,8 @@ return {
 		["Vehicle.WeaponGetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 탑승·재접속 직후 차량 무기 상태 조회
 		-- 7a 함선. 항행 마스크는 클라이언트가 접속 뒤 한 번(실패 시 Config.Ship.Client.NavFetchRetrySeconds 간격 재시도)만 부른다. 응답이 약 40KB 라 연타를 막는다.
 		["Ship.GetNavMask"] = { PerSecond = 1, Burst = 2 }, -- 임시값: 함선 항행 마스크 조회
+		-- 7b 항모 스폰 선택. 조회는 클라이언트가 Config.Carrier.Client.PollSeconds(2초)마다, 선택은 사용자가 누를 때만 부른다.
+		["Spawn.GetChoices"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 스폰 선택 창 상태 조회
+		["Spawn.SetChoice"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 스폰 위치 선택(연타 방지)
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

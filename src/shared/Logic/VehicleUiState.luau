@@ -8,6 +8,11 @@
 --   Disabled(Cfg.Summon.EnabledClasses[Class] ~= true) → Locked(Unlocked 표에서 true 가 아님. 표가 nil 이면 Locked) → Cooldown(Snapshot 있음 ∧ CooldownEndsAt > Now)
 --   → 패드 상태(Snapshot.Pads[SummonPadKind]: "NoPad" → NoPad, "Busy" → Busy, "Ready" → Ready) → Snapshot 이 nil 이거나 그 종류 값이 없으면 Unknown.
 --   CanSummon = Status == "Ready". StatusText = Strings.Vehicle.StatusReady/StatusLocked/StatusDisabled/StatusNoPad(%s = PadKinds[패드 종류])/StatusBusy(%s)/StatusCooldown(%d = 올림한 남은 초)/StatusUnknown.
+--
+-- (7b 추가 — 위 순서·문구는 그대로, 계약: docs/stages/stage-7b.md §3.7, 결정 D-191. 구현자는 이 머리말이 정본이다) 소환 창 줄 상태 Status 에 "Oversized" · "DeckMoving" 이 더해진다. 패드 상태 단계(Disabled → Locked → Cooldown 다음)만 바뀐다:
+--   · 줄 패드 종류가 Snapshot.Pads 와 BasePads 에 모두 있다고 하자. 기체 Info.Size == "Oversized" 이면 패드 상태는 BasePads[종류](갑판 패드 제외)로 본다. 그 값이 "NoPad" 인데 Pads[종류] ~= "NoPad"(갑판 패드가 범위 안에 있다) → Status "Oversized", StatusText = Strings.Vehicle.StatusOversized, CanSummon = false.
+--   · 그 밖에 패드 상태가 "NoPad" 이고 Snapshot.Deck == "Moving"(항모 갑판 패드가 범위 안인데 항모가 움직임) 이면서 그 줄의 패드 종류가 "Air" → Status "DeckMoving", StatusText = Strings.Vehicle.StatusDeckMoving, CanSummon = false.
+--   · BasePads·Deck 가 nil 이면(7a 서버·시험) 7a 와 똑같다. summonCompute 의 문자열 키 검사에 StatusOversized·StatusDeckMoving 이 더해진다(아래 SUMMON_STRING_KEYS 가 아니라 이 두 상태가 쓰일 때만 필요 — 없으면 error).
 -- 열기 버튼: ButtonVisible = Faction == MilitaryFaction ∧ Phase == AlivePhase(군대가 살아 있을 때만). 창은 ButtonVisible 이 꺼지면 닫힌다(View/컨트롤러 몫).
 -- 결과 메시지: Result = { Code, At } 이고 Now - At < Cfg.Client.ResultClearSeconds 이면 MessageText = Strings.Vehicle.Results[Code](없으면 Results.Error), MessageIsError = Code ~= "Ok". 아니면 nil.
 
@@ -70,7 +75,15 @@ local function roundedDisplay(value: any): number
 end
 
 -- 서버 Vehicle.GetState 응답. Pads[패드 종류] = "Ready" | "NoPad" | "Busy". CooldownEndsAt = 서버 시각(GetServerTimeNow 기준, 쿨다운이 없으면 0). CurrentVehicleId = 이 플레이어가 소환해 지금 살아 있는 차량 ID(없으면 nil).
-export type Snapshot = { Seq: number, Pads: { [string]: string }, CooldownEndsAt: number, CurrentVehicleId: string? }
+-- (7b) BasePads = 갑판 패드를 뺀 패드 상태(Oversized 줄 판정용), Deck = 갑판 상태 "None" | "Moving" | "Ready"(VehicleRules.deckStatus). 둘 다 선택 필드 — 없으면 7a 와 똑같이 동작한다.
+export type Snapshot = {
+	Seq: number,
+	Pads: { [string]: string },
+	CooldownEndsAt: number,
+	CurrentVehicleId: string?,
+	BasePads: { [string]: string }?,
+	Deck: string?,
+}
 
 export type SummonInput = {
 	Faction: string?, -- 내 Player Attribute Faction
@@ -89,7 +102,7 @@ export type Row = {
 	VehicleId: string,
 	Name: string, -- Strings.Items[VehicleId].Name, 없으면 VehicleId
 	Desc: string, -- Strings.Items[VehicleId].Desc, 없으면 ""
-	Status: string, -- "Disabled" | "Locked" | "Cooldown" | "NoPad" | "Busy" | "Ready" | "Unknown"
+	Status: string, -- "Disabled" | "Locked" | "Cooldown" | "NoPad" | "Busy" | "Ready" | "Unknown" | (7b) "Oversized" | "DeckMoving"
 	StatusText: string,
 	CanSummon: boolean,
 	IsCurrent: boolean, -- Snapshot.CurrentVehicleId == VehicleId
@@ -116,6 +129,10 @@ local SUMMON_STRING_KEYS = {
 	"StatusCooldown",
 	"StatusUnknown",
 }
+
+-- (7b) 새 줄 상태가 쓰일 때만 필요한 문자열 키
+local OVERSIZED_STRING_KEYS = { "StatusOversized" }
+local DECK_MOVING_STRING_KEYS = { "StatusDeckMoving" }
 
 local function itemText(strings: any, vehicleId: string, field: string, fallback: string): string
 	local items: any = if type(strings) == "table" then strings.Items else nil
@@ -159,17 +176,35 @@ function VehicleUiState.summonCompute(input: SummonInput): SummonViewModel
 					then snapshot.Pads[info.SummonPadKind]
 					else nil
 				local padKindName: string = padKinds[info.SummonPadKind] or info.SummonPadKind
+				-- (7b) 대형(Oversized) 기체는 갑판 패드를 뺀 BasePads 로 패드 상태를 본다(Pads·BasePads 둘 다 있을 때만). 갑판 패드만 가까우면 Oversized 줄
+				local effectivePad: any = padStatus
+				local oversized = false
+				if info.Size == "Oversized" and type(padStatus) == "string" then
+					local basePads: any = if snapshot ~= nil then snapshot.BasePads else nil
+					local baseStatus: any = if type(basePads) == "table" then basePads[info.SummonPadKind] else nil
+					if type(baseStatus) == "string" then
+						effectivePad = baseStatus
+						oversized = baseStatus == "NoPad" and padStatus ~= "NoPad"
+					end
+				end
+				local deckMoving = snapshot ~= nil and snapshot.Deck == "Moving"
 				if enabledClasses[info.Class] ~= true then
 					status, statusText = "Disabled", strings.StatusDisabled
 				elseif input.Unlocked == nil or input.Unlocked[vehicleId] ~= true then
 					status, statusText = "Locked", strings.StatusLocked
 				elseif cooldownLeft > 0 then
 					status, statusText = "Cooldown", string.format(strings.StatusCooldown, math.ceil(cooldownLeft))
-				elseif padStatus == "NoPad" then
+				elseif oversized then
+					status, statusText =
+						"Oversized", requireStrings(input.Strings, OVERSIZED_STRING_KEYS).StatusOversized
+				elseif effectivePad == "NoPad" and deckMoving and info.SummonPadKind == "Air" then
+					status, statusText =
+						"DeckMoving", requireStrings(input.Strings, DECK_MOVING_STRING_KEYS).StatusDeckMoving
+				elseif effectivePad == "NoPad" then
 					status, statusText = "NoPad", string.format(strings.StatusNoPad, padKindName)
-				elseif padStatus == "Busy" then
+				elseif effectivePad == "Busy" then
 					status, statusText = "Busy", string.format(strings.StatusBusy, padKindName)
-				elseif padStatus == "Ready" then
+				elseif effectivePad == "Ready" then
 					status, statusText = "Ready", strings.StatusReady
 				else
 					status, statusText = "Unknown", strings.StatusUnknown

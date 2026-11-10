@@ -12,6 +12,8 @@ export type PartSpec = {
 	Kind: "Part" | "Attachment" | "Seat" | "VehicleSeat",
 	Offset: { number }, -- {x, y, z} Body 중심(세워진 기준 좌표계) 기준 위치(studs)
 	Size: { number }?, -- Part/Seat 크기 {x, y, z}. 생략하면 기본값
+	CanCollide: boolean?, -- (7b) Part 만: false 면 충돌 없음(항모 갑판 패드·표식처럼 이륙·보행을 방해하지 않는 표시용 박스). 생략하면 엔진 기본(충돌 있음)
+	Label: string?, -- (7b) Part 만: 있으면 그 파트에 이름표(BillboardGui)를 단다(항모 갑판 패드 "항공 패드"). 생략하면 이름표 없음
 }
 
 export type Spec = {
@@ -104,6 +106,12 @@ function AssetSpec.validate(id: string, spec: any): (boolean, string?)
 			end
 			if part.Size ~= nil and not isVec3(part.Size, true) then
 				return false, where .. ": Size 는 양수 3개여야 한다"
+			end
+			if part.CanCollide ~= nil and type(part.CanCollide) ~= "boolean" then
+				return false, where .. ": CanCollide 는 불리언이어야 한다"
+			end
+			if part.Label ~= nil and (type(part.Label) ~= "string" or part.Label == "") then
+				return false, where .. ": Label 은 비어 있지 않은 문자열이어야 한다"
 			end
 		end
 	end

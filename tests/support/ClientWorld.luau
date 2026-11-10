@@ -64,6 +64,7 @@ local VehicleWorld = require("./VehicleWorld")
 local ProjectileWorld = require("./ProjectileWorld")
 local AircraftWorld = require("./AircraftWorld")
 local ShipWorld = require("./ShipWorld")
+local CarrierWorld = require("./CarrierWorld")
 
 local ClientWorld = {}
 
@@ -100,8 +101,35 @@ end
 -- ■ 7a단계 확장(opts.ship = true 일 때만. 계약: docs/stages/stage-7a.md §9.1. 자세한 사용법은 tests/support/ShipWorld.luau 머리말)
 --   opts.projectile 을 안 주면 projectile = true 를 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 더해지는 것: Net.invokeServer("Ship.GetNavMask") 가짜 응답(world.setNavMaskResponse·navMaskCalls·navMaskPacked),
 --   world.setMapReady(Workspace Attr MapReady), 가짜 ContextActionService(6c 와 같은 것, 호출 0 확인용), world.addDrivenShip, world.integrateShip(LinearVelocity Vector 모드·AlignOrientation 대로 모델을 옮기고 돌린다).
+-- ■ 7b단계 확장(opts.carrier = true 일 때만. 계약: docs/stages/stage-7b.md §9.1. 자세한 사용법은 tests/support/CarrierWorld.luau 머리말)
+--   opts.ship 과 opts.aircraft 를 안 줬으면 같이 켠다(opts.ship = false·opts.aircraft = false·opts.projectile = false 와는 함께 못 쓴다). 더해지는 것: Net.invokeServer("Spawn.GetChoices"·"Spawn.SetChoice") 가짜 응답
+--   (world.setChoicesResponse·setSetChoiceResponse·getChoicesCalls·setChoiceCalls·clearChoiceCalls·choicesSnapshot·choiceEntry), world.fireChoiceChanged(Spawn.ChoiceChanged 수신),
+--   world.vehicleSnapshot 이 BasePads·Deck 을 담을 수 있다.
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local carrierOpts = nil
+	if opts.carrier ~= nil and opts.carrier ~= false then
+		carrierOpts = type(opts.carrier) == "table" and opts.carrier or {}
+		if opts.ship == false or opts.aircraft == false then
+			error(
+				"opts.carrier 는 7a 함선(opts.ship)·6c 항공(opts.aircraft) 부품이 필요하다: false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.projectile == false then
+			error(
+				"opts.carrier 는 6b 부품(opts.projectile)이 필요하다: opts.projectile = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		opts = table.clone(opts)
+		if opts.ship == nil then
+			opts.ship = true
+		end
+		if opts.aircraft == nil then
+			opts.aircraft = true
+		end
+	end
 	local shipOpts = nil
 	if opts.ship ~= nil and opts.ship ~= false then
 		shipOpts = type(opts.ship) == "table" and opts.ship or {}
@@ -926,6 +954,25 @@ function ClientWorld.new(opts)
 	-- 7단계(7a) 함선 시험 부품(6b 투사체 부품 뒤, 6c 와 함께 켜면 그 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
 	if shipOpts ~= nil then
 		ShipWorld.installClient(world, shipOpts, {
+			newInstance = newInstance,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			services = services,
+			Enum = fakeEnum,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 7단계(7b) 항모 갑판 시험 부품(7a 함선 부품 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
+	if carrierOpts ~= nil then
+		CarrierWorld.installClient(world, carrierOpts, {
 			newInstance = newInstance,
 			flush = function()
 				world.flush()

@@ -78,4 +78,8 @@ return {
 		VerboseLog = false, -- 임시값(불리언): true 면 함선 점검(속도·항행 불가·수면 높이 위반)·소환 자세·항행 마스크 전송을 Debug 로그로 자세히 남긴다
 		DisableNavCheck = false, -- 임시값(불리언): true 면 서버가 항행 불가 점검(Reason Nav)을 하지 않는다(Studio 에서 지형·마스크 문제를 분리해 확인할 때. 라이브에서는 반드시 false)
 	},
+	-- 7b 항모 갑판. 소환 패드 후보·스폰 선택·수리 틱 로그.
+	Carrier = {
+		VerboseLog = false, -- 임시값(불리언): true 면 갑판 패드 계산·갑판 부활 위치·수리 틱(대상·회복량)·선택 변경을 Debug 로그로 자세히 남긴다
+	},
 }

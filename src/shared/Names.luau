@@ -111,6 +111,10 @@ return {
 		ProjectileEnded = "Projectile.Ended", -- RemoteEvent, 서버→Spawned 를 받은 사람 + 폭발 지점 주변 + 발사자 본인: 투사체 끝(폭발) (Id, 위치, 폭발 반경, WeaponId, FireSeq?)
 		-- 7a단계 함선(docs/stages/stage-7a.md §6)
 		ShipGetNavMask = "Ship.GetNavMask", -- RemoteFunction, 클라이언트→서버: 항행 마스크(Logic/NavPack.Packed, 1비트/셀) 조회 → Packed? (인자 없음. 서버가 한 번 만들어 캐시. 맵 계획이 없으면 nil)
+		-- 7b단계 항모 스폰 지점 선택(docs/stages/stage-7b.md §6)
+		SpawnGetChoices = "Spawn.GetChoices", -- RemoteFunction, 클라이언트→서버: 스폰 선택 상태(Seq·현재 선택·선택 가능한 아군 항모 목록) 조회 → ChoicesSnapshot?. 군대가 아니면 nil. 인자 없음(있어도 무시)
+		SpawnSetChoice = "Spawn.SetChoice", -- RemoteFunction, 클라이언트→서버: 부활 위치 선택 (choice: string? — nil = 기지(자동), 문자열 = 항모 식별자) → (ok, code, current?). 서버가 검증·확정
+		SpawnChoiceChanged = "Spawn.ChoiceChanged", -- RemoteEvent, 서버→해당 본인 클라이언트만: 서버가 선택을 바꿨음을 알림 ({ Seq, Current = nil, Reason }). 선택한 항모가 사라져 기지로 되돌렸을 때만
 	},
 
 	-- Workspace 등에 만드는 폴더 이름

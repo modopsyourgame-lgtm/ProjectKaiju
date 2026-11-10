@@ -13,6 +13,9 @@
 --   Sort            표시 순서(Data/Unlocks 의 Sort 와 같은 값)
 --   FlightModel     (6c) 항공기만: "FixedWing"(아케이드 고정익) | "Rotary"(아케이드 수직이착륙). Logic/AircraftDrive 가 기종별 조종 규칙을 고르는 키. 조종 수치는 Config.Aircraft.Stats[ID]
 --   Weapons         (6b) 차량 무기 슬롯 목록 { { Slot = 1.., WeaponId = Names.VehicleWeapon 값 } }. 슬롯 번호는 1 부터 연속. 없으면(nil) 무기 없는 차량. 무기 수치는 Config.VehicleWeapons, 종류는 Data/VehicleWeapons
+--   Deck            (7b) 항공모함만: 갑판 구조 사실 { TopY, Pads, Spawns }. 몸체(PrimaryPart) 중심 기준 로컬 오프셋 {오른쪽 x, 위 y, 앞(-Z) z}(Assets 의 Offset 과 같은 좌표계, 앞 = -Z). 수치는 임시값(Config.Carrier 가 정한 한도를 설정 스펙이 검사)
+--                   TopY = 몸체 중심에서 갑판 윗면까지(= Assets 몸체 Size.Y / 2). Pads = 항공 소환 패드 { Id, Offset, Yaw(도, 항모 앞 기준) }(Offset.y = TopY, Assets 의 DeckPad 파트와 Id 가 같다).
+--                   Spawns = 군인 부활 지점 { Id, Offset, Yaw }(Assets 의 DeckSpawn 표식과 Id 가 같다). 7b 순수 규칙 Logic/CarrierDeck 가 이것을 항모 현재 위치·방향의 월드 좌표로 바꾼다
 --   TurretPart      (6b) 포탑 시각 파트 이름(Assets/Vehicles 의 Spec.Parts, Kind = Part). Weapons 중 Data/VehicleWeapons.Turret = true 인 무기가 있으면 필수. 서버는 이 파트를 쓰지 않고(원점은 Config 오프셋으로 계산) 클라이언트가 Attr TurretYaw/TurretPitch 로 돌린다
 
 return {
@@ -98,6 +101,23 @@ return {
 			SummonPadKind = "Ship",
 			KeepOnResummon = true, -- 사양: 항공모함은 소환 규칙으로 사라지지 않는다(플레이어당 항모 1척, 새 항모를 소환하면 이전 항모만 교체 — 7단계)
 			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3" } },
+			-- 7b 갑판(전부 임시값, 몸체 40 x 14 x 200 중심 기준 로컬 오프셋 {x, y, z}, 앞 = -Z). 항공 패드 2곳은 차선을 엇갈리게(전투기 날개 폭 20 이 서로 안 겹쳐 이륙 활주 경로가 비게) 선수 쪽으로 활주한다.
+			-- 좌석·군인 부활 지점은 활주 경로(z < 59) 뒤쪽 선미 구역(z >= 66)에 둔다. 갑판에 선 모든 부활 지점은 한 패드의 소환 범위 안·이륙 활주 거리 <= 선수까지 거리는 tests/unit/carrier/carrier_config.spec 이 검사
+			Deck = {
+				TopY = 7, -- 임시값: 갑판 윗면 = 몸체 중심 + 7(몸체 높이 14 / 2)
+				Pads = {
+					{ Id = "DeckPad1", Offset = { -10.5, 7, 5 }, Yaw = 0 }, -- 임시값
+					{ Id = "DeckPad2", Offset = { 10.5, 7, 45 }, Yaw = 0 }, -- 임시값
+				},
+				Spawns = {
+					{ Id = "DeckSpawn1", Offset = { -14, 7, 66 }, Yaw = 0 }, -- 임시값
+					{ Id = "DeckSpawn2", Offset = { 0, 7, 66 }, Yaw = 0 }, -- 임시값
+					{ Id = "DeckSpawn3", Offset = { 14, 7, 66 }, Yaw = 0 }, -- 임시값
+					{ Id = "DeckSpawn4", Offset = { -14, 7, 73 }, Yaw = 0 }, -- 임시값
+					{ Id = "DeckSpawn5", Offset = { 0, 7, 73 }, Yaw = 0 }, -- 임시값
+					{ Id = "DeckSpawn6", Offset = { 14, 7, 73 }, Yaw = 0 }, -- 임시값
+				},
+			},
 			Sort = 170,
 		},
 		Civ_Vehicle_1 = {

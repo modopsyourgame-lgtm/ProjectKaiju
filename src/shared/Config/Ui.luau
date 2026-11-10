@@ -466,4 +466,38 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 7b단계 스폰 위치 선택(Logic/SpawnChoiceUiState·Ui/SpawnChoiceView). 군인에게만 보이는 위쪽 가운데 작은 열기 버튼('스폰 위치: 기지')과 눌렀을 때 뜨는 가운데 목록(기지 + 항모 줄들). 6a 차량 소환 창(VehicleSummon)과 같은 모양·같은 배치 계산 방식.
+	-- 열기 버튼은 '차량 소환' 열기 버튼(VehicleUiState.openButtonRect) 바로 아래다(차량 버튼이 안 보이는 사망 중에도 자리는 그대로 — 버튼이 옮겨 다니지 않게). 터치 버튼·줄은 모두 높이 44px 이상.
+	SpawnChoice = {
+		DisplayOrder = 48, -- 임시값: 선택 창·막 ScreenGui.DisplayOrder (차량 소환 창 47 위, 진영 선택 50 아래)
+		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (차량 소환 열기 버튼과 같은 층. 위치가 달라 겹치지 않는다)
+		OpenButtonSize = { 220, 48 }, -- 임시값 (px): 위쪽 가운데 '스폰 위치: …' 버튼(터치 친화적, 높이 44 이상)
+		OpenButtonGap = 8, -- 임시값 (px): 차량 소환 열기 버튼 아랫면과 이 버튼 사이 간격
+		PanelWidth = 520, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
+		Padding = 14, -- 임시값 (px)
+		TitleHeight = 56, -- 임시값 (px)
+		MessageHeight = 36, -- 임시값 (px): 선택 결과·서버 알림 메시지 줄
+		RowHeight = 88, -- 임시값 (px): 줄 하나(터치 친화적)
+		RowGap = 10, -- 임시값 (px)
+		SelectButtonSize = { 140, 56 }, -- 임시값 (px): 줄 오른쪽 '선택' 버튼(높이 44 이상)
+		CloseButtonSize = { 140, 56 }, -- 임시값 (px): 닫기 버튼
+		ScrollBarThickness = 8, -- 임시값 (px)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 52, 58, 72 }, -- 임시값
+		RowSelectedColor = { 46, 96, 150 }, -- 임시값: 지금 선택한 줄
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDisabledColor = { 60, 62, 70 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		ErrorTextColor = { 235, 110, 100 }, -- 임시값: 선택 실패 메시지 글자색
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		TitleTextSize = 30, -- 임시값
+		NameTextSize = 24, -- 임시값
+		DescTextSize = 18, -- 임시값
+		ButtonTextSize = 22, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

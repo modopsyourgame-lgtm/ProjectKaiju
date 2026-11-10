@@ -6,12 +6,12 @@
 -- 흐름
 --   FactionService.FactionChanged → SpawnFlow.onFactionChanged → (전환·이탈이면 현재 캐릭터 제거) → tryBegin
 --   Heartbeat(Config.Spawn.PollInterval 마다) → 대기 중이고 준비된 플레이어 → tryBegin → doSpawn(별도 스레드)
---   doSpawn: 스폰 위치(공급자 → 임시 패드) → 스트리밍 요청 → 캐릭터 제작(공급자 모델 → 기본 휴머노이드) → completeSpawn → CharacterSpawned
+--   doSpawn: 스폰 위치(오버라이드(7b, 진영당 여러 개) → 공급자 → 임시 패드) → 스트리밍 요청 → 캐릭터 제작(공급자 모델 → 기본 휴머노이드) → completeSpawn → CharacterSpawned
 --   캐릭터 사망(Humanoid.Died / 캐릭터가 사라짐) → SpawnFlow.onDeath → Dead(부활 쿨타임) → CharacterDied
 --
 -- 낡은 사건: doSpawn 은 yield 할 수 있는 호출(공급자, RequestStreamAroundAsync, LoadCharacterAsync)마다 플레이어 record 가
 -- 아직 유효하고 Gen 이 같은지 다시 확인한다. 그 사이에 진영 전환·이탈이 있었다면 만든 것을 버리고 조용히 끝낸다.
--- 캐릭터 생성은 이 서비스만 한다. 다른 단계는 registerSpawnProvider / registerCharacterProvider 로 끼어든다.
+-- 캐릭터 생성은 이 서비스만 한다. 다른 단계는 registerSpawnProvider / registerCharacterProvider 로 끼어들고, 7b 부터는 registerSpawnOverride(스폰 위치만 먼저 정할 기회, 진영당 여러 개)도 있다.
 -- 스폰 시작 보류: 전역 열쇠(holdSpawns, 3b 맵 준비)와 플레이어별 게이트(registerSpawnGate, 5a 괴수 선택 창)가 있다. 둘 다 tryBegin 에서 평가하고 상태를 바꾸지 않는다.
 
 local Players = game:GetService("Players")
@@ -53,6 +53,7 @@ type Ticket = {
 
 type ProviderEntry = { Fn: any }
 type GateEntry = { Fn: (player: Player, faction: string) -> boolean }
+type OverrideEntry = { Fn: (player: Player) -> CFrame? }
 
 type PadInfo = {
 	Center: SpawnPlacement.Vec3,
@@ -65,6 +66,8 @@ local factionInfo: { [string]: { SpawnPadAssetId: string } } = FactionsData.Info
 local records: { [Player]: Record } = {}
 local spawnProviders: { [string]: ProviderEntry } = {}
 local characterProviders: { [string]: ProviderEntry } = {}
+-- 스폰 위치 오버라이드(7b, D-193): 진영당 여러 개, 등록 순서. 공급자(진영당 하나)보다 먼저 불린다. 공급자와 같이 Init 이 지우지 않는다.
+local spawnOverrides: { [string]: { OverrideEntry } } = {}
 local padInfos: { [string]: PadInfo } = {}
 -- 이 서비스가 만든(만드는 중인) 캐릭터. 약한 키라서 사라진 캐릭터는 알아서 정리된다.
 local ownCharacters: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
@@ -240,6 +243,42 @@ function SpawnService.registerSpawnProvider(faction: string, fn: (player: Player
 	return registerProvider(spawnProviders, "스폰 위치", faction, fn)
 end
 
+-- (7b) 스폰 위치 오버라이드: 진영당 **여러 개**를 등록 순서대로 부르고, 처음으로 유효한 CFrame(위치가 유한한 CFrame)을 돌려준 것을 그 스폰 위치로 쓴다.
+-- nil·오류(pcall, 경고 로그)·잘못된 값은 다음 오버라이드로, 모두 실패하면 기존 흐름(진영 공급자 → 임시 패드)으로 이어진다. 오버라이드가 하나도 없으면 1단계·3b 동작 그대로다.
+-- 공급자(registerSpawnProvider)와 달리 대체하지 않고 쌓는다(항모 갑판 선택, 8단계 기지 반파 대체 같은 서로 다른 서비스가 끼어든다). yield 하지 않는 것을 권장하지만 해도 안전하다.
+-- 반환값: 등록 해제 함수(자기 항목만 지운다). 알 수 없는 진영·함수 아님은 registerProvider 와 같은 error.
+function SpawnService.registerSpawnOverride(faction: string, fn: (player: Player) -> CFrame?): () -> ()
+	if factionInfo[faction] == nil then
+		error(
+			string.format(
+				"SpawnService: 알 수 없는 진영 '%s' (스폰 위치 오버라이드 등록)",
+				tostring(faction)
+			),
+			2
+		)
+	end
+	if type(fn) ~= "function" then
+		error(
+			string.format("SpawnService: 스폰 위치 오버라이드는 함수여야 한다(진영 %s)", faction),
+			2
+		)
+	end
+	local list = spawnOverrides[faction]
+	if list == nil then
+		list = {}
+		spawnOverrides[faction] = list
+	end
+	local entry: OverrideEntry = { Fn = fn }
+	table.insert(list, entry)
+	Log.debug("Spawn", "%s 스폰 위치 오버라이드 등록(%d번째)", faction, #list)
+	return function()
+		local index = table.find(list, entry)
+		if index ~= nil then
+			table.remove(list, index)
+		end
+	end
+end
+
 -- fn(player) 가 부모 없는 Model(Humanoid 와 HumanoidRootPart 필수)을 돌려주면 그것을 캐릭터로 투입한다.
 -- nil·오류·계약 위반이면 경고 로그 후 기본 휴머노이드로 대체한다. 5단계가 괴수에 등록한다. 반환값: 등록 해제 함수.
 function SpawnService.registerCharacterProvider(faction: string, fn: (player: Player) -> Model?): () -> ()
@@ -325,8 +364,44 @@ end
 -- 스폰 작업(doSpawn)과 그 부품들
 ----------------------------------------------------------------------
 
--- 스폰 CFrame 결정: 공급자 → 실패(nil, 오류, 잘못된 값)하면 임시 패드. 공급자가 yield 할 수 있다.
+-- 오버라이드를 등록 순서대로 불러 처음 유효한 CFrame 을 돌려준다(nil·오류·잘못된 값은 다음으로, 모두 실패하면 nil). 오버라이드가 yield 하는 사이 낡아졌으면 더 부르지 않는다.
+local function resolveOverrideCFrame(ticket: Ticket): CFrame?
+	local list = spawnOverrides[ticket.Faction]
+	if list == nil then
+		return nil
+	end
+	for _, entry in table.clone(list) do
+		if isStale(ticket) then
+			return nil
+		end
+		local ok, result = pcall(entry.Fn, ticket.Player)
+		if not ok then
+			Log.warn(
+				"Spawn",
+				"%s 스폰 위치 오버라이드 오류, 다음으로 넘어간다: %s",
+				ticket.Faction,
+				tostring(result)
+			)
+		elseif typeof(result) == "CFrame" and Validate.vector3((result :: CFrame).Position) then
+			return result
+		elseif result ~= nil then
+			Log.warn(
+				"Spawn",
+				"%s 스폰 위치 오버라이드가 위치가 유한한 CFrame 이 아닌 값(%s)을 돌려줌, 다음으로 넘어간다",
+				ticket.Faction,
+				typeof(result)
+			)
+		end
+	end
+	return nil
+end
+
+-- 스폰 CFrame 결정: 오버라이드(7b) → 공급자 → 실패(nil, 오류, 잘못된 값)하면 임시 패드. 오버라이드·공급자가 yield 할 수 있다.
 local function resolveSpawnCFrame(ticket: Ticket): CFrame?
+	local overridden = resolveOverrideCFrame(ticket)
+	if overridden ~= nil then
+		return overridden
+	end
 	local entry = spawnProviders[ticket.Faction]
 	if entry ~= nil then
 		local ok, result = pcall(entry.Fn, ticket.Player)

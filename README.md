@@ -23,7 +23,11 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 ```
 lune run scripts/check          # 포맷 검사 → 린트 → 단위 테스트 → 정적 점검(requires·apinames) → rojo build (모두 통과해야 함)
 lune run scripts/check fix      # 포맷 자동 정리 후 검사
-lune run tests/run              # 단위 테스트만
+lune run tests/run              # 단위 테스트만(전체 실행은 기본 병렬: 스펙 파일마다 자식 프로세스, 약 30초)
+lune run tests/run util/rng      # 경로에 util/rng 가 든 스펙만 한 프로세스에서 순차 실행(빠른 부분 실행). -v 는 테스트 이름까지 출력
+lune run tests/run --serial      # 전체를 한 프로세스에서 순차 실행(예전 방식, 약 5분)
+lune run tests/run --parallel 8  # 병렬 실행 강제 + 동시 8개(생략하면 min(코어 수, 12)). 필터와 함께 써도 됨. 코어 수보다 크게 주면 시간 상한을 단언하는 성능 시험이 간헐적으로 실패할 수 있다(경고를 출력)
+lune run tests/run --exact util/rng.spec   # 필터를 부분 일치가 아니라 스펙 경로 정확 일치로 해석
 lune run tools/map/preview   # 맵 계획 PNG 미리보기 → docs/map/map-preview.png (옵션: -- --out 경로 / --seed N / --fast, 읽는 법: docs/map/README.md)
 rojo build -o build/ProjectKaiju.rbxl   # 장소 파일 빌드
 ```

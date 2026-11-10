@@ -102,6 +102,7 @@ addStep("selene", function()
 end)
 
 addStep("tests", function()
+	-- 필터 없는 tests/run 은 기본이 병렬 실행(스펙 파일마다 자식 프로세스). 출력 형식·종료 코드는 순차 실행과 같다.
 	return exec("lune", { "run", "tests/run" })
 end)
 

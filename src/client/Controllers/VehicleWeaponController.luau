@@ -10,6 +10,9 @@
 -- 하지 않는 일: 피해·명중·탄약 확정·원점·탄속·폭발 반경(전부 서버). 서버로 보내는 것은 슬롯 번호·방향·시각·번호뿐이고, 서버는 거절한 발사의 번호도 소비하므로 LastFireSeq 로 자연히 정정된다.
 --          4단계 CombatController 는 탑승 중 숨는다(6a) — 건드리지 않는다.
 --
+-- (10b 추가 — 동작 보존. 계약: docs/stages/stage-10b.md §3.9, 결정 D-274) 거치 무기: 정적 무기가 없는 민간 차량은 차량 Model 의 Attr MountedWeapon 이 슬롯 1 이다.
+--   슬롯 정의·활성 맥락의 무기 조회만 VehicleWeapon.weaponsOfMounted/weaponAtMounted 로 바꿨다(새 입력·리모트·포탑 회전 없음 — 거치대는 고정 박스).
+--
 -- 입력 규칙(canAct 한 곳): 활성이고, gameProcessed 가 아니고, 채팅 같은 텍스트 칸에 포커스가 없을 때만. 뗌(마우스·버튼)은 막지 않는다(연사가 멈춰야 한다).
 -- 수명주기: Init 에서 Humanoid·SeatPart·태그 구독, 입력, View 를 만든다(대기 금지. PlayerGui 가 없으면 Start 가 기다려서 만든다). Start 에서 Net.onClientEvent(Vehicle.WeaponState)를 연결하고
 --   이미 활성이면 첫 상태 조회를 시작한다. 활성이 되면 Vehicle.WeaponGetState 를 조회하고 실패하면(서버 미준비·호출 제한) StateRetrySeconds 뒤 다시 묻는다. 비활성이 되면 입력·HUD·조회를 끈다.
@@ -887,11 +890,12 @@ type ActiveContext = {
 	WeaponKey: string, -- 슬롯별 무기 ID 를 이은 값
 }
 
--- 이 차량의 모든 무기 슬롯 정의(Data/Vehicles.Info[ID].Weapons 순서, 슬롯 번호는 1 부터 연속). 설정이 없는 무기가 있으면 nil.
-local function slotDefsOf(s: State, vehicleId: string): ({ SlotDef }?, string)
+-- 이 차량의 모든 무기 슬롯 정의(Data/Vehicles.Info[ID].Weapons 순서, 슬롯 번호는 1 부터 연속). 정적 무기가 없는 차량은 차량 Model 의 Attr MountedWeapon(10b 거치 무기)이 슬롯 1 이다
+-- (VehicleWeapon.weaponsOfMounted). 설정이 없는 무기가 있으면 nil.
+local function slotDefsOf(s: State, vehicleId: string, mountedWeaponId: string?): ({ SlotDef }?, string)
 	local defs: { SlotDef } = {}
 	local ids: { string } = {}
-	for _, entry in VehicleWeapon.weaponsOf(VehiclesData, vehicleId) do
+	for _, entry in VehicleWeapon.weaponsOfMounted(VehiclesData, vehicleId, mountedWeaponId) do
 		local cfg = weaponConfig(s, entry.WeaponId)
 		if cfg == nil then
 			Log.error(LOG_TAG, "Config.VehicleWeapons 에 설정이 없는 무기다: %s", entry.WeaponId)
@@ -916,7 +920,8 @@ local function readContext(s: State): ActiveContext?
 	if role == nil or vehicleId == nil then
 		return nil
 	end
-	local weaponId = VehicleWeapon.weaponAt(VehiclesData, vehicleId, PRIMARY_SLOT)
+	local mountedWeaponId = readString(vehicle, Names.Attr.MountedWeapon) -- 10b 거치 무기(없으면 nil)
+	local weaponId = VehicleWeapon.weaponAtMounted(VehiclesData, vehicleId, mountedWeaponId, PRIMARY_SLOT)
 	if weaponId == nil then
 		return nil
 	end
@@ -943,7 +948,7 @@ local function readContext(s: State): ActiveContext?
 	if not visible then
 		return nil
 	end
-	local defs, weaponKey = slotDefsOf(s, vehicleId)
+	local defs, weaponKey = slotDefsOf(s, vehicleId, mountedWeaponId)
 	if defs == nil or defs[PRIMARY_SLOT] == nil then
 		return nil
 	end
@@ -1015,6 +1020,10 @@ local function evaluate(s: State)
 		if seated ~= nil then
 			-- 차량 Attribute 가 좌석보다 늦게 오는 경우(스트리밍)를 위해 VehicleId 변경을 지켜본다
 			s.vehicleJanitor:Add(seated:GetAttributeChangedSignal(Names.Attr.VehicleId):Connect(function()
+				evaluate(s)
+			end))
+			-- 거치 무기(10b)가 늦게 복제되거나 바뀌는 경우도 같다
+			s.vehicleJanitor:Add(seated:GetAttributeChangedSignal(Names.Attr.MountedWeapon):Connect(function()
 				evaluate(s)
 			end))
 		end

@@ -7,7 +7,12 @@
 --          (3) 서버가 장부 변화(획득·소모·정리)를 Farm.State 로 밀어 주면 Seq 순서·형식을 검증해 채택하고 창이 열려 있으면 다시 그린다.
 -- 하지 않는 일: 파밍·소환 가능 여부·해금·쿨다운의 최종 판정(서버 FarmService·VehicleService 가 전부 다시 검증한다. 줄 상태·비활성 버튼은 표시·편의일 뿐이다), 표시 규칙(Logic/FarmUiState),
 --          화면 구성(Ui/FarmToastView·FarmGarageView). 파밍 지점 상호작용은 리모트가 아니라 서버 ProximityPrompt 다(클라이언트는 아무것도 보내지 않는다).
--- 외부에 공개하는 함수는 없다(시험용 getToastView·getGarageView·getState 만).
+-- 공개 함수: closeWindow()(차고 창 닫기 — BuildController 가 건설 창을 열 때 부른다. 차고 창을 열 때는 반대로 BuildController.closeAll() 을 부른다. 새로 여는 쪽이 이긴다). 그 밖에는 시험용 getToastView·getGarageView·getState 만.
+--
+-- (10b 추가 — 동작 보존. 계약: docs/stages/stage-10b.md §3.9, 결정 D-276·D-278) 차고 창에 탭 둘(차고 | 개조)이 생겼다. 개조 탭이 열리면 열릴 때와 Config.Mod.Client.SnapshotPollSeconds 마다
+--   Net.invokeServer(Mod.GetState)를 조회하고(pcall, ModUiState.parseSnapshot·acceptSnapshot 통과분만 채택), 줄의 '설치' → Net.invokeServer(Mod.Install, 대상 차량, 개조 ID, 무기 상품 ID?)(pcall, (ok, code) → 결과 메시지)
+--   뒤 곧바로 두 스냅샷(Mod·Farm: 부품 소모)을 다시 조회한다. 무기 거치 줄은 무기 선택 줄에서 고른 무기 상품 ID 를 option 으로 보낸다. 서버가 대상·거리·소유·탑승·부품을 전부 다시 검증한다(표시·비활성 버튼은 편의).
+--   파밍 토스트의 앵커는 건설 열기 버튼 영역이다(차고 열기 버튼 아래에 건설 버튼이 놓인다). 차고·건설 열기 버튼과 BuildController 의 경보 줄(getToastRects)은 Avoid 에 더한다(경보가 우선). 새 프롬프트·키는 없다.
 --
 -- 수명주기: Init 에서 View·입력·Attribute 구독·정리를 연결한다(대기 금지, 서버 통신 없음). PlayerGui 가 아직 없으면 Start 가 기다려서 View 를 만든다.
 --          Net.onClientEvent 는 서버가 리모트를 만들 때까지 기다리므로 Init 이 아니라 Start 에서 별도 스레드로 연결한다(BaseController 와 같다. profile_write_window 가 Init 의 대기를 잡는다).
@@ -23,13 +28,17 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local BaseUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BaseUiState"))
+local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
 local FarmLoot = require(Shared:WaitForChild("Logic"):WaitForChild("FarmLoot"))
 local FarmUiState = require(Shared:WaitForChild("Logic"):WaitForChild("FarmUiState"))
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local ModUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ModUiState"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local CivilianUnlocks = require(Shared:WaitForChild("Data"):WaitForChild("Unlocks"):WaitForChild("Civilian"))
 local Factions = require(Shared:WaitForChild("Data"):WaitForChild("Factions"))
+local ModsData = require(Shared:WaitForChild("Data"):WaitForChild("Mods"))
+local WeaponsData = require(Shared:WaitForChild("Data"):WaitForChild("Weapons"))
 local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
@@ -50,9 +59,13 @@ type State = {
 	janitor: Janitor.Janitor, -- 이 컨트롤러가 만든 모든 연결·View 를 모은다
 	config: any, -- 집계 Config
 	clientCfg: any, -- Config.Farm.Client
+	modCfg: any, -- Config.Mod
+	modClient: any, -- Config.Mod.Client
 	toastUi: any, -- Config.Ui.FarmToast
 	data: any, -- DataController (getProfile 만 쓴다. 없으면 nil = 해금을 모른다)
+	controllers: { [string]: any }, -- 다른 컨트롤러(BuildController.getToastRects 만 읽는다. 없을 수 있다)
 	modOrder: { string }, -- 차고 창 부품 줄 순서(획득 표의 Mod 항목, FarmLoot.entries 순서)
+	weaponOrder: { string }, -- 개조 탭 무기 선택 줄 순서(Config.Mod.WeaponMount.Allowed 의 키를 Data/Weapons.List 순으로)
 	openKey: EnumItem, -- PC 차고 키(Config.Farm.Client.OpenKey)
 	waitTimeout: number,
 	pollSeconds: number,
@@ -65,6 +78,15 @@ type State = {
 	nextToastKey: number, -- 토스트 Key 용 단조 증가 번호
 	snapshot: FarmUiState.Snapshot?, -- 채택한 가장 새로운 서버 스냅샷(창이 닫히면 비운다)
 	lastSeq: number?, -- 채택한 가장 큰 Seq(낡은 스냅샷을 버리는 기준)
+	tab: string, -- 지금 탭("Garage" | "Mods")
+	modSnapshot: ModUiState.Snapshot?, -- 채택한 가장 새로운 Mod.GetState 스냅샷(창이 닫히거나 차고 탭으로 돌아가면 비운다)
+	modLastSeq: number?,
+	modResult: { Code: string, At: number }?, -- 마지막 설치 요청 결과(받은 서버 시각)
+	modResultToken: number,
+	selectedOption: string?, -- 무기 거치에서 고른 무기 상품 ID
+	modBusy: boolean, -- 설치 요청이 서버 응답을 기다리는 중(중복 클릭 방지)
+	modFetching: boolean, -- 개조 탭 주기 조회가 서버 응답을 기다리는 중
+	modPollAccumulator: number,
 	result: { Code: string, At: number }?, -- 마지막 소환 요청 결과(받은 서버 시각)
 	resultToken: number, -- 낡은 '메시지 지우기' 예약을 무시하기 위한 번호
 	open: boolean, -- 차고 창이 열려 있다
@@ -154,17 +176,26 @@ refreshToasts = function(s: State)
 		local rects: { BaseUiState.Rect } = {}
 		local screen = view:LogicalScreen()
 		if screen ~= nil then
-			-- 차고 열기 버튼(= 군인 '차량 소환' 버튼 자리) 아래부터 쌓는다. 기본 자리에 줄이 모자라면(모바일 가로·좁은 화면) 다른 HUD 를 피한 빈자리로 옮긴다.
+			-- 건설 열기 버튼(차고 열기 버튼 = 군인 '차량 소환' 버튼 자리 바로 아래) 아래부터 쌓는다. 기본 자리에 줄이 모자라면(모바일 가로·좁은 화면) 다른 HUD 를 피한 빈자리로 옮긴다.
 			-- 진영 선택 패널(FactionPanel)은 캐릭터가 없을 때만 떠서 제외한다(민간 전투 HUD 의 추정 영역은 따로 없다).
-			local anchor = VehicleUiState.openButtonRect(s.config.Ui, screen)
+			-- 차고 열기 버튼과 BuildController 의 경보 줄을 피한다(경보가 우선: 경보 줄은 파밍 줄을 피하지 않는다).
+			local garageRect = VehicleUiState.openButtonRect(s.config.Ui, screen)
+			local anchor = BuildUiState.openButtonRect(s.config.Ui.BuildMenu, garageRect)
 			local others = MapLoadingState.otherHudRects(s.config.Ui, screen, #Factions.List)
 			local avoid: { BaseUiState.Rect } = {
+				garageRect,
 				others.ChangeButton,
 				others.Countdown,
 				others.Points,
 				others.ShopButton,
 				others.ClanButton,
 			}
+			local build: any = s.controllers.BuildController
+			if type(build) == "table" and type(build.getToastRects) == "function" then
+				for _, rect in build.getToastRects() do
+					table.insert(avoid, rect)
+				end
+			end
 			rects = BaseUiState.toastRects(
 				s.toastUi,
 				screen,
@@ -202,14 +233,38 @@ local function computeGarage(s: State, now: number): FarmUiState.GarageViewModel
 	})
 end
 
--- 창을 닫는다(진영·단계 변경으로 열기 버튼이 사라졌을 때도). 낡은 스냅샷을 비운다(폴링은 Heartbeat 연결이 열린 동안만이라 연결을 맞춘다).
+-- 지금 개조 탭 상태(ModUiState.tabCompute). 서버 값(Mod·Farm 스냅샷·해금 표)과 로컬 값(선택한 무기·마지막 결과)으로 계산한다.
+local function computeMods(s: State, now: number): ModUiState.TabViewModel
+	local profile: any = if s.data ~= nil then s.data.getProfile() else nil
+	local unlocked: any = if type(profile) == "table" then profile.Unlocked else nil
+	local farm = s.snapshot
+	return ModUiState.tabCompute({
+		Snapshot = s.modSnapshot,
+		Registry = ModsData,
+		Cfg = s.modCfg,
+		Strings = s.config.Strings,
+		FarmMods = if farm ~= nil then farm.Mods else nil,
+		Unlocked = if type(unlocked) == "table" then unlocked else nil,
+		Now = now,
+		Result = s.modResult,
+		ResultClearSeconds = s.modClient.ResultClearSeconds,
+		SelectedOption = s.selectedOption,
+		WeaponItemOrder = s.weaponOrder,
+	})
+end
+
+-- 창을 닫는다(진영·단계 변경으로 열기 버튼이 사라졌을 때도). 낡은 스냅샷을 비운다(폴링은 Heartbeat 연결이 열린 동안만이라 연결을 맞춘다). 탭은 차고로 되돌린다.
 local function closeWindow(s: State)
 	s.open = false
 	s.snapshot = nil
+	s.tab = "Garage"
+	s.modSnapshot = nil
+	s.modResult = nil
 	s.cooldownShown = false
 	local view = s.garageView
 	if view ~= nil then
 		view:SetOpen(false)
+		view:SetTab("Garage")
 	end
 	syncHeartbeat(s)
 end
@@ -225,6 +280,9 @@ local function refreshGarage(s: State)
 		closeWindow(s) -- 민간인이 아니게 되었거나 죽었다: 열린 창도 닫는다
 	end
 	view:Render(viewModel)
+	if s.open and s.tab == "Mods" then
+		view:RenderMods(computeMods(s, serverNow()))
+	end
 end
 
 -- 새로 받은 스냅샷(조회 응답·Farm.State 푸시)을 형식·Seq 규칙으로 채택한다. 형식이 틀리거나 낡은 값, 창이 닫힌 뒤의 값은 무시한다. 채택했으면 true.
@@ -253,6 +311,34 @@ local function fetchSnapshot(s: State)
 	end
 end
 
+-- 개조 탭 스냅샷(Mod.GetState 응답)을 형식·Seq 규칙으로 채택한다. 형식이 틀리거나 낡은 값, 개조 탭이 아닐 때의 값은 무시한다. 채택했으면 true.
+local function adoptModSnapshot(s: State, raw: any): boolean
+	if s.destroyed or not s.open or s.tab ~= "Mods" then
+		return false
+	end
+	local snapshot = ModUiState.parseSnapshot(s.modClient, ModsData, raw, function(value: any): boolean
+		return typeof(value) == "Instance" and (value :: Instance):IsA("Model")
+	end)
+	if snapshot == nil or not ModUiState.acceptSnapshot(s.modLastSeq, snapshot.Seq) then
+		return false
+	end
+	s.modLastSeq = snapshot.Seq
+	s.modSnapshot = snapshot
+	return true
+end
+
+-- 개조 스냅샷을 한 번 조회해서 채택한다(호출 제한·통신 오류·nil 응답은 조용히 넘긴다 — 다음 폴링이 다시 묻는다). 대기(yield)하므로 별도 스레드에서 부른다.
+local function fetchModSnapshot(s: State)
+	local ok, result = pcall(Net.invokeServer, Names.Remote.ModGetState)
+	if not ok then
+		Log.warn(LOG_TAG, "개조 상태를 조회하지 못했다: %s", tostring(result))
+		return
+	end
+	if adoptModSnapshot(s, result) then
+		refreshGarage(s)
+	end
+end
+
 local function openWindow(s: State)
 	local view = s.garageView
 	if view == nil or s.destroyed or s.open then
@@ -260,6 +346,11 @@ local function openWindow(s: State)
 	end
 	if not computeGarage(s, serverNow()).ButtonVisible then
 		return -- 민간인이 아니거나 죽었다
+	end
+	-- 건설 창과 같은 층(DisplayOrder)의 가운데 모달이라 한 번에 하나만 연다: 새로 여는 쪽이 이긴다(건설 창·건설 모드를 닫는다)
+	local build: any = s.controllers.BuildController
+	if type(build) == "table" and type(build.closeAll) == "function" then
+		build.closeAll()
 	end
 	s.open = true
 	s.result = nil
@@ -341,6 +432,98 @@ local function onSummonPressed(s: State, vehicleId: any)
 	end
 end
 
+-- 개조 결과 메시지를 Mod.Client.ResultClearSeconds 뒤에 지운다(그때 다시 그린다). 새 결과가 나오면 낡은 예약은 무시된다.
+local function scheduleModResultClear(s: State)
+	s.modResultToken += 1
+	local token = s.modResultToken
+	task.delay(s.modClient.ResultClearSeconds, function()
+		if s.destroyed or s.modResultToken ~= token then
+			return
+		end
+		refreshGarage(s)
+	end)
+end
+
+-- 줄의 설치 버튼: 서버에 (대상 차량, 개조 ID, 무기 상품 ID?)만 보낸다(진영·거리·소유·탑승·부품·무기 보유는 서버가 읽는다). 응답을 기다리는 동안 다시 누를 수 없다.
+local function onInstallPressed(s: State, modId: any)
+	if s.destroyed or s.modBusy or not s.open or s.tab ~= "Mods" or type(modId) ~= "string" then
+		return
+	end
+	local snapshot = s.modSnapshot
+	if snapshot == nil or snapshot.Target == nil then
+		return
+	end
+	local row = nil
+	for _, candidate in computeMods(s, serverNow()).Rows do
+		if candidate.ModId == modId then
+			row = candidate
+			break
+		end
+	end
+	if row == nil or not row.CanInstall then
+		return -- 누를 수 없는 줄은 보내지 않는다(편의. 서버가 어차피 다시 검증한다)
+	end
+	s.modBusy = true
+
+	-- 응답: (ok: boolean, code: string). 호출 제한에 걸리면 서버가 응답하지 않아 첫 반환값이 nil 이다.
+	local option: string? = if row.NeedsOption then s.selectedOption else nil
+	local called, accepted, code = pcall(Net.invokeServer, Names.Remote.ModInstall, snapshot.Target, modId, option)
+	if not called then
+		Log.warn(LOG_TAG, "개조 설치 요청 실패: %s", tostring(accepted))
+	end
+
+	s.modBusy = false
+	if s.destroyed then
+		return
+	end
+	s.modResult = { Code = resultCode(called, accepted, code), At = serverNow() }
+	scheduleModResultClear(s)
+	refreshGarage(s)
+	if s.open and s.tab == "Mods" then
+		fetchModSnapshot(s) -- 설치된 개조·쿨다운을 곧바로 다시 보여 준다
+		if s.open then
+			fetchSnapshot(s) -- 소모된 파밍 부품 수도 다시 보여 준다
+		end
+	end
+end
+
+-- 탭 버튼: 개조 탭을 열면 곧바로 Mod.GetState 를 조회하고, 차고 탭으로 돌아가면 개조 스냅샷을 비운다.
+local function onTabPressed(s: State, tab: any)
+	if s.destroyed or not s.open or (tab ~= "Garage" and tab ~= "Mods") or s.tab == tab then
+		return
+	end
+	s.tab = tab
+	s.modPollAccumulator = 0
+	if tab == "Garage" then
+		s.modSnapshot = nil
+		s.modResult = nil
+	end
+	local view = s.garageView
+	if view ~= nil then
+		view:SetTab(tab)
+	end
+	refreshGarage(s)
+	if tab == "Mods" then
+		task.spawn(fetchModSnapshot, s)
+	end
+end
+
+-- 무기 선택 줄: 보유한 무기만 고를 수 있다(보유 판정은 서버 스냅샷의 OwnedWeapons — 서버가 설치 때 다시 검증한다).
+local function onOptionPressed(s: State, itemId: any)
+	if s.destroyed or not s.open or s.tab ~= "Mods" or type(itemId) ~= "string" then
+		return
+	end
+	for _, option in computeMods(s, serverNow()).OptionRows do
+		if option.ItemId == itemId then
+			if option.Owned then
+				s.selectedOption = itemId
+				refreshGarage(s)
+			end
+			return
+		end
+	end
+end
+
 local function onClosePressed(s: State)
 	if s.destroyed then
 		return
@@ -397,9 +580,25 @@ local function onHeartbeat(s: State, dt: number)
 			s.fetching = false
 		end)
 	end
+	-- 개조 탭이 열려 있는 동안 Mod.Client.SnapshotPollSeconds 마다 Mod.GetState 를 다시 조회한다(이전 조회가 끝나기 전에는 쌓지 않는다)
+	if s.tab == "Mods" then
+		s.modPollAccumulator += dt
+		if s.modPollAccumulator >= s.modClient.SnapshotPollSeconds and not s.modFetching then
+			s.modPollAccumulator = 0
+			s.modFetching = true
+			task.spawn(function()
+				fetchModSnapshot(s)
+				s.modFetching = false
+			end)
+		end
+	end
 	-- 쿨다운 남은 초 글자: 쿨다운이 있는 동안(그리고 끝나는 프레임에 한 번 더) 다시 그린다
 	local snapshot = s.snapshot
 	local cooling = snapshot ~= nil and snapshot.CooldownEndsAt - serverNow() > 0
+	local modSnapshot = s.modSnapshot
+	if s.tab == "Mods" and modSnapshot ~= nil and modSnapshot.CooldownEndsAt - serverNow() > 0 then
+		cooling = true -- 개조 설치 쿨다운 글자도 같은 규칙으로 다시 그린다
+	end
 	if cooling or s.cooldownShown then
 		s.cooldownShown = cooling
 		refreshGarage(s)
@@ -511,6 +710,15 @@ local function setupViews(s: State, playerGui: Instance)
 	s.janitor:Add(garage.SummonPressed:Connect(function(vehicleId: any)
 		onSummonPressed(s, vehicleId)
 	end))
+	s.janitor:Add(garage.TabPressed:Connect(function(tab: any)
+		onTabPressed(s, tab)
+	end))
+	s.janitor:Add(garage.InstallPressed:Connect(function(modId: any)
+		onInstallPressed(s, modId)
+	end))
+	s.janitor:Add(garage.OptionPressed:Connect(function(itemId: any)
+		onOptionPressed(s, itemId)
+	end))
 
 	watchCamera(s)
 	refreshGarage(s) -- 접속 직후: 진영을 고르기 전에는 열기 버튼이 보이지 않는다
@@ -552,6 +760,15 @@ function FarmController.Init(ctx: Context)
 		type(uiAll) == "table" and type(uiAll.FarmToast) == "table" and type(uiAll.FarmGarage) == "table",
 		"FarmController: Config.Ui.FarmToast·FarmGarage 가 없다"
 	)
+	assert(
+		type(uiAll.BuildMenu) == "table" and type(uiAll.ModTab) == "table",
+		"FarmController: Config.Ui.BuildMenu·ModTab 이 없다(토스트 앵커·개조 탭)"
+	)
+	local modCfg: any = config.Mod
+	assert(
+		type(modCfg) == "table" and type(modCfg.Client) == "table" and type(modCfg.WeaponMount) == "table",
+		"FarmController: Config.Mod.Client·WeaponMount 가 없다"
+	)
 	local client: any = farmCfg.Client
 	local openKeyName: any = client.OpenKey
 	assert(
@@ -574,14 +791,26 @@ function FarmController.Init(ctx: Context)
 		end
 	end
 
+	-- 개조 탭 무기 선택 줄 순서: 거치 허용 무기(Config.Mod.WeaponMount.Allowed 의 키)를 Data/Weapons.List 순으로
+	local weaponOrder: { string } = {}
+	for _, weaponId in WeaponsData.List do
+		if modCfg.WeaponMount.Allowed[weaponId] ~= nil then
+			table.insert(weaponOrder, weaponId)
+		end
+	end
+
 	local s: State = {
 		player = player,
 		janitor = Janitor.new(),
 		config = config,
 		clientCfg = client,
+		modCfg = modCfg,
+		modClient = modCfg.Client,
 		toastUi = uiAll.FarmToast,
 		data = ctx.Controllers.DataController,
+		controllers = ctx.Controllers,
 		modOrder = modOrder,
+		weaponOrder = weaponOrder,
 		openKey = openKey,
 		waitTimeout = requiredSetting(client, "WaitForChildTimeout", "Config.Farm.Client"),
 		pollSeconds = requiredSetting(client, "SnapshotPollSeconds", "Config.Farm.Client"),
@@ -594,6 +823,15 @@ function FarmController.Init(ctx: Context)
 		nextToastKey = 0,
 		snapshot = nil,
 		lastSeq = nil,
+		tab = "Garage",
+		modSnapshot = nil,
+		modLastSeq = nil,
+		modResult = nil,
+		modResultToken = 0,
+		selectedOption = nil,
+		modBusy = false,
+		modFetching = false,
+		modPollAccumulator = 0,
 		result = nil,
 		resultToken = 0,
 		open = false,
@@ -677,6 +915,16 @@ function FarmController.Start(_ctx: Context)
 	setupViews(s, playerGui)
 end
 
+-- 차고 창이 열려 있으면 닫는다(없으면 아무것도 하지 않는다). 건설 창이 열릴 때 BuildController 가 부른다.
+function FarmController.closeWindow()
+	local s = state
+	if s == nil or s.destroyed or not s.open then
+		return
+	end
+	closeWindow(s)
+	refreshGarage(s)
+end
+
 -- 시험·점검용 읽기 전용 접근
 function FarmController.getToastView(): FarmToastView.View?
 	local s = state
@@ -689,6 +937,8 @@ function FarmController.getGarageView(): FarmGarageView.View?
 end
 
 function FarmController.getState(): {
+	Tab: string,
+	ModLastSeq: number?,
 	Open: boolean,
 	Ticking: boolean,
 	LastSeq: number?,
@@ -704,6 +954,8 @@ function FarmController.getState(): {
 		table.insert(keys, toast.Key)
 	end
 	return {
+		Tab = s.tab,
+		ModLastSeq = s.modLastSeq,
 		Open = s.open,
 		Ticking = s.heartbeat ~= nil,
 		LastSeq = s.lastSeq,

@@ -29,6 +29,11 @@
 -- ■ clamp(turret, mount, localDir): turret == true 면 clampAim(mount, localDir), false 면 clampFixed(mount, localDir). VehicleWeaponService·VehicleWeaponController 가 무기 종류(Data/VehicleWeapons.Info[ID].Turret)를 넘겨 부른다.
 -- ■ cycleSlot(count, current, step): 슬롯 수 count(정수 >= 0)·지금 슬롯 current(1~count 정수, 아니면 1 로 본다)에서 step(+1 다음, -1 이전)만큼 돌린 슬롯. count <= 1 이면 1(count == 0 이어도 1). step 은 정수가 아니면 +1 로 본다. 1~count 를 한 바퀴 돈다.
 
+-- ■ (10b 추가 — 위 6b·6c 규칙은 바꾸지 않는다. 계약: docs/stages/stage-10b.md §3.5, 결정 D-274) 차량 인스턴스에 거치한 무기(Mod_WeaponMount) 슬롯.
+-- ■ weaponsOfMounted(registry, vehicleId, mountedWeaponId) → { WeaponSlotInfo }: weaponsOf(registry, vehicleId) 가 비어 있지 않으면 그것(거치 무기는 무기 없는 차량에만 붙는다 — 정적 무기가 우선, 같은 목록 복사본).
+--     비어 있고 mountedWeaponId 가 문자열이면 { { Slot = 1, WeaponId = mountedWeaponId } }, 아니면 빈 목록. 서버 VehicleWeaponService·클라이언트 VehicleWeaponController 가 weaponsOf 대신 부른다(차량 Model 의 Attr MountedWeapon 값을 넘긴다).
+-- ■ weaponAtMounted(registry, vehicleId, mountedWeaponId, slot) → string?: weaponAt 와 같은 규칙(slot 이 유한한 정수일 때만)으로 weaponsOfMounted 에서 그 슬롯의 무기 ID. 없으면 nil.
+
 local VehicleWeapon = {}
 
 export type Vec3 = { x: number, y: number, z: number }
@@ -377,6 +382,29 @@ end
 
 function VehicleWeapon.slotView(slot: any): SlotView
 	return { WeaponId = slot.WeaponId, Mag = slot.Mag, Reserve = slot.Reserve, ReloadEndsAt = slot.ReloadEndsAt }
+end
+
+function VehicleWeapon.weaponsOfMounted(registry: any, vehicleId: any, mountedWeaponId: any): { WeaponSlotInfo }
+	local fixed = VehicleWeapon.weaponsOf(registry, vehicleId)
+	if #fixed > 0 then
+		return fixed
+	end
+	if type(mountedWeaponId) == "string" then
+		return { { Slot = 1, WeaponId = mountedWeaponId } }
+	end
+	return {}
+end
+
+function VehicleWeapon.weaponAtMounted(registry: any, vehicleId: any, mountedWeaponId: any, slot: any): string?
+	if not isFinite(slot) or slot ~= math.floor(slot) then
+		return nil
+	end
+	for _, entry in VehicleWeapon.weaponsOfMounted(registry, vehicleId, mountedWeaponId) do
+		if entry.Slot == slot then
+			return entry.WeaponId
+		end
+	end
+	return nil
 end
 
 return VehicleWeapon

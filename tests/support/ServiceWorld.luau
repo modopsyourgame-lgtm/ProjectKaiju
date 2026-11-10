@@ -32,6 +32,8 @@ local CarrierWorld = require("./CarrierWorld")
 local BaseWorld = require("./BaseWorld")
 local DestructionWorld = require("./DestructionWorld")
 local FarmWorld = require("./FarmWorld")
+local BuildWorld = require("./BuildWorld")
+local ModWorld = require("./ModWorld")
 
 local ServiceWorld = {}
 
@@ -332,6 +334,13 @@ end
 --     opts.destruction 을 안 주면 farm 옵션에서 destruction = true 를 같이 켠다(opts.destruction = false 와는 함께 못 쓴다).
 --     더해지는 것: 집 셋 + CityMid 의 가짜 plan.Buildings 와 프록시 파트·가짜 DestructionService(getSite·PiecesRemoved·SiteRestored, 진짜가 목록에 없을 때만)·지면 Raycast 주입(world.setFarmGround)·
 --     FarmService.setRandom 주입 도우미(world.setFarmRandom·farmRandomFor)·world.triggerFarm/farmPrompt/addCivilianAt/nearHouse/farmBreak/farmRestore/farmResultsTo/farmStatesTo/stepFarm 등. src/server/Farm 도 world.serverFarmFolder 로 마운트된다.
+-- ■ 10b단계 확장(민간인 건설·경보·차량 개조 시험 부품. 전부 추가 옵션이고 opts.build / opts.mod 를 켤 때만 동작한다. 계약: docs/stages/stage-10b.md §9. 자세한 사용법은 tests/support/BuildWorld.luau·ModWorld.luau 머리말)
+-- opts.build = true | { ground = false | 윗면 y | 표 | 함수, fakeClan = false }   opts.mod = true | { camoGround = nil | 표 | 함수 | false }
+--     opts.farm 을 안 주면 build·mod 옵션에서 farm = true 를 같이 켠다(opts.farm = false 와는 함께 못 쓴다). 둘은 따로도, 함께도 켤 수 있다.
+--     build: 건설 시험 자리·world.addBuilder/addSoldier/standAt/crossPath/addBuildMonster·world.buildPlace/buildRemove/buildGetState(호출 기록 world.buildCalls)·world.baseEdge/spawnXZ·world.buildAlarmsTo/buildSends·
+--            world.stepBuild(경보 점검 시계)·가짜 ClanService(진짜 ClanService 가 목록에 없을 때만, 진짜 RelationService.areSameClan 에 훅 — world.setClan)·world.buildModels/buildModel. src/server/Build 도 world.serverBuildFolder 로 마운트된다.
+--     mod:   개조 시험 자리·world.addModder/addModVehicle/addDefaultVehicle/boardDriver/moveVehicleTo·world.grantMod/unlockMod/giveLoadoutWeapon·world.modInstall/modGetState(호출 기록 world.modCalls)·
+--            world.modsOf/mountedWeapon/camoOf/mountVisuals·world.fireMounted·world.setCamoSurface/setTerrainColor(위장막 지면 Raycast 주입)·world.stepCamo(샘플링 시계).
 -- opts.patches = { ["Shared/Data/Vehicles"] = function(module) ... end }   모듈 경로(Shared/... 또는 Server/...)별로, 그 모듈을 읽은 직후(Config 섹션 변경과 같은 시점) 반환 표를 고치는 함수.
 --     ServiceWorld.oversizedAircraft(ID 또는 목록) 가 항공기 Size = "Oversized" 주입 값을 만든다(= CarrierWorld.oversizedAircraft).
 -- opts.patches 용: 항공기 ID(목록)의 Data/Vehicles Size 를 "Oversized" 로 바꾸는 값(CarrierWorld.oversizedAircraft)
@@ -339,6 +348,26 @@ ServiceWorld.oversizedAircraft = CarrierWorld.oversizedAircraft
 
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local buildOpts = nil
+	if opts.build ~= nil and opts.build ~= false then
+		buildOpts = type(opts.build) == "table" and opts.build or {}
+	end
+	local modOpts = nil
+	if opts.mod ~= nil and opts.mod ~= false then
+		modOpts = type(opts.mod) == "table" and opts.mod or {}
+	end
+	if buildOpts ~= nil or modOpts ~= nil then
+		if opts.farm == false then
+			error(
+				"opts.build·opts.mod 는 10a 파밍 부품(opts.farm)이 필요하다: opts.farm = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.farm == nil then
+			opts = table.clone(opts)
+			opts.farm = true
+		end
+	end
 	local farmOpts = nil
 	if opts.farm ~= nil and opts.farm ~= false then
 		farmOpts = type(opts.farm) == "table" and opts.farm or {}
@@ -1404,6 +1433,11 @@ function ServiceWorld.new(opts)
 		world.serverFarmFolder = mountDir("src/server/Farm", "Farm")
 		world.serverFarmFolder.Parent = world.serverFolder
 	end
+	-- 10b: 건설 지면·경보 도우미(src/server/Build). BuildService 가 script.Parent.Parent:WaitForChild("Build") 로 찾는다(폴더가 없으면 마운트하지 않는다)
+	if fs.isDir("src/server/Build") then
+		world.serverBuildFolder = mountDir("src/server/Build", "Build")
+		world.serverBuildFolder.Parent = world.serverFolder
+	end
 
 	-- 트리에서 "Shared/Logic/X" · "Server/Map/MapBuilder" · "Server/Services/X" 경로의 인스턴스를 찾는다(없으면 오류)
 	function world.moduleAt(path)
@@ -1493,6 +1527,13 @@ function ServiceWorld.new(opts)
 	if farmOpts ~= nil then
 		FarmWorld.installServer(world, farmOpts)
 	end
+	-- 10b: 건설·개조 시험 부품(10a 파밍 부품 위에)
+	if buildOpts ~= nil then
+		BuildWorld.installServer(world, buildOpts)
+	end
+	if modOpts ~= nil then
+		ModWorld.installServer(world, modOpts)
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1536,6 +1577,13 @@ function ServiceWorld.new(opts)
 			if farmOpts ~= nil then
 				FarmWorld.extendFakes(world, world.fakes, farmOpts, listed) -- 10a: 파밍 집 건물·(진짜가 없으면) 가짜 DestructionService
 			end
+		end
+		if buildOpts ~= nil then
+			local listed = {}
+			for _, listedName in opts.services or { "FactionService", "RelationService" } do
+				listed[listedName] = true
+			end
+			BuildWorld.extendFakes(world, world.fakes, buildOpts, listed) -- 10b: (진짜가 없으면) 가짜 ClanService
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake

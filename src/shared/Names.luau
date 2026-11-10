@@ -60,6 +60,14 @@ return {
 		BaseRebuildAt = "BaseRebuildAt", -- 기지 폴더: 재건 시각(number, workspace:GetServerTimeNow() 기준). 반파가 아니면 0
 		-- 10a단계 파밍(docs/stages/stage-10a.md §5). 서버(VehicleService)만 쓴다
 		VehicleFarmed = "VehicleFarmed", -- 차량 Model: 파밍 권리로 소환한 차량이면 소유자 장부의 세대 번호(number, 1 이상). 포인트 해금으로 소환했거나 맵 기본 차량이면 설정되지 않는다(nil). 파괴되면 FarmService 가 그 권리 1개를 지운다
+		-- 10b단계 건설·개조(docs/stages/stage-10b.md §5). 서버(BuildService·ModService)만 쓴다(모든 클라이언트가 읽을 수 있다)
+		BuildId = "BuildId", -- 건설물 Model: 건설물 식별자(string, "B<번호>" 서버 전역 유일). 철거 요청·피해 입력이 이 키로 장부를 찾는다
+		BuildKind = "BuildKind", -- 건설물 Model: 종류(string, Names.BuildKind 값)
+		BuildHpRatio = "BuildHpRatio", -- 건설물 Model: 지금 HP / 최대 HP(number 0~1, Config.Build.Publish.RatioStep 단위로 반올림). 서버 메모리 장부가 정본이고 이것은 표시용
+		VehicleMods = "VehicleMods", -- 차량 Model: 설치된 개조 부품 ID 목록(string, 쉼표로 이은 Names.Item Mod_* 값, Data/Mods.List 순서. 없으면 설정되지 않는다 = nil). 클라이언트 차고 창 '개조' 탭·위장막 칠하기가 읽는다
+		MountedWeapon = "MountedWeapon", -- 차량 Model: 거치한 차량 무기 ID(string, Names.VehicleWeapon 의 민간 거치 무기). Mod_WeaponMount 가 설치된 차량에만. 6b VehicleWeaponService·클라이언트 VehicleWeaponController 가 무기 없는 차량의 슬롯 1 로 읽는다
+		CamoColor = "CamoColor", -- 차량 Model: 위장막 색(Color3). Mod_Camo 가 설치된 차량에만, ModService 가 지면 샘플링 결과로 쓴다. 클라이언트가 로컬로만 차체를 칠한다(서버 파트·게임 효과 변경 없음)
+		CamoMaterial = "CamoMaterial", -- 차량 Model: 위장막 재질(string, Enum.Material 항목 이름. Config.Mod.Camo.Materials 의 키만). CamoColor 와 함께 쓴다
 	},
 
 	-- CollectionService 태그
@@ -74,6 +82,7 @@ return {
 		Vehicle = "Vehicle", -- 차량 Model(6단계가 맵 기본 차량·소환 차량에 부여, 7단계 함선·항공기도 같다). 5b 감지 공유가 "좌석의 조상 Model 에 이 태그가 있으면 차량 전체가 감지 대상"으로 쓴다
 		BuildingPiece = "BuildingPiece", -- 건물·기지 구조물 조각 파트(9a DestructionService 가 분할 때 부여. Attr.BuildingId 또는 Attr.StructureId 가 소속을 알려 준다). 프록시 파트의 Tag.MapBuilding·Tag.BaseStructure 는 그대로 둔다
 		FarmSite = "FarmSite", -- 파밍 지점(마을 집 프록시 파트, 10a FarmService 가 부여). Tag.MapBuilding·Attr.BuildingId 는 그대로 둔다
+		PlayerBuild = "PlayerBuild", -- 민간인 건설물 Model(벽·감압판·트립와이어, 10b BuildService 가 부여). Attr.BuildId·BuildKind·OwnerUserId 가 붙는다. 9a 건물 파괴 대상이 아니다(Tag.MapBuilding·BaseStructure 아님)
 		AntiAirTurret = "AntiAirTurret", -- 기지 방공 포탑 Model(8단계 AntiAirService 가 부여). HP 가 없고 구조물이 아니다(Tag.BaseStructure 아님) — 9단계 건물 파괴·괴수 근접이 이 태그를 대상에서 뺀다
 	},
 
@@ -131,6 +140,13 @@ return {
 		FarmGetState = "Farm.GetState", -- RemoteFunction, 클라이언트→서버: 차고 창용 스냅샷(내 파밍 장부·소환 쿨다운·현재 소환 차량) 조회 → Snapshot?. 민간인·살아 있음이 아니면 nil
 		FarmState = "Farm.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 파밍 장부가 바뀌었음(Snapshot, Seq 로 순서 보장)
 		FarmResult = "Farm.Result", -- RemoteEvent, 서버→해당 본인 클라이언트만: 파밍 결과 토스트 ({ Kind: Names.FarmResult 값, ItemId: string?, Code: string }). 응답 없음
+		-- 10b단계 건설·경보·개조(docs/stages/stage-10b.md §6)
+		BuildGetState = "Build.GetState", -- RemoteFunction, 클라이언트→서버: 건설 메뉴용 스냅샷(내 종류별 개수·설치 쿨다운) 조회 → Snapshot?. 민간인·살아 있음이 아니면 nil. 인자 없음(있어도 무시)
+		BuildPlace = "Build.Place", -- RemoteFunction, 클라이언트→서버: 설치 요청 (kind: string, x: number, z: number, yaw: number) → (ok, code, id?). y 는 받지 않는다(서버가 지면 Raycast)
+		BuildRemove = "Build.Remove", -- RemoteFunction, 클라이언트→서버: 철거 요청 (id: string) → (ok, code). 설치자만
+		BuildAlarm = "Build.Alarm", -- RemoteEvent, 서버→경보 수신자(설치자 + 같은 클랜 온라인 멤버)만: 경보 알림 ({ DeviceId: string, Kind: string, X: number, Z: number, ServerTime: number }). 응답 없음
+		ModGetState = "Mod.GetState", -- RemoteFunction, 클라이언트→서버: 차고 창 '개조' 탭용 스냅샷(가장 가까운 개조 가능 차량·설치된 부품) 조회 → Snapshot?. 민간인·살아 있음이 아니면 nil. 인자 없음
+		ModInstall = "Mod.Install", -- RemoteFunction, 클라이언트→서버: 개조 설치 요청 (vehicle: Instance(차량 Model), modId: string, option: string?(무기 거치만: 거치할 무기 상품 ID)) → (ok, code)
 		BaseStatusChanged = "Base.StatusChanged", -- RemoteEvent, 서버→군인(Config.Base.Notify.Factions) 클라이언트만: 기지가 반파되었거나 재건되었음 ({ BaseId: string, Event: "HalfDestroyed"|"Rebuilt"(Names.BaseEvent), RebuildAt: number(Rebuilt 면 0), ServerTime: number }). 응답 없음
 	},
 
@@ -148,6 +164,7 @@ return {
 		ProjectileFx = "ProjectileFx", -- Workspace: 클라이언트가 로컬로 만드는 투사체·폭발 표시 파트 폴더(복제되지 않는다, 6b ProjectileFx)
 		DebrisFx = "DebrisFx", -- Workspace: 클라이언트가 로컬로 만드는 건물 잔해 연출 파트 폴더(복제되지 않는다, 9a DebrisFx)
 		BuildingPieces = "BuildingPieces", -- Workspace: 분할된 건물·기지 구조물의 조각 폴더들의 부모(9a DestructionService 가 만든다. 건물마다 하위 폴더 = 건물 Id/구조물 Id. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
+		PlayerBuilds = "PlayerBuilds", -- Workspace: 민간인 건설물 Model 들의 부모 폴더(10b BuildService 가 처음 필요할 때 만든다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 		AntiAir = "AntiAirTurrets", -- Workspace: 기지 방공 포탑 Model 들의 부모 폴더(8단계 AntiAirService 가 맵 준비 때 만들고, 맵을 다시 만들면 비운다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 	},
 
@@ -178,6 +195,11 @@ return {
 		NavalGun = "VWpn_NavalGun_T1", -- 함포: 중력 있는 연발 포탄, 중간 폭발 반경(구축함 슬롯 1·전함 슬롯 2)
 		HeavyNavalGun = "VWpn_HeavyNavalGun_T1", -- 주포: 느린 대구경 단발, 큰 폭발 반경(전함 슬롯 1)
 		ShipMissile = "VWpn_ShipMissile_T1", -- 함대지 미사일: 직진 위주 로켓(구축함 슬롯 2)
+		-- 10b 민간 차량 거치 무기(Mod_WeaponMount, 차량 인스턴스에만 붙는다 — Data/Vehicles 의 슬롯 목록에는 없다). Kind Explosion(ProjectileService 가 Bullet 을 받지 않고, Heavy 는 건물을 부순다)
+		MountPistol = "VWpn_MountPistol_T1", -- 거치 권총
+		MountSmg = "VWpn_MountSmg_T1", -- 거치 기관단총
+		MountShotgun = "VWpn_MountShotgun_T1", -- 거치 산탄총
+		MountRifle = "VWpn_MountRifle_T1", -- 거치 소총
 	},
 
 	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다
@@ -223,6 +245,13 @@ return {
 		Melee = "Melee", -- 괴수 근접(5단계)
 		Explosion = "Explosion", -- 폭발
 		Environment = "Environment", -- 환경(낙하·구역 등, 공격자 없음 가능)
+	},
+
+	-- 건설물 종류(10b, Data/BuildKinds 의 키 = Config.Build.Structures 의 키 = Assets/Build 의 에셋 ID 의 접미어와 대응). 3D 디자인 추측 금지: 전부 회색 박스 플레이스홀더
+	BuildKind = {
+		Wall = "Wall", -- 벽(HP 있음, 충돌 있음)
+		PressurePlate = "PressurePlate", -- 감압판: 밟으면 울리는 경보 장치(HP 있음, 충돌 없음)
+		Tripwire = "Tripwire", -- 레이저 트립와이어: 두 기둥 사이를 지나가면 울리는 경보 장치(HP 있음, 충돌 없음)
 	},
 
 	-- 파밍 결과 종류(10a). Remote FarmResult 의 Kind 값(Logic/FarmUiState 가 같은 문자열을 쓴다 — farm_config.spec 가 일치를 검사)

@@ -20,7 +20,13 @@ return {
 		"VWpn_NavalGun_T1",
 		"VWpn_HeavyNavalGun_T1",
 		"VWpn_ShipMissile_T1",
-	}, -- 표시·검사 순서
+	}, -- 표시·검사 순서(차량 Weapons 슬롯에 붙는 중화기. 10b 민간 거치 무기는 MountList)
+	MountList = {
+		"VWpn_MountPistol_T1",
+		"VWpn_MountSmg_T1",
+		"VWpn_MountShotgun_T1",
+		"VWpn_MountRifle_T1",
+	}, -- 10b 민간 거치 무기(Mod_WeaponMount). 어느 차량의 Weapons 슬롯에도 없고 Attr MountedWeapon 으로 차량 인스턴스에 붙는다. 6b/6c/7a 시험이 List 를 '중화기 전부'로 가정하므로 따로 둔다. Info 에는 함께 있다
 	Classes = { "Cannon", "RocketLauncher" },
 	Info = {
 		VWpn_TankCannon_T1 = {
@@ -42,5 +48,10 @@ return {
 		VWpn_NavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true }, -- 함포(구축함 슬롯 1·전함 슬롯 2): 연발
 		VWpn_HeavyNavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true }, -- 주포(전함 슬롯 1): 느린 대구경 단발
 		VWpn_ShipMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = true }, -- 함대지 미사일(구축함 슬롯 2)
+		-- 10b 민간 거치 무기(개조 Mod_WeaponMount. 어느 차량의 Weapons 에도 없고 Attr MountedWeapon 으로 차량 인스턴스에 붙는다). 투사체 체계 재사용 — ProjectileService 가 Bullet 을 받지 않고 Heavy 는 건물을 부수므로 Kind = Explosion
+		VWpn_MountPistol_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
+		VWpn_MountSmg_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
+		VWpn_MountShotgun_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
+		VWpn_MountRifle_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
 	},
 }

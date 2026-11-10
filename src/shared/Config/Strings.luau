@@ -332,6 +332,10 @@ return {
 			VWpn_NavalGun_T1 = "함포",
 			VWpn_HeavyNavalGun_T1 = "주포",
 			VWpn_ShipMissile_T1 = "함대지 미사일",
+			VWpn_MountPistol_T1 = "거치 권총",
+			VWpn_MountSmg_T1 = "거치 기관단총",
+			VWpn_MountShotgun_T1 = "거치 산탄총",
+			VWpn_MountRifle_T1 = "거치 소총",
 		},
 		Ammo = "%d / %d", -- 현재 탄창 / 예비 탄(반올림 정수)
 		Reloading = "재장전 중", -- 재장전 중일 때 이름 아래 문구
@@ -487,5 +491,109 @@ return {
 			},
 			OkMessage = "차량을 꺼냈습니다", -- 소환 성공 메시지(Ok 는 오류가 아니다)
 		},
+	},
+
+	-- 10b단계 민간인 건설 메뉴·경보 토스트(docs/stages/stage-10b.md §3·§6, Logic/BuildUiState). Results 키는 Logic/BuildPlacement.Code·RemoveCode 가 Ok 를 뺀 전부 + Error 를 덮어야 한다(build_config.spec).
+	Build = {
+		OpenButton = "건설", -- 위쪽 가운데 열기 버튼(민간인 전용, 터치)
+		MenuTitle = "건설",
+		CloseButton = "닫기",
+		PlaceButton = "설치", -- 터치 설치 버튼
+		RotateButton = "회전", -- 터치 회전 버튼
+		CancelButton = "취소", -- 건설 모드 끝내기
+		DemolishButton = "철거", -- 철거 모드 토글
+		DemolishHint = "철거할 내 건설물을 조준하고 설치 버튼을 누르세요", -- 철거 모드 안내
+		HintPc = "[%s] 설치 · [%s] 회전 · [%s] 철거 모드 · [%s] 닫기", -- PC 안내. %s = 키 표시 이름(KeyNames)
+		HintTouch = "설치 위치를 정하고 설치 버튼을 누르세요", -- 터치 안내
+		KeyNames = { F = "F", C = "C", T = "T", Y = "Y" }, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
+		Count = "%d/%d", -- 지금 개수 / 플레이어당 상한
+		Kinds = {
+			Wall = { Name = "벽", Desc = "길을 막는 벽. 괴수와 중화기에 부서진다" },
+			PressurePlate = { Name = "감압판", Desc = "밟으면 경보가 울린다" },
+			Tripwire = {
+				Name = "레이저 트립와이어",
+				Desc = "두 기둥 사이를 지나가면 경보가 울린다",
+			},
+		},
+		-- 설치·철거 결과(서버 코드 → 문구). Error = 클라이언트 표시용(요청 실패)
+		Results = {
+			Invalid = "설치할 수 없습니다",
+			WrongFaction = "민간인만 건설할 수 있습니다",
+			NotAlive = "지금은 건설할 수 없습니다",
+			NotReady = "맵이 준비되는 중입니다",
+			Cooldown = "잠시 뒤에 다시 설치하세요",
+			KindLimit = "이 종류는 더 둘 수 없습니다",
+			AlarmLimit = "서버에 경보 장치가 너무 많습니다",
+			TotalLimit = "서버에 건설물이 너무 많습니다",
+			TooFar = "더 가까운 곳에 설치하세요",
+			NoGround = "여기에는 설치할 수 없습니다",
+			Water = "물 위에는 설치할 수 없습니다",
+			Steep = "경사가 너무 가파릅니다",
+			KeepOut = "기지·스폰 지점 근처에는 설치할 수 없습니다",
+			Blocked = "다른 물체와 겹칩니다",
+			Failed = "설치하지 못했습니다",
+			NotFound = "철거할 건설물을 찾을 수 없습니다",
+			NotOwner = "내가 설치한 건설물만 철거할 수 있습니다",
+			Error = "요청에 실패했습니다",
+		},
+		OkPlaced = "설치했습니다",
+		OkRemoved = "철거했습니다",
+		-- 경보 토스트. 첫 %s = 방향(Directions), %d = 거리(stud 를 반올림한 정수)
+		Alarm = {
+			PressurePlate = "경보! 감압판이 눌렸습니다 (%s %d)",
+			Tripwire = "경보! 트립와이어가 건드려졌습니다 (%s %d)",
+			Unknown = "경보! 장치가 울렸습니다 (%s %d)",
+		},
+		Directions = {
+			N = "북",
+			NE = "북동",
+			E = "동",
+			SE = "남동",
+			S = "남",
+			SW = "남서",
+			W = "서",
+			NW = "북서",
+		},
+	},
+
+	-- 10b단계 차량 개조(차고 창 '개조' 탭, docs/stages/stage-10b.md §3·§6, Logic/ModUiState). Results 키는 Logic/ModRules.Code 가 Ok 를 뺀 전부 + Error 를 덮어야 한다(build_config.spec).
+	Mod = {
+		TabGarage = "차고",
+		TabMods = "개조",
+		Header = "개조",
+		Target = "대상 차량: %s", -- %s = 차량 이름
+		NoTarget = "가까이에 개조할 수 있는 차량이 없습니다", -- 스냅샷에 대상이 없을 때
+		Hint = "차량 가까이에서 설치하세요. 개조는 그 차량에 붙고, 차량이 사라지면 함께 사라집니다. 파밍한 부품은 설치하면 소모됩니다.",
+		InstallButton = "설치",
+		InstalledMark = "설치됨",
+		SourceUnlocked = "해금(영구)",
+		SourceFarmed = "파밍 x%d (소모)", -- %d = 파밍한 부품 개수
+		SourceNone = "없음",
+		StatusReady = "설치할 수 있음",
+		StatusInstalled = "이미 설치됨",
+		StatusNoTarget = "대상 차량 없음",
+		StatusNoPart = "해금 또는 파밍 필요",
+		StatusUnknown = "확인 중…",
+		StatusCooldown = "대기 중 %d초", -- %d = 남은 초(올림)
+		OptionHeader = "거치할 무기",
+		OptionNotOwned = "보유 필요", -- 해금하지도 소지품에 있지도 않은 무기
+		Results = {
+			Invalid = "알 수 없는 개조입니다",
+			WrongFaction = "민간인만 개조할 수 있습니다",
+			NotAlive = "지금은 개조할 수 없습니다",
+			NotReady = "맵이 준비되는 중입니다",
+			NoTarget = "개조할 차량이 없습니다",
+			WrongVehicle = "민간 차량만 개조할 수 있습니다",
+			NotYours = "내 차량 또는 맵 기본 차량만 개조할 수 있습니다",
+			Seated = "차량에 탄 사람이 없어야 합니다",
+			TooFar = "차량에 더 가까이 가세요",
+			Cooldown = "잠시 뒤에 다시 설치하세요",
+			Already = "이미 설치된 개조입니다",
+			NoPart = "해금하거나 파밍한 부품이 없습니다",
+			BadOption = "거치할 수 없는 무기입니다",
+			Failed = "설치하지 못했습니다",
+			Error = "요청에 실패했습니다",
+		},
+		OkMessage = "개조를 설치했습니다",
 	},
 }

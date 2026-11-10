@@ -84,7 +84,8 @@ return function(t)
 				table.insert(fromNames, id)
 			end
 			table.sort(fromNames)
-			t.expect(#WeaponData.List).toBe(#keysOf(WeaponData.Info))
+			-- 10b: 민간 거치 무기(MountList)는 List 와 따로 있지만 Info·Config·Names·Strings 에는 함께 있다
+			t.expect(#WeaponData.List + #WeaponData.MountList).toBe(#keysOf(WeaponData.Info))
 			t.expect(keysOf(WeaponData.Info)).toEqual(fromNames)
 			t.expect(keysOf(VehicleWeapons)).toEqual(fromNames)
 			t.expect(keysOf(Strings.VehicleWeapon.Names)).toEqual(fromNames)
@@ -277,6 +278,9 @@ return function(t)
 			function()
 				local fastest = 0
 				for _, id in WeaponData.List do
+					fastest = math.max(fastest, VehicleWeapons[id].RoundsPerMinute / 60)
+				end
+				for _, id in WeaponData.MountList do -- 10b 민간 거치 무기도 같은 호출 제한을 쓴다
 					fastest = math.max(fastest, VehicleWeapons[id].RoundsPerMinute / 60)
 				end
 				local limit = Net.RateLimitOverrides["Vehicle.Fire"]

@@ -16,6 +16,7 @@ return function(t)
 	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
 	local BaseUiState = t.load("shared/Logic/BaseUiState")
 	local FarmUiState = t.load("shared/Logic/FarmUiState")
+	local BuildUiState = t.load("shared/Logic/BuildUiState") -- 10b: 파밍 토스트의 앵커는 건설 열기 버튼 영역
 
 	local GUI, OPEN_GUI, TOAST_GUI = "FarmGarage", "FarmGarageOpen", "FarmToast"
 	-- { 너비, 높이, 터치인가, 열기 버튼이 다른 HUD 와 겹치는 알려진 면적 상한(px², 배율 적용 전 기준) }
@@ -89,16 +90,13 @@ return function(t)
 		return { others.ChangeButton, others.Countdown, others.Points, others.ShopButton, others.ClanButton }
 	end
 
+	-- 10b: 앵커 = 건설 열기 버튼 영역(차고 열기 버튼 바로 아래), 차고 열기 버튼은 피할 자리에 더한다(경보 줄은 이 시험의 세계에 BuildController 가 없어 없다).
 	local function pureToasts(view, count)
-		local anchor = VehicleUiState.openButtonRect(Ui, view)
-		return BaseUiState.toastRects(
-			Ui.FarmToast,
-			view,
-			anchor,
-			count,
-			{ Avoid = otherRects(view), Slots = MAX_VISIBLE }
-		),
-			anchor
+		local garage = VehicleUiState.openButtonRect(Ui, view)
+		local anchor = BuildUiState.openButtonRect(Ui.BuildMenu, garage)
+		local avoid = otherRects(view)
+		table.insert(avoid, garage)
+		return BaseUiState.toastRects(Ui.FarmToast, view, anchor, count, { Avoid = avoid, Slots = MAX_VISIBLE }), anchor
 	end
 
 	local function fireResults(world, count)
@@ -176,7 +174,13 @@ return function(t)
 					local world = buildWorld(screen, touch)
 					world.click(world.get(OPEN_GUI, "OpenButton"))
 					local view = logical(screen, touch)
-					local expected = FarmUiState.panelRect(Ui.FarmGarage, view, 2, 0)
+					-- 10b: 차고 탭의 창 높이 = 10a 규칙의 높이 + 탭 줄(탭 높이 + 항목 사이 간격), 화면 높이 비율 상한은 합친 값에 적용
+					local base = FarmUiState.panelRect(Ui.FarmGarage, { w = view.w, h = math.huge }, 2, 0)
+					local height = math.min(
+						base.h + Ui.ModTab.TabHeight + Ui.FarmGarage.Padding,
+						view.h * Ui.FarmGarage.PanelMaxHeightScale
+					)
+					local expected = { x = base.x, y = (view.h - height) / 2, w = base.w, h = height }
 					local rect = rectOf(world.get(GUI, "Panel"))
 					expectRect(rect, expected)
 					expect(inside(rect, view)).toBe(true)

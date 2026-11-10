@@ -107,4 +107,15 @@ return {
 		ForceItemId = "", -- 임시값(문자열): 비어 있지 않으면 굴림이 항상 이 상품 ID 를 낸다(Studio 확인용. 해금·보유 제외 규칙은 그대로 적용되고, 제외되면 정상 굴림으로 돌아간다). 라이브에서는 비워 둔다
 		RefillTimeScale = 1, -- 임시값 (배, 라이브 1): Config.Farm.Refill.Seconds 에 곱한다(Studio 에서 재충전을 빨리 보려면 줄인다. 지점을 비우는 순간 재충전 시각 계산에만 쓴다)
 	},
+
+	-- 10b단계 건설·개조 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Build = {
+		VerboseLog = false, -- 임시값(불리언): true 면 설치·철거·피해·경보 점검·알림을 Debug 로그로 자세히 남긴다
+		IgnoreKeepOut = false, -- 임시값(불리언, 라이브 false): true 면 기지·스폰 금지 반경 검사를 건너뛴다(Studio 에서 기지 옆에 설치해 보려는 용도)
+		AlarmCooldownScale = 1, -- 임시값 (배, 라이브 1): Config.Build.Alarm.DeviceCooldown 에 곱한다(Studio 에서 경보를 자주 울려 보려면 줄인다)
+	},
+	Mod = {
+		VerboseLog = false, -- 임시값(불리언): true 면 설치·효과 적용·위장막 샘플링을 Debug 로그로 자세히 남긴다
+		FreeInstall = false, -- 임시값(불리언, 라이브 false): true 면 해금·파밍 부품 없이도 설치할 수 있다(Studio 확인용. 소모도 하지 않는다)
+	},
 }

@@ -68,6 +68,8 @@ local CarrierWorld = require("./CarrierWorld")
 local BaseWorld = require("./BaseWorld")
 local DestructionWorld = require("./DestructionWorld")
 local FarmWorld = require("./FarmWorld")
+local BuildWorld = require("./BuildWorld")
+local ModWorld = require("./ModWorld")
 
 local ClientWorld = {}
 
@@ -118,8 +120,33 @@ end
 --   opts.vehicle 을 안 주면 vehicle = true 를 같이 켠다(opts.vehicle = false 와는 함께 못 쓴다 — Vehicle.Summon 기본 응답과 5b 진영·단계 도우미가 거기서 온다).
 --   더해지는 것: world.farmSnapshot(o?)·farmResultPayload(o?)·fireFarmResult·fireFarmState(Farm.Result·Farm.State 수신)·setFarmSnapshot(Net.invokeServer 가짜 응답 Farm.GetState)·
 --   가짜 DataController(world.setFarmUnlocked)·stepClient(없을 때만). Vehicle.Summon 의 가짜 응답은 6a 부품 것(world.setSummonResult)을 그대로 쓴다.
+-- ■ 10b단계 확장(opts.build / opts.mod 를 켤 때만. 계약: docs/stages/stage-10b.md §9. 자세한 사용법은 tests/support/BuildWorld.luau·ModWorld.luau 머리말)
+--   opts.farm 을 안 주면 farm = true 를 같이 켠다(opts.farm = false 와는 함께 못 쓴다 — 개조 탭이 차고 창 안에 있고 6a 차량·진영 도우미가 거기서 온다). 둘은 따로도, 함께도 켤 수 있다.
+--   build 가 더하는 것: world.buildSnapshot·setBuildSnapshot(Build.GetState)·setBuildPlaceResult·setBuildRemoveResult(Build.Place·Build.Remove 가짜 응답)·buildAlarmPayload·fireBuildAlarm(Build.Alarm 수신)·
+--     addBuildModel·removeBuildModel(가짜 건설물 Model), 가짜 Player.UserId(비어 있을 때만).
+--   mod 가 더하는 것: world.modSnapshot·setModSnapshot(Mod.GetState)·setModInstallResult(Mod.Install 가짜 응답)·addModVehicleModel·setVehicleMods·setMountedWeapon·setCamo(가짜 차량 Attribute).
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local buildOpts = nil
+	if opts.build ~= nil and opts.build ~= false then
+		buildOpts = type(opts.build) == "table" and opts.build or {}
+	end
+	local modOpts = nil
+	if opts.mod ~= nil and opts.mod ~= false then
+		modOpts = type(opts.mod) == "table" and opts.mod or {}
+	end
+	if buildOpts ~= nil or modOpts ~= nil then
+		if opts.farm == false then
+			error(
+				"opts.build·opts.mod 는 10a 파밍 부품(opts.farm)이 필요하다: opts.farm = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.farm == nil then
+			opts = table.clone(opts)
+			opts.farm = true
+		end
+	end
 	local farmOpts = nil
 	if opts.farm ~= nil and opts.farm ~= false then
 		farmOpts = type(opts.farm) == "table" and opts.farm or {}
@@ -1046,6 +1073,35 @@ function ClientWorld.new(opts)
 	-- 10단계(10a) 파밍 시험 부품(6a 차량 부품 뒤 — Vehicle.Summon 기본 응답 위에 얹는다). 켜지 않으면 아무것도 바뀌지 않는다.
 	if farmOpts ~= nil then
 		FarmWorld.installClient(world, farmOpts, {
+			controllers = opts.controllers,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 10단계(10b) 건설·개조 시험 부품(10a 파밍 클라이언트 부품 뒤 — Farm.* 기본 응답 위에 얹는다). 켜지 않으면 아무것도 바뀌지 않는다.
+	if buildOpts ~= nil then
+		BuildWorld.installClient(world, buildOpts, {
+			controllers = opts.controllers,
+			newInstance = newInstance,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+	if modOpts ~= nil then
+		ModWorld.installClient(world, modOpts, {
 			controllers = opts.controllers,
 			newSignal = newSignal,
 			flush = function()

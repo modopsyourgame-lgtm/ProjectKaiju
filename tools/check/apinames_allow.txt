@@ -111,3 +111,6 @@ JSONDecode  # HttpService:JSONDecode(input: string): Variant — 실제 건물 �
 # (workspace:Raycast·RaycastResult.Position/Normal/Material·Enum.Material.Water·OverlapParams.FilterType/FilterDescendantsInstances·workspace:GetPartBoundsInBox·CollectionService:RemoveTag·
 #  Random:NextNumber·Players:GetPlayerByUserId·ProximityPrompt 속성들은 roblox.yml 또는 이전 단계 등재로 이미 통과한다 — apinames 점검으로 확인)
 RespectCanCollide  # OverlapParams.RespectCanCollide: boolean — 점검 상자(GetPartBoundsInBox)가 충돌하지 않는 파트를 세지 않게 한다(FarmPlacement). 문서 속성 목록에 있다 — https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams
+
+# --- 10b단계 건설 고스트 클라이언트 (docs/stages/stage-10b.md) — bm-client 가 공식 문서로 실재를 확인하고 등재 ---
+GetMouseLocation  # UserInputService:GetMouseLocation(): Vector2 — PC 건설 고스트가 마우스 조준 레이를 만든다(BuildController). 문서 확인: classes/UserInputService — https://create.roblox.com/docs/reference/engine/classes/UserInputService

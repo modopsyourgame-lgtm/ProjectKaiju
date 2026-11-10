@@ -20,14 +20,18 @@
 -- 차량 줄의 Status 글자 = "<출처> / <상태>" (FarmUiState 가 준 SourceText 와 StatusText 를 한 줄에 합친다: 줄 높이가 96px 라 글자 줄을 셋으로 유지하려고).
 -- 화면 크기는 SetLayout(실제 px)이 알려 준다. View 가 UIScale 배율로 나눈 "배율 적용 전 px" 로 순수 규칙에 넘긴다.
 -- 입력은 전부 TextButton.Activated(마우스·터치 공통). 비활성 줄의 꺼내기 버튼은 눌러도 아무 일도 없다(표시일 뿐, 판정은 서버).
--- 공개 신호(Util/Signal): OpenPressed · ClosePressed · SummonPressed(vehicleId)
--- 공개: new · Render(vm) · SetOpen(open) · SetLayout(screen, isTouch) · Destroy()
+-- (10b 추가 — 동작 보존. 계약: docs/stages/stage-10b.md §3.6·§3.9, 결정 D-276·D-278) 창에 탭 둘(차고 | 개조)이 생겼다. 제목 아래 탭 줄(TabRow: TabGarage·TabMods)이 있고, 차고 탭은 위 구성 그대로(창 높이만 탭 줄만큼 늘었다),
+--   개조 탭은 ModsScroll 이 Scroll 을 대신한다: ModTarget(대상 차량 줄) · ModRowList(ModRow_<개조 ID>: Name·Desc·Status·Install 버튼) · OptionBlock(OptionHeader · OptionList 의 Option_<무기 상품 ID> 버튼 — 무기 거치의 거치할 무기 선택).
+--   개조 탭의 창 높이·탭 버튼 자리는 ModUiState.panelRect·tabRects 가 정한다. 판단(상태·문구)은 ModUiState.tabCompute 가, 서버 통신은 FarmController 가 한다. 탭 전환은 컨트롤러가 SetTab 으로 알려 준다(이 View 는 TabPressed 만 알린다).
+-- 공개 신호(Util/Signal): OpenPressed · ClosePressed · SummonPressed(vehicleId) · TabPressed(tab "Garage"|"Mods") · InstallPressed(modId) · OptionPressed(itemId)
+-- 공개: new · Render(vm) · RenderMods(vm) · SetTab(tab) · SetOpen(open) · SetLayout(screen, isTouch) · Destroy()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FarmUiState = require(Shared:WaitForChild("Logic"):WaitForChild("FarmUiState"))
+local ModUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ModUiState"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -35,6 +39,9 @@ local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 type ViewModel = FarmUiState.GarageViewModel
 type Row = FarmUiState.GarageRow
 type ModRow = FarmUiState.ModRow
+type ModsViewModel = ModUiState.TabViewModel
+type ModsRow = ModUiState.ModRow
+type OptionRow = ModUiState.OptionRow
 
 export type Options = {
 	Parent: Instance, -- ScreenGui 를 넣을 곳(보통 LocalPlayer.PlayerGui)
@@ -61,10 +68,31 @@ type ModView = {
 	Label: TextLabel,
 }
 
+-- 개조 탭의 개조 줄 하나(Frame + 안쪽 글자 3개 + 설치 버튼)
+type ModsRowView = {
+	ModId: string,
+	Frame: Frame,
+	Name: TextLabel,
+	Desc: TextLabel,
+	Status: TextLabel,
+	Button: TextButton,
+	CanInstall: boolean, -- 지금 설치 버튼을 눌러도 되는가
+}
+
+-- 개조 탭의 무기 선택 줄 하나(버튼)
+type OptionView = {
+	ItemId: string,
+	Button: TextButton,
+	Owned: boolean,
+}
+
 type ViewFields = {
 	OpenPressed: Signal.Signal,
 	ClosePressed: Signal.Signal,
 	SummonPressed: Signal.Signal,
+	TabPressed: Signal.Signal,
+	InstallPressed: Signal.Signal,
+	OptionPressed: Signal.Signal,
 
 	_janitor: Janitor.Janitor,
 	_gui: ScreenGui,
@@ -82,20 +110,37 @@ type ViewFields = {
 	_emptyMods: TextLabel,
 	_hint: TextLabel,
 	_closeButton: TextButton,
+	_tabRow: Frame,
+	_tabGarage: TextButton,
+	_tabMods: TextButton,
+	_modsScroll: ScrollingFrame,
+	_modTarget: TextLabel,
+	_modRowList: Frame,
+	_optionBlock: Frame,
+	_optionHeader: TextLabel,
+	_optionList: Frame,
 	_openGui: ScreenGui,
 	_openScale: UIScale,
 	_openHud: Frame,
 	_openButton: TextButton,
 	_ui: any, -- Config.Ui.FarmGarage
+	_modUi: any, -- Config.Ui.ModTab
+	_modStrings: any, -- Config.Strings.Mod
 	_uiAll: any, -- Config.Ui 전체
 	_platform: any, -- Config.Platform
 	_strings: any, -- Config.Strings.Farm.Garage
 	_palette: { [string]: Color3 },
 	_rows: { [string]: RowView },
 	_mods: { [string]: ModView },
+	_modsRows: { [string]: ModsRowView },
+	_options: { [string]: OptionView },
 	_rowCount: number, -- 마지막으로 Render 한 차량 줄 수(패널 높이 계산)
 	_modCount: number, -- 마지막으로 Render 한 부품 줄 수
+	_modsRowCount: number, -- 마지막으로 RenderMods 한 개조 줄 수
+	_optionRowCount: number, -- 마지막으로 RenderMods 한 무기 선택 줄 수
 	_vm: ViewModel?, -- 마지막으로 받은 ViewModel(창을 열 때 바로 그린다)
+	_modsVm: ModsViewModel?, -- 마지막으로 받은 개조 탭 ViewModel
+	_tab: string, -- 지금 탭("Garage" | "Mods")
 	_open: boolean, -- 창이 열려 있는가(SetOpen)
 	_screen: ScreenSize?, -- SetLayout 이 알려 준 실제 화면 크기(px). 모르면 ScreenGui.AbsoluteSize
 	_isTouch: boolean,
@@ -116,7 +161,9 @@ local FONT_REGULAR = Enum.Font.Gotham
 -- 레이아웃 구조 상수(게임플레이 수치가 아니다)
 local TEXT_ROW_EXTRA = 6 -- px: 글자가 줄 상자 위아래에 딱 붙지 않게 하는 여유
 local ROW_INNER = 6 -- px: 차량 줄 안쪽 여백
-local OUTER_GAP_COUNT = 3 -- 패널 안(스크롤 밖) 항목(제목·메시지·스크롤·아래 줄) 사이 간격 수. 스크롤 안쪽의 구역 사이 간격 1곳이 더해져 FarmUiState.panelRect 의 4곳과 같다
+local OUTER_GAP_COUNT = 4 -- 패널 안(스크롤 밖) 항목(제목·탭 줄·메시지·스크롤·아래 줄) 사이 간격 수. 차고 탭은 스크롤 안쪽의 구역 사이 간격 1곳이 더해져 FarmUiState.panelRect 의 4곳 + 탭 줄 1곳, 개조 탭은 ModUiState.panelRect 와 맞는다
+local TAB_GARAGE = "Garage"
+local TAB_MODS = "Mods"
 local OUTLINE_THICKNESS = 2 -- px: 지금 꺼낸 차량 줄 외곽선
 local STATUS_SEPARATOR = " / " -- 출처와 상태 글자 사이
 
@@ -299,20 +346,45 @@ local function relayout(self: View)
 	end
 	local ui = self._ui
 
-	-- 차량 줄이 없어도 '꺼낼 수 있는 차량이 없습니다' 문구가 들어갈 한 줄 자리를 둔다(부품 쪽은 panelRect 가 0 줄이면 한 줄 자리를 둔다)
-	local rect = FarmUiState.panelRect(ui, screen, math.max(1, self._rowCount), self._modCount)
+	local padding = numberOf(ui, "Padding")
+	local modUi = self._modUi
+	local rect
+	if self._tab == TAB_MODS then
+		rect = ModUiState.panelRect(ui, modUi, screen, self._modsRowCount, self._optionRowCount)
+	else
+		-- 차고 탭: 10a 규칙의 창 높이(차량 줄이 없어도 '꺼낼 수 있는 차량이 없습니다' 문구가 들어갈 한 줄 자리를 둔다) + 탭 줄(탭 높이 + 항목 사이 간격). 화면 높이 비율 상한은 합친 값에 적용한다.
+		local base =
+			FarmUiState.panelRect(ui, { w = screen.w, h = math.huge }, math.max(1, self._rowCount), self._modCount)
+		local height = math.max(
+			0,
+			math.min(base.h + numberOf(modUi, "TabHeight") + padding, screen.h * numberOf(ui, "PanelMaxHeightScale"))
+		)
+		rect = { x = base.x, y = (screen.h - height) / 2, w = base.w, h = height }
+	end
 	self._panel.Position = UDim2.fromOffset(rect.x, rect.y)
 	self._panel.Size = UDim2.fromOffset(rect.w, rect.h)
 
-	-- 스크롤 높이 = 패널 높이 - (위아래 여백 + 항목 사이 간격 + 제목 + 메시지 + 아래 줄)
-	local padding = numberOf(ui, "Padding")
+	-- 스크롤 높이 = 패널 높이 - (위아래 여백 + 항목 사이 간격 + 제목 + 탭 줄 + 메시지 + 아래 줄). 차고·개조 두 스크롤이 같은 자리를 쓴다
 	local _, closeHeight = pairOf(ui, "CloseButtonSize")
 	local fixed = 2 * padding
 		+ OUTER_GAP_COUNT * padding
 		+ numberOf(ui, "TitleHeight")
+		+ numberOf(modUi, "TabHeight")
 		+ numberOf(ui, "MessageHeight")
 		+ closeHeight
-	self._scroll.Size = UDim2.new(1, 0, 0, math.max(0, rect.h - fixed))
+	local scrollSize = UDim2.new(1, 0, 0, math.max(0, rect.h - fixed))
+	self._scroll.Size = scrollSize
+	self._modsScroll.Size = scrollSize
+
+	-- 탭 버튼 둘: 탭 줄 안의 자리(탭 줄 왼쪽 = 패널 안쪽 여백). 순수 규칙 ModUiState.tabRects 를 패널 원점 기준으로 불러 쓴다
+	local tabRects = ModUiState.tabRects(ui, modUi, { x = 0, y = 0, w = rect.w, h = rect.h })
+	local rowTop = padding + numberOf(ui, "TitleHeight") + padding
+	local function placeTab(button: TextButton, tabRect: ModUiState.Rect)
+		button.Position = UDim2.fromOffset(tabRect.x - padding, tabRect.y - rowTop)
+		button.Size = UDim2.fromOffset(tabRect.w, tabRect.h)
+	end
+	placeTab(self._tabGarage, tabRects.Garage)
+	placeTab(self._tabMods, tabRects.Mods)
 
 	-- 열기 버튼: 위쪽 가운데(x 는 가운데 정렬, y = 군인의 '차량 소환' 열기 버튼과 같은 자리)
 	local openRect = VehicleUiState.openButtonRect(self._uiAll, screen)
@@ -528,6 +600,241 @@ local function applyPanel(self: View, vm: ViewModel)
 end
 
 ----------------------------------------------------------------------
+-- 개조 탭 (10b): 개조 줄·무기 선택 줄
+----------------------------------------------------------------------
+
+local function modNumber(modUi: any, key: string): number
+	local value = modUi[key]
+	assert(type(value) == "number", "FarmGarageView: Config.Ui.ModTab." .. key .. " 는 숫자여야 한다")
+	return value
+end
+
+local function modPair(modUi: any, key: string): (number, number)
+	local value = modUi[key]
+	assert(
+		type(value) == "table" and type(value[1]) == "number" and type(value[2]) == "number",
+		"FarmGarageView: Config.Ui.ModTab." .. key .. " 는 { 너비, 높이 } 여야 한다"
+	)
+	return value[1], value[2]
+end
+
+local function modString(strings: any, key: string): string
+	local value = strings[key]
+	assert(type(value) == "string", "FarmGarageView: Config.Strings.Mod." .. key .. " 는 문자열이어야 한다")
+	return value
+end
+
+-- 개조 줄 하나를 만든다(처음 RenderMods 될 때 순서대로 한 번씩).
+local function createModsRow(self: View, modId: string): ModsRowView
+	local ui = self._ui
+	local modUi = self._modUi
+	local palette = self._palette
+	local nameSize = numberOf(ui, "NameTextSize")
+	local descSize = numberOf(ui, "DescTextSize")
+	local nameRow = nameSize + TEXT_ROW_EXTRA
+	local descRow = descSize + TEXT_ROW_EXTRA
+	local buttonWidth, buttonHeight = modPair(modUi, "InstallButtonSize")
+	local textWidth = UDim.new(1, -(buttonWidth + 3 * ROW_INNER)) -- 줄 너비에서 설치 버튼 칸을 뺀 글자 칸
+
+	local frame = Instance.new("Frame")
+	frame.Name = "ModRow_" .. modId
+	frame.BorderSizePixel = 0
+	frame.BackgroundColor3 = palette.Row
+	frame.Size = UDim2.new(1, -numberOf(ui, "ScrollBarThickness"), 0, modNumber(modUi, "RowHeight"))
+	addCorner(frame, numberOf(ui, "CornerRadius"))
+
+	local name = newLabel("Name", FONT_BOLD, nameSize, palette.Text)
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.TextTruncate = Enum.TextTruncate.AtEnd
+	name.Position = UDim2.fromOffset(ROW_INNER, ROW_INNER)
+	name.Size = UDim2.new(textWidth.Scale, textWidth.Offset, 0, nameRow)
+	name.Parent = frame
+
+	local desc = newLabel("Desc", FONT_REGULAR, descSize, palette.Text)
+	desc.TextXAlignment = Enum.TextXAlignment.Left
+	desc.TextTruncate = Enum.TextTruncate.AtEnd
+	desc.Position = UDim2.fromOffset(ROW_INNER, ROW_INNER + nameRow)
+	desc.Size = UDim2.new(textWidth.Scale, textWidth.Offset, 0, descRow)
+	desc.Parent = frame
+
+	local status = newLabel("Status", FONT_BOLD, descSize, palette.Text)
+	status.TextXAlignment = Enum.TextXAlignment.Left
+	status.TextTruncate = Enum.TextTruncate.AtEnd
+	status.Position = UDim2.fromOffset(ROW_INNER, ROW_INNER + nameRow + descRow)
+	status.Size = UDim2.new(textWidth.Scale, textWidth.Offset, 0, descRow)
+	status.Parent = frame
+
+	local button = newTextButton("Install", FONT_BOLD, numberOf(ui, "ButtonTextSize"), palette.Button, palette.Text)
+	button.Text = modString(self._modStrings, "InstallButton")
+	button.AnchorPoint = Vector2.new(1, 0.5)
+	button.Position = UDim2.new(1, -ROW_INNER, 0.5, 0)
+	button.Size = UDim2.fromOffset(buttonWidth, buttonHeight)
+	addCorner(button, numberOf(ui, "CornerRadius"))
+	button.Parent = frame
+
+	local view: ModsRowView = {
+		ModId = modId,
+		Frame = frame,
+		Name = name,
+		Desc = desc,
+		Status = status,
+		Button = button,
+		CanInstall = false,
+	}
+	self._janitor:Add(button.Activated:Connect(function()
+		-- 비활성(대상 없음·부품 없음·쿨다운·무기 미선택·이미 설치)이면 아무 일도 없다. 서버가 어차피 다시 검증하므로 이 검사는 편의다.
+		if view.CanInstall and not self._destroyed then
+			self.InstallPressed:Fire(modId)
+		end
+	end))
+	frame.Parent = self._modRowList
+	return view
+end
+
+local function applyModsRow(self: View, view: ModsRowView, row: ModsRow)
+	local palette = self._palette
+	view.CanInstall = row.CanInstall
+	setText(view.Name, row.Name)
+	setText(view.Desc, row.Desc)
+	setText(view.Status, row.SourceText .. STATUS_SEPARATOR .. row.StatusText)
+
+	local live = row.Status == ModUiState.RowStatus.Ready
+		or row.Status == ModUiState.RowStatus.Cooldown
+		or row.Status == ModUiState.RowStatus.Installed
+	if row.Installed then
+		setColor(view.Frame, palette.Installed)
+	else
+		setColor(view.Frame, if live then palette.Row else palette.RowDisabled)
+	end
+	local textColor = if live then palette.Text else palette.TextDisabled
+	for _, target in { view.Name, view.Desc, view.Status } do
+		setTextColor(target, textColor)
+	end
+	setText(
+		view.Button,
+		if row.Installed
+			then modString(self._modStrings, "InstalledMark")
+			else modString(self._modStrings, "InstallButton")
+	)
+	setColor(view.Button, if row.CanInstall then palette.Button else palette.ButtonDisabled)
+	setTextColor(view.Button, if row.CanInstall then palette.Text else palette.TextDisabled)
+	if view.Button.AutoButtonColor ~= row.CanInstall then
+		view.Button.AutoButtonColor = row.CanInstall -- 누를 수 없는 버튼은 마우스를 올려도 반응하지 않는다
+	end
+end
+
+local function syncModsRows(self: View, rows: { ModsRow })
+	local seen: { [string]: boolean } = {}
+	for index, row in rows do
+		local view = self._modsRows[row.ModId]
+		if view == nil then
+			view = createModsRow(self, row.ModId)
+			self._modsRows[row.ModId] = view
+		end
+		if view.Frame.LayoutOrder ~= index then
+			view.Frame.LayoutOrder = index
+		end
+		applyModsRow(self, view, row)
+		seen[row.ModId] = true
+	end
+	for modId, view in self._modsRows do
+		if not seen[modId] then
+			view.Frame:Destroy()
+			self._modsRows[modId] = nil
+		end
+	end
+end
+
+-- 무기 선택 줄 하나(누르면 그 무기를 고른다. 보유하지 않은 무기는 눌러도 아무 일도 없다).
+local function createOption(self: View, itemId: string): OptionView
+	local ui = self._ui
+	local palette = self._palette
+	local button =
+		newTextButton("Option_" .. itemId, FONT_BOLD, numberOf(ui, "DescTextSize"), palette.Row, palette.Text)
+	button.Size = UDim2.new(1, -numberOf(ui, "ScrollBarThickness"), 0, modNumber(self._modUi, "OptionRowHeight"))
+	addCorner(button, numberOf(ui, "CornerRadius"))
+	local view: OptionView = { ItemId = itemId, Button = button, Owned = false }
+	self._janitor:Add(button.Activated:Connect(function()
+		if view.Owned and not self._destroyed then
+			self.OptionPressed:Fire(itemId)
+		end
+	end))
+	button.Parent = self._optionList
+	return view
+end
+
+local function syncOptions(self: View, rows: { OptionRow })
+	local palette = self._palette
+	local seen: { [string]: boolean } = {}
+	for index, row in rows do
+		local view = self._options[row.ItemId]
+		if view == nil then
+			view = createOption(self, row.ItemId)
+			self._options[row.ItemId] = view
+		end
+		if view.Button.LayoutOrder ~= index then
+			view.Button.LayoutOrder = index
+		end
+		view.Owned = row.Owned
+		setText(view.Button, if row.StatusText ~= "" then row.Name .. STATUS_SEPARATOR .. row.StatusText else row.Name)
+		setColor(
+			view.Button,
+			if row.Selected then palette.TabActive elseif row.Owned then palette.Row else palette.RowDisabled
+		)
+		setTextColor(view.Button, if row.Owned then palette.Text else palette.TextDisabled)
+		seen[row.ItemId] = true
+	end
+	for itemId, view in self._options do
+		if not seen[itemId] then
+			view.Button:Destroy()
+			self._options[itemId] = nil
+		end
+	end
+end
+
+-- 개조 탭이 열려 있을 때 창 안쪽(대상 줄·개조 줄·무기 선택·메시지·안내)을 ViewModel 대로 채운다.
+local function applyMods(self: View, vm: ModsViewModel)
+	if #vm.Rows ~= self._modsRowCount or #vm.OptionRows ~= self._optionRowCount then
+		self._modsRowCount = #vm.Rows
+		self._optionRowCount = #vm.OptionRows
+		relayout(self)
+	end
+	setText(self._title, stringOf(self._strings, "WindowTitle"))
+	setText(self._closeButton, stringOf(self._strings, "CloseButton"))
+	setText(self._hint, vm.HintText)
+	setText(self._modTarget, vm.TargetText)
+	setText(self._optionHeader, modString(self._modStrings, "OptionHeader"))
+	setVisible(self._optionBlock, vm.OptionVisible)
+	setText(self._message, vm.MessageText or "")
+	setTextColor(
+		self._message,
+		if vm.MessageText ~= nil and vm.MessageIsError then self._palette.Error else self._palette.Text
+	)
+	syncModsRows(self, vm.Rows)
+	syncOptions(self, vm.OptionRows)
+end
+
+-- 탭에 맞는 구역(차고 스크롤 / 개조 스크롤)을 보이고 탭 버튼 색을 맞춘다. 창이 열려 있으면 그 탭의 마지막 ViewModel 로 안쪽을 그린다.
+local function applyTab(self: View)
+	local palette = self._palette
+	local garage = self._tab == TAB_GARAGE
+	setVisible(self._scroll, garage)
+	setVisible(self._modsScroll, not garage)
+	setColor(self._tabGarage, if garage then palette.TabActive else palette.TabInactive)
+	setColor(self._tabMods, if garage then palette.TabInactive else palette.TabActive)
+	setText(self._tabGarage, modString(self._modStrings, "TabGarage"))
+	setText(self._tabMods, modString(self._modStrings, "TabMods"))
+	relayout(self)
+	if self._open then
+		if garage and self._vm ~= nil then
+			applyPanel(self, self._vm)
+		elseif not garage and self._modsVm ~= nil then
+			applyMods(self, self._modsVm)
+		end
+	end
+end
+
+----------------------------------------------------------------------
 -- 공개 API
 ----------------------------------------------------------------------
 
@@ -618,15 +925,41 @@ function FarmGarageView.new(options: Options): View
 	title.Size = UDim2.new(1, 0, 0, numberOf(ui, "TitleHeight"))
 	title.Parent = content
 
+	-- 탭 줄(차고 | 개조). 버튼 자리는 relayout 이 정한다
+	local modUi: any = if type(uiAll.ModTab) == "table" then uiAll.ModTab else nil
+	local modStrings: any = if type(config.Strings.Mod) == "table" then config.Strings.Mod else nil
+	assert(type(modUi) == "table", "FarmGarageView: Config.Ui.ModTab 이 없다")
+	assert(type(modStrings) == "table", "FarmGarageView: Config.Strings.Mod 가 없다")
+	palette.Installed = colorOf(modUi, "InstalledColor")
+	palette.TabActive = colorOf(modUi, "TabActiveColor")
+	palette.TabInactive = colorOf(modUi, "TabInactiveColor")
+
+	local tabRow = Instance.new("Frame")
+	tabRow.Name = "TabRow"
+	tabRow.LayoutOrder = 2
+	tabRow.BackgroundTransparency = 1
+	tabRow.BorderSizePixel = 0
+	tabRow.Size = UDim2.new(1, 0, 0, modNumber(modUi, "TabHeight"))
+	tabRow.Parent = content
+
+	local tabGarage = newTextButton("TabGarage", FONT_BOLD, buttonTextSize, palette.TabActive, palette.Text)
+	tabGarage.Text = modString(modStrings, "TabGarage")
+	addCorner(tabGarage, cornerRadius)
+	tabGarage.Parent = tabRow
+	local tabMods = newTextButton("TabMods", FONT_BOLD, buttonTextSize, palette.TabInactive, palette.Text)
+	tabMods.Text = modString(modStrings, "TabMods")
+	addCorner(tabMods, cornerRadius)
+	tabMods.Parent = tabRow
+
 	local message = newLabel("Message", FONT_REGULAR, descTextSize, palette.Text)
-	message.LayoutOrder = 2
+	message.LayoutOrder = 3
 	message.Size = UDim2.new(1, 0, 0, numberOf(ui, "MessageHeight"))
 	message.TextTruncate = Enum.TextTruncate.AtEnd
 	message.Parent = content
 
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.Name = "Scroll"
-	scroll.LayoutOrder = 3
+	scroll.LayoutOrder = 4
 	scroll.Size = UDim2.fromScale(1, 0) -- 높이는 relayout 이 정한다
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
@@ -683,10 +1016,51 @@ function FarmGarageView.new(options: Options): View
 	emptyMods.Visible = false
 	emptyMods.Parent = modList
 
+	-- 개조 탭 스크롤(차고 스크롤과 같은 자리·같은 크기, 한 번에 하나만 보인다): 대상 차량 줄 → 개조 줄 → (간격 Padding) → 무기 선택 구역
+	local modsScroll = Instance.new("ScrollingFrame")
+	modsScroll.Name = "ModsScroll"
+	modsScroll.LayoutOrder = 4
+	modsScroll.Size = UDim2.fromScale(1, 0) -- 높이는 relayout 이 정한다
+	modsScroll.BackgroundTransparency = 1
+	modsScroll.BorderSizePixel = 0
+	modsScroll.Active = true
+	modsScroll.Visible = false
+	modsScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	modsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	modsScroll.ScrollingDirection = Enum.ScrollingDirection.Y
+	modsScroll.ScrollBarThickness = numberOf(ui, "ScrollBarThickness")
+	modsScroll.Parent = content
+
+	local modsLayout = Instance.new("UIListLayout")
+	modsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	modsLayout.Padding = UDim.new(0, padding) -- ModUiState.panelRect 의 항목 사이 간격(대상 줄 → 개조 줄 → 무기 선택)
+	modsLayout.Parent = modsScroll
+
+	local modTarget = newLabel("ModTarget", FONT_BOLD, descTextSize, palette.Text)
+	modTarget.LayoutOrder = 1
+	modTarget.TextXAlignment = Enum.TextXAlignment.Left
+	modTarget.TextTruncate = Enum.TextTruncate.AtEnd
+	modTarget.Size = UDim2.new(1, 0, 0, modNumber(modUi, "TargetHeight"))
+	modTarget.Parent = modsScroll
+
+	local modRowList = newList("ModRowList", 2, modNumber(modUi, "RowGap"))
+	modRowList.Parent = modsScroll
+
+	local optionBlock = newList("OptionBlock", 3, 0)
+	optionBlock.Visible = false
+	optionBlock.Parent = modsScroll
+	local optionHeader = newLabel("OptionHeader", FONT_BOLD, headerTextSize, palette.Text)
+	optionHeader.LayoutOrder = 1
+	optionHeader.TextXAlignment = Enum.TextXAlignment.Left
+	optionHeader.Size = UDim2.new(1, 0, 0, headerHeight)
+	optionHeader.Parent = optionBlock
+	local optionList = newList("OptionList", 2, modNumber(modUi, "RowGap"))
+	optionList.Parent = optionBlock
+
 	-- 아래 줄: 안내(왼쪽, 남는 너비)·닫기(오른쪽)
 	local footer = Instance.new("Frame")
 	footer.Name = "Footer"
-	footer.LayoutOrder = 4
+	footer.LayoutOrder = 5
 	footer.BackgroundTransparency = 1
 	footer.BorderSizePixel = 0
 	footer.Size = UDim2.new(1, 0, 0, closeHeight)
@@ -741,6 +1115,9 @@ function FarmGarageView.new(options: Options): View
 		OpenPressed = Signal.new(),
 		ClosePressed = Signal.new(),
 		SummonPressed = Signal.new(),
+		TabPressed = Signal.new(),
+		InstallPressed = Signal.new(),
+		OptionPressed = Signal.new(),
 
 		_janitor = janitor,
 		_gui = gui,
@@ -758,20 +1135,37 @@ function FarmGarageView.new(options: Options): View
 		_emptyMods = emptyMods,
 		_hint = hint,
 		_closeButton = closeButton,
+		_tabRow = tabRow,
+		_tabGarage = tabGarage,
+		_tabMods = tabMods,
+		_modsScroll = modsScroll,
+		_modTarget = modTarget,
+		_modRowList = modRowList,
+		_optionBlock = optionBlock,
+		_optionHeader = optionHeader,
+		_optionList = optionList,
 		_openGui = openGui,
 		_openScale = openScale,
 		_openHud = openHud,
 		_openButton = openButton,
 		_ui = ui,
+		_modUi = modUi,
+		_modStrings = modStrings,
 		_uiAll = uiAll,
 		_platform = platform,
 		_strings = strings,
 		_palette = palette,
 		_rows = {},
 		_mods = {},
+		_modsRows = {},
+		_options = {},
 		_rowCount = 0,
 		_modCount = 0,
+		_modsRowCount = 0,
+		_optionRowCount = 0,
 		_vm = nil,
+		_modsVm = nil,
+		_tab = TAB_GARAGE,
 		_open = false,
 		_screen = nil,
 		_isTouch = false,
@@ -793,12 +1187,31 @@ function FarmGarageView.new(options: Options): View
 			self.OpenPressed:Fire()
 		end
 	end))
+	janitor:Add(tabGarage.Activated:Connect(function()
+		if self._open and not self._destroyed then
+			self.TabPressed:Fire(TAB_GARAGE)
+		end
+	end))
+	janitor:Add(tabMods.Activated:Connect(function()
+		if self._open and not self._destroyed then
+			self.TabPressed:Fire(TAB_MODS)
+		end
+	end))
 	-- 화면 크기가 바뀌면 다시 맞춘다(이벤트가 있을 때만 실행된다).
 	janitor:Add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		relayout(self)
 	end))
 
-	for _, signal in { self.OpenPressed, self.ClosePressed, self.SummonPressed } do
+	for _, signal in
+		{
+			self.OpenPressed,
+			self.ClosePressed,
+			self.SummonPressed,
+			self.TabPressed,
+			self.InstallPressed,
+			self.OptionPressed,
+		}
+	do
 		janitor:Add(function()
 			signal:DisconnectAll()
 		end)
@@ -837,9 +1250,29 @@ function FarmGarageView.Render(self: View, vm: ViewModel)
 	self._vm = vm
 	setText(self._openButton, vm.ButtonText)
 	setVisible(self._openButton, vm.ButtonVisible)
-	if self._open then
+	if self._open and self._tab == TAB_GARAGE then
 		applyPanel(self, vm)
 	end
+end
+
+-- 개조 탭 ViewModel 을 받는다. 개조 탭이 열려 있을 때만 안쪽을 그린다(아니면 기억만 해 두었다가 탭을 열 때 바로 그린다).
+function FarmGarageView.RenderMods(self: View, vm: ModsViewModel)
+	if self._destroyed then
+		return
+	end
+	self._modsVm = vm
+	if self._open and self._tab == TAB_MODS then
+		applyMods(self, vm)
+	end
+end
+
+-- 탭을 바꾼다("Garage" | "Mods"). 모르는 값은 무시한다. 컨트롤러가 TabPressed 를 받아 부른다(창을 닫을 때 "Garage" 로 되돌린다).
+function FarmGarageView.SetTab(self: View, tab: string)
+	if self._destroyed or (tab ~= TAB_GARAGE and tab ~= TAB_MODS) or self._tab == tab then
+		return
+	end
+	self._tab = tab
+	applyTab(self)
 end
 
 -- 창을 열거나 닫는다. 열 때는 마지막으로 받은 ViewModel 로 바로 그린다.
@@ -849,8 +1282,12 @@ function FarmGarageView.SetOpen(self: View, open: boolean)
 	end
 	self._open = open
 	setVisible(self._backdrop, open)
-	if open and self._vm ~= nil then
-		applyPanel(self, self._vm)
+	if open then
+		if self._tab == TAB_GARAGE and self._vm ~= nil then
+			applyPanel(self, self._vm)
+		elseif self._tab == TAB_MODS and self._modsVm ~= nil then
+			applyMods(self, self._modsVm)
+		end
 	end
 end
 
@@ -864,6 +1301,8 @@ function FarmGarageView.Destroy(self: View)
 	self._janitor:Cleanup()
 	table.clear(self._rows)
 	table.clear(self._mods)
+	table.clear(self._modsRows)
+	table.clear(self._options)
 end
 
 return FarmGarageView

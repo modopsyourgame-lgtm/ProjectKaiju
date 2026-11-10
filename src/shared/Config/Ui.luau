@@ -571,4 +571,75 @@ return {
 		FadeSeconds = 0.4, -- 임시값 (초): 사라질 때 투명해지는 시간(ToastSeconds 의 끝부분)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 10b단계 건설 메뉴·건설 모드 막대(Logic/BuildUiState, Ui/BuildMenuView). 열기 버튼은 차고 열기 버튼(VehicleUiState.openButtonRect) 바로 아래 — 군인의 '스폰 위치' 버튼(SpawnChoice)과 같은 자리라 민간인에게는 비어 있다(겹침 허용 목록을 늘리지 않는다).
+	BuildMenu = {
+		DisplayOrder = 47, -- 임시값: 메뉴 창·막 ScreenGui.DisplayOrder (차고 창 47 과 같은 층 — 한 번에 하나만 연다)
+		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼·건설 모드 막대 전용 ScreenGui.DisplayOrder
+		OpenButtonSize = { 190, 48 }, -- 임시값 (px): 열기 버튼(터치 친화적, 높이 44 이상. SpawnChoice.OpenButtonSize 폭 220 이하)
+		OpenButtonGap = 8, -- 임시값 (px): 차고 열기 버튼 아랫면과 이 버튼 사이 간격(SpawnChoice.OpenButtonGap 과 같다)
+		PanelWidth = 520, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이
+		Padding = 14, -- 임시값 (px)
+		TitleHeight = 56, -- 임시값 (px)
+		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
+		RowHeight = 88, -- 임시값 (px): 종류 한 줄(터치 친화적)
+		RowGap = 10, -- 임시값 (px)
+		SelectButtonSize = { 150, 56 }, -- 임시값 (px): 줄 오른쪽 '선택' 버튼
+		CloseButtonSize = { 140, 56 }, -- 임시값 (px): 닫기 버튼
+		ScrollBarThickness = 8, -- 임시값 (px)
+		-- 건설 모드 막대(설치·회전·철거·취소 버튼. PC 도 같은 버튼을 보인다): 화면 아래 가운데 한 줄
+		ModeBarButtonSize = { 88, 56 }, -- 임시값 (px): 막대 버튼 하나(높이 44 이상)
+		ModeBarGap = 10, -- 임시값 (px): 막대 버튼 사이 간격
+		ModeBarBottomMargin = 150, -- 임시값 (px): 막대 아랫면과 화면 아래 사이(아래쪽 조작 HUD 를 피하는 값 — client_build_layout_sim 이 겹침 0 을 검사하고 필요하면 조정한다)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 52, 58, 72 }, -- 임시값
+		RowSelectedColor = { 46, 96, 150 }, -- 임시값
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDisabledColor = { 60, 62, 70 }, -- 임시값
+		DemolishColor = { 150, 60, 50 }, -- 임시값: 철거 모드 버튼·고스트 색
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		ErrorTextColor = { 235, 110, 100 }, -- 임시값
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		TitleTextSize = 30, -- 임시값
+		NameTextSize = 26, -- 임시값
+		DescTextSize = 20, -- 임시값
+		ButtonTextSize = 24, -- 임시값
+		HintTextSize = 18, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		GhostValidColor = { 90, 200, 120 }, -- 임시값: 고스트(로컬 반투명 박스) 설치 가능 색
+		GhostInvalidColor = { 220, 80, 70 }, -- 임시값: 고스트 설치 불가 색
+		GhostTransparency = 0.5, -- 임시값 (0~1)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
+	-- 10b단계 경보 토스트(Logic/BuildUiState). 위치 규칙은 BaseUiState.toastRects 를 그대로 쓴다(키 Size·AnchorGap·Gap·ScreenMargin·MinWidth 가 BaseToast 와 같아야 한다): 앵커 = 건설 열기 버튼 영역, Avoid = 파밍 토스트 줄.
+	BuildToast = {
+		DisplayOrder = 49, -- 임시값: ScreenGui.DisplayOrder (BaseToast·FarmToast 와 같은 층 — 군인용과는 진영이 달라 동시에 보이지 않고, 파밍 토스트와는 Avoid 로 겹치지 않는다)
+		Size = { 420, 52 }, -- 임시값 (px): 토스트 한 줄
+		AnchorGap = 10, -- 임시값 (px): 앵커 아랫면과 첫 토스트 사이 간격
+		Gap = 6, -- 임시값 (px): 토스트 줄 사이 간격
+		ScreenMargin = 8, -- 임시값 (px)
+		MinWidth = 170, -- 임시값 (px): 빈자리 폴백에서 너비를 줄이는 하한
+		TextSize = 20, -- 임시값
+		AlarmColor = { 170, 60, 40 }, -- 임시값: 경보 배경
+		BackgroundTransparency = 0.2, -- 임시값 (0~1)
+		TextColor = { 245, 245, 245 }, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		FadeSeconds = 0.4, -- 임시값 (초)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
+	-- 10b단계 차고 창 '개조' 탭(Logic/ModUiState, Ui/FarmGarageView 확장). 창 틀(PanelWidth·Padding·색 등)은 Ui.FarmGarage 를 그대로 쓰고 여기는 탭과 개조 줄·무기 선택 줄의 크기만 둔다.
+	ModTab = {
+		TabHeight = 48, -- 임시값 (px): 창 제목 아래 탭 줄(차고 | 개조)
+		TabButtonSize = { 140, 44 }, -- 임시값 (px): 탭 버튼(터치 친화적, 높이 44 이상)
+		TargetHeight = 36, -- 임시값 (px): '대상 차량' 줄
+		RowHeight = 96, -- 임시값 (px): 개조 한 줄(이름·설명·출처·상태·설치 버튼)
+		OptionRowHeight = 44, -- 임시값 (px): 무기 거치의 무기 선택 줄(높이 44 이상)
+		RowGap = 10, -- 임시값 (px)
+		InstallButtonSize = { 150, 64 }, -- 임시값 (px): 줄 오른쪽 '설치' 버튼
+		InstalledColor = { 46, 110, 70 }, -- 임시값: 설치됨 표시 색
+		TabActiveColor = { 46, 96, 150 }, -- 임시값
+		TabInactiveColor = { 52, 58, 72 }, -- 임시값
+	},
 }

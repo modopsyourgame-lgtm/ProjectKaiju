@@ -53,5 +53,11 @@ return {
 		["Spawn.SetChoice"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 스폰 위치 선택(연타 방지)
 		-- 10a 파밍. 파밍 지점 상호작용은 ProximityPrompt(서버 이벤트)라 제한은 Config.Farm.Player.Cooldown 이 한다. 조회는 차고 창이 Config.Farm.Client.SnapshotPollSeconds(2초)마다 부른다. 민간 차량 소환은 기존 Vehicle.Summon 제한(1/3)을 쓴다.
 		["Farm.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 차고 창 상태 조회
+		-- 10b 건설·개조. 설치·개조는 Config.Build.Place.Cooldown·Config.Mod.Install.Cooldown 이 실제 제한이라 호출 제한은 연타 방지용이다. 조회는 창이 열려 있는 동안 Config.Build.Client·Config.Mod.Client.SnapshotPollSeconds(2초)마다 부른다.
+		["Build.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 건설 메뉴 상태 조회
+		["Build.Place"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 건설물 설치 요청
+		["Build.Remove"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 건설물 철거 요청
+		["Mod.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 개조 탭 상태 조회
+		["Mod.Install"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 개조 설치 요청
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

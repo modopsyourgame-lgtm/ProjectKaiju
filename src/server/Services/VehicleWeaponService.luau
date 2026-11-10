@@ -48,6 +48,7 @@ export type WeaponSnapshot = {
 
 type VehicleRecord = {
 	Id: string, -- 차량 ID(Data/Vehicles 키)
+	Weapons: { VehicleWeapon.WeaponSlotInfo }, -- 기록을 만든 시점의 무기 슬롯 목록(정적 무기 또는 10b 거치 무기. 거치는 탑승자 없는 차량에만 설치돼 낡을 일이 없다)
 	Slots: { [number]: WeaponRules.Slot },
 	Dirty: boolean, -- 마지막 전송 뒤 슬롯 상태가 바뀌었다
 }
@@ -175,8 +176,8 @@ end
 -- 차량 기록(탄약은 차량에 붙는다)
 ----------------------------------------------------------------------
 
-local function hasTurret(vehicleId: string): boolean
-	for _, entry in VehicleWeapon.weaponsOf(VehiclesData, vehicleId) do
+local function hasTurret(weapons: { VehicleWeapon.WeaponSlotInfo }): boolean
+	for _, entry in weapons do
 		local info = (VehicleWeaponsData.Info :: any)[entry.WeaponId]
 		if info ~= nil and info.Turret == true then
 			return true
@@ -199,7 +200,9 @@ local function ensureVehicle(vehicle: Instance?): VehicleRecord?
 	if info == nil then
 		return nil
 	end
-	local weapons = VehicleWeapon.weaponsOf(VehiclesData, info.Id)
+	-- 10b: 무기 없는 차량은 Attr MountedWeapon(차량 위 무기 거치)이 슬롯 1 이 된다
+	local weapons =
+		VehicleWeapon.weaponsOfMounted(VehiclesData, info.Id, (vehicle :: Model):GetAttribute(Names.Attr.MountedWeapon))
 	if #weapons == 0 then
 		return nil
 	end
@@ -209,10 +212,10 @@ local function ensureVehicle(vehicle: Instance?): VehicleRecord?
 		local cfg = weaponCfg(entry.WeaponId)
 		slots[entry.Slot] = WeaponRules.onEquip(cfg, WeaponRules.newSlot(cfg, entry.WeaponId, now), now)
 	end
-	local record: VehicleRecord = { Id = info.Id, Slots = slots, Dirty = false }
+	local record: VehicleRecord = { Id = info.Id, Weapons = weapons, Slots = slots, Dirty = false }
 	vehicles[vehicle :: Model] = record
 	-- 포탑이 있는 차량은 각도 Attribute 를 0/0 으로 시작한다(이미 값이 있으면 건드리지 않는다)
-	if hasTurret(info.Id) then
+	if hasTurret(weapons) then
 		local model = vehicle :: Model
 		if model:GetAttribute(Names.Attr.TurretYaw) == nil then
 			model:SetAttribute(Names.Attr.TurretYaw, 0)
@@ -233,9 +236,9 @@ local function settled(record: VehicleRecord, slotIndex: number, now: number): W
 	return WeaponRules.update(weaponCfg(slot.WeaponId), slot, now)
 end
 
-local function slotViews(vehicleId: string, record: VehicleRecord, now: number): { SlotView }
+local function slotViews(record: VehicleRecord, now: number): { SlotView }
 	local views: { SlotView } = {}
-	for _, entry in VehicleWeapon.weaponsOf(VehiclesData, vehicleId) do
+	for _, entry in record.Weapons do
 		local slot = settled(record, entry.Slot, now)
 		if slot ~= nil then
 			table.insert(views, VehicleWeapon.slotView(slot))
@@ -249,7 +252,7 @@ function VehicleWeaponService.getWeaponState(vehicle: Instance?): { SlotView }?
 	if record == nil then
 		return nil
 	end
-	return slotViews(record.Id, record, serverNow())
+	return slotViews(record, serverNow())
 end
 
 ----------------------------------------------------------------------
@@ -301,7 +304,12 @@ local function checkOperator(operator: Operator, slot: number): (string, string?
 	if vehicle ~= nil and services.VehicleService ~= nil then
 		local info = services.VehicleService.getVehicleInfo(vehicle)
 		if info ~= nil then
-			weaponId = VehicleWeapon.weaponAt(VehiclesData, info.Id, slot)
+			weaponId = VehicleWeapon.weaponAtMounted(
+				VehiclesData,
+				info.Id,
+				vehicle:GetAttribute(Names.Attr.MountedWeapon),
+				slot
+			)
 		end
 	end
 	local code = VehicleWeapon.checkOperator({
@@ -338,7 +346,7 @@ local function buildSnapshot(player: Player, record: VehicleRecord, now: number)
 		Seq = playerRec.SnapshotSeq,
 		VehicleId = record.Id,
 		LastFireSeq = playerRec.LastFireSeq,
-		Slots = slotViews(record.Id, record, now),
+		Slots = slotViews(record, now),
 		ServerTime = now,
 	}
 end

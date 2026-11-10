@@ -17,7 +17,7 @@ return {
 		PadTopThickness = 1, -- 임시값 (studs): 패드 윗면 = GroundY + 이 값. Assets/Map 의 MapPad_Ground·MapPad_Air 높이(1)와 같아야 한다(tests 가 검사)
 		MaxTotalVehicles = 160, -- 임시값 (대): 서버 전체 차량 수 상한(소환 + 기본). 새 차량이 이전 차량을 대체하는 몫을 뺀 뒤 비교한다(LimitReached)
 		EnabledClasses = { Ground = true, Air = true, Ship = true }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air 를 켰고(Air 패드에서만) 7a 가 Ship 을 켰다(항모 포함 세 척, 해군기지 ShipSpawns 에서만 — 항모 갑판 기능은 7b)
-		SummonFactions = { Monster = false, Military = true, Civilian = false }, -- 임시값(불리언): 소환할 수 있는 진영. 민간 차량은 6a 에서 소환 불가(10단계가 켠다)
+		SummonFactions = { Monster = false, Military = true, Civilian = true }, -- 임시값(불리언): 소환할 수 있는 진영. 10a 가 민간인을 켰다(민간 차량은 기지 패드가 아니라 플레이어 앞 지면에 소환 — Logic/FarmSummon, 계약 docs/stages/stage-10a.md §3.4)
 	},
 
 	----------------------------------------------------------------------

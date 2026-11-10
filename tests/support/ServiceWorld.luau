@@ -31,6 +31,7 @@ local ShipWorld = require("./ShipWorld")
 local CarrierWorld = require("./CarrierWorld")
 local BaseWorld = require("./BaseWorld")
 local DestructionWorld = require("./DestructionWorld")
+local FarmWorld = require("./FarmWorld")
 
 local ServiceWorld = {}
 
@@ -326,6 +327,11 @@ end
 --     opts.base 를 안 주면 destruction 옵션에서 base = true 를 같이 켠다(opts.base = false 와는 함께 못 쓴다).
 --     더해지는 것: 가짜 plan.Buildings 4채와 프록시 파트(Tag.MapBuilding·Attr.BuildingId)·world.proxy/pieces/pieceCount/siteInfo/explode(Exploded 발화, 진짜 ProjectileService 가 없으면 가짜 신호)/
 --     moveMonster/stepDestruction/fastForward(복구 1800초용)/debrisSent/removedSignals/installBuildingModel(가짜 ServerStorage.Models.Buildings·StringValue·HttpService:JSONDecode) 등.
+-- ■ 10a단계 확장(민간인 파밍·민간 차량 소환 시험 부품. 전부 추가 옵션이고 opts.farm 을 켤 때만 동작한다. 계약: docs/stages/stage-10a.md §9. 자세한 사용법은 tests/support/FarmWorld.luau 머리말)
+-- opts.farm = true | { buildings = { 건물 레코드... }, fakeDestruction = false, ground = false | 윗면 y | 표 | 함수 }
+--     opts.destruction 을 안 주면 farm 옵션에서 destruction = true 를 같이 켠다(opts.destruction = false 와는 함께 못 쓴다).
+--     더해지는 것: 집 셋 + CityMid 의 가짜 plan.Buildings 와 프록시 파트·가짜 DestructionService(getSite·PiecesRemoved·SiteRestored, 진짜가 목록에 없을 때만)·지면 Raycast 주입(world.setFarmGround)·
+--     FarmService.setRandom 주입 도우미(world.setFarmRandom·farmRandomFor)·world.triggerFarm/farmPrompt/addCivilianAt/nearHouse/farmBreak/farmRestore/farmResultsTo/farmStatesTo/stepFarm 등. src/server/Farm 도 world.serverFarmFolder 로 마운트된다.
 -- opts.patches = { ["Shared/Data/Vehicles"] = function(module) ... end }   모듈 경로(Shared/... 또는 Server/...)별로, 그 모듈을 읽은 직후(Config 섹션 변경과 같은 시점) 반환 표를 고치는 함수.
 --     ServiceWorld.oversizedAircraft(ID 또는 목록) 가 항공기 Size = "Oversized" 주입 값을 만든다(= CarrierWorld.oversizedAircraft).
 -- opts.patches 용: 항공기 ID(목록)의 Data/Vehicles Size 를 "Oversized" 로 바꾸는 값(CarrierWorld.oversizedAircraft)
@@ -333,6 +339,20 @@ ServiceWorld.oversizedAircraft = CarrierWorld.oversizedAircraft
 
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local farmOpts = nil
+	if opts.farm ~= nil and opts.farm ~= false then
+		farmOpts = type(opts.farm) == "table" and opts.farm or {}
+		if opts.destruction == false then
+			error(
+				"opts.farm 은 9a 건물 부품(opts.destruction)이 필요하다: opts.destruction = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.destruction == nil then
+			opts = table.clone(opts)
+			opts.destruction = true
+		end
+	end
 	local destructionOpts = nil
 	if opts.destruction ~= nil and opts.destruction ~= false then
 		destructionOpts = type(opts.destruction) == "table" and opts.destruction or {}
@@ -1379,6 +1399,11 @@ function ServiceWorld.new(opts)
 		world.serverDestructionFolder = mountDir("src/server/Destruction", "Destruction")
 		world.serverDestructionFolder.Parent = world.serverFolder
 	end
+	-- 10a: 파밍 지점·민간 소환 배치 도우미(src/server/Farm). FarmService·VehicleService 가 script.Parent.Parent:WaitForChild("Farm") 로 찾는다
+	if fs.isDir("src/server/Farm") then
+		world.serverFarmFolder = mountDir("src/server/Farm", "Farm")
+		world.serverFarmFolder.Parent = world.serverFolder
+	end
 
 	-- 트리에서 "Shared/Logic/X" · "Server/Map/MapBuilder" · "Server/Services/X" 경로의 인스턴스를 찾는다(없으면 오류)
 	function world.moduleAt(path)
@@ -1464,6 +1489,10 @@ function ServiceWorld.new(opts)
 	if destructionOpts ~= nil then
 		DestructionWorld.installServer(world, destructionOpts)
 	end
+	-- 10a: 파밍 시험 부품(9a 건물 파괴 부품 위에)
+	if farmOpts ~= nil then
+		FarmWorld.installServer(world, farmOpts)
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1504,6 +1533,9 @@ function ServiceWorld.new(opts)
 				listed[listedName] = true
 			end
 			DestructionWorld.extendFakes(world, world.fakes, destructionOpts, listed) -- 9a: 가짜 plan.Buildings·(진짜가 없으면) 가짜 ProjectileService.Exploded
+			if farmOpts ~= nil then
+				FarmWorld.extendFakes(world, world.fakes, farmOpts, listed) -- 10a: 파밍 집 건물·(진짜가 없으면) 가짜 DestructionService
+			end
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake

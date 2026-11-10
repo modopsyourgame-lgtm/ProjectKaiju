@@ -106,3 +106,8 @@ UnbindAction  # ContextActionService:UnbindAction(actionName: string) 운전을 
 # --- 9a단계 건물 파괴 런타임 (docs/stages/stage-9a.md) — 설계자가 공식 문서(2026-11-10)로 실재를 확인하고 미리 등재 ---
 # (Model:GetBoundingBox/GetPivot·CollectionService:GetTagged·Instance:Destroy·CFrame:ToObjectSpace·BasePart.CanQuery/CanCollide/CanTouch/Transparency/CastShadow 는 roblox.yml 에 이미 있거나 이전 단계에서 쓰는 이름 — 새 이름이 걸리면 통합 단계가 확인 후 추가)
 JSONDecode  # HttpService:JSONDecode(input: string): Variant — 실제 건물 모델의 Manifest(StringValue) JSON 을 표로 읽는다(Data/BuildingModels Source = "Model"일 때만). 문서 확인: classes/HttpService (HttpEnabled 와 무관한지는 문서가 명시하지 않음 — Studio 확인) — https://create.roblox.com/docs/reference/engine/classes/HttpService
+
+# --- 10a단계 민간인 파밍·민간 차량 소환 (docs/stages/stage-10a.md) — farm-server 가 공식 문서(2026-11-11)로 실재를 확인하고 등재 ---
+# (workspace:Raycast·RaycastResult.Position/Normal/Material·Enum.Material.Water·OverlapParams.FilterType/FilterDescendantsInstances·workspace:GetPartBoundsInBox·CollectionService:RemoveTag·
+#  Random:NextNumber·Players:GetPlayerByUserId·ProximityPrompt 속성들은 roblox.yml 또는 이전 단계 등재로 이미 통과한다 — apinames 점검으로 확인)
+RespectCanCollide  # OverlapParams.RespectCanCollide: boolean — 점검 상자(GetPartBoundsInBox)가 충돌하지 않는 파트를 세지 않게 한다(FarmPlacement). 문서 속성 목록에 있다 — https://create.roblox.com/docs/reference/engine/datatypes/OverlapParams

@@ -58,6 +58,8 @@ return {
 		BaseState = "BaseState", -- 기지 폴더(Workspace.Map.Bases.<BaseId>): 기지 상태(string, Names.BaseState 값). 상태가 바뀔 때 즉시 쓴다. 접속 늦은 군인이 읽는다
 		BaseHpRatio = "BaseHpRatio", -- 기지 폴더: 구조물 HP 합계 / 최대 합계(number 0~1, RatioStep 단위·MinInterval 스로틀)
 		BaseRebuildAt = "BaseRebuildAt", -- 기지 폴더: 재건 시각(number, workspace:GetServerTimeNow() 기준). 반파가 아니면 0
+		-- 10a단계 파밍(docs/stages/stage-10a.md §5). 서버(VehicleService)만 쓴다
+		VehicleFarmed = "VehicleFarmed", -- 차량 Model: 파밍 권리로 소환한 차량이면 소유자 장부의 세대 번호(number, 1 이상). 포인트 해금으로 소환했거나 맵 기본 차량이면 설정되지 않는다(nil). 파괴되면 FarmService 가 그 권리 1개를 지운다
 	},
 
 	-- CollectionService 태그
@@ -71,6 +73,7 @@ return {
 		MonsterBody = "MonsterBody", -- 괴수 몸 파트(BasePart, 5a 가 모든 몸 파트에 부여). 9단계 건물 파괴가 접촉 감지에 쓴다
 		Vehicle = "Vehicle", -- 차량 Model(6단계가 맵 기본 차량·소환 차량에 부여, 7단계 함선·항공기도 같다). 5b 감지 공유가 "좌석의 조상 Model 에 이 태그가 있으면 차량 전체가 감지 대상"으로 쓴다
 		BuildingPiece = "BuildingPiece", -- 건물·기지 구조물 조각 파트(9a DestructionService 가 분할 때 부여. Attr.BuildingId 또는 Attr.StructureId 가 소속을 알려 준다). 프록시 파트의 Tag.MapBuilding·Tag.BaseStructure 는 그대로 둔다
+		FarmSite = "FarmSite", -- 파밍 지점(마을 집 프록시 파트, 10a FarmService 가 부여). Tag.MapBuilding·Attr.BuildingId 는 그대로 둔다
 		AntiAirTurret = "AntiAirTurret", -- 기지 방공 포탑 Model(8단계 AntiAirService 가 부여). HP 가 없고 구조물이 아니다(Tag.BaseStructure 아님) — 9단계 건물 파괴·괴수 근접이 이 태그를 대상에서 뺀다
 	},
 
@@ -124,6 +127,10 @@ return {
 		SpawnChoiceChanged = "Spawn.ChoiceChanged", -- RemoteEvent, 서버→해당 본인 클라이언트만: 서버가 선택을 바꿨음을 알림 ({ Seq, Current = nil, Reason }). 선택한 항모가 사라져 기지로 되돌렸을 때만
 		-- 8단계 기지 반파·재건 알림(docs/stages/stage-8.md §6)
 		DestructionDebris = "Destruction.Debris", -- RemoteEvent, 서버→조각이 떨어진 자리 주변(Config.Destruction.Debris.RecipientRadius 안) 클라이언트만: 잔해 연출 ({ Seq, Yaw, GroundY, Color = { r, g, b }(배열 [1]~[3], 0~255), Dir = { x, y, z }(이름 키), Total, Pieces = { x, y, z, sx, sy, sz, ... 6개씩 평평한 배열 } }). 응답 없음, 클라이언트는 아무것도 확정하지 않는다(9a)
+		-- 10a단계 파밍(docs/stages/stage-10a.md §6). 파밍 지점 상호작용은 리모트가 아니라 ProximityPrompt.Triggered(서버 이벤트)이고, 민간 차량 소환은 기존 Vehicle.Summon 을 쓴다
+		FarmGetState = "Farm.GetState", -- RemoteFunction, 클라이언트→서버: 차고 창용 스냅샷(내 파밍 장부·소환 쿨다운·현재 소환 차량) 조회 → Snapshot?. 민간인·살아 있음이 아니면 nil
+		FarmState = "Farm.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 파밍 장부가 바뀌었음(Snapshot, Seq 로 순서 보장)
+		FarmResult = "Farm.Result", -- RemoteEvent, 서버→해당 본인 클라이언트만: 파밍 결과 토스트 ({ Kind: Names.FarmResult 값, ItemId: string?, Code: string }). 응답 없음
 		BaseStatusChanged = "Base.StatusChanged", -- RemoteEvent, 서버→군인(Config.Base.Notify.Factions) 클라이언트만: 기지가 반파되었거나 재건되었음 ({ BaseId: string, Event: "HalfDestroyed"|"Rebuilt"(Names.BaseEvent), RebuildAt: number(Rebuilt 면 0), ServerTime: number }). 응답 없음
 	},
 
@@ -216,6 +223,15 @@ return {
 		Melee = "Melee", -- 괴수 근접(5단계)
 		Explosion = "Explosion", -- 폭발
 		Environment = "Environment", -- 환경(낙하·구역 등, 공격자 없음 가능)
+	},
+
+	-- 파밍 결과 종류(10a). Remote FarmResult 의 Kind 값(Logic/FarmUiState 가 같은 문자열을 쓴다 — farm_config.spec 가 일치를 검사)
+	FarmResult = {
+		Weapon = "Weapon", -- 무기를 얻었다(WeaponService.giveWeapon Farmed)
+		Vehicle = "Vehicle", -- 민간 차량 권리(열쇠)를 얻었다
+		Mod = "Mod", -- 개조 부품을 얻었다(장부에만 쌓인다 — 설치는 10b)
+		Empty = "Empty", -- 이미 비어 있는 지점
+		Rejected = "Rejected", -- 거절(Code = FarmSite.Code 값)
 	},
 
 	-- 무기 소지품의 출처(4단계 Loadout). 사양: 파밍한 것은 잃으면(사망·진영 전환·차량 파괴) 사라지고, 포인트로 해금한 것은 언제든 다시 꺼내 쓴다.

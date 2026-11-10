@@ -519,4 +519,56 @@ return {
 		FadeSeconds = 0.4, -- 임시값 (초): 사라질 때 투명해지는 시간(ToastSeconds 의 끝부분)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 10a단계 민간인 차고 창(Logic/FarmUiState·Ui/FarmGarageView). 열기 버튼은 군인의 '차량 소환' 열기 버튼과 같은 자리(Ui.VehicleSummon.OpenButtonSize·OpenButtonGap, VehicleUiState.openButtonRect)를 쓴다 — 군인 전용 버튼과 민간인 전용 버튼이라 동시에 보이지 않으므로 겹침 허용 목록이 늘지 않는다.
+	FarmGarage = {
+		DisplayOrder = 47, -- 임시값: 창·막 ScreenGui.DisplayOrder (차량 소환 창 47 과 같은 층 — 진영이 달라 동시에 열리지 않는다. 진영 선택 50 아래)
+		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (차량 소환 열기 버튼과 같은 층)
+		PanelWidth = 560, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
+		Padding = 14, -- 임시값 (px)
+		TitleHeight = 56, -- 임시값 (px)
+		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
+		HeaderHeight = 36, -- 임시값 (px): '차량'·'파밍한 개조 부품' 구역 제목 줄
+		RowHeight = 96, -- 임시값 (px): 차량 한 줄(터치 친화적)
+		ModRowHeight = 40, -- 임시값 (px): 부품 한 줄(읽기 전용)
+		RowGap = 10, -- 임시값 (px)
+		SummonButtonSize = { 150, 64 }, -- 임시값 (px): 줄 오른쪽 '꺼내기' 버튼(높이 44 이상)
+		CloseButtonSize = { 140, 64 }, -- 임시값 (px): 닫기 버튼
+		ScrollBarThickness = 8, -- 임시값 (px)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 52, 58, 72 }, -- 임시값
+		RowDisabledColor = { 36, 38, 44 }, -- 임시값
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDisabledColor = { 60, 62, 70 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		ErrorTextColor = { 235, 110, 100 }, -- 임시값: 실패 메시지 글자색
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		TitleTextSize = 30, -- 임시값
+		HeaderTextSize = 22, -- 임시값
+		NameTextSize = 26, -- 임시값
+		DescTextSize = 20, -- 임시값
+		ButtonTextSize = 24, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
+	-- 10a단계 파밍 토스트(Logic/FarmUiState·Ui/FarmToastView). 위치 규칙은 BaseUiState.toastRects 를 그대로 쓴다(키 Size·AnchorGap·Gap·ScreenMargin·MinWidth 가 BaseToast 와 같아야 한다): 앵커 = 차고 열기 버튼 영역(= VehicleUiState.openButtonRect), 그 아래부터 쌓인다.
+	FarmToast = {
+		DisplayOrder = 49, -- 임시값: ScreenGui.DisplayOrder (BaseToast 와 같은 층 — 군인용·민간인용이라 동시에 보이지 않는다)
+		Size = { 420, 52 }, -- 임시값 (px): 토스트 한 줄(너비는 화면 너비 - 2 x ScreenMargin 으로 줄어든다)
+		AnchorGap = 10, -- 임시값 (px): 차고 열기 버튼 아랫면과 첫 토스트 사이 간격
+		Gap = 6, -- 임시값 (px): 토스트 줄 사이 간격
+		ScreenMargin = 8, -- 임시값 (px)
+		MinWidth = 170, -- 임시값 (px): 빈자리 폴백에서 너비를 줄이는 하한
+		TextSize = 20, -- 임시값
+		GotColor = { 46, 110, 70 }, -- 임시값: 획득(무기·차량·부품) 배경
+		EmptyColor = { 80, 80, 88 }, -- 임시값: 이미 비어 있음 배경
+		RejectedColor = { 150, 60, 50 }, -- 임시값: 거절 배경
+		BackgroundTransparency = 0.2, -- 임시값 (0~1)
+		TextColor = { 245, 245, 245 }, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		FadeSeconds = 0.4, -- 임시값 (초): 사라질 때 투명해지는 시간(ToastSeconds 의 끝부분)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

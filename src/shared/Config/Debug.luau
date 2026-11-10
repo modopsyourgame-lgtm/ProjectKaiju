@@ -100,4 +100,11 @@ return {
 		Disabled = false, -- 임시값(불리언, 라이브 false): true 면 건물 파괴를 하지 않는다(Studio 에서 괴수 시험을 건물 그대로 둘 때). 모든 피해 입력을 무시하므로 중화기(전차·미사일·함포)의 기지 구조물 HP 피해도 함께 꺼진다(괴수 근접은 BaseService 가 직접 처리해 계속 깎임)
 		RestoreTimeScale = 1, -- 임시값 (배, 라이브 1): Config.Destruction.RestoreSeconds 에 곱한다(Studio 에서 30분 복구를 빨리 보려면 줄인다. 첫 파괴 때 복구 시각 계산에만 쓴다)
 	},
+
+	-- 10a단계 파밍 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Farm = {
+		VerboseLog = false, -- 임시값(불리언): true 면 지점 생성·상호작용·굴림·재충전·정리를 Debug 로그로 자세히 남긴다
+		ForceItemId = "", -- 임시값(문자열): 비어 있지 않으면 굴림이 항상 이 상품 ID 를 낸다(Studio 확인용. 해금·보유 제외 규칙은 그대로 적용되고, 제외되면 정상 굴림으로 돌아간다). 라이브에서는 비워 둔다
+		RefillTimeScale = 1, -- 임시값 (배, 라이브 1): Config.Farm.Refill.Seconds 에 곱한다(Studio 에서 재충전을 빨리 보려면 줄인다. 지점을 비우는 순간 재충전 시각 계산에만 쓴다)
+	},
 }

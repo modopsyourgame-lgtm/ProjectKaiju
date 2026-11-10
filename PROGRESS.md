@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **10단계 시작 전 (9단계 완료)**
-- 마지막 완료 단계: 9b (9단계 완료 — 조각 분할 도구; 커밋 "9단계(2/2): 조각 분할 도구(tools/fracture: Blender 헤드리스 분할·manifest 출력·자체 검증 리포트)")
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 8706개, 스펙 346개 — 정적 점검 requires·apinames·rojo build 포함, 9b 마무리 단계, 전체 약 150초). 별도로 순수 Python 197개 통과(1 건너뜀)·`lune run scripts/fracture selftest` 22/22 통과(Blender 5.3.0, 약 20초; 게이트에는 들어 있지 않다)
+- 현재 단계: **10단계 진행 중 (10a 완료) — 다음은 10b**
+- 마지막 완료 단계: 10a (민간인 파밍·해금·민간 차량 소환; 커밋 "10단계(1/2): 민간인 파밍·해금·민간 차량 소환(마을 집 파밍 지점·파밍품 정리 규칙·소지품 패널)")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 9307개, 스펙 369개 — 정적 점검 requires·apinames·rojo build 포함, 10a 마무리 단계, 전체 약 110초). 9b 의 순수 Python·`scripts/fracture selftest` 는 이번 단계에서 건드리지 않았다
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨, Python 3.13, **Blender 5.3.0**(오케스트레이터가 `winget install --id BlenderFoundation.Blender` 로 2026-11-10 설치, 사용자가 Windows 권한 확인 창 승인; 경로 `C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`; D-246)
 
 ## 단계별 진행표
@@ -33,7 +33,8 @@
 | 8 | 기지 방공(자동 포탑)·기지 구조물 HP 장부·반파 판정·30분 뒤 원상 재건·군인 알림 | ✅ 완료 (docs/stages/stage-8.md) |
 | 9a | 건물 파괴 런타임(manifest 형식, 괴수 접촉·중화기 폭발 파괴, 지지 붕괴, 30분 복구, 기지 구조물 연결) | ✅ 완료 (docs/stages/stage-9a.md) |
 | 9b | 조각 분할 도구(tools/fracture, Blender 헤드리스) | ✅ 완료 (docs/stages/stage-9b.md) |
-| 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | 🔄 진행 중 |
+| 10a | 민간인 파밍·해금·민간 차량 소환(마을 집 파밍 지점·파밍품 정리 규칙·소지품 패널) | ✅ 완료 (docs/stages/stage-10a.md) |
+| 10b | 건설·경보·차량 개조 | 🔄 진행 중 |
 | 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | ⬜ 대기 |
 | 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | ⬜ 대기 |
 | 13 | 성능 점검: 파트 수와 스크립트 부하 로그, 상위 병목 보고 | ⬜ 대기 |
@@ -51,6 +52,12 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+10a단계에서 남은 것(자세한 내용: `docs/stages/stage-10a.md` "결과 (마무리 단계)" → 알려진 한계; 리뷰 보류 항목 없음)
+
+- 파밍·민간 소환 연결부(`FarmService`·`FarmSites`·`FarmPlacement`·`VehicleService` 민간 소환·`FarmController`·`FarmToastView`·`FarmGarageView`)는 **가짜 Roblox 환경(`FarmWorld`)에서만 시험**했다. 집 프록시의 `ProximityPrompt`(9a 가 프록시를 숨겨도 보이는지·`MaxActivationDistance` 기준·E 키 겹침), `GetPartBoundsInBox` 가 `Terrain` 을 겹침으로 세는지, 지면 Raycast·소환 높이는 Studio 에서만 확인된다(계약 §10 위험 ①~③, 사용자 확인 목록).
+- 차고 열기 버튼이 군인 '차량 소환' 버튼과 같은 자리라 터치 3개 화면(360x640·667x375·844x390)에서 왼쪽 가운데 포인트·상점·클랜 버튼과 약 3.8k·5.2k·3.1k px² 겹친다(6a 부터 있던 겹침, D-264). 12단계에서 자리를 옮기고 `client_farm_layout_sim.spec` 의 `SCREENS` 허용 상한을 0 으로 낮춘다.
+- 파밍품(차량 권리·개조 부품)은 서버 메모리 장부라 재접속하면 사라지고 영속 저장은 없다(D-256). 사망한 민간인의 파밍 차량은 월드에 남고 권리만 사라진다(D-250, 사용자가 다르게 원하면 번복). 개조 부품은 장부에 쌓이기만 하고 쓸 곳이 없다(10b). 파밍 지점 시각 표시·소리·지점별 희귀도·줍기/버리기·군인의 파밍은 없다. 파밍 지점 ≤ 300개의 프롬프트·`Triggered` 연결 부하와 소환 배치 질의 비용은 13단계 실측(`FarmService.getCounters()`).
 
 9b단계에서 남은 것(자세한 내용: `docs/stages/stage-9b.md` "결과 (마무리 단계)" → 알려진 한계; 리뷰 보류 항목 없음)
 
@@ -261,17 +268,18 @@
 - [ ] (9b단계) 미리보기 PNG 육안 확인: `tools/fracture/preview/` 의 `SampleBox_original.png`·`SampleBox_exploded.png`·`SampleLTower_original.png`·`SampleLTower_exploded.png` 를 열어 원본이 건물로 보이고 분해도가 조각별로 벌어져 보이는지. 이후 **실제 GLB 를 `assets_raw/buildings/` 에 넣고** `lune run scripts/fracture run` 으로 만든 원본·분해도 PNG 의 모양(실루엣 유지·조각 경계)과 리포트(`out/<건물>/report.md`)의 `Passed` 여부.
 - [ ] (9b단계) Studio 에서 FBX 임포트(`docs/FRACTURE.md` §5 수동 단계): 임포트한 건물의 크기가 manifest 와 1:1(stud)로 맞는지(스케일 설정 확인), 조각 MeshPart 이름 = manifest 조각 이름인지, 조각 피벗이 manifest `Center`(건물 로컬 원점 = 바닥 중심)와 1 stud 안에서 맞는지 — 안 맞으면 FBX 내보내기 단위(`Config.Fracture.Output.Fbx.GlobalScale`)를 조정한다.
 - [ ] (9b단계) `Interior` 재질(단면)이 Studio 임포트 결과에서 어떻게 보이는지: 재질별로 분리되는지, 원래 텍스처는 유지되는지, 조각이 부서져 나갈 때 단면 모양이 어색하지 않은지(Studio 가 다중 재질 개체를 어떻게 읽는지에 달렸다).
+- [ ] (10a단계) 파밍 체감(사람만 확인): 민간인으로 마을 집 앞에서 E(길게 누르기)로 '뒤져 보기'가 되는지, 얻는 무기·민간 차량·개조 부품이 토스트로 알려지고 무기는 슬롯에 들어오는지, 이미 비었을 때 '비었음' 표시가 나는지, 일정 시간 뒤 다시 채워지는 시간이 적당한지(`Config.Farm.Refill.Seconds`), 부서진 집(9a)에서는 안 되는지, 집 프록시를 숨겨도 프롬프트가 보이는지·버튼이 집 한가운데서만 뜨는지(계약 §10 위험 ①③).
+- [ ] (10a단계) 파밍품이 사라지는 체감: 사망·진영 전환·서버 나가기로 파밍한 무기·차량 권리·부품이 사라지고, 포인트로 해금한 것은 그대로 남아 다시 꺼내지는지(눈으로 확인).
+- [ ] (10a단계) 민간 차량 소환: 소지품 패널('차량 소환' 자리의 버튼, PC `G` 키)로 해금·파밍 차량을 꺼낼 때 차가 내 앞 지면에 놓이는지(지형·건물·나무에 박히거나 공중에 뜨지 않는지, 물가·급경사에서 '자리 없음'이 나오는지), 두 번째 소환 때 이전 차가 사라지는지, PC·모바일(에뮬레이터)에서 버튼·패널 크기와 조작감, 그리고 패널·토스트가 다른 HUD(포인트·상점·클랜·무기)와 겹치는 정도(터치에서 왼쪽 가운데 버튼들과 겹침은 알려진 한계, 12단계).
 
 ## 다음 할 일
 
-1. **10단계: 민간인 파밍·해금·건설·경보 장치·민간 차량·개조 5종.** 시작 전에 읽을 것: `docs/SPEC.md` "민간인" 섹션·"단계" 10번·"끝나면", `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`(D-129~D-141 차량 공통, D-172~D-186 함선, D-218~D-229 건물 파괴), 직전 `docs/stages/stage-9a.md`·`stage-9b.md`. 사양 요약:
-   - **파밍·해금**: 민간인 무기(권총~소총 등 총기류까지)·민간 차량(임시 2종)·개조 부품은 두 경로로 얻는다. 맵의 **집에서 파밍**한 것은 잃으면(사망·진영 전환·차량 파괴) 사라지고, **포인트로 해금**한 것은 영구라 언제든 다시 꺼내 쓴다. 파밍 지점은 일정 시간 뒤 다시 채워진다(Config). 4단계 `WeaponService`(사망·전환 때 파밍품 제거 훅 이미 있음)·2a 상점·해금 구조를 재사용한다.
-   - **건설(민간인만)**: 벽, 경보 장치 2종(밟으면 울리는 감압판 / 지나가면 울리는 레이저 트립와이어). 경보가 울리면 **설치자와 같은 클랜원**에게 알림과 소리를 보낸다(2b 클랜 판정 사용). 건설·소환은 서버가 확정·검증(규칙 ⑥).
-   - **민간 차량**(임시 2종): 6a 차량 공통(소환 규칙·좌석·내구도)과 맞춘다. 군대는 건설·개조를 할 수 없다.
-   - **차량 개조 5종(민간인만, 대상 = 맵 기본 스폰 차량과 민간인이 소환한 차량)**: ① 체력 증가(`VehicleService.setHealthScale`) ② 속도 증가 ③ 차량 위 무기 거치(민간인이 얻을 수 있는 무기만) ④ 반사판(그 차량·탑승자가 괴수 감지에 걸리는 거리를 줄임, 배율 Config — 5b `DetectionService`) ⑤ 위장막(주변과 동화되어 보이는 시각 효과만, 차량 아래 지형·바닥 재질을 주기적으로 샘플링해 색·재질 맞춤, 다른 게임 효과 없음). 개조는 **그 차량 인스턴스에 붙고 차량이 사라지면 함께 사라진다**.
-   - 재사용할 것: `VehicleService.repair`·`setHealthScale`, 5b 감지 거리 계산, 4단계 무기 로드아웃, 6b 차량 무기 거치, 9a 건물 파괴와의 연결(벽 건설물이 건물 파괴 대상인지는 미결 — 9a 알려진 한계 '건설물 충돌의 건물 피해').
-   - 결정 번호는 D-247 부터(D-246 까지 사용).
-2. 그다음 11(무전 — 텍스트 채널·주파수·클랜 하위 채널·음성), 12(모바일 — `Ui.BaseToast`·`BaseUiState.toastRects` 겹침 0(8단계 토스트 KNOWN 표) · `Ui.SpawnChoice` 겹침 허용치 0), 13(성능 — 9b 리포트 `Totals` 와 `MaxLivePieces` 비교).
+1. **10b단계: 건설·경보·차량 개조.** 시작 전에 읽을 것: `docs/SPEC.md` "민간인" 섹션·"단계" 10번, `docs/stages/stage-10a.md`(§8 계약·결과), `docs/DECISIONS.md`(D-129~D-141 차량 공통, D-247~D-266 파밍), 9a `stage-9a.md`. 결정 번호는 D-267 부터(D-266 까지 사용). 범위:
+   - **건설(민간인만, 서버 검증 배치)**: 벽, 감압판(밟으면 울림), 레이저 트립와이어(지나가면 울림). 경보가 울리면 **설치자와 같은 클랜원**에게 알림과 소리(`ClanService.getOnlineMembers`, 2b 클랜 판정). 알림 소리 에셋은 임시 자리표(`src/shared/Assets`).
+   - **차량 개조 5종(민간인만, 군대 불가)**: ① 체력(`VehicleService.setHealthScale`) ② 속도(`VehicleService.setSpeedScale`) ③ 무기 거치(민간인이 얻을 수 있는 무기만, 6b 차량 무기 재사용) ④ 반사판(`Attr.DetectionScale` 1 미만) ⑤ 위장막(시각 효과만, 지형·바닥 재질 주기 샘플링). 개조는 차량 인스턴스에 붙고 차량이 사라지면(`VehicleService.Despawned`) 함께 사라진다. 대상 = 맵 기본 스폰 차량과 민간인이 소환한 차량.
+   - **파밍 부품 설치·소모 규칙**: `FarmService.getInventory/getModCount/consumeMod`(파밍 부품은 개수 소모, 포인트 해금 부품은 `ShopService.isUnlocked` 로 영구), `Attr.VehicleFarmed`·`Tag.Farmed`.
+   - **미결(10b 설계가 정함)**: 건설물과 9a 건물 파괴의 관계(벽의 HP·괴수가 부수는지), 벽 건설물의 충돌·배치 규칙(D-266).
+2. 그다음 11(무전 — 텍스트 채널·주파수·클랜 하위 채널·음성), 12(모바일 — `Ui.BaseToast`·`BaseUiState.toastRects` 겹침 0(8단계 토스트 KNOWN 표)·`Ui.SpawnChoice` 겹침 허용치 0·`Ui.FarmGarage` 열기 버튼 자리 이동과 `client_farm_layout_sim` 허용치 0), 13(성능 — 9b 리포트 `Totals` 와 `MaxLivePieces` 비교, `FarmService.getCounters()`).
 
 ## 작업 기록
 
@@ -313,3 +321,5 @@
 - 9b단계(통합까지): Blender 헤드리스 조각 분할 도구를 만들었다. 순수 Python `fracture_core`(격자·병합 계획·지지 관계·manifest 조립/검증·리포트·입력 탐색·미리보기 계획), bpy 파이프라인 `fracture_bpy`(임포트·정규화·감소·bisect 자르기·단면 막기·병합·FBX·왕복·렌더·샘플·selftest)와 `blender_main.py`, Lune 진입점 `scripts/fracture`(run·selftest·check·install, 시간 제한·요약)·순수 `FractureCli`, 커밋 샘플 manifest 2종·미리보기 PNG 4장, 사용 안내 `docs/FRACTURE.md`·`assets_raw/buildings/README.md`.
 - 9b단계 검증: 게이트 `lune run scripts/check fix` 전체 통과(테스트 약 130초 포함 148초), 순수 Python 197개 통과, `lune run scripts/fracture selftest` 17/17 통과(Blender 5.3.0, 샘플 manifest·PNG 바이트 동일; 리뷰 수정 뒤 22/22). 결정 D-231~D-245. 사용자 직접 확인: Studio 에서 FBX 임포트(1:1 크기·조각 이름·피벗)·`Interior` 재질 표시·무너지는 모습, 실제 GLB 가 생긴 뒤 `lune run scripts/fracture run` 리포트 `Passed` 여부(`docs/FRACTURE.md` §5).
 - 9b단계 최종 마무리: 게이트 `lune run scripts/check fix` 전체 통과(테스트 8706개, 스펙 346개, 약 150초), 순수 Python 197개·selftest 22/22(Blender 5.3.0) 재확인, 결정 D-246(Blender 설치 사실 포함) 추가, `docs/stages/stage-9b.md` 에 "결과 (마무리 단계)" 를 더하고 커밋했다. 리뷰 보류 항목 없음. 9단계(건물 파괴·조각 분할 도구)가 끝났고 다음은 10(민간인 파밍·건설·개조)이다.
+- 10a단계(10단계 1/2, 통합까지): 민간인 파밍·해금·민간 차량 소환을 만들었다. 마을 집(3b 프록시)마다 `ProximityPrompt` 파밍 지점 1곳(`FarmService` 86·`FarmSites` — 서버가 진영·생존·거리·쿨다운·9a 파괴 상태 검증, 비면 일정 시간 뒤 다시 채워짐), 가중치 획득 표(무기 4·민간 차량 2·개조 부품 5)와 파밍 장부(세대 번호로 사망·진영 전환·이탈 때 정리, 무기는 4단계 `WeaponService` 가 지움), 민간 차량 소환(`Vehicle.Summon` 맨 앞 분기 → `VehicleService.summonCivilian`: 해금 우선·파밍 권리 소모·플레이어 앞 지면 후보 8곳 중 빈자리 `FarmPlacement`)과 파밍 차량 파괴 시 권리 소멸(`Attr.VehicleFarmed`·`Tag.Farmed`). 순수 로직 5종(`FarmSite·FarmLoot·FarmLedger·FarmSummon·FarmUiState`), 클라이언트 `FarmController`(78)·`FarmToastView`·`FarmGarageView`(PC `G`·열기 버튼), 시험 지원 `FarmWorld`.
+- 10a단계 검증: 게이트 `lune run scripts/check fix` 전체 통과(테스트 9307개, 스펙 369개, 9b 이후 +601개·+23 스펙, 약 110초). 순수 로직 스펙·가짜 Roblox 환경(`FarmWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트), 기존 군·괴수 소환 시험 불변. 결정 D-247~D-266, 리뷰 보류 항목 없음. 실제 Studio 에서만 확인되는 것(프롬프트 표시·소환 위치·조작감)은 사용자 직접 확인 목록에 있다. 다음은 10b(건설·경보·차량 개조).

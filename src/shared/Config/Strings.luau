@@ -424,4 +424,68 @@ return {
 			BaseNaval = "해군기지",
 		},
 	},
+
+	-- 10a단계 민간인 파밍·차고(docs/stages/stage-10a.md §4, Logic/FarmUiState). 서버가 ProximityPrompt 글자에도 쓴다(Prompt).
+	Farm = {
+		-- ProximityPrompt 글자(서버가 집 프록시 파트에 붙인다)
+		Prompt = { Action = "뒤져 보기", Object = "집" },
+		-- 파밍 토스트. %s = 상품 이름(Strings.Items 의 Name, 없으면 상품 ID)
+		Toast = {
+			Weapon = "무기 획득: %s",
+			Vehicle = "차량 획득: %s",
+			Mod = "개조 부품 획득: %s",
+			Empty = "이미 뒤진 집입니다",
+			-- 거절 문구. 키 = Logic/FarmSite.Code 의 Ok 를 뺀 전부 + Unknown(모르는 코드일 때)
+			Rejected = {
+				Invalid = "뒤질 수 없습니다",
+				WrongFaction = "민간인만 뒤질 수 있습니다",
+				NotAlive = "지금은 뒤질 수 없습니다",
+				NotReady = "맵이 준비되는 중입니다",
+				TooFar = "집에 더 가까이 가세요",
+				Cooldown = "잠시 뒤에 다시 뒤지세요",
+				Damaged = "부서진 집은 뒤질 수 없습니다",
+				Empty = "이미 뒤진 집입니다",
+				NoLoot = "가져갈 수 있는 것이 없습니다",
+				Failed = "가져오지 못했습니다",
+				Unknown = "뒤질 수 없습니다",
+			},
+		},
+		-- 차고 창(민간인 위쪽 가운데 열기 버튼·G 키)
+		Garage = {
+			OpenButton = "차고",
+			WindowTitle = "내 차고",
+			CloseButton = "닫기",
+			SummonButton = "꺼내기",
+			VehiclesHeader = "차량",
+			ModsHeader = "파밍한 개조 부품",
+			EmptyVehicles = "꺼낼 수 있는 차량이 없습니다",
+			EmptyMods = "파밍한 부품이 없습니다",
+			Hint = "파밍한 것은 사망·진영 전환·차량 파괴 때 사라집니다. 포인트로 해금한 차량은 언제든 꺼낼 수 있습니다.",
+			Current = "현재 꺼낸 차량: %s", -- %s = 차량 이름
+			ModCount = "%s x%d", -- %s = 부품 이름, %d = 개수
+			SourceUnlocked = "해금", -- 포인트로 해금한 차량 줄 표시
+			SourceFarmed = "파밍 x%d", -- %d = 파밍한 권리 개수
+			SourceNone = "없음",
+			StatusReady = "꺼낼 수 있음",
+			StatusNotOwned = "해금 또는 파밍 필요",
+			StatusDisabled = "아직 꺼낼 수 없음",
+			StatusCooldown = "대기 중 %d초", -- %d = 남은 초(올림)
+			StatusUnknown = "확인 중…", -- 서버 스냅샷을 아직 못 받았을 때
+			-- 소환 결과(서버 코드 → 문구). Logic/FarmSummon.Code 의 Ok 를 뺀 전부 + Error(클라이언트 표시용)
+			Results = {
+				Invalid = "알 수 없는 차량입니다",
+				Disabled = "아직 꺼낼 수 없는 차량입니다",
+				WrongFaction = "민간인만 꺼낼 수 있습니다",
+				NotAlive = "지금은 꺼낼 수 없습니다",
+				NotReady = "맵이 준비되는 중입니다",
+				NotUnlocked = "해금하거나 파밍한 차량이 아닙니다",
+				Cooldown = "잠시 뒤에 다시 꺼내세요",
+				LimitReached = "서버에 차량이 너무 많습니다",
+				NoSpace = "앞에 차량을 놓을 자리가 없습니다",
+				Failed = "꺼내지 못했습니다",
+				Error = "요청에 실패했습니다",
+			},
+			OkMessage = "차량을 꺼냈습니다", -- 소환 성공 메시지(Ok 는 오류가 아니다)
+		},
+	},
 }

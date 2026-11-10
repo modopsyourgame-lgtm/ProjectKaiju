@@ -15,6 +15,8 @@
 -- 7b 항모 갑판(계약 docs/stages/stage-7b.md §3.4, D-188~D-199): 차량마다 일련번호(Serial)·항모 식별자(CarrierId) · collectPads 가 살아 있고 정지한 군 항모의 갑판 항공 패드를 더함 ·
 -- 갑판 소환 자세 · 스냅샷 BasePads/Deck · getCarriers/getCarrier(스폰 선택 서비스가 씀) · repair + 네 번째 누적기의 수리 틱(반경 안 아군 함선 회복).
 -- 갑판 필드가 없는 상황(항모 없음)에서는 7a 와 똑같이 동작한다(추가만).
+-- 10a 민간 소환(계약 docs/stages/stage-10a.md §3.7, D-251~D-253): summon 맨 앞에서 진영이 민간인이면 summonCivilian(기지 패드 없이 플레이어 앞 지면의 빈자리, 해금 또는 파밍 권리 필요)으로 분기한다.
+-- 군·괴수 경로·getSnapshot·getCounters·getVehicleInfo 는 그대로다(추가만). 파밍 권리로 소환한 차량에는 Attr VehicleFarmed(소유자 장부 세대)·Tag Farmed 를 단다. getSummonInfo = 민간인 차고 창용 쿨다운·현재 차량.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -41,6 +43,8 @@ local VehicleCheck = require(Logic:WaitForChild("VehicleCheck"))
 local VehicleDamage = require(Logic:WaitForChild("VehicleDamage"))
 local VehicleDrive = require(Logic:WaitForChild("VehicleDrive"))
 local VehicleRules = require(Logic:WaitForChild("VehicleRules"))
+local FarmSummon = require(Logic:WaitForChild("FarmSummon"))
+local Assets = require(Shared:WaitForChild("Assets"))
 local Util = Shared:WaitForChild("Util")
 local Janitor = require(Util:WaitForChild("Janitor"))
 local Log = require(Util:WaitForChild("Log"))
@@ -50,6 +54,9 @@ local Signal = require(Util:WaitForChild("Signal"))
 local VehicleFolder = script.Parent.Parent:WaitForChild("Vehicle")
 local VehicleBody = require(VehicleFolder:WaitForChild("VehicleBody"))
 local DefaultVehicles = require(VehicleFolder:WaitForChild("DefaultVehicles"))
+-- 10a: 민간 소환 자리 점검 도우미(src/server/Farm). 같은 규약(서비스 폴더 밖 도우미 모듈).
+local FarmFolder = script.Parent.Parent:WaitForChild("Farm")
+local FarmPlacement = require(FarmFolder:WaitForChild("FarmPlacement"))
 
 type Context = {
 	Config: any,
@@ -180,6 +187,7 @@ local ROOT_PART = "HumanoidRootPart"
 local SEAT_WELD = "SeatWeld"
 local ROLE_DRIVER = "Driver"
 local FACTION_MILITARY: string = Names.Faction.Military
+local FACTION_CIVILIAN: string = Names.Faction.Civilian
 
 local CODE = VehicleRules.Code
 local BOARD_CODE = VehicleRules.BoardCode
@@ -239,6 +247,7 @@ local spawnService: any = nil
 local shopService: any = nil
 local mapService: any = nil
 local combatService: any = nil
+local serviceTable: { [string]: any } = {} -- (10a) ctx.Services. FarmService 는 호출 시점에 꺼낸다(Init 순서에 의존하지 않는다)
 
 local function serverNow(): number
 	return workspace:GetServerTimeNow()
@@ -628,7 +637,7 @@ end
 -- 차량 만들기·등록
 ----------------------------------------------------------------------
 
-type CreateOptions = { Owner: Player?, Default: boolean?, Lift: number? }
+type CreateOptions = { Owner: Player?, Default: boolean?, Lift: number?, Farmed: number? }
 
 -- 항공기 상태: 항공 차량이고 조종 수치(Config.Aircraft.Stats)와 기종(FlightModel)이 있을 때만(6c)
 local function airStateOf(vehicleId: string, info: VehicleRules.VehicleInfo): AirState?
@@ -660,6 +669,7 @@ local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOpti
 		Owner = if owner ~= nil then owner.UserId else nil,
 		Default = opts.Default,
 		Lift = opts.Lift,
+		Farmed = opts.Farmed,
 	})
 	if not ok then
 		Log.warn(LOG_TAG, "%s 차량을 만들지 못했다: %s", vehicleId, tostring(modelOrError))
@@ -833,8 +843,91 @@ local function rejectSummon(code: string): (boolean, string)
 	return false, code
 end
 
+-- (10a) 민간인의 소환(D-251·D-252). 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 자리 점검 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
+-- 소환 가능 = 포인트 해금(ShopService) 또는 파밍 권리(FarmService 장부). 해금이 있으면 항상 해금을 쓴다(파밍 권리를 아낀다) — 파밍 권리로 소환했을 때만 차량에 장부 세대를 단다.
+local function summonCivilian(player: Player, itemId: any): (boolean, string)
+	local state = players[player]
+	if state == nil or player.Parent ~= Players then
+		return rejectSummon(CODE.Invalid)
+	end
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	local now = serverNow()
+	local carId: string? = if type(itemId) == "string" then itemId else nil
+
+	-- ① 서버 사실 모으기(클라이언트 값은 itemId 뿐)
+	local replaced: { any } = {}
+	if carId ~= nil then
+		replaced = VehicleRules.planResummon(VehiclesData, ownedEntries(player.UserId), carId)
+	end
+	local plan = if mapService ~= nil then mapService.getPlan() else nil
+	local farmService: any = serviceTable.FarmService
+	local pointUnlocked = carId ~= nil and shopService ~= nil and shopService.isUnlocked(player, carId) == true
+	local hasRight = carId ~= nil and farmService ~= nil and farmService.hasVehicleRight(player, carId) == true
+	local code, source = FarmSummon.check(Config.Vehicle, VehiclesData, {
+		VehicleId = itemId,
+		Faction = factionService.getFaction(player),
+		Alive = isAlive(player, humanoid),
+		Ready = plan ~= nil and not (spawnService ~= nil and spawnService.isSpawnHeld() == true),
+		Unlocked = pointUnlocked,
+		HasFarmRight = hasRight,
+		Now = now,
+		LastSummonAt = state.LastSummonAt,
+		LiveCount = liveCount(),
+		ReplacedCount = #replaced,
+	})
+	if code ~= CODE.Ok or carId == nil then
+		return rejectSummon(if code == CODE.Ok then CODE.Failed else code)
+	end
+	local root = if character ~= nil then rootOf(character) else nil
+	if character == nil or root == nil then
+		return rejectSummon(CODE.NotAlive) -- 살아 있는 몸(루트)이 없다
+	end
+
+	-- ② 자리 점검(플레이어 앞 지면의 첫 빈 후보). 시선은 서버가 아는 루트의 수평 시선이다
+	local placement = FarmPlacement.find({
+		Farm = Config.Farm.Summon,
+		Origin = root.Position,
+		Look = root.CFrame.LookVector,
+		BodySize = Assets.get(carId).Size,
+		Character = character,
+		Replaced = replaced, -- 성공 직후 디스폰될 이전 소환 차량(키 = 모델)은 점검 상자에서 뺀다
+	})
+	if placement == nil then
+		return rejectSummon(FarmSummon.Code.NoSpace)
+	end
+
+	-- ③ 모델 만들기(지면 접점 + 여유, 방향 = 소환자 시선). 파밍 권리로 소환한 차량만 장부 세대를 단다
+	local farmed: number? = nil
+	if source == FarmSummon.SourceKind.Farmed and farmService ~= nil then
+		farmed = farmService.getEpoch(player)
+	end
+	local bottom = CFrame.new(placement.X, placement.GroundY, placement.Z)
+		* CFrame.Angles(0, math.rad(placement.Yaw), 0)
+	local model =
+		createVehicle(carId, bottom, { Owner = player, Lift = Config.Vehicle.Summon.SpawnClearance, Farmed = farmed })
+	if model == nil then
+		return rejectSummon(CODE.Failed)
+	end
+
+	-- ④ 이전 소환 차량 디스폰(새 차량은 목록에 없다) ⑤ 쿨다운 시작·시그널 ⑥ 성공
+	for _, key in replaced do
+		despawnVehicle(key, REASON_RESUMMON)
+	end
+	local startedAt = now -- 쿨다운은 입력을 모은 시각부터 센다
+	state.LastSummonAt = startedAt
+	counters.Summons += 1
+	verbose("%s 민간 소환 %s (%s, 후보 %d)", player.Name, carId, tostring(source), placement.Index)
+	VehicleService.Summoned:Fire(player, model, carId)
+	return true, CODE.Ok
+end
+
 -- Vehicle.Summon 핸들러가 부른다. 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
 function VehicleService.summon(player: Player, itemId: any): (boolean, string)
+	-- (10a) 민간인은 기지 패드가 없다: 플레이어 앞 지면에 소환하는 별도 경로. 그 밖의 진영은 아래 6a 경로 그대로
+	if factionService.getFaction(player) == FACTION_CIVILIAN then
+		return summonCivilian(player, itemId)
+	end
 	local state = players[player]
 	if state == nil or player.Parent ~= Players then
 		return rejectSummon(CODE.Invalid)
@@ -987,6 +1080,26 @@ local function getSnapshot(player: Player): any?
 		CooldownEndsAt = cooldownEndsAt,
 		CurrentVehicleId = currentId,
 	}
+end
+
+-- (10a) 민간인 차고 창용 소환 정보: 쿨다운 끝 시각(getSnapshot 과 같은 식, 끝났으면 0)과 가장 최근에 소환한 살아 있는 차량 ID. 접속 중이 아니면 nil.
+-- FarmService 의 Farm.GetState 가 쓴다. 진영·생존 판정은 하지 않는다(그건 호출자의 일).
+function VehicleService.getSummonInfo(player: Player): { CooldownEndsAt: number, CurrentVehicleId: string? }?
+	local state = players[player]
+	if state == nil or player.Parent ~= Players then
+		return nil
+	end
+	local cooldownEndsAt = 0
+	if state.LastSummonAt ~= nil and VehicleRules.cooldownLeft(Config.Vehicle, serverNow(), state.LastSummonAt) > 0 then
+		cooldownEndsAt = state.LastSummonAt + Config.Vehicle.Summon.Cooldown
+	end
+	local currentId: string? = nil
+	local list = owned[player.UserId]
+	if list ~= nil and #list > 0 then
+		local record = vehicles[list[#list]]
+		currentId = if record ~= nil then record.Id else nil
+	end
+	return { CooldownEndsAt = cooldownEndsAt, CurrentVehicleId = currentId }
 end
 
 ----------------------------------------------------------------------
@@ -1774,6 +1887,7 @@ end
 
 function VehicleService.Init(ctx: Context)
 	local services = ctx.Services
+	serviceTable = services
 	factionService = services.FactionService
 	spawnService = services.SpawnService
 	shopService = services.ShopService

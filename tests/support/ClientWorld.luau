@@ -67,6 +67,7 @@ local ShipWorld = require("./ShipWorld")
 local CarrierWorld = require("./CarrierWorld")
 local BaseWorld = require("./BaseWorld")
 local DestructionWorld = require("./DestructionWorld")
+local FarmWorld = require("./FarmWorld")
 
 local ClientWorld = {}
 
@@ -113,8 +114,26 @@ end
 -- ■ 9a단계 확장(opts.destruction = true 일 때만. 계약: docs/stages/stage-9a.md §9.1. 자세한 사용법은 tests/support/DestructionWorld.luau 머리말)
 --   다른 부품을 따로 켜지 않는다(순수 클라이언트 잔해 연출 시험용). 더해지는 것: world.debrisPayload(o?)(유효한 Destruction.Debris 페이로드)·world.fireDebris(payload)(수신)·
 --   world.debrisParts()(Workspace.DebrisFx 의 잔해 파트 목록)·world.stepClient(초, 걸음?)(8단계가 이미 만들었으면 그것 그대로). 모바일 판정은 기존 opts.touchOnly. CFrame.fromAxisAngle 가짜가 있다(MapWorld).
+-- ■ 10a단계 확장(opts.farm = true | { dataController = false, noProfile = true } 일 때만. 계약: docs/stages/stage-10a.md §9. 자세한 사용법은 tests/support/FarmWorld.luau 머리말)
+--   opts.vehicle 을 안 주면 vehicle = true 를 같이 켠다(opts.vehicle = false 와는 함께 못 쓴다 — Vehicle.Summon 기본 응답과 5b 진영·단계 도우미가 거기서 온다).
+--   더해지는 것: world.farmSnapshot(o?)·farmResultPayload(o?)·fireFarmResult·fireFarmState(Farm.Result·Farm.State 수신)·setFarmSnapshot(Net.invokeServer 가짜 응답 Farm.GetState)·
+--   가짜 DataController(world.setFarmUnlocked)·stepClient(없을 때만). Vehicle.Summon 의 가짜 응답은 6a 부품 것(world.setSummonResult)을 그대로 쓴다.
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local farmOpts = nil
+	if opts.farm ~= nil and opts.farm ~= false then
+		farmOpts = type(opts.farm) == "table" and opts.farm or {}
+		if opts.vehicle == false then
+			error(
+				"opts.farm 은 6a 부품(opts.vehicle)이 필요하다: opts.vehicle = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.vehicle == nil then
+			opts = table.clone(opts)
+			opts.vehicle = true
+		end
+	end
 	local destructionOpts = nil
 	if opts.destruction ~= nil and opts.destruction ~= false then
 		destructionOpts = type(opts.destruction) == "table" and opts.destruction or {}
@@ -1018,6 +1037,21 @@ function ClientWorld.new(opts)
 			isDestroyed = function(instance)
 				return world.isDestroyed(instance)
 			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 10단계(10a) 파밍 시험 부품(6a 차량 부품 뒤 — Vehicle.Summon 기본 응답 위에 얹는다). 켜지 않으면 아무것도 바뀌지 않는다.
+	if farmOpts ~= nil then
+		FarmWorld.installClient(world, farmOpts, {
+			controllers = opts.controllers,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
 			loadShared = function(name)
 				return world.loadShared(name)
 			end,

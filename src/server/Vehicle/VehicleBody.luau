@@ -22,8 +22,9 @@ local VehicleBody = {}
 export type Env = { Parent: Instance? }
 
 -- opts.Owner = 소유자 UserId(소환 차량), opts.Default = 맵 기본 차량 표시, opts.Lift = nil 이면 cframe 이 곧 모델 피벗,
--- 숫자이면 cframe 은 "바닥 접점"(차체 바닥이 닿을 곳, 방향은 차량 방향)이고 피벗 = cframe × (바닥 오프셋 + Lift) 위
-export type Options = { Owner: number?, Default: boolean?, Lift: number? }
+-- 숫자이면 cframe 은 "바닥 접점"(차체 바닥이 닿을 곳, 방향은 차량 방향)이고 피벗 = cframe × (바닥 오프셋 + Lift) 위.
+-- opts.Farmed(10a) = 소유자 장부 세대 번호(숫자): 파밍 권리로 소환한 차량이면 Attr VehicleFarmed 와 Tag Farmed 를 Parent 전에 단다(해금 소환·기본 차량은 nil — 표식 없음)
+export type Options = { Owner: number?, Default: boolean?, Lift: number?, Farmed: number? }
 
 -- 좌석 한 칸(VehicleService 가 SeatRecord 를 만드는 재료)
 export type SeatEntry = { Part: BasePart, Name: string, Role: string, Prompt: ProximityPrompt }
@@ -134,9 +135,15 @@ function VehicleBody.create(env: Env?, vehicleId: string, cframe: CFrame, opts: 
 		if options.Default == true then
 			made:SetAttribute(Names.Attr.VehicleDefault, true)
 		end
+		if options.Farmed ~= nil then
+			made:SetAttribute(Names.Attr.VehicleFarmed, options.Farmed)
+		end
 
 		-- 3) 태그
 		CollectionService:AddTag(made, Names.Tag.Vehicle)
+		if options.Farmed ~= nil then
+			CollectionService:AddTag(made, Names.Tag.Farmed)
+		end
 
 		-- 4) 스트리밍 모드(운전자·탑승자 클라이언트에 차체가 통째로 가게)
 		pcall(function()

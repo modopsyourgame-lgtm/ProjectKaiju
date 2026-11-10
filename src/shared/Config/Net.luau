@@ -51,5 +51,7 @@ return {
 		-- 7b 항모 스폰 선택. 조회는 클라이언트가 Config.Carrier.Client.PollSeconds(2초)마다, 선택은 사용자가 누를 때만 부른다.
 		["Spawn.GetChoices"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 스폰 선택 창 상태 조회
 		["Spawn.SetChoice"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 스폰 위치 선택(연타 방지)
+		-- 10a 파밍. 파밍 지점 상호작용은 ProximityPrompt(서버 이벤트)라 제한은 Config.Farm.Player.Cooldown 이 한다. 조회는 차고 창이 Config.Farm.Client.SnapshotPollSeconds(2초)마다 부른다. 민간 차량 소환은 기존 Vehicle.Summon 제한(1/3)을 쓴다.
+		["Farm.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 차고 창 상태 조회
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

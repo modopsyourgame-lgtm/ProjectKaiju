@@ -254,7 +254,7 @@ return function(t)
 				t.expect(summon.EnabledClasses.Air).toBe(true) -- 6c 가 켰다
 				t.expect(summon.EnabledClasses.Ship).toBe(true) -- 7a 가 켰다
 				t.expect(summon.SummonFactions.Military).toBe(true)
-				t.expect(summon.SummonFactions.Civilian).toBe(false) -- 6a: 민간 차량은 소환 불가
+				t.expect(summon.SummonFactions.Civilian).toBe(true) -- 10a 가 켰다(6a 는 false). 민간 소환은 기지 패드가 아니라 FarmSummon 경로
 				t.expect(summon.SummonFactions.Monster).toBe(false)
 				t.expect(summon.PadOccupyRadius <= summon.Range).toBe(true)
 			end

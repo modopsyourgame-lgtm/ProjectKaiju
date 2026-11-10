@@ -20,6 +20,14 @@
 -- ■ cycleDps(wcfg, damagePerHit, hitRatio): 탄창 한 바퀴 지속 DPS = damagePerHit × hitRatio × MagazineSize / ((MagazineSize - 1) × interval + ReloadTime)(interval = 60 / RoundsPerMinute). 예비 탄 무시(지속).
 --   hitRatio 는 0~1 로 자른다. 비정상 입력·분모 <= 0 이면 0.
 -- ■ slotView(slot): WeaponRules.Slot 의 표시·전송용 복사 { WeaponId, Mag, Reserve, ReloadEndsAt }.
+--
+-- ■ (6c 추가 — 위 6b 규칙은 바꾸지 않는다. 계약: docs/stages/stage-6c.md §3.5, 결정 D-165) 고정 무기 조준 원뿔·무기 슬롯 순환.
+-- ■ clampFixed(mount, localDir): 고정 무기(Data/VehicleWeapons.Turret = false) 조준 방향 자르기. mount.ConeHalfAngle(0 초과 90 이하)·ConeAxisPitch(-90~90)가 있어야 한다(없거나 비유한이면 error — 설정 오류).
+--   localDir 이 유한하고 길이 > 0 이면 정규화 → 원뿔 축 axis = dirOf(0, ConeAxisPitch) 와의 각도 θ = acos(clamp(dot)) 를 잰다. θ <= ConeHalfAngle 이면 잘리지 않음(Dir = 정규화한 입력 그대로, Clamped = false, 1e-9 도 이하 오차는 무시).
+--   θ > ConeHalfAngle 이면 입력 방향을 "축과 입력이 이루는 평면 안에서" 축에서 정확히 ConeHalfAngle 만큼 벌어진 방향으로 옮긴다(Clamped = true. 입력이 축의 정반대(θ = 180°)면 평면이 정해지지 않으므로 위쪽(0,1,0)에 수직인 방향 중 오른쪽(1,0,0 기준)으로 옮긴다).
+--   반환 { Dir(단위), Yaw, Pitch(= anglesOf(Dir)), Clamped }(clampAim 과 같은 Aim 형식). 입력이 비정상이면 nil. 포탑 무기용 clampAim 과 달리 방위·고각을 따로 자르지 않는다(원뿔 하나).
+-- ■ clamp(turret, mount, localDir): turret == true 면 clampAim(mount, localDir), false 면 clampFixed(mount, localDir). VehicleWeaponService·VehicleWeaponController 가 무기 종류(Data/VehicleWeapons.Info[ID].Turret)를 넘겨 부른다.
+-- ■ cycleSlot(count, current, step): 슬롯 수 count(정수 >= 0)·지금 슬롯 current(1~count 정수, 아니면 1 로 본다)에서 step(+1 다음, -1 이전)만큼 돌린 슬롯. count <= 1 이면 1(count == 0 이어도 1). step 은 정수가 아니면 +1 로 본다. 1~count 를 한 바퀴 돈다.
 
 local VehicleWeapon = {}
 
@@ -32,6 +40,8 @@ export type Mount = {
 	YawMax: number,
 	PitchMin: number,
 	PitchMax: number,
+	ConeHalfAngle: number?, -- (6c) 고정 무기만: 조준 원뿔 반각(도)
+	ConeAxisPitch: number?, -- (6c) 고정 무기만: 원뿔 축 고각(도, 음수 = 아래)
 }
 
 export type Aim = { Dir: Vec3, Yaw: number, Pitch: number, Clamped: boolean }
@@ -60,6 +70,8 @@ VehicleWeapon.Code = {
 local CLAMP_EPSILON = 1e-9
 -- 수직(위·아래)으로 보는 수평 성분 제곱 한계 — 이보다 작으면 방위 = 0(알고리즘 상수)
 local VERTICAL_EPSILON = 1e-18
+-- 원뿔 축과 입력의 수직 성분 길이가 이보다 작으면 정반대로 본다(알고리즘 상수, 6c)
+local PERPENDICULAR_EPSILON = 1e-9
 
 local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
@@ -292,6 +304,75 @@ function VehicleWeapon.cycleDps(wcfg: any, damagePerHit: number, hitRatio: numbe
 		return 0
 	end
 	return damagePerHit * math.clamp(hitRatio, 0, 1) * magazine / cycle
+end
+
+-- 고정 무기 조준 원뿔 설정 읽기(없거나 범위 밖이면 설정 오류 → error)
+local function checkCone(mount: Mount): (number, number)
+	local half: any = if type(mount) == "table" then mount.ConeHalfAngle else nil
+	local axisPitch: any = if type(mount) == "table" then mount.ConeAxisPitch else nil
+	if not isFinite(half) or half <= 0 or half > 90 then
+		error("VehicleWeapon.clampFixed: Mount.ConeHalfAngle 는 0 초과 90 이하의 수여야 한다", 3)
+	end
+	if not isFinite(axisPitch) or axisPitch < -90 or axisPitch > 90 then
+		error("VehicleWeapon.clampFixed: Mount.ConeAxisPitch 는 -90~90 의 수여야 한다", 3)
+	end
+	return half, axisPitch
+end
+
+function VehicleWeapon.clampFixed(mount: Mount, localDir: Vec3): Aim?
+	local half, axisPitch = checkCone(mount)
+	if not finiteVec(localDir) then
+		return nil
+	end
+	local length = math.sqrt(localDir.x * localDir.x + localDir.y * localDir.y + localDir.z * localDir.z)
+	if not (length > 0) then
+		return nil
+	end
+	local unit: Vec3 = { x = localDir.x / length, y = localDir.y / length, z = localDir.z / length }
+	local axis = VehicleWeapon.dirOf(0, axisPitch)
+	local dot = math.clamp(unit.x * axis.x + unit.y * axis.y + unit.z * axis.z, -1, 1)
+	local theta = math.deg(math.acos(dot))
+	if theta <= half + CLAMP_EPSILON then
+		local yaw, pitch = VehicleWeapon.anglesOf(unit)
+		return { Dir = unit, Yaw = yaw, Pitch = pitch, Clamped = false }
+	end
+	-- 축과 입력이 이루는 평면 안에서 축에서 정확히 half 만큼 벌어진 방향. 축에 수직인 성분 = 입력 - 축 × dot
+	local px, py, pz = unit.x - axis.x * dot, unit.y - axis.y * dot, unit.z - axis.z * dot
+	local perpLength = math.sqrt(px * px + py * py + pz * pz)
+	if perpLength < PERPENDICULAR_EPSILON then
+		-- 축의 정반대: 평면이 정해지지 않으므로 오른쪽(1, 0, 0 — 축은 항상 x = 0 이라 수직이다)으로
+		px, py, pz, perpLength = 1, 0, 0, 1
+	end
+	local cosHalf, sinHalf = math.cos(math.rad(half)), math.sin(math.rad(half))
+	local dir: Vec3 = {
+		x = axis.x * cosHalf + px / perpLength * sinHalf,
+		y = axis.y * cosHalf + py / perpLength * sinHalf,
+		z = axis.z * cosHalf + pz / perpLength * sinHalf,
+	}
+	local yaw, pitch = VehicleWeapon.anglesOf(dir)
+	return { Dir = dir, Yaw = yaw, Pitch = pitch, Clamped = true }
+end
+
+function VehicleWeapon.clamp(turret: boolean, mount: Mount, localDir: Vec3): Aim?
+	if turret == true then
+		return VehicleWeapon.clampAim(mount, localDir)
+	end
+	return VehicleWeapon.clampFixed(mount, localDir)
+end
+
+function VehicleWeapon.cycleSlot(count: number, current: number, step: number): number
+	if not isFinite(count) or count <= 1 then
+		return 1
+	end
+	local total = math.floor(count)
+	local from = if isFinite(current)
+			and current == math.floor(current)
+			and current >= 1
+			and current <= total
+		then current
+		else 1
+	local delta = if isFinite(step) and step == math.floor(step) then step else 1
+	return (from - 1 + delta) % total + 1
 end
 
 function VehicleWeapon.slotView(slot: any): SlotView

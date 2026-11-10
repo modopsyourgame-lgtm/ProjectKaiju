@@ -22,6 +22,9 @@ local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
 local Logic = Shared:WaitForChild("Logic")
+local AircraftCheck = require(Logic:WaitForChild("AircraftCheck"))
+local AircraftCrash = require(Logic:WaitForChild("AircraftCrash"))
+local AircraftDrive = require(Logic:WaitForChild("AircraftDrive"))
 local VehicleCheck = require(Logic:WaitForChild("VehicleCheck"))
 local VehicleDamage = require(Logic:WaitForChild("VehicleDamage"))
 local VehicleDrive = require(Logic:WaitForChild("VehicleDrive"))
@@ -51,6 +54,14 @@ type SeatRecord = {
 	Humanoid: Humanoid?,
 }
 
+-- 항공기 상태(6c). 운전자가 앉은 동안만 Check·Crash 가 있다(내리면 nil).
+type AirState = {
+	Model: string, -- Data/Vehicles.Info[ID].FlightModel
+	Stats: any, -- Config.Aircraft.Stats[ID]
+	Check: AircraftCheck.Check?,
+	Crash: AircraftCrash.State?,
+}
+
 -- 등록된 차량 하나. 약한 키가 아니다: 제거·파괴 때 직접 지운다.
 type VehicleRecord = {
 	Id: string,
@@ -63,6 +74,7 @@ type VehicleRecord = {
 	SeatOrder: { SeatRecord }, -- 운전석 먼저
 	Driver: Player?,
 	Check: VehicleCheck.Check?,
+	Air: AirState?, -- 항공기(Info.Class == "Air" 이고 Config.Aircraft.Stats[ID] 가 있을 때)만
 	Destroyed: boolean,
 	Janitor: Janitor.Janitor,
 }
@@ -82,6 +94,9 @@ type Counters = {
 	Destroyed: number,
 	Forced: { [string]: number },
 	Checks: number,
+	AirChecks: number,
+	Crashes: number,
+	CrashDamage: number,
 }
 
 export type VehicleInfo = {
@@ -152,6 +167,7 @@ local pendingBoard: { [BasePart]: Player } = {} -- 탑승 승인 표시(Triggere
 local pendingExit: { [BasePart]: string } = {} -- 서버가 시작한 하차의 사유(좌석 점유 변화 처리기가 읽는다)
 local janitor = Janitor.new() -- 서비스 수명 동안 유지되는 연결(Init 을 다시 불러도 겹치지 않게 모아 둔다)
 local checkElapsed = 0
+local airElapsed = 0
 local defaultElapsed = 0
 local snapshotSeq = 0
 local counters: Counters = {
@@ -163,6 +179,9 @@ local counters: Counters = {
 	Destroyed = 0,
 	Forced = {},
 	Checks = 0,
+	AirChecks = 0,
+	Crashes = 0,
+	CrashDamage = 0,
 }
 local defaults: DefaultVehicles.Controller? = nil
 
@@ -265,6 +284,10 @@ local function releaseSeat(record: VehicleRecord, seatRec: SeatRecord, reason: s
 	if seatRec.Role == ROLE_DRIVER then
 		record.Driver = nil
 		record.Check = nil
+		if record.Air ~= nil then
+			record.Air.Check = nil
+			record.Air.Crash = nil
+		end
 		record.Model:SetAttribute(Names.Attr.VehicleDriver, nil)
 		pcall(function()
 			record.Primary:SetNetworkOwner(nil)
@@ -455,6 +478,16 @@ local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, playe
 	end
 end
 
+-- 항공기 점검·충돌 표본을 지금 상태로 새로 시작한다(운전자가 앉은 순간·강제 정지 뒤). 항공기가 아니면 아무것도 안 한다.
+local function startAirSamples(record: VehicleRecord, now: number)
+	local air = record.Air
+	if air == nil then
+		return
+	end
+	air.Check = AircraftCheck.newCheck(toVec(record.Primary.Position), now)
+	air.Crash = AircraftCrash.newState(toVec(record.Primary.AssemblyLinearVelocity), now)
+end
+
 -- 승인된 탑승 확정(운전석이면 운전자·네트워크 소유권·점검 시작)
 local function enterSeat(record: VehicleRecord, seatRec: SeatRecord, player: Player, humanoid: Humanoid)
 	seatRec.Occupant = player
@@ -469,6 +502,7 @@ local function enterSeat(record: VehicleRecord, seatRec: SeatRecord, player: Pla
 		if VehicleRules.driveStats(Config.Vehicle, record.Id) ~= nil then
 			record.Check = VehicleCheck.newCheck(toVec(record.Primary.Position), serverNow())
 		end
+		startAirSamples(record, serverNow())
 	end
 	verbose("%s 탑승(%s, %s)", player.Name, record.Id, seatRec.Role)
 	VehicleService.Entered:Fire(player, record.Model, seatRec.Role, seatRec.Part)
@@ -520,6 +554,16 @@ end
 
 type CreateOptions = { Owner: Player?, Default: boolean?, Lift: number? }
 
+-- 항공기 상태: 항공 차량이고 조종 수치(Config.Aircraft.Stats)와 기종(FlightModel)이 있을 때만(6c)
+local function airStateOf(vehicleId: string, info: VehicleRules.VehicleInfo): AirState?
+	local stats = Config.Aircraft.Stats[vehicleId]
+	local model = (info :: any).FlightModel
+	if info.Class ~= "Air" or stats == nil or type(model) ~= "string" then
+		return nil
+	end
+	return { Model = model, Stats = stats, Check = nil, Crash = nil }
+end
+
 -- VehicleBody.create 로 몸을 만들고 서비스 장부에 등록한다. 실패하면 nil(경고 로그).
 local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOptions): Model?
 	local info = VehiclesData.Info[vehicleId]
@@ -549,6 +593,7 @@ local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOpti
 		SeatOrder = {},
 		Driver = nil,
 		Check = nil,
+		Air = airStateOf(vehicleId, info),
 		Destroyed = false,
 		Janitor = Janitor.new(),
 	}
@@ -830,9 +875,15 @@ local function isFiniteVector(vector: Vector3): boolean
 	return true
 end
 
-local function forceStop(record: VehicleRecord, driver: Player, verdict: VehicleCheck.Verdict, now: number)
+-- 지상(6a, Config.Vehicle.Check)과 항공(6c, Config.Aircraft.Check)이 같이 쓴다. cfg = { StopOnViolation, ForcedLockSeconds }, verdict = 두 점검의 Verdict(필드 이름이 같다)
+local function forceStop(
+	record: VehicleRecord,
+	driver: Player,
+	verdict: VehicleCheck.Verdict | AircraftCheck.Verdict,
+	now: number,
+	cfg: { StopOnViolation: boolean, ForcedLockSeconds: number }
+)
 	local reason = verdict.Reason or REASON_SERVER
-	local cfg = Config.Vehicle.Check
 	bump(counters.Forced, reason)
 	Log.warn(
 		LOG_TAG,
@@ -896,9 +947,78 @@ local function runChecks(now: number)
 				BaseY = groundY,
 			})
 			if verdict.Stop then
-				forceStop(record, driver, verdict, now)
+				forceStop(record, driver, verdict, now, cfg.Check)
 			else
 				record.Check = nextCheck
+			end
+		end
+	end
+end
+
+-- 항공 점검 틱(6c): 운전자 있는 살아 있는 항공기마다 ① 3차원 점검(위반이면 강제 정지) ② 아니면 충돌 추정(피해는 CombatService 로만)
+local function runAirChecks(now: number)
+	local aircraftCfg = Config.Aircraft
+	local groundY: number? = if mapService ~= nil then mapService.getGroundY() else nil
+	local half = Config.Map.Size / 2
+	local targets: { VehicleRecord } = {}
+	for _, record in vehicles do
+		if record.Air ~= nil and record.Driver ~= nil and record.Air.Check ~= nil and not record.Destroyed then
+			table.insert(targets, record)
+		end
+	end
+	for _, record in targets do
+		local driver = record.Driver
+		local air = record.Air
+		local check = if air ~= nil then air.Check else nil
+		if driver ~= nil and air ~= nil and check ~= nil then
+			counters.AirChecks += 1
+			local scale = record.Model:GetAttribute(Names.Attr.VehicleSpeedScale)
+			local nextCheck, verdict = AircraftCheck.checkStep(aircraftCfg, check, {
+				Position = toVec(record.Primary.Position),
+				Now = now,
+				MaxSpeed = AircraftDrive.maxSpeed3D(air.Model, air.Stats, scale),
+				BaseY = groundY,
+				Half = half,
+			})
+			if verdict.Stop == true then
+				forceStop(record, driver, verdict, now, aircraftCfg.Check)
+				-- 서버가 기체를 직접 되돌리고 속도를 0 으로 만들었으니 표본을 새로 시작한다(거짓 충돌 방지).
+				-- 운전자가 내렸다면 releaseSeat 가 이미 비웠으므로 다음에 앉을 때 새로 시작한다.
+				if vehicles[record.Model] == record and record.Driver ~= nil then
+					startAirSamples(record, now)
+				end
+			else
+				air.Check = nextCheck
+				local crash = air.Crash or AircraftCrash.newState(toVec(record.Primary.AssemblyLinearVelocity), now)
+				local nextCrash, result = AircraftCrash.step(aircraftCfg.Crash, crash, {
+					Velocity = toVec(record.Primary.AssemblyLinearVelocity),
+					Now = now,
+					Dynamics = AircraftDrive.dynamics(air.Model, air.Stats, scale),
+				})
+				air.Crash = nextCrash
+				if result.Impact and not Config.Debug.Aircraft.DisableCrashDamage then
+					counters.Crashes += 1
+					counters.CrashDamage += result.Damage
+					if Config.Debug.Aircraft.VerboseLog then
+						Log.debug(
+							LOG_TAG,
+							"%s 충돌 추정: 수평 손실 %.1f, 수직 손실 %.1f, 피해 %.1f",
+							record.Id,
+							result.LossH,
+							result.LossV,
+							result.Damage
+						)
+					end
+					if combatService ~= nil then
+						combatService.applyDamage({
+							Victim = record.Model,
+							Amount = result.Damage,
+							Kind = Names.DamageKind.Environment,
+							Source = aircraftCfg.Crash.Source,
+							HitPos = record.Primary.Position,
+						})
+					end
+				end
 			end
 		end
 	end
@@ -909,6 +1029,11 @@ local function onHeartbeat(deltaTime: number)
 	if checkElapsed >= Config.Vehicle.Check.CheckInterval then
 		checkElapsed = 0
 		runChecks(serverNow())
+	end
+	airElapsed += deltaTime
+	if airElapsed >= Config.Aircraft.Check.CheckInterval then
+		airElapsed = 0
+		runAirChecks(serverNow())
 	end
 	defaultElapsed += deltaTime
 	if defaultElapsed >= Config.Vehicle.Default.CheckInterval then
@@ -1236,6 +1361,9 @@ function VehicleService.getCounters(): {
 	Destroyed: number,
 	Forced: { [string]: number },
 	Checks: number,
+	AirChecks: number,
+	Crashes: number,
+	CrashDamage: number,
 	Live: number,
 	Defaults: number,
 }
@@ -1248,6 +1376,9 @@ function VehicleService.getCounters(): {
 		Destroyed = counters.Destroyed,
 		Forced = table.clone(counters.Forced),
 		Checks = counters.Checks,
+		AirChecks = counters.AirChecks,
+		Crashes = counters.Crashes,
+		CrashDamage = counters.CrashDamage,
 		Live = liveCount(),
 		Defaults = if defaults ~= nil then defaults.getCount() else 0,
 	}
@@ -1275,6 +1406,7 @@ function VehicleService.Init(ctx: Context)
 	)
 	janitor:Cleanup()
 	checkElapsed = 0
+	airElapsed = 0
 	defaultElapsed = 0
 	getDefaults()
 

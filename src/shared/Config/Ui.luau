@@ -416,4 +416,34 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 6c단계 항공 HUD(항공기 운전석 탑승 중에만): 고도·대기 속도 알약, 상태·고도 경고, PC 조종 안내, 터치 상승/하강·무기 전환 버튼. docs/stages/stage-6c.md §3.4, Logic/AircraftHudState.
+	-- 6a 운전 HUD(41)·6b 무기 HUD(42)와 같이 보이므로 배치는 그 두 HUD 의 결과 영역과 점프·이동 스틱 영역을 피한다(AircraftHudState.layout 의 avoid). 좁은 폰 화면의 겹침 허용치는 12단계에서 0.
+	-- 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용. 터치 버튼은 100px 이상(Active = true).
+	AircraftHud = {
+		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (6a 운전 HUD 41 이상, 열기 버튼 43 미만 — 6b 무기 HUD 와 같은 층, 탑승 중에는 4단계 전투 HUD 가 숨는다)
+		StatusSize = { 300, 44 }, -- 임시값 (px): 고도·속도 알약(좁은 화면에서는 너비를 화면에 맞춘다)
+		StatusOffsetY = -150, -- 임시값 (px): 화면 가운데에서 알약 중심까지 세로 거리(음수 = 위쪽. 6b 조준선·재장전 막대 위)
+		StateSize = { 120, 30 }, -- 임시값 (px): '지상/비행 중'·'고도 한계' 상태 알약(상태 알약 아래)
+		HintSize = { 460, 28 }, -- 임시값 (px): PC 조종 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다)
+		HintOffsetY = 24, -- 임시값 (px): 화면 위쪽 가장자리에서 PC 안내 알약 윗면까지
+		UpDownButtonSize = { 110, 110 }, -- 임시값 (px): 터치 상승·하강(기수 올림·내림) 버튼(누르는 동안, 높이 100px 이상)
+		SwitchButtonSize = { 110, 110 }, -- 임시값 (px): 터치 무기 전환 버튼(높이 100px 이상)
+		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 16, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
+		MenuReserve = { 150, 56 }, -- 임시값 (px, 너비·높이): 화면 왼쪽 위 모서리 Roblox 메뉴·채팅 아이콘 자리(CoreGui 가 위에 그려 눌리지 않는다 — 터치 버튼은 이 영역을 반드시 피한다)
+		StatusTextSize = 22, -- 임시값
+		StateTextSize = 18, -- 임시값
+		HintTextSize = 16, -- 임시값
+		TouchTextSize = 22, -- 임시값
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		PanelTransparency = 0.35, -- 임시값 (0~1)
+		TouchButtonColor = { 52, 58, 72 }, -- 임시값
+		TouchSwitchColor = { 46, 96, 150 }, -- 임시값: 무기 전환 버튼
+		TouchButtonTransparency = 0.25, -- 임시값 (0~1)
+		TextColor = { 240, 240, 240 }, -- 임시값
+		WarnColor = { 255, 120, 90 }, -- 임시값: 고도 한계 경고 글자
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

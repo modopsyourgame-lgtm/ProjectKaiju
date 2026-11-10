@@ -1,0 +1,452 @@
+--!strict
+-- [순수] 항공기 조종 규칙(6c단계 air-logic). 계약: docs/stages/stage-6c.md §3.1, 결정 D-158~D-161. 클라이언트 AircraftDriveController 가 매 프레임 `step` 으로 목표 속도 벡터·목표 자세를 얻어
+-- 로컬 LinearVelocity·AlignOrientation 에 쓰고, 서버(VehicleService)는 maxSpeed3D·dynamics 로 점검 한도를 계산한다. 이 모듈은 Roblox 를 모른다(require 금지, 입력 불변·결정적).
+-- 사양 연결: "서버 권한"(이 모듈의 값은 클라이언트 조종 의도일 뿐 서버는 AircraftCheck·AircraftCrash 로 따로 점검), "PC·모바일 모두 지원"(입력 3축은 키·스틱·터치 버튼 어느 쪽에서도 만든다).
+--
+-- ■ 좌표·부호. 월드 {x,y,z}, 앞 = LookVector. yaw(라디안): CFrame.Angles(0, yaw, 0) 와 같다(양수 = 왼쪽으로 돈다). forwardOf(yaw, pitch) = (-sin(yaw)·cos(pitch), sin(pitch), -cos(yaw)·cos(pitch)).
+--   pitch(라디안): 양수 = 기수 위. roll(라디안): 양수 = 오른쪽 날개 아래(오른쪽 선회 방향 기울임). 클라이언트는 CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, -roll) 로 조립한다.
+--   입력 Input = { Throttle, Steer, Lift } 모두 -1~1: Throttle +1 = 추력 올림(전투기)·전진(헬기)(W), Steer +1 = 오른쪽(D), Lift +1 = 기수 올림(전투기)·상승(헬기)(Space/터치 ▲). 오른쪽 선회는 yaw 를 줄인다(yaw -= Steer·TurnRate·dt).
+--   설정은 cfg = Config.Aircraft(섹션 전체), model = Data/Vehicles.Info[ID].FlightModel, stats = cfg.Stats[ID]. 각도 설정은 도 → 이 모듈이 라디안으로 바꾼다. scale = Attr VehicleSpeedScale(nil = 1): 속도 종류 값
+--   (MaxSpeed·MinFlightSpeed·TakeoffSpeed·ClimbSpeed·DescendSpeed)에만 곱하고 가속·각속도에는 곱하지 않는다. 설정 오류(키 없음·비유한)는 error, 외부 값(입력·문맥)은 안전한 값으로 처리한다.
+--
+-- ■ step(cfg, model, stats, scale, state, input, ctx, dt) → (State, Output). dt <= 0 이거나 비유한이면 상태 그대로(복사본)와 그 상태로 만든 Output. 입력은 sanitizeInput 으로 먼저 정리한다.
+--   ctx = { Clearance: number?(기체 바닥에서 아래 지면·구조물까지 거리, nil = 프로브 안에 없음), Altitude: number?(지면 GroundY 대비 기체 바닥 높이, nil = 모름 → 고도 제한 없음),
+--           X: number, Z: number(월드 수평 위치), Half: number?(맵 반변 = Config.Map.Size / 2, nil = 경계 없음) }.
+--   ■ FixedWing(전투기, 아케이드 고정익):
+--     지상 판정: Clearance ~= nil ∧ Clearance <= stats.GroundContactHeight ∧ ¬(Speed >= TakeoffSpeed·scale ∧ pitch > 0) (이륙 속도 이상에서 기수를 들면 뜬다).
+--     · 지상(활주): 속도 = Throttle > 0 이면 + Acceleration·Throttle·dt(상한 MaxSpeed·scale), Throttle < 0 이면 - Brake·|Throttle|·dt(하한 0), Throttle == 0 이면 - GroundFriction·dt(하한 0).
+--       기수: Speed < TakeoffSpeed·scale 이면 pitch 를 0 으로(음수 불가), 이상이면 Lift > 0 일 때 PitchRate 로 TakeoffPitchLimit 까지만 올린다(내림·입력 없음은 0 쪽으로 AutoLevelRate). 방위: Steer·GroundTurnRate·min(1, Speed / (TakeoffSpeed·scale·GroundTurnFullSpeedRatio)) (정지 중엔 못 돈다). roll 은 0 쪽으로.
+--       Velocity = 수평 앞 × Speed + (0, pitch > 0 ? Speed·sin(pitch) : 0, 0)(지면에 박히지 않는다). Grounded = true.
+--     · 공중: 속도 = Throttle > 0 이면 + Acceleration·Throttle·dt(상한 MaxSpeed·scale), < 0 이면 - Deceleration·|Throttle|·dt, 0 이면 유지. 하한 MinFlightSpeed·scale(공중에서는 이 아래로 안 내려간다 — 실속 없음).
+--       pitch: Lift ≠ 0 이면 pitch += Lift·PitchRate·dt(범위 -PitchDownLimit ~ +PitchUpLimit), Lift == 0 이면 0 쪽으로 AutoLevelRate·dt. 고도 한계: ctx.Altitude >= cfg.Altitude.MaxHeight 이면 pitch 는 0 을 넘어 오르지 못한다(상한 0).
+--       yaw -= Steer·TurnRate·dt. roll 은 목표 = Steer·BankAngle 로 RollRate 만큼씩. Velocity = forwardOf(yaw, pitch) × Speed. Grounded = false.
+--   ■ Rotary(헬리콥터, 아케이드 수직이착륙): Speed = 앞(방위 yaw) 방향 수평 속도(부호 있음, 후진 음수), Vy = 수직 속도. 정지·호버 가능.
+--     · 수평 목표 = Throttle > 0 ? MaxSpeed·scale·Throttle : Throttle < 0 ? -MaxSpeed·scale·ReverseRatio·|Throttle| : 0. Speed 는 목표로 접근: 목표 방향이 같고 크기가 크면 Acceleration, 아니면(정지·감속·반대) Deceleration 으로 dt 만큼.
+--     · 수직 목표 = Lift > 0 ? ClimbSpeed·scale·Lift : Lift < 0 ? -DescendSpeed·scale·|Lift| : 0. Vy 는 VerticalAcceleration·dt 로 접근. Altitude >= MaxHeight 이면 목표는 0 이하. Clearance <= GroundContactHeight 이면 Vy 는 0 미만이 되지 못한다(땅에 박지 않는다).
+--     · yaw -= Steer·TurnRate·dt. 시각 자세: pitch 목표 = -TiltAngle·(Speed / (MaxSpeed·scale)) (앞으로 가면 기수 숙임, -1~1 로 자른다), roll 목표 = Steer·BankAngle, 각각 AttitudeRate·dt 로 접근. 지상(Grounded)에서는 둘 다 0 쪽으로.
+--       Velocity = (-sin(yaw)·Speed, Vy, -cos(yaw)·Speed). Grounded = Clearance ~= nil ∧ Clearance <= GroundContactHeight ∧ Lift <= 0.
+--   ■ 공통 후처리(둘 다, 마지막): ctx.Half 가 있고 위치가 가장자리 cfg.Bounds.EdgeMargin 안이면 바깥으로 향하는 수평 속도 성분을 상한 sqrt(2·cfg.Bounds.EdgeBrake·(Half - 바깥 방향 위치))로 자른다(x 와 z 를 따로. 안쪽·평행 성분은 그대로. 가장자리 Half 에서 상한 0).
+--     일정 감속 EdgeBrake 로 가장자리에서 딱 멈추는 속도 곡선이다 — 한 프레임에 0 으로 만들면 서버 AircraftCrash 가 급감을 벽 충돌로 오인해 전투기가 즉사한다(stage-6c.md §3.1 수정, 연결 시험 aircraft_edge_crash.spec). 이 처리는 Velocity 만 바꾸고 Speed·상태는 그대로.
+--   Output = { Velocity: Vec3(월드 목표 속도), Yaw, Pitch, Roll(라디안, 목표 자세), Speed: number(HUD 대기 속도: FixedWing 은 상태 Speed, Rotary 는 hypot(Speed, Vy)), Grounded: boolean, Altitude: number? }.
+-- ■ maxSpeed3D(model, stats, scale) = FixedWing: MaxSpeed·scale / Rotary: hypot(MaxSpeed, max(ClimbSpeed, DescendSpeed))·scale. 서버 AircraftCheck 한도의 기준.
+-- ■ dynamics(model, stats, scale) → { MaxDecel, TurnRate }: MaxDecel = 속도가 정상적으로 줄어드는 최대 가속도(FixedWing: max(Brake, Deceleration, GroundFriction), Rotary: max(Deceleration, VerticalAcceleration)),
+--   TurnRate = 속도 방향이 정상적으로 도는 최대 각속도(라디안/초, FixedWing: max(PitchRate, TurnRate), Rotary: TurnRate). 서버 AircraftCrash 허용 변화량의 기준(scale 은 받지만 곱하지 않는다 — 가속·각속도).
+-- ■ newState(model, yaw, pitch, roll, speed): 운전석에 앉은 순간 기체의 실제 자세·속도로 만든 시작 상태({ Speed = speed, Yaw, Pitch, Roll, Vy = 0, Grounded = false }). 클라이언트는 매 프레임 실제 앞 방향 속도로 state.Speed 를 덮어쓴다(벽에 막히면 가속이 이어지지 않게, 6a 와 같다).
+-- 구현 메모(계약 보강): 전투기의 고도 한계는 Altitude >= MaxHeight 에서 기수 상한 0(계약)에 더해, 그 아래에서도 "수평을 잡는 데 필요한 높이가 남은 높이보다 크지 않게" 기수 상한을 부드럽게 낮춘다(위 공중 pitch 규칙의 천장).
+--   이유: 상한 0 으로 갑자기 꺾으면 60도로 오르던 기체의 수직 속도가 한 프레임에 사라져 서버 충돌 추정이 '벽 충돌'로 오인한다(시뮬레이션으로 확인).
+-- 구현 메모: 지상 판정은 갱신 전의 속도·기수로 한다(계약 그대로). dt 가 유효하지 않으면 시간을 0 으로 두고 같은 계산을 한 출력만 돌려준다(상태는 복사본 그대로).
+
+local AircraftDrive = {}
+
+export type Vec3 = { x: number, y: number, z: number }
+
+AircraftDrive.Model = { FixedWing = "FixedWing", Rotary = "Rotary" }
+
+export type State = { Speed: number, Yaw: number, Pitch: number, Roll: number, Vy: number, Grounded: boolean }
+export type Input = { Throttle: number, Steer: number, Lift: number }
+export type Context = { Clearance: number?, Altitude: number?, X: number, Z: number, Half: number? }
+export type Output = {
+	Velocity: Vec3,
+	Yaw: number,
+	Pitch: number,
+	Roll: number,
+	Speed: number,
+	Grounded: boolean,
+	Altitude: number?,
+}
+export type Dynamics = { MaxDecel: number, TurnRate: number }
+
+local function isFinite(value: any): boolean
+	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+-- 설정 숫자 읽기(설정 오류면 error)
+local function numberOf(tbl: any, key: string, where: string): number
+	local value = if type(tbl) == "table" then tbl[key] else nil
+	if not isFinite(value) then
+		error("AircraftDrive: " .. where .. "." .. key .. " 는 유한한 숫자여야 한다", 3)
+	end
+	return value
+end
+
+local function scaleOf(scale: any): number
+	if isFinite(scale) and scale > 0 then
+		return scale
+	end
+	return 1
+end
+
+local function finiteOr(value: any, fallback: number): number
+	if isFinite(value) then
+		return value
+	end
+	return fallback
+end
+
+local function checkModel(model: any)
+	if model ~= AircraftDrive.Model.FixedWing and model ~= AircraftDrive.Model.Rotary then
+		error("AircraftDrive: 알 수 없는 FlightModel: " .. tostring(model), 3)
+	end
+end
+
+-- current 에서 target 으로 최대 maxStep 만큼 다가간다(넘지 않는다). maxStep <= 0 이면 그대로.
+-- 부드러운 천장에서 기수가 상한을 따라 내려오는 최대 속도 = PitchRate 의 이 배수(상한이 한 프레임씩 이산 계산돼 PitchRate 보다 조금 빠르게 줄기 때문, 알고리즘 상수)
+local CEILING_DESCENT_FACTOR = 2
+
+local function approach(current: number, target: number, maxStep: number): number
+	if maxStep <= 0 then
+		return current
+	end
+	if current < target then
+		return math.min(current + maxStep, target)
+	end
+	return math.max(current - maxStep, target)
+end
+
+-- -0 을 0 으로
+local function clean(value: number): number
+	return value + 0
+end
+
+-- 입력 정리: 비유한은 0, -1~1 로 자르고 절댓값이 deadzone 미만이면 0. 새 표.
+function AircraftDrive.sanitizeInput(input: any, deadzone: number): Input
+	local zone = if isFinite(deadzone) and deadzone > 0 then deadzone else 0
+	local function one(key: string): number
+		local raw: any = if type(input) == "table" then input[key] else nil
+		if not isFinite(raw) then
+			return 0
+		end
+		local clamped = math.clamp(raw :: number, -1, 1)
+		if math.abs(clamped) < zone then
+			return 0
+		end
+		return clean(clamped)
+	end
+	return { Throttle = one("Throttle"), Steer = one("Steer"), Lift = one("Lift") }
+end
+
+function AircraftDrive.forwardOf(yaw: number, pitch: number): Vec3
+	local horizontal = math.cos(pitch)
+	return {
+		x = clean(-math.sin(yaw) * horizontal),
+		y = clean(math.sin(pitch)),
+		z = clean(-math.cos(yaw) * horizontal),
+	}
+end
+
+function AircraftDrive.newState(model: string, yaw: number, pitch: number, roll: number, speed: number): State
+	checkModel(model)
+	return {
+		Speed = finiteOr(speed, 0),
+		Yaw = finiteOr(yaw, 0),
+		Pitch = finiteOr(pitch, 0),
+		Roll = finiteOr(roll, 0),
+		Vy = 0,
+		Grounded = false,
+	}
+end
+
+-- 실제 속도 (vx, vy, vz)에서 상태 Speed 로 되먹일 속력을 잰다. 기준 방향은 실제 자세(LookVector)가 아니라 직전 목표 자세(state 의 Yaw·Pitch)다:
+-- LinearVelocity 는 목표 자세 방향으로 즉시 속도를 내고 실제 자세는 AlignOrientation 으로 늦게 따라오므로, 실제 자세로 투영하면 선회·기수 조작 중에 두 방향이 어긋난 만큼(cos 배)
+-- 추력 입력이 없어도 속도가 프레임마다 줄어든다. 목표 자세로 투영하면 자유 비행에서 |속도| 그대로이고, 벽·지면에 막혀 멈춘 속도는 그대로 낮게 읽힌다.
+--   · 전투기 공중: 앞 방향 forwardOf(yaw, pitch) 와의 내적. 전투기 지상(활주): Velocity 가 수평 앞 × Speed 라 수평 방향(-sin yaw, -cos yaw) 투영.
+--   · 헬기: 수평 앞(방위 yaw) 방향 부호 있는 속도(후진 음수).
+function AircraftDrive.measuredSpeed(model: string, state: State, vx: number, vy: number, vz: number): number
+	checkModel(model)
+	local yaw = finiteOr(state.Yaw, 0)
+	local horizontal = vx * -math.sin(yaw) + vz * -math.cos(yaw)
+	if model == AircraftDrive.Model.Rotary or state.Grounded == true then
+		return clean(horizontal)
+	end
+	local forward = AircraftDrive.forwardOf(yaw, finiteOr(state.Pitch, 0))
+	return clean(vx * forward.x + vy * forward.y + vz * forward.z)
+end
+
+function AircraftDrive.maxSpeed3D(model: string, stats: any, scale: number?): number
+	checkModel(model)
+	local maxSpeed = numberOf(stats, "MaxSpeed", "stats")
+	if model == AircraftDrive.Model.FixedWing then
+		return maxSpeed * scaleOf(scale)
+	end
+	local vertical = math.max(numberOf(stats, "ClimbSpeed", "stats"), numberOf(stats, "DescendSpeed", "stats"))
+	return math.sqrt(maxSpeed * maxSpeed + vertical * vertical) * scaleOf(scale)
+end
+
+function AircraftDrive.dynamics(model: string, stats: any, _scale: number?): Dynamics
+	checkModel(model)
+	if model == AircraftDrive.Model.FixedWing then
+		return {
+			MaxDecel = math.max(
+				numberOf(stats, "Brake", "stats"),
+				numberOf(stats, "Deceleration", "stats"),
+				numberOf(stats, "GroundFriction", "stats")
+			),
+			TurnRate = math.rad(math.max(numberOf(stats, "PitchRate", "stats"), numberOf(stats, "TurnRate", "stats"))),
+		}
+	end
+	return {
+		MaxDecel = math.max(numberOf(stats, "Deceleration", "stats"), numberOf(stats, "VerticalAcceleration", "stats")),
+		TurnRate = math.rad(numberOf(stats, "TurnRate", "stats")),
+	}
+end
+
+local function copyState(state: State): State
+	return {
+		Speed = finiteOr(state.Speed, 0),
+		Yaw = finiteOr(state.Yaw, 0),
+		Pitch = finiteOr(state.Pitch, 0),
+		Roll = finiteOr(state.Roll, 0),
+		Vy = finiteOr(state.Vy, 0),
+		Grounded = state.Grounded == true,
+	}
+end
+
+-- 바깥 방향 속력 outward(>= 0)를 상한 sqrt(2 × brake × 가장자리까지 남은 거리)로 자른다(일정 감속 brake 로 가장자리에서 딱 멈추는 속도 곡선).
+-- 남은 거리 <= 0(가장자리 밖)이면 상한 0.
+local function capOutward(outward: number, remaining: number, brake: number): number
+	return math.min(outward, math.sqrt(2 * brake * math.max(remaining, 0)))
+end
+
+-- 맵 가장자리 후처리: 가장자리 EdgeMargin 안에서 바깥으로 향하는 수평 속도 성분을 가장자리까지 남은 거리로 정한 상한으로 자른다(x·z 따로).
+-- 한 프레임에 0 으로 만들면 서버가 0.25초 간격으로 보는 속력이 급감해 AircraftCrash 가 벽 충돌로 오인한다(전투기 즉사) → 일정 감속(EdgeBrake)으로 서서히 멈춘다.
+local function limitEdges(cfg: any, ctx: Context, velocity: Vec3): Vec3
+	local half = ctx.Half
+	if not isFinite(half) or not isFinite(ctx.X) or not isFinite(ctx.Z) then
+		return velocity
+	end
+	local inner = (half :: number) - numberOf(cfg.Bounds, "EdgeMargin", "cfg.Bounds")
+	local brake = numberOf(cfg.Bounds, "EdgeBrake", "cfg.Bounds")
+	local vx, vz = velocity.x, velocity.z
+	if (ctx.X >= inner and vx > 0) or (ctx.X <= -inner and vx < 0) then
+		if vx > 0 then
+			vx = capOutward(vx, (half :: number) - ctx.X, brake)
+		else
+			vx = clean(-capOutward(-vx, (half :: number) + ctx.X, brake))
+		end
+	end
+	if (ctx.Z >= inner and vz > 0) or (ctx.Z <= -inner and vz < 0) then
+		if vz > 0 then
+			vz = capOutward(vz, (half :: number) - ctx.Z, brake)
+		else
+			vz = clean(-capOutward(-vz, (half :: number) + ctx.Z, brake))
+		end
+	end
+	return { x = vx, y = velocity.y, z = vz }
+end
+
+local function stepFixedWing(
+	cfg: any,
+	stats: any,
+	scale: number,
+	state: State,
+	input: Input,
+	ctx: Context,
+	dt: number
+): (State, Output)
+	local maxSpeed = numberOf(stats, "MaxSpeed", "stats") * scale
+	local minFlight = numberOf(stats, "MinFlightSpeed", "stats") * scale
+	local takeoff = numberOf(stats, "TakeoffSpeed", "stats") * scale
+	local acceleration = numberOf(stats, "Acceleration", "stats")
+	local deceleration = numberOf(stats, "Deceleration", "stats")
+	local friction = numberOf(stats, "GroundFriction", "stats")
+	local brake = numberOf(stats, "Brake", "stats")
+	local pitchRate = math.rad(numberOf(stats, "PitchRate", "stats"))
+	local pitchUp = math.rad(numberOf(stats, "PitchUpLimit", "stats"))
+	local pitchDown = math.rad(numberOf(stats, "PitchDownLimit", "stats"))
+	local autoLevel = math.rad(numberOf(stats, "AutoLevelRate", "stats"))
+	local turnRate = math.rad(numberOf(stats, "TurnRate", "stats"))
+	local bank = math.rad(numberOf(stats, "BankAngle", "stats"))
+	local rollRate = math.rad(numberOf(stats, "RollRate", "stats"))
+	local groundTurn = math.rad(numberOf(stats, "GroundTurnRate", "stats"))
+	local groundTurnFull = numberOf(stats, "GroundTurnFullSpeedRatio", "stats")
+	if groundTurnFull <= 0 then
+		error("AircraftDrive: stats.GroundTurnFullSpeedRatio 는 0 보다 커야 한다", 2)
+	end
+	local takeoffPitch = math.rad(numberOf(stats, "TakeoffPitchLimit", "stats"))
+	local contact = numberOf(stats, "GroundContactHeight", "stats")
+
+	local speed = math.max(state.Speed, 0)
+	local pitch, roll, yaw = state.Pitch, state.Roll, state.Yaw
+	local clearance = ctx.Clearance
+	local grounded = isFinite(clearance) and (clearance :: number) <= contact and not (speed >= takeoff and pitch > 0)
+
+	local velocity: Vec3
+	if grounded then
+		-- 지상 활주
+		if input.Throttle > 0 then
+			speed = speed + acceleration * input.Throttle * dt
+		elseif input.Throttle < 0 then
+			speed = speed - brake * -input.Throttle * dt
+		else
+			speed = speed - friction * dt
+		end
+		speed = math.min(math.max(speed, 0), maxSpeed)
+		if speed < takeoff then
+			pitch = 0
+		elseif input.Lift > 0 then
+			pitch = math.min(pitch + pitchRate * input.Lift * dt, takeoffPitch)
+		else
+			pitch = approach(pitch, 0, autoLevel * dt)
+		end
+		yaw = yaw - input.Steer * groundTurn * math.min(1, speed / (takeoff * groundTurnFull)) * dt
+		roll = approach(roll, 0, rollRate * dt)
+		velocity = {
+			x = -math.sin(yaw) * speed,
+			y = if pitch > 0 then speed * math.sin(pitch) else 0,
+			z = -math.cos(yaw) * speed,
+		}
+	else
+		-- 공중
+		if input.Throttle > 0 then
+			speed = speed + acceleration * input.Throttle * dt
+		elseif input.Throttle < 0 then
+			speed = speed - deceleration * -input.Throttle * dt
+		end
+		speed = math.min(math.max(speed, minFlight), maxSpeed)
+		if input.Lift ~= 0 then
+			pitch = math.clamp(pitch + input.Lift * pitchRate * dt, -pitchDown, pitchUp)
+		else
+			pitch = approach(pitch, 0, autoLevel * dt)
+		end
+		if isFinite(ctx.Altitude) then
+			local remaining = numberOf(cfg.Altitude, "MaxHeight", "cfg.Altitude") - (ctx.Altitude :: number)
+			if remaining <= 0 then
+				pitch = math.min(pitch, 0) -- 최고 고도: 기수를 0 이상으로 못 올린다(계약)
+			else
+				-- 부드러운 천장: 지금 기수에서 PitchRate 로 수평을 잡아도 남은 높이 안에 끝나는 기수까지만 허용한다
+				-- (수평을 잡는 동안 오르는 높이 = 속도 / PitchRate × (1 - cos 기수)). 이 상한은 오르는 동안 PitchRate 로 줄어들어
+				-- 서버 충돌 추정(AircraftCrash)이 천장을 '벽 충돌'로 오인할 만큼 갑자기 수직 속도가 사라지지 않게 한다.
+				local capCos = 1 - remaining * pitchRate / math.max(speed, 1e-6)
+				local cap = if capCos <= -1 then pitchUp else math.min(pitchUp, math.acos(math.min(capCos, 1)))
+				pitch = math.min(pitch, math.max(cap, state.Pitch - CEILING_DESCENT_FACTOR * pitchRate * dt))
+			end
+		end
+		yaw = yaw - input.Steer * turnRate * dt
+		roll = approach(roll, input.Steer * bank, rollRate * dt)
+		local forward = AircraftDrive.forwardOf(yaw, pitch)
+		velocity = { x = forward.x * speed, y = forward.y * speed, z = forward.z * speed }
+	end
+
+	local nextState: State = { Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = 0, Grounded = grounded }
+	return nextState,
+		{
+			Velocity = limitEdges(cfg, ctx, velocity),
+			Yaw = yaw,
+			Pitch = pitch,
+			Roll = roll,
+			Speed = speed,
+			Grounded = grounded,
+			Altitude = ctx.Altitude,
+		}
+end
+
+local function stepRotary(
+	cfg: any,
+	stats: any,
+	scale: number,
+	state: State,
+	input: Input,
+	ctx: Context,
+	dt: number
+): (State, Output)
+	local maxSpeed = numberOf(stats, "MaxSpeed", "stats") * scale
+	local reverse = numberOf(stats, "ReverseRatio", "stats")
+	local acceleration = numberOf(stats, "Acceleration", "stats")
+	local deceleration = numberOf(stats, "Deceleration", "stats")
+	local climb = numberOf(stats, "ClimbSpeed", "stats") * scale
+	local descend = numberOf(stats, "DescendSpeed", "stats") * scale
+	local vertical = numberOf(stats, "VerticalAcceleration", "stats")
+	local turnRate = math.rad(numberOf(stats, "TurnRate", "stats"))
+	local tilt = math.rad(numberOf(stats, "TiltAngle", "stats"))
+	local bank = math.rad(numberOf(stats, "BankAngle", "stats"))
+	local attitudeRate = math.rad(numberOf(stats, "AttitudeRate", "stats"))
+	local contact = numberOf(stats, "GroundContactHeight", "stats")
+
+	local clearance = ctx.Clearance
+	local touching = isFinite(clearance) and (clearance :: number) <= contact
+	local atCeiling = isFinite(ctx.Altitude)
+		and (ctx.Altitude :: number) >= numberOf(cfg.Altitude, "MaxHeight", "cfg.Altitude")
+
+	-- 수평(앞 방향 부호 있는 속도)
+	local speed = state.Speed
+	local targetSpeed = 0
+	if input.Throttle > 0 then
+		targetSpeed = maxSpeed * input.Throttle
+	elseif input.Throttle < 0 then
+		targetSpeed = -maxSpeed * reverse * -input.Throttle
+	end
+	local speeding = targetSpeed ~= 0
+		and (speed == 0 or (speed > 0) == (targetSpeed > 0))
+		and math.abs(targetSpeed) > math.abs(speed)
+	speed = approach(speed, targetSpeed, (if speeding then acceleration else deceleration) * dt)
+
+	-- 수직
+	local targetVy = 0
+	if input.Lift > 0 then
+		targetVy = climb * input.Lift
+	elseif input.Lift < 0 then
+		targetVy = -descend * -input.Lift
+	end
+	if atCeiling then
+		targetVy = math.min(targetVy, 0)
+	end
+	local vy = approach(state.Vy, targetVy, vertical * dt)
+	if touching then
+		vy = math.max(vy, 0)
+	end
+
+	local yaw = state.Yaw - input.Steer * turnRate * dt
+	local grounded = touching and input.Lift <= 0
+	local pitch, roll
+	if grounded then
+		pitch = approach(state.Pitch, 0, attitudeRate * dt)
+		roll = approach(state.Roll, 0, attitudeRate * dt)
+	else
+		pitch = approach(state.Pitch, -tilt * math.clamp(speed / maxSpeed, -1, 1), attitudeRate * dt)
+		roll = approach(state.Roll, input.Steer * bank, attitudeRate * dt)
+	end
+
+	local velocity: Vec3 = { x = -math.sin(yaw) * speed, y = vy, z = -math.cos(yaw) * speed }
+	local nextState: State = { Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = vy, Grounded = grounded }
+	return nextState,
+		{
+			Velocity = limitEdges(cfg, ctx, velocity),
+			Yaw = yaw,
+			Pitch = pitch,
+			Roll = roll,
+			Speed = math.sqrt(speed * speed + vy * vy),
+			Grounded = grounded,
+			Altitude = ctx.Altitude,
+		}
+end
+
+function AircraftDrive.step(
+	cfg: any,
+	model: string,
+	stats: any,
+	scale: number?,
+	state: State,
+	input: Input,
+	ctx: Context,
+	dt: number
+): (State, Output)
+	checkModel(model)
+	local cleaned = AircraftDrive.sanitizeInput(input, 0)
+	local safeScale = scaleOf(scale)
+	local start = copyState(state)
+	-- dt 가 0 이하이거나 비유한이면 시간을 흘리지 않는다(상태는 그대로, 출력만 그 상태로 만든다)
+	local valid = isFinite(dt) and dt > 0
+	local stepDt = if valid then dt else 0
+	local nextState: State, output: Output
+	if model == AircraftDrive.Model.FixedWing then
+		nextState, output = stepFixedWing(cfg, stats, safeScale, start, cleaned, ctx, stepDt)
+	else
+		nextState, output = stepRotary(cfg, stats, safeScale, start, cleaned, ctx, stepDt)
+	end
+	if not valid then
+		return start, output
+	end
+	return nextState, output
+end
+
+return AircraftDrive

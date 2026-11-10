@@ -234,6 +234,7 @@ export type HudInput = {
 	Cfg: any, -- Config.Vehicle
 	Ui: any, -- Config.Ui.VehicleHud
 	Strings: any, -- Config.Strings
+	ExitKey: string?, -- (6c 추가) PC 하차 안내에 쓸 KeyCode 이름. nil 이면 Strings.Vehicle.ExitKey(Space). 항공기 운전석은 Space 를 상승에 쓰므로 AircraftHudState.compute 의 ExitKey 를 넘긴다
 }
 export type HudViewModel = {
 	Visible: boolean, -- Role ~= nil
@@ -271,7 +272,9 @@ function VehicleUiState.hudCompute(input: HudInput): HudViewModel
 	if maxHealth > 0 then
 		fraction = math.clamp(health / maxHealth, 0, 1)
 	end
-	local exitKey: string = strings.ExitKey
+	local exitKey: string = if type(input.ExitKey) == "string" and input.ExitKey ~= ""
+		then input.ExitKey
+		else strings.ExitKey
 	local keyLabel: any = keyNames[exitKey]
 
 	return {

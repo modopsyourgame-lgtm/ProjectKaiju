@@ -14,6 +14,12 @@
 -- 수명주기: Init 에서 Humanoid·SeatPart·태그 구독, 입력, View 를 만든다(대기 금지. PlayerGui 가 없으면 Start 가 기다려서 만든다). Start 에서 Net.onClientEvent(Vehicle.WeaponState)를 연결하고
 --   이미 활성이면 첫 상태 조회를 시작한다. 활성이 되면 Vehicle.WeaponGetState 를 조회하고 실패하면(서버 미준비·호출 제한) StateRetrySeconds 뒤 다시 묻는다. 비활성이 되면 입력·HUD·조회를 끈다.
 -- Heartbeat 연결은 이 컨트롤러에 "하나"뿐이고, 활성인 동안(조준·연사·HUD)과 돌고 있는 포탑이 있는 동안에만 연결된다.
+--
+-- (6c 추가 — 동작 보존. 계약: docs/stages/stage-6c.md §3.8, 결정 D-165) 활성 슬롯: 차량 무기 슬롯이 둘인 항공기를 위해 s.activeSlot(기본 1, 활성 해제·차량 바뀜에서 1)을 두고,
+--   지금 하나뿐이던 슬롯 번호·무기·설정·포탑 여부(s.weaponId/wcfg/isTurret)를 활성 슬롯에서 파생시킨다. 예측 탄창은 슬롯별(s.slots[번호])이고 재장전 요청 시각도 슬롯별이다.
+--   발사·재장전 = 활성 슬롯 번호로 Vehicle.Fire/Reload, 조준 = VehicleWeapon.clamp(포탑 여부, …)(고정 무기는 조준 원뿔, AimLimited 는 Clamped), 포탑 조준 전송·Rig 는 포탑 무기일 때만.
+--   서버가 처리하지 않은 발사 수는 슬롯별로 센다(발사 번호 → 슬롯 기록 s.fireSlots). 슬롯이 하나인 차량(전차·발사대)은 6b 와 똑같이 동작한다.
+--   공개: setActiveSlot(slot) · cycleSlot(step) · getActiveSlot() — 항공 입력(AircraftController: 1/2/Q 키, 터치 전환 버튼)이 부른다.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -52,7 +58,10 @@ type Snap = {
 	ServerTime: number,
 }
 
--- 조준 결과(월드 좌표). Dir = 포탑 가동 범위 안으로 자른 단위 방향, Yaw/Pitch = 차체 기준 도
+-- 차량 무기 슬롯 하나의 정의(슬롯 번호 순). Config.VehicleWeapons[무기] · Data/VehicleWeapons.Info[무기].Turret
+type SlotDef = { WeaponId: string, Cfg: any, IsTurret: boolean }
+
+-- 조준 결과(월드 좌표). Dir = 포탑 가동 범위(고정 무기는 조준 원뿔) 안으로 자른 단위 방향, Yaw/Pitch = 차체 기준 도
 type Aim = { Dir: Vector3, Yaw: number, Pitch: number, Clamped: boolean, Muzzle: Vector3, Target: Vector3 }
 
 -- 포탑이 있는 차량 하나(Tag.Vehicle)의 시각 상태
@@ -82,16 +91,20 @@ type State = {
 	watched: Model?, -- vehicleJanitor 가 지켜보는 차량
 	role: string?,
 	vehicleId: string?,
-	weaponId: string?,
+	weaponKey: string?, -- 이 차량의 슬롯별 무기 ID 를 이은 값(같은 차량·무기인지 비교)
+	defs: { SlotDef }, -- 이 차량의 무기 슬롯 정의(슬롯 번호 순, 활성이 아니면 빈 표)
+	activeSlot: number, -- 지금 쏘는 슬롯 번호(기본 1)
+	weaponId: string?, -- 활성 슬롯의 무기 ID(defs[activeSlot] 에서 파생)
 	wcfg: any?, -- Config.VehicleWeapons[weaponId]
 	isTurret: boolean, -- Data/VehicleWeapons.Info[weaponId].Turret
 	-- 무기 상태(서버 스냅샷 + 예측)
-	slot: WeaponRules.Slot?,
+	slots: { [number]: WeaponRules.Slot }, -- 슬롯별 예측 탄창·재장전
 	snapshotSeq: number, -- 채택한 가장 큰 Seq(더 작거나 같은 것은 낡은 것이라 버린다)
 	gotState: boolean, -- 이번 활성 구간에서 첫 스냅샷을 받았다
-	reloadAskedAt: number?, -- 내 재장전 요청 서버 시각(그보다 먼저 만든 스냅샷이면 내 예측 유지)
+	reloadAsked: { [number]: number }, -- 슬롯별 내 재장전 요청 서버 시각(그보다 먼저 만든 스냅샷이면 내 예측 유지)
 	retryThread: thread?,
 	fireSeq: number, -- 컨트롤러 수명 동안 단조 증가하는 발사 번호
+	fireSlots: { [number]: number }, -- 발사 번호 → 그 발사의 슬롯(서버가 확인한 번호까지는 지운다)
 	firing: boolean,
 	-- 조준
 	aimLimited: boolean,
@@ -220,6 +233,24 @@ local function weaponConfig(s: State, weaponId: string): any?
 		return cfg
 	end
 	return nil
+end
+
+-- 활성 슬롯의 예측 상태(아직 서버 상태를 못 받았으면 nil)
+local function currentSlot(s: State): WeaponRules.Slot?
+	return s.slots[s.activeSlot]
+end
+
+local function setCurrentSlot(s: State, slot: WeaponRules.Slot)
+	s.slots[s.activeSlot] = slot
+end
+
+-- 활성 슬롯을 정하고 그 슬롯의 무기·설정·포탑 여부를 파생시킨다(defs 에 없는 번호면 비운다)
+local function selectSlot(s: State, index: number)
+	s.activeSlot = index
+	local def = s.defs[index]
+	s.weaponId = if def ~= nil then def.WeaponId else nil
+	s.wcfg = if def ~= nil then def.Cfg else nil
+	s.isTurret = def ~= nil and def.IsTurret
 end
 
 ----------------------------------------------------------------------
@@ -443,7 +474,60 @@ local function cancelRetry(s: State)
 	end
 end
 
--- 새 스냅샷을 서버 값으로 채택한다(Seq 가 더 크고, 지금 타는 차량·무기의 것일 때만). 예측 슬롯 = 서버 값 + 미확인 발사 수 반영.
+-- 서버가 아직 처리 확인하지 않은 내 발사(번호가 마지막 pending 개)를 슬롯별로 센다. 슬롯이 하나뿐이면 그 슬롯에 pending 전부가 모인다.
+local function unackedBySlot(s: State, pending: number): { [number]: number }
+	local counts: { [number]: number } = {}
+	local firstUnacked = s.fireSeq - pending
+	for seq, slotIndex in s.fireSlots do
+		if seq > firstUnacked then
+			counts[slotIndex] = (counts[slotIndex] or 0) + 1
+		end
+	end
+	return counts
+end
+
+-- 서버가 확인한 발사 번호(lastFireSeq 이하)의 슬롯 기록은 더 필요 없다
+local function pruneFireSlots(s: State, lastFireSeq: number)
+	for seq in s.fireSlots do
+		if seq <= lastFireSeq then
+			s.fireSlots[seq] = nil
+		end
+	end
+end
+
+-- 한 슬롯의 예측을 서버 값으로 맞춘다: 표시 탄창 = 서버 탄창 - 이 슬롯의 미확인 발사 수(pending), 예비탄·재장전 = 서버 값. 돌려주는 값 = 새 슬롯 상태.
+local function adoptSlot(
+	s: State,
+	index: number,
+	def: SlotDef,
+	info: SlotInfo,
+	snap: Snap,
+	pending: number,
+	now: number
+): WeaponRules.Slot
+	local old = s.slots[index]
+	local slot: WeaponRules.Slot
+	if old == nil then
+		slot = WeaponRules.newSlot(def.Cfg, def.WeaponId, now)
+		slot.ReadyAt = WeaponRules.onEquip(def.Cfg, slot, now).ReadyAt -- 서버가 처음 앉을 때 장착 대기를 거는 것을 예측(재장전은 취소하지 않는다)
+	else
+		slot = table.clone(old)
+	end
+	slot.Mag = math.max(0, info.Mag - pending)
+	slot.Reserve = info.Reserve
+	local endsAt = info.ReloadEndsAt
+	local asked = s.reloadAsked[index]
+	if endsAt == nil and old ~= nil and old.ReloadEndsAt ~= nil and asked ~= nil and asked > snap.ServerTime then
+		endsAt = old.ReloadEndsAt -- 내 재장전 요청이 서버에 닿기 전의 스냅샷: 예측을 유지
+	end
+	if asked ~= nil and asked <= snap.ServerTime then
+		s.reloadAsked[index] = nil
+	end
+	slot.ReloadEndsAt = endsAt
+	return slot
+end
+
+-- 새 스냅샷을 서버 값으로 채택한다(Seq 가 더 크고, 지금 타는 차량·무기의 것일 때만). 예측 슬롯 = 서버 값 + 미확인 발사 수 반영(슬롯마다).
 local function adopt(s: State, raw: any): boolean
 	if s.destroyed or not s.active then
 		return false -- 타고 있지 않다: 늦게 온 것은 버린다(다음 탑승 때 다시 조회한다)
@@ -456,36 +540,21 @@ local function adopt(s: State, raw: any): boolean
 	if snap.Seq <= s.snapshotSeq or snap.VehicleId ~= s.vehicleId then
 		return false -- 낡은 것·다른 차량의 것
 	end
-	local info = snap.Slots[PRIMARY_SLOT]
-	local cfg = s.wcfg
-	local weaponId = s.weaponId
-	if info == nil or cfg == nil or weaponId == nil or info.WeaponId ~= weaponId then
-		return false
+	for index, def in s.defs do
+		local info = snap.Slots[index]
+		if info == nil or info.WeaponId ~= def.WeaponId then
+			return false -- 이 차량의 슬롯 무기와 다르다
+		end
 	end
 
 	local now = serverNow()
 	s.snapshotSeq = snap.Seq
-	local pending = math.max(0, s.fireSeq - snap.LastFireSeq) -- 서버가 아직 처리 확인하지 않은 내 발사
-	local old = s.slot
-	local slot: WeaponRules.Slot
-	if old == nil then
-		slot = WeaponRules.newSlot(cfg, weaponId, now)
-		slot.ReadyAt = WeaponRules.onEquip(cfg, slot, now).ReadyAt -- 서버가 처음 앉을 때 장착 대기를 거는 것을 예측(재장전은 취소하지 않는다)
-	else
-		slot = table.clone(old)
+	local pending = math.max(0, s.fireSeq - snap.LastFireSeq) -- 서버가 아직 처리 확인하지 않은 내 발사(모든 슬롯의 합)
+	local unacked = unackedBySlot(s, pending)
+	for index, def in s.defs do
+		s.slots[index] = adoptSlot(s, index, def, snap.Slots[index], snap, unacked[index] or 0, now)
 	end
-	slot.Mag = math.max(0, info.Mag - pending)
-	slot.Reserve = info.Reserve
-	local endsAt = info.ReloadEndsAt
-	local asked = s.reloadAskedAt
-	if endsAt == nil and old ~= nil and old.ReloadEndsAt ~= nil and asked ~= nil and asked > snap.ServerTime then
-		endsAt = old.ReloadEndsAt -- 내 재장전 요청이 서버에 닿기 전의 스냅샷: 예측을 유지
-	end
-	if asked ~= nil and asked <= snap.ServerTime then
-		s.reloadAskedAt = nil
-	end
-	slot.ReloadEndsAt = endsAt
-	s.slot = slot
+	pruneFireSlots(s, snap.LastFireSeq)
 	s.gotState = true
 	cancelRetry(s)
 	s.dirty = true
@@ -525,7 +594,7 @@ end
 ----------------------------------------------------------------------
 
 local function hudInput(s: State, now: number): VehicleWeaponHudState.HudInput
-	local slot = s.slot
+	local slot = currentSlot(s)
 	local cfg = s.wcfg
 	local visible = s.active and slot ~= nil and cfg ~= nil
 	local bloom = 0
@@ -652,7 +721,7 @@ local function computeAim(s: State): Aim?
 				direction = offset.Unit
 			end
 		end
-		local clamped = VehicleWeapon.clampAim(mount, toVec(frame:VectorToObjectSpace(direction)))
+		local clamped = VehicleWeapon.clamp(s.isTurret, mount, toVec(frame:VectorToObjectSpace(direction)))
 		if clamped == nil then
 			return nil
 		end
@@ -701,41 +770,42 @@ local function applyAim(s: State, aim: Aim, now: number)
 end
 
 local function startReloadLocal(s: State, now: number): boolean
-	local slot, cfg = s.slot, s.wcfg
+	local slot, cfg = currentSlot(s), s.wcfg
 	if slot == nil or cfg == nil then
 		return false
 	end
 	local code, updated = WeaponRules.startReload(cfg, slot, now)
-	s.slot = updated
+	setCurrentSlot(s, updated)
 	if code ~= WeaponRules.Code.Ok then
 		return false
 	end
-	s.reloadAskedAt = now
+	s.reloadAsked[s.activeSlot] = now
 	s.dirty = true
 	return true
 end
 
 -- 발사 한 번(예측 + 서버에 의도 전송 + 로컬 표시). 쏘지 못하면 false.
 local function tryShoot(s: State, now: number): boolean
-	local slot, cfg = s.slot, s.wcfg
+	local slot, cfg = currentSlot(s), s.wcfg
 	if not s.active or slot == nil or cfg == nil then
 		return false
 	end
 	local code, updated = WeaponRules.tryFire(cfg, slot, now, s.client.FireTolerance)
 	if code ~= WeaponRules.Code.Ok then
-		s.slot = updated -- 실패해도 시간 경과(재장전 완료)는 반영한다
+		setCurrentSlot(s, updated) -- 실패해도 시간 경과(재장전 완료)는 반영한다
 		return false
 	end
 	local aim = computeAim(s)
 	if aim == nil then
-		s.slot = WeaponRules.update(cfg, slot, now) -- 쏘지 못했으니 발사 예측은 하지 않는다(시간 경과만 반영)
+		setCurrentSlot(s, WeaponRules.update(cfg, slot, now)) -- 쏘지 못했으니 발사 예측은 하지 않는다(시간 경과만 반영)
 		return false
 	end
-	s.slot = updated
+	setCurrentSlot(s, updated)
 	applyAim(s, aim, now)
 
 	s.fireSeq += 1
-	Net.fireServer(Names.Remote.VehicleFire, PRIMARY_SLOT, aim.Dir, now, s.fireSeq)
+	s.fireSlots[s.fireSeq] = s.activeSlot
+	Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq)
 
 	-- 로컬 즉시 표시: 투사체(포구 추정에서 탄속으로)·포구 섬광·카메라 반동
 	local projectileController: any = s.controllers.ProjectileController
@@ -781,7 +851,7 @@ end
 
 local function requestReload(s: State)
 	if startReloadLocal(s, serverNow()) then
-		Net.fireServer(Names.Remote.VehicleReload, PRIMARY_SLOT)
+		Net.fireServer(Names.Remote.VehicleReload, s.activeSlot)
 	end
 end
 
@@ -807,7 +877,33 @@ end
 -- 활성 판정(운전석 + 무기 있는 차량)
 ----------------------------------------------------------------------
 
-type ActiveContext = { Vehicle: Model, Role: string, VehicleId: string, WeaponId: string, Cfg: any }
+type ActiveContext = {
+	Vehicle: Model,
+	Role: string,
+	VehicleId: string,
+	WeaponId: string, -- 슬롯 1 의 무기 ID
+	Cfg: any, -- 슬롯 1 의 설정
+	Defs: { SlotDef }, -- 모든 슬롯(번호 순)
+	WeaponKey: string, -- 슬롯별 무기 ID 를 이은 값
+}
+
+-- 이 차량의 모든 무기 슬롯 정의(Data/Vehicles.Info[ID].Weapons 순서, 슬롯 번호는 1 부터 연속). 설정이 없는 무기가 있으면 nil.
+local function slotDefsOf(s: State, vehicleId: string): ({ SlotDef }?, string)
+	local defs: { SlotDef } = {}
+	local ids: { string } = {}
+	for _, entry in VehicleWeapon.weaponsOf(VehiclesData, vehicleId) do
+		local cfg = weaponConfig(s, entry.WeaponId)
+		if cfg == nil then
+			Log.error(LOG_TAG, "Config.VehicleWeapons 에 설정이 없는 무기다: %s", entry.WeaponId)
+			return nil, ""
+		end
+		local weaponData = VehicleWeaponsData.Info[entry.WeaponId]
+		defs[entry.Slot] =
+			{ WeaponId = entry.WeaponId, Cfg = cfg, IsTurret = weaponData ~= nil and weaponData.Turret == true }
+		ids[entry.Slot] = entry.WeaponId
+	end
+	return defs, table.concat(ids, ",")
+end
 
 -- 지금 내가 쏠 수 있는 자리(운전석·무기 있는 차량)인가. 아니면 nil. 판정은 순수 규칙 VehicleWeaponHudState.compute 의 "보임" 과 같다.
 local function readContext(s: State): ActiveContext?
@@ -847,7 +943,19 @@ local function readContext(s: State): ActiveContext?
 	if not visible then
 		return nil
 	end
-	return { Vehicle = vehicle, Role = role, VehicleId = vehicleId, WeaponId = weaponId, Cfg = cfg }
+	local defs, weaponKey = slotDefsOf(s, vehicleId)
+	if defs == nil or defs[PRIMARY_SLOT] == nil then
+		return nil
+	end
+	return {
+		Vehicle = vehicle,
+		Role = role,
+		VehicleId = vehicleId,
+		WeaponId = weaponId,
+		Cfg = cfg,
+		Defs = defs,
+		WeaponKey = weaponKey,
+	}
 end
 
 local function deactivate(s: State)
@@ -859,13 +967,15 @@ local function deactivate(s: State)
 	s.token += 1
 	cancelRetry(s)
 	s.firing = false
-	s.slot = nil
+	s.slots = {}
 	s.gotState = false
-	s.reloadAskedAt = nil
+	s.reloadAsked = {}
 	s.aimLimited = false
 	s.aimSentAt = -math.huge
 	s.aimSentYaw, s.aimSentPitch = nil, nil
-	s.vehicle, s.role, s.vehicleId, s.weaponId, s.wcfg, s.isTurret = nil, nil, nil, nil, nil, false
+	s.vehicle, s.role, s.vehicleId, s.weaponKey = nil, nil, nil, nil
+	s.defs = {}
+	selectSlot(s, PRIMARY_SLOT) -- 활성 해제에서 슬롯은 1 로(defs 가 비어 무기·설정은 비워진다)
 	unbindRecoil(s)
 	-- 내려도 그 차량의 포탑은 서버 각도로 돌아간다(부드럽게)
 	local entry = if vehicle ~= nil then s.entries[vehicle] else nil
@@ -880,11 +990,10 @@ end
 local function activate(s: State, context: ActiveContext)
 	s.active = true
 	s.token += 1
-	s.vehicle, s.role, s.vehicleId, s.weaponId, s.wcfg =
-		context.Vehicle, context.Role, context.VehicleId, context.WeaponId, context.Cfg
-	local weaponData = VehicleWeaponsData.Info[context.WeaponId]
-	s.isTurret = weaponData ~= nil and weaponData.Turret == true
-	s.slot, s.gotState, s.reloadAskedAt, s.firing = nil, false, nil, false
+	s.vehicle, s.role, s.vehicleId, s.weaponKey = context.Vehicle, context.Role, context.VehicleId, context.WeaponKey
+	s.defs = context.Defs
+	selectSlot(s, PRIMARY_SLOT) -- 차량이 바뀌면 활성 슬롯은 1 에서 시작한다
+	s.slots, s.gotState, s.reloadAsked, s.firing = {}, false, {}, false
 	s.aimLimited = false
 	s.aimSentAt = -math.huge
 	s.aimSentYaw, s.aimSentPitch = nil, nil
@@ -915,7 +1024,7 @@ local function evaluate(s: State)
 		deactivate(s)
 		return
 	end
-	if s.active and s.vehicle == context.Vehicle and s.weaponId == context.WeaponId and s.role == context.Role then
+	if s.active and s.vehicle == context.Vehicle and s.weaponKey == context.WeaponKey and s.role == context.Role then
 		return
 	end
 	deactivate(s)
@@ -964,12 +1073,15 @@ function onHeartbeat(s: State, dt: number)
 	if s.active then
 		local now = serverNow()
 		local cfg = s.wcfg
-		local slot = s.slot
-		if cfg ~= nil and slot ~= nil then
-			local updated = WeaponRules.update(cfg, slot, now) -- 재장전 완료 반영
-			if updated ~= slot then
-				s.slot = updated
-				s.dirty = true
+		for index, def in s.defs do
+			-- 재장전 완료 반영(활성이 아닌 슬롯의 재장전도 흐른다)
+			local slot = s.slots[index]
+			if slot ~= nil then
+				local updated = WeaponRules.update(def.Cfg, slot, now)
+				if updated ~= slot then
+					s.slots[index] = updated
+					s.dirty = true
+				end
 			end
 		end
 
@@ -982,8 +1094,8 @@ function onHeartbeat(s: State, dt: number)
 			end
 		end
 
-		-- 포탑 무기는 매 프레임 조준한다(HUD 한계 표시·포탑 즉시 회전·Vehicle.Aim)
-		if s.active and s.isTurret then
+		-- 매 프레임 조준한다(HUD 한계 표시. 포탑 무기는 포탑 즉시 회전·Vehicle.Aim 도 — applyAim 이 포탑 무기만 처리한다)
+		if s.active then
 			local aim = computeAim(s)
 			if aim ~= nil then
 				applyAim(s, aim, now)
@@ -1134,15 +1246,19 @@ function VehicleWeaponController.Init(ctx: Context)
 		watched = nil,
 		role = nil,
 		vehicleId = nil,
+		weaponKey = nil,
+		defs = {},
+		activeSlot = PRIMARY_SLOT,
 		weaponId = nil,
 		wcfg = nil,
 		isTurret = false,
-		slot = nil,
+		slots = {},
 		snapshotSeq = -math.huge,
 		gotState = false,
-		reloadAskedAt = nil,
+		reloadAsked = {},
 		retryThread = nil,
 		fireSeq = 0,
+		fireSlots = {},
 		firing = false,
 		aimLimited = false,
 		aimSentAt = -math.huge,
@@ -1243,12 +1359,14 @@ function VehicleWeaponController.getState(): {
 	AimLimited: boolean,
 	Rigs: number,
 	MovingRigs: number,
+	ActiveSlot: number,
+	SlotCount: number,
 }?
 	local s = state
 	if s == nil then
 		return nil
 	end
-	local slot = s.slot
+	local slot = currentSlot(s)
 	local rigs, movingRigs = 0, 0
 	for _, entry in s.entries do
 		if entry.Rig ~= nil then
@@ -1269,7 +1387,49 @@ function VehicleWeaponController.getState(): {
 		AimLimited = s.aimLimited,
 		Rigs = rigs,
 		MovingRigs = movingRigs,
+		ActiveSlot = s.activeSlot,
+		SlotCount = #s.defs,
 	}
+end
+
+-- 활성 슬롯(6c): 지금 쏘고 재장전하는 슬롯 번호. 활성이 아니면(탑승 중이 아님) 1.
+function VehicleWeaponController.getActiveSlot(): number
+	local s = state
+	if s == nil then
+		return PRIMARY_SLOT
+	end
+	return s.activeSlot
+end
+
+-- 활성 슬롯을 정한다. 지금 타는 차량에 있는 슬롯 번호(정수)일 때만 바뀌고 성공(이미 그 슬롯이어도)하면 true. 활성이 아니거나 없는 번호면 false 로 아무것도 바꾸지 않는다.
+-- 슬롯을 바꾸면 연사는 멈춘다(누르고 있던 입력으로 다른 무기가 나가지 않게). 서버에는 아무것도 보내지 않는다(슬롯 번호는 발사·재장전 요청이 싣는다).
+function VehicleWeaponController.setActiveSlot(slot: number): boolean
+	local s = state
+	if s == nil or s.destroyed or not s.active then
+		return false
+	end
+	if not Validate.integer(slot, 1) or s.defs[slot] == nil then
+		return false
+	end
+	if slot == s.activeSlot then
+		return true
+	end
+	selectSlot(s, slot)
+	s.firing = false
+	s.aimLimited = false -- 새 무기의 한계는 다음 프레임 조준이 다시 정한다
+	s.dirty = true
+	render(s, serverNow())
+	return true
+end
+
+-- 다음(+1)·이전(-1) 슬롯으로 한 바퀴 돌린다(VehicleWeapon.cycleSlot). 돌아간 뒤의 활성 슬롯 번호를 돌려준다(슬롯이 하나뿐이거나 활성이 아니면 1).
+function VehicleWeaponController.cycleSlot(step: number): number
+	local s = state
+	if s == nil or s.destroyed or not s.active then
+		return PRIMARY_SLOT
+	end
+	VehicleWeaponController.setActiveSlot(VehicleWeapon.cycleSlot(#s.defs, s.activeSlot, step))
+	return s.activeSlot
 end
 
 return VehicleWeaponController

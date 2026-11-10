@@ -492,7 +492,8 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 
 	-- ⑦ 방향을 차체 로컬로 바꿔 포탑 가동 범위 안으로 자른다
 	local bodyFrame = primary.CFrame
-	local aim = VehicleWeapon.clampAim(wcfg.Mount, toVec(bodyFrame:VectorToObjectSpace(fromVec(unit))))
+	local aim =
+		VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount, toVec(bodyFrame:VectorToObjectSpace(fromVec(unit))))
 	if aim == nil then
 		vehicleRecord.Slots[slot] = settledBefore
 		reject(player, REJECT_BAD_DIRECTION, now)

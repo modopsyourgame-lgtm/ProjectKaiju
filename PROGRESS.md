@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **6단계 진행 중 (6b 완료)** — 다음은 6c
-- 마지막 완료 단계: 6b (6단계 2/3)
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 6099개, 스펙 221개 — 정적 점검 requires·apinames·rojo build 포함, 6b 통합 단계, 전체 약 36초)
+- 현재 단계: **7단계 시작 전 (6단계 완료)**
+- 마지막 완료 단계: 6c (6단계 3/3)
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 6587개, 스펙 244개 — 정적 점검 requires·apinames·rojo build 포함, 6c 마무리 단계, 전체 약 51초)
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨
 
 ## 단계별 진행표
@@ -27,8 +27,8 @@
 | 5b | 감지 공유(빨간 Highlight)·항공형 비행·착륙·모바일 조작 | ✅ 완료 (`docs/stages/stage-5b.md`) |
 | 6a | 차량 공통 기반(소환 규칙·패드·좌석·교차 탑승·내구도·기본 스폰 차량)과 지상 주행 | ✅ 완료 (`docs/stages/stage-6a.md`) |
 | 6b | 투사체 시스템(서버 권위 투사체·폭발 반경 피해·건물 파괴 훅 신호)과 전차 포·미사일 발사기 무기, 차량 무기 HUD·조준 입력 | ✅ 완료 (`docs/stages/stage-6b.md`) |
-| 6c | 군 항공 차량(전투기·헬리콥터)과 항공 무장 | 🔄 진행 중 |
-| 7 | 함선 3종, 항행 제한, 항모(갑판 소환, 수리, 소환 규칙 예외) | ⬜ 대기 |
+| 6c | 군 항공 차량(전투기·헬리콥터)과 항공 무장 | ✅ 완료 (`docs/stages/stage-6c.md`) |
+| 7 | 함선 3종, 항행 제한, 항모(갑판 소환, 수리, 소환 규칙 예외) | 🔄 진행 중 |
 | 8 | 기지 방공, 반파 30분 재건 | ⬜ 대기 |
 | 9 | 건물 파괴(manifest 기반, 지지 붕괴, 30분 복구) + 조각 분할 도구(tools/fracture) | ⬜ 대기 |
 | 10 | 민간인 파밍, 해금, 건설, 경보 장치, 민간 차량, 개조 5종 | ⬜ 대기 |
@@ -49,6 +49,13 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+6c단계에서 남은 것(자세한 내용: `docs/stages/stage-6c.md` "결과 → 알려진 한계")
+
+- 항공 연결부(`VehicleService` 항공 점검·충돌 추정, `AircraftDriveController`·`AircraftController`·`AircraftHudView`, 항공 무장·슬롯 전환)는 **가짜 Roblox 환경(`AircraftWorld`)에서만 시험**했다. `ContextActionService` 로 `Space` 를 먹어도 기본 점프(하차)가 막히는지, `LinearVelocity`/`AlignOrientation` 의 실제 거동, 클라이언트 소유 기체의 속도 복제 지연에 의한 충돌 오탐/미탐은 Studio 확인(위 사용자 확인 목록).
+- 연료·실속·기체 간/건물 충돌 피해·소리·승객 사격·항모 갑판 소환(`Size` 필드만)은 없다(D-169). 좁은 폰 화면의 HUD 겹침 허용치(`aircrafthudstate.spec` 의 `KNOWN_OVERLAP_TOUCH/PC`)는 12단계에서 0.
+- **[리뷰 보류] `AircraftHud`(항공 HUD)와 6b 무기 HUD 의 `DisplayOrder` 를 다르게 두기**: `aircraft_config.spec` 이 표시 순서를 'VehicleHud 41 ≤ AircraftHud 42 < 열기 43' 으로 고정해 정수로는 41 또는 42 만 가능한데, 41 은 6a 운전 HUD·42 는 6b 무기 HUD 와 겹쳐 어느 쪽이든 같은 층이라 바꿔도 이득이 없다. 설정·스펙은 그대로 두었고, 겹침 영역은 ScreenGui 생성 순서에 달린다(12단계에서 버튼 배치와 함께 확정, `stage-6c.md` 인수인계에 명시).
+- 시험 세계 한계: `AircraftWorld.integrateAircraft` 는 회전이 단위행렬이 아닌 기체를 약 50틱(0.1초 걸음) 넘게 적분하면 `VehicleWorld.rigidMove` 의 역행렬 오차가 쌓여 수치가 무너진다(스펙은 틱 수를 50 미만으로 제한).
 
 6b단계에서 남은 것(리뷰에서 보류된 항목은 없다. 자세한 내용: `docs/stages/stage-6b.md` "결과 → 알려진 한계")
 
@@ -188,11 +195,16 @@
 - [ ] (6b단계) 투사체가 자기 차량·탑승자를 맞히지 않는지, 괴수·적 차량·적 플레이어에게 폭발 피해가 거리에 따라 들어가고 아군·같은 클랜은 안 맞는지, 차량 좌석의 탑승자는 직접 안 맞고 차량이 대신 맞는지, 괴수 큰 몸의 가장자리까지 폭발이 닿는지(`GetPartBoundsInRadius`·`MaxParts` 잘림·`CanQuery=false` 파트)
 - [ ] (6b단계) 여러 투사체가 한 프레임에 터질 때 프레임 길이(`MaxExplosionsPerStep`), 서버가 보는 차체 위치의 지연으로 포구 원점이 화면보다 뒤처지는지, 지연이 큰 플레이어의 발사 거절(`FireIntervalTolerance`), `Debug.Projectile.ForceUnlimitedAmmo` 로 탄약 무한 시험
 - [ ] (6b단계) 중화기 밸런스 체감: 괴수에게 전차 포·미사일이 소총보다 훨씬 효과적인지(차량 여러 대가 합쳐야 잡는 정도가 목표), 차량 사이 사격에서 소총은 거의 안 먹고 중화기는 먹는지, 같은 클랜·같은 진영은 포탄이 통과하는지, 미사일 발사기의 연발 방식과 폭발이 어울리는지, 탄약·재장전 표시가 읽기 쉬운지(전부 임시값 — `Config.VehicleWeapons` 조정)
+- [ ] (6c단계) 군대로 공군기지 항공 패드 근처에서 전투기·헬리콥터를 소환(상점에서 먼저 해금)하고 운전석에 타 보세요: 전투기 지상 활주 가속·이륙 속도 전 기수 못 듦·이륙 후 최저 비행 속도 유지·추력/선회/기수 조작감·착륙, 헬기 호버·전진/후진·상승/하강 속도·방위 회전·기수 숙임 연출. **PC `Space`/`Ctrl` 상승·하강이 하차(점프)를 일으키지 않는지**(안 되면 `Config.Aircraft.Client.Keys.Ascend/Descend` 변경), `X` 하차, 모바일 상승/하강/무기 전환 버튼 위치·크기(≥100px)와 점프·스틱·발사·재장전·하차와의 겹침, 항공 HUD(고도·속도·지상/비행·기종별 안내) 보임
+- [ ] (6c단계) 항공 무장: 전투기·헬기 기관포·미사일·로켓 발사 감과 고정 포 조준 원뿔(화면 중앙과 탄이 나가는 방향 차이), 슬롯 전환(`1`/`2`/`Q`·모바일 전환 버튼)과 슬롯별 탄창·재장전, 서버가 본 차체 위치 지연으로 기관포 탄이 화면 기수보다 뒤에서 나가 보이는지, 헬기 기관포·로켓이 지상 표적을 맞히기 쉬운지, 괴수·적 차량에 대한 항공 무장 체감(밸런스)
+- [ ] (6c단계) 서버 점검·충돌: 정상 비행(급상승·급강하·고속 선회·지연이 큰 접속)에서 강제 정지(`Speed`/`Altitude`/`Bounds`)가 오탐으로 나오지 않는지, 고도 상한·맵 가장자리에서 강제 정지되는지, 착륙·이륙 활주는 피해가 없고 지면·건물 충돌만 속도에 비례한 피해가 나는지(미탐·오탐이면 `Config.Aircraft.Crash` 의 `AllowanceFactor`·`SafeHorizontalLoss`·`SafeVerticalLoss`·`Check` 의 `SpeedTolerance` 조정), **맵 가장자리 보이지 않는 벽 접촉이 충돌 피해로 추정되는지(전투기 최고 속도 접근 시)**, **천장(최고 고도) 접근 시 기수가 부드럽게 수평으로 돌아오는지**, `Debug.Aircraft`(`VerboseLog`·`DisableCrashDamage`) 로그
+- [ ] (6c단계) 실제 엔진 위험: `LinearVelocity` Vector 모드·`AlignOrientation` OneAttachment 가 큰 어셈블리(날개·꼬리 용접)에서 안정적인지·롤 방향(`-roll`), 공중 소환 직후 패드에 끼지 않는지·패드(주기장)에서 지상 활주 이륙이 되는지(공군기지 군인 스폰 패드에서 항공 패드까지 약 100 studs), 지면 프로브 Raycast 가 건물·나무·패드를 맞혔을 때의 지상 모드 판정, 고도 600 에서 `Atomic` 스트리밍·괴수 감지 대상, 괴수가 비행 중 항공기를 때리는 높이
+- [ ] (6c단계) 5b 감지에서 항공기를 탄 인간이 괴수 화면에 항공기 전체로 빨갛게 보이는지(괴수로 확인, 고도가 높을 때 스트리밍 포함), 휴대폰 에뮬레이터(세로·가로)에서 항공 HUD 버튼 크기와 6b 무기 HUD(발사·재장전)·하차·점프·이동 스틱과의 겹침(같은 층 42 라 겹침 영역은 생성 순서에 달림)
 
 ## 다음 할 일
 
-1. **6c단계: 군 항공 차량(전투기·헬리콥터)** — 항공 소환 패드(Air)·비행 조종(클라이언트 물리 + 서버 점검, 5b `FlightController`·6a 주행 선례)·항공 무장(`ProjectileService.spawn` 재사용)·PC/모바일 조작·`Mil_Fighter_T1`·`Mil_Heli_T1`. 시작 전에 읽을 문서: `docs/stages/stage-6b.md` 인수인계(`Config.VehicleWeapons`·`Data/Vehicles.Weapons`·`Names.VehicleWeapon`·`Strings.VehicleWeapon.Names` 추가, 고정 무기는 `Turret = false` 로 `clampAim` 생략 분기), `docs/stages/stage-6a.md` §8, `docs/stages/stage-5b.md` §3.4, `docs/SPEC.md` 군대·차량 공통 섹션, `docs/DECISIONS.md`(D-142~D-156).
-2. 그다음 7단계(함선 3종, 항행 제한, 항모·함포), 8(방공), 9(건물 파괴 — `ProjectileService.Exploded` 구독).
+1. **7단계: 함선 3종(구축함·전함·항공모함)** — 해군기지 앞바다 소환(`getBase('BaseNaval').ShipSpawns`·`SummonPad` Kind `'Ship'`)·항행 제한 `MapService.isNavigable`·항모 갑판 소환(항공 유닛, `Data/Vehicles.Info[항공기].Size` 가 `Oversized` 면 거부)·항모 수리(반경·회복량은 Config)·소환 규칙 예외 `KeepOnResummon`(항모는 새로 소환하면 같은 ID 만 교체, D-136)·6a 소환 코드 `Disabled` 해제 대상 함선(`Config.Vehicle.Summon.EnabledClasses.Ship`)·6b 함포는 `ProjectileService` 재사용·PC/모바일 조종. 시작 전에 읽을 문서: `docs/stages/stage-6c.md` 인수인계(§8·결과), `docs/stages/stage-6a.md` §8, `docs/stages/stage-6b.md` §8, `docs/stages/stage-3b.md` §8, `docs/SPEC.md` 군대·차량 공통 섹션, `docs/DECISIONS.md`(D-129~D-171). 항공기 `AircraftHudView` 와 6b 무기 HUD 는 `DisplayOrder` 가 같아(42) 겹침 영역은 생성 순서에 달린다(12단계 이월).
+2. 그다음 8(기지 방공), 9(건물 파괴 — `ProjectileService.Exploded` 구독), 10(파밍·해금·건설·개조).
 
 ## 작업 기록
 
@@ -218,3 +230,5 @@
 - 6a단계 검증: 게이트 전체 통과(테스트 5331개, 스펙 194개, 5b 이후 +706개·+25 스펙). 순수 로직 스펙·가짜 Roblox 환경(`VehicleWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 결정 D-129~D-141, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(소환 위치·탑승·운전 조작감·네트워크 소유권·속도 점검 오탐)은 사용자 직접 확인 목록에 있다.
 - 6b단계(6단계 2/3): 서버 권위 투사체와 차량 무기를 만들었다. `ProjectileService`(점 충돌 선분 Raycast·데미지 불가 대상 통과·폭발 반경 거리 감쇠 피해(`CombatService.applyDamage`)·발사자별/전체 상한·`Exploded` 훅·표시용 `Projectile.Spawned/Ended`), `VehicleWeaponService`(운전자만 발사·서버가 원점·퍼짐 결정·`WeaponRules` 재사용·차량별 탄약·포탑 Attribute·상태 스냅샷), `CombatService.canDamage`(예행 판정), 전차 포·미사일 발사기, 클라이언트 투사체·폭발 표시·포탑 회전·입력(PC 좌클릭·R, 모바일 버튼)·차량 무기 HUD. 순수 로직 3종(`Projectile`·`VehicleWeapon`·`VehicleWeaponHudState`).
 - 6b단계 검증: 게이트 전체 통과(테스트 6099개, 스펙 221개, 6a 이후 +768개·+27 스펙). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`ProjectileWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 통합 단계에서 `Projectile.Ended` 의 `FireSeq` 를 발사자 본인 사본에만 넣도록 고쳤다. 결정 D-142~D-155, 보류 항목 없음. 실제 Studio 에서만 확인되는 것(포탑 회전·발사 감·폭발 피해 체감·모바일 버튼 배치)은 사용자 직접 확인 목록에 있다.
+- 6c단계(6단계 3/3): 군 항공 차량(전투기·헬리콥터)과 항공 무장을 만들었다. 항공 소환(공군기지 Air 패드)을 켜고, 클라이언트 물리 조종(`AircraftDriveController` — `LinearVelocity`·`AlignOrientation`, 순수 `AircraftDrive` 가 기종별 규칙: 전투기 지상 활주·이륙 속도·최저 비행 속도 / 헬기 호버·수직 이동, 맵 가장자리 일정 감속)과 서버 3차원 점검(`AircraftCheck`)·속도 급감 충돌 피해 추정(`AircraftCrash`, `VehicleService` 항공 점검 누적기·강제 정지 공용화)을 더했다. 항공 무장 4종(기관포·공대공 미사일·로켓 포드·체인건)은 6b `ProjectileService`·`VehicleWeaponService` 를 재사용하고 고정 포 조준 원뿔(`VehicleWeapon.clampFixed`/`clamp`)과 무기 슬롯 전환(`1`/`2`/`Q`·터치 버튼)을 추가, 항공 HUD(`AircraftHudView`)·PC `Space`/`Ctrl` 상승·하강(점프 키 먹기)·`X` 하차·터치 버튼을 만들었다. 결정 D-157~D-171.
+- 6c단계 검증: 게이트 전체 통과(테스트 6587개, 스펙 244개, 6b 이후 +488개·+23 스펙). 순수 로직 스펙·밸런스 스펙·가짜 Roblox 환경(`AircraftWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트). 리뷰 보류 1건(항공 HUD 와 6b 무기 HUD 의 `DisplayOrder` 분리, 이득 없어 유지). 6단계가 끝났고 다음은 7단계(함선·항모)다.

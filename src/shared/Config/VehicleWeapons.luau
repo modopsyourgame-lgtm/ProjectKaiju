@@ -28,6 +28,11 @@
 --   MuzzleLength           회전축에서 조준 방향으로 포구까지의 거리(서버가 원점 = 차체 CFrame × PivotOffset + 조준 방향 × MuzzleLength 로 계산)
 --   YawMin / YawMax        방위 한계(도, 0 = 차체 앞, 양수 = 오른쪽). 폭이 360 이상이면 제한 없음
 --   PitchMin / PitchMax    고각 한계(도, 0 = 수평, 양수 = 위)
+--   [고정 무기(Data/VehicleWeapons.Turret = false, 6c 항공 무장) — Mount 에 아래 두 키가 더 있다]
+--   ConeHalfAngle          조준 원뿔 반각(도, 0 초과 90 이하). 서버·클라이언트는 조준 방향을 "원뿔 축에서 이 각도 안"으로 자른다(Logic/VehicleWeapon.clampFixed). 포탑 무기에는 없다
+--   ConeAxisPitch          원뿔 축의 고각(도, 0 = 차체 정면, 음수 = 아래로 기울어짐). 방위는 항상 차체 정면
+--   고정 무기의 YawMin/YawMax/PitchMin/PitchMax 는 원뿔을 감싸는 상자 값이다(서버·클라이언트는 쓰지 않는다. 6b 정합 시험의 Mount 검사를 통과시키는 용도이며 aircraft_config.spec 이 원뿔과 맞는지 본다).
+--   PivotOffset 은 포구 기준점(기수 앞)이고 MuzzleLength 는 그 점에서 조준 방향으로 포구까지의 거리다. 탄속은 기체 최고 속도(Config.Aircraft.Stats)보다 충분히 빠르게(투사체는 기체 속도를 물려받지 않는다, D-166).
 --   [Visual — 클라이언트 투사체 표시(회색·밝은색 단순 파트, 디자인 추측 금지)]
 --   VisualSize             { 너비, 높이, 길이 } 투사체 파트 크기
 --   VisualColor            { r, g, b }
@@ -100,5 +105,153 @@ return {
 		},
 		VisualSize = { 0.6, 0.6, 2.6 }, -- 임시값 (studs)
 		VisualColor = { 210, 210, 215 }, -- 임시값
+	},
+
+	----------------------------------------------------------------------
+	-- 6c 항공 무장(고정 무기). 전투기 = 기관포(슬롯 1)·미사일(슬롯 2), 헬리콥터 = 로켓 포드(슬롯 1)·기관포(슬롯 2). 발사 상태 기계·탄창은 6b 와 같다(차량 한 대에 귀속).
+	----------------------------------------------------------------------
+	VWpn_AutoCannon_T1 = {
+		FireMode = "Auto",
+		RoundsPerMinute = 420, -- 임시값 (빠른 연발: 7발/초)
+		MagazineSize = 150, -- 임시값
+		ReserveAmmo = 450, -- 임시값
+		ReloadTime = 4, -- 임시값 (초)
+		EquipTime = 0.4, -- 임시값 (초)
+		Spread = 0.6, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0.05, -- 임시값 (도)
+		SpreadRecoverPerSecond = 3, -- 임시값 (도/초)
+		MaxSpread = 2.5, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 480, -- 임시값 (studs/초): 전투기 최고 속도 220 의 2배 이상
+			Gravity = 0, -- 임시값 (studs/초²): 직진
+			Lifetime = 1.4, -- 임시값 (초): 발사자 상한(Limits.MaxPerOwner)을 넘지 않게 짧게(7발/초 × 1.4초 = 약 10발이 동시에 날아간다)
+			MaxRange = 640, -- 임시값 (studs)
+			ExplosionRadius = 4, -- 임시값 (studs): 작은 폭발
+			ExplosionFullRadius = 1.5, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.4, -- 임시값
+			ExplosionDamage = 90, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, 0, -9.5 }, -- 임시값 (studs): 전투기 기수 앞
+			MuzzleLength = 1, -- 임시값 (studs)
+			YawMin = -6, -- 임시값 (도): 원뿔을 감싸는 상자(쓰지 않음)
+			YawMax = 6, -- 임시값 (도)
+			PitchMin = -6, -- 임시값 (도)
+			PitchMax = 6, -- 임시값 (도)
+			ConeHalfAngle = 6, -- 임시값 (도): 기수 방향에서 이 각도 안만 쏜다(조종으로 겨눈다)
+			ConeAxisPitch = 0, -- 임시값 (도)
+		},
+		VisualSize = { 0.3, 0.3, 2 }, -- 임시값 (studs)
+		VisualColor = { 255, 235, 150 }, -- 임시값
+	},
+	VWpn_AirMissile_T1 = {
+		FireMode = "Semi",
+		RoundsPerMinute = 40, -- 임시값 (1.5초 간격)
+		MagazineSize = 4, -- 임시값
+		ReserveAmmo = 12, -- 임시값
+		ReloadTime = 6, -- 임시값 (초)
+		EquipTime = 0.8, -- 임시값 (초)
+		Spread = 0.3, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0, -- 임시값 (도)
+		SpreadRecoverPerSecond = 1, -- 임시값 (도/초)
+		MaxSpread = 0.3, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 340, -- 임시값 (studs/초)
+			Gravity = 0, -- 임시값 (studs/초²): 직진
+			Lifetime = 4, -- 임시값 (초)
+			MaxRange = 1300, -- 임시값 (studs)
+			ExplosionRadius = 14, -- 임시값 (studs): 큰 폭발
+			ExplosionFullRadius = 4, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 2000, -- 임시값: 장약이 큰 로켓
+		},
+		Mount = {
+			PivotOffset = { 0, -1.2, -9.5 }, -- 임시값 (studs): 기수 앞 아래
+			MuzzleLength = 1.5, -- 임시값 (studs)
+			YawMin = -10, -- 임시값 (도): 원뿔을 감싸는 상자(쓰지 않음)
+			YawMax = 10, -- 임시값 (도)
+			PitchMin = -10, -- 임시값 (도)
+			PitchMax = 10, -- 임시값 (도)
+			ConeHalfAngle = 10, -- 임시값 (도)
+			ConeAxisPitch = 0, -- 임시값 (도)
+		},
+		VisualSize = { 0.6, 0.6, 3 }, -- 임시값 (studs)
+		VisualColor = { 215, 215, 220 }, -- 임시값
+	},
+	VWpn_RocketPod_T1 = {
+		FireMode = "Auto",
+		RoundsPerMinute = 100, -- 임시값 (0.6초 간격)
+		MagazineSize = 14, -- 임시값
+		ReserveAmmo = 42, -- 임시값
+		ReloadTime = 5, -- 임시값 (초)
+		EquipTime = 0.5, -- 임시값 (초)
+		Spread = 1.2, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0.2, -- 임시값 (도)
+		SpreadRecoverPerSecond = 2, -- 임시값 (도/초)
+		MaxSpread = 3, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 230, -- 임시값 (studs/초): 헬기 최고 속도 95 의 2배 이상
+			Gravity = 12, -- 임시값 (studs/초²): 직진 위주
+			Lifetime = 4, -- 임시값 (초)
+			MaxRange = 800, -- 임시값 (studs)
+			ExplosionRadius = 9, -- 임시값 (studs): 중간 폭발
+			ExplosionFullRadius = 3, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 700, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, -1.5, -6.5 }, -- 임시값 (studs): 기수 앞 아래
+			MuzzleLength = 1.5, -- 임시값 (studs)
+			YawMin = -20, -- 임시값 (도): 원뿔을 감싸는 상자(쓰지 않음)
+			YawMax = 20, -- 임시값 (도)
+			PitchMin = -32, -- 임시값 (도)
+			PitchMax = 8, -- 임시값 (도)
+			ConeHalfAngle = 20, -- 임시값 (도): 넓은 원뿔(헬기는 제자리에서 지상 표적을 겨눈다)
+			ConeAxisPitch = -12, -- 임시값 (도): 아래로 기울어진 축
+		},
+		VisualSize = { 0.5, 0.5, 2.4 }, -- 임시값 (studs)
+		VisualColor = { 210, 210, 215 }, -- 임시값
+	},
+	VWpn_ChainGun_T1 = {
+		FireMode = "Auto",
+		RoundsPerMinute = 360, -- 임시값 (6발/초)
+		MagazineSize = 120, -- 임시값
+		ReserveAmmo = 360, -- 임시값
+		ReloadTime = 4, -- 임시값 (초)
+		EquipTime = 0.4, -- 임시값 (초)
+		Spread = 1, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0.05, -- 임시값 (도)
+		SpreadRecoverPerSecond = 3, -- 임시값 (도/초)
+		MaxSpread = 3, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 420, -- 임시값 (studs/초)
+			Gravity = 0, -- 임시값 (studs/초²): 직진
+			Lifetime = 1.4, -- 임시값 (초)
+			MaxRange = 560, -- 임시값 (studs)
+			ExplosionRadius = 4, -- 임시값 (studs)
+			ExplosionFullRadius = 1.5, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.4, -- 임시값
+			ExplosionDamage = 80, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, -1.2, -7 }, -- 임시값 (studs): 기수 앞 아래
+			MuzzleLength = 1, -- 임시값 (studs)
+			YawMin = -18, -- 임시값 (도): 원뿔을 감싸는 상자(쓰지 않음)
+			YawMax = 18, -- 임시값 (도)
+			PitchMin = -28, -- 임시값 (도)
+			PitchMax = 8, -- 임시값 (도)
+			ConeHalfAngle = 18, -- 임시값 (도)
+			ConeAxisPitch = -10, -- 임시값 (도)
+		},
+		VisualSize = { 0.3, 0.3, 2 }, -- 임시값 (studs)
+		VisualColor = { 255, 235, 150 }, -- 임시값
 	},
 }

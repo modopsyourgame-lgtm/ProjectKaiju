@@ -195,7 +195,7 @@ return function(t)
 					end
 				end
 			end
-			t.expect(withWeapons).toBe(2) -- 6b: 전차·미사일 발사기만(6c·7 이 항공·함선을 더한다)
+			t.expect(withWeapons).toBe(4) -- 6b: 전차·미사일 발사기 + 6c: 전투기·헬기(7 이 함선을 더한다)
 			t.expect(VehicleData.Info[Names.Item.Mil_Tank_T1].Weapons[1].WeaponId).toBe(Names.VehicleWeapon.TankCannon)
 			t.expect(VehicleData.Info[Names.Item.Mil_MissileLauncher_T1].Weapons[1].WeaponId)
 				.toBe(Names.VehicleWeapon.MissileLauncher)

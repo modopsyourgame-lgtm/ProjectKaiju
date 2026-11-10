@@ -15,7 +15,7 @@ return {
 		SpawnClearance = 0.5, -- 임시값 (studs): 패드 윗면과 차량 바닥 사이 여유(차량이 박히지 않게 살짝 띄워 떨어뜨린다)
 		PadTopThickness = 1, -- 임시값 (studs): 패드 윗면 = GroundY + 이 값. Assets/Map 의 MapPad_Ground·MapPad_Air 높이(1)와 같아야 한다(tests 가 검사)
 		MaxTotalVehicles = 160, -- 임시값 (대): 서버 전체 차량 수 상한(소환 + 기본). 새 차량이 이전 차량을 대체하는 몫을 뺀 뒤 비교한다(LimitReached)
-		EnabledClasses = { Ground = true, Air = false, Ship = false }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air, 7단계가 Ship 을 true 로 바꾼다
+		EnabledClasses = { Ground = true, Air = true, Ship = false }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air 를 켰다(항공은 Air 패드에서만), 7단계가 Ship 을 true 로 바꾼다
 		SummonFactions = { Monster = false, Military = true, Civilian = false }, -- 임시값(불리언): 소환할 수 있는 진영. 민간 차량은 6a 에서 소환 불가(10단계가 켠다)
 	},
 
@@ -159,7 +159,7 @@ return {
 				TurnSpeedFalloff = 0.5, -- 임시값
 			},
 		},
-		-- 항공(6c)·함선(7): 데이터만 미리. Drive 표는 해당 단계가 더한다.
+		-- 항공(6c): 내구도만 여기 두고 조종 표는 Config.Aircraft.Stats(Drive 표 아님 — 지상 Drive 점검 경로가 항공을 건너뛴다). 함선(7): 데이터만 미리. Drive 표는 7단계가 더한다.
 		Mil_Fighter_T1 = { MaxHealth = 1200 }, -- 임시값
 		Mil_Heli_T1 = { MaxHealth = 1500 }, -- 임시값
 		Mil_Destroyer_T1 = { MaxHealth = 8000 }, -- 임시값

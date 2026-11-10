@@ -11,6 +11,7 @@
 -- 수명주기: Init 에서 View 둘·입력·Attribute 구독을 연결한다(대기 금지, 서버 통신 없음). PlayerGui 가 아직 없으면 Start 가 기다려서 만든다.
 --          Names.Remote 이벤트 수신은 없다(상태는 Attribute·Humanoid.SeatPart). 서버 조회(Net.invokeServer)는 창을 열 때부터 별도 스레드에서만 한다.
 -- 갱신은 이벤트가 있을 때만 한다(변경은 task.defer 로 모아서 한 번). Heartbeat 연결은 "차량에 앉아 있는 동안만" 하나(속도·내구도 글자 갱신, HudRefreshInterval 누적기).
+-- (6c 추가 — 동작 보존) 항공기 운전석이면 운전 HUD 의 PC 하차 안내를 Config.Aircraft.Client.Keys.Exit(X)로 바꿔 보인다(VehicleUiState.hudCompute 의 ExitKey). 그 밖은 6a 와 같다.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -386,6 +387,27 @@ local function stopTicking(s: State)
 	end
 end
 
+-- 항공기 운전석이면 PC 하차 안내에 보일 키 이름(Config.Aircraft.Client.Keys.Exit). 항공기는 운전 중 Space 를 상승에 쓰고 기본 점프(= 하차)는 막히므로(6c, AircraftDriveController)
+-- 6a 기본 안내(Space) 대신 이 키를 보인다. 항공기 운전석이 아니면 nil(6a 와 같다).
+local function aircraftExitKey(s: State, role: string?, vehicle: Model): string?
+	if role ~= "Driver" then
+		return nil
+	end
+	local vehicleId = readString(vehicle, Names.Attr.VehicleId)
+	local info: any = if vehicleId ~= nil then (VehiclesData.Info :: any)[vehicleId] else nil
+	if type(info) ~= "table" or info.Class ~= "Air" then
+		return nil
+	end
+	local aircraft: any = s.config.Aircraft
+	local client: any = if type(aircraft) == "table" then aircraft.Client else nil
+	local keys: any = if type(client) == "table" then client.Keys else nil
+	local key: any = if type(keys) == "table" then keys.Exit else nil
+	if Validate.string(key, nil, 1) then
+		return key :: string
+	end
+	return nil
+end
+
 -- 지금 HUD 상태(VehicleUiState.hudCompute). 내 좌석(역할)·차량 Attribute(내구도)·차량 속도로 계산한다.
 local function computeHud(s: State): VehicleUiState.HudViewModel
 	local seat, vehicle = seatedVehicle(s.player)
@@ -393,11 +415,13 @@ local function computeHud(s: State): VehicleUiState.HudViewModel
 	local speed: number? = nil
 	local health: number? = nil
 	local maxHealth: number? = nil
+	local exitKey: string? = nil
 	if seat ~= nil and vehicle ~= nil then
 		local seatRole = readString(seat, Names.Attr.VehicleSeatRole)
 		if seatRole == "Driver" or seatRole == "Passenger" then
 			role = seatRole
 		end
+		exitKey = aircraftExitKey(s, role, vehicle)
 		local root = vehicle.PrimaryPart
 		if root ~= nil then
 			local velocity: any = root.AssemblyLinearVelocity
@@ -420,6 +444,7 @@ local function computeHud(s: State): VehicleUiState.HudViewModel
 		Cfg = s.vehicleConfig,
 		Ui = s.config.Ui.VehicleHud,
 		Strings = s.config.Strings,
+		ExitKey = exitKey,
 	})
 end
 

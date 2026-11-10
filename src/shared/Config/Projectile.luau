@@ -9,7 +9,7 @@ return {
 	----------------------------------------------------------------------
 	Limits = {
 		MaxTotal = 120, -- 임시값 (발): 서버 전체에서 동시에 날아다니는 투사체 상한(넘으면 spawn 이 "TotalCap")
-		MaxPerOwner = 12, -- 임시값 (발): 발사자(플레이어·없으면 진영 키)마다 동시에 날아다니는 투사체 상한("OwnerCap")
+		MaxPerOwner = 16, -- 임시값 (발): 발사자(플레이어·없으면 진영 키)마다 동시에 날아다니는 투사체 상한("OwnerCap"). 6c 전투기(기관포 약 10발 + 미사일 3발 동시)를 위해 12 에서 올렸다
 		MaxSpeed = 600, -- 임시값 (studs/초): 속도 크기 상한(그 이상은 "Invalid")
 		MaxGravity = 200, -- 임시값 (studs/초²)
 		MaxLifetime = 15, -- 임시값 (초)
@@ -100,6 +100,10 @@ return {
 		HitRatio = { -- 무기 ID → 겨눈 탄 중 맞는 비율(괴수는 크므로 소총 BalanceTarget.HitRatio 0.4 보다 높게)
 			VWpn_TankCannon_T1 = 0.7, -- 임시값
 			VWpn_Missile_T1 = 0.6, -- 임시값
+			VWpn_AutoCannon_T1 = 0.5, -- 임시값 (6c: 빠른 직진 연발이라 겨눈 탄 중 절반)
+			VWpn_AirMissile_T1 = 0.6, -- 임시값
+			VWpn_RocketPod_T1 = 0.5, -- 임시값
+			VWpn_ChainGun_T1 = 0.45, -- 임시값
 		},
 	},
 }

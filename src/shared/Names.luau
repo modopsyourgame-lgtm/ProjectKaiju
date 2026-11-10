@@ -131,6 +131,11 @@ return {
 	VehicleWeapon = {
 		TankCannon = "VWpn_TankCannon_T1", -- 전차 포: 느린 단발 고피해 포탄, 중력 있음, 큰 폭발 반경
 		MissileLauncher = "VWpn_Missile_T1", -- 미사일 발사기: 로켓 연발, 직진 위주, 중간 폭발 반경
+		-- 6c 항공 무장(고정 무기)
+		AutoCannon = "VWpn_AutoCannon_T1", -- 전투기 기관포: 빠른 직진 연발, 작은 폭발
+		AirMissile = "VWpn_AirMissile_T1", -- 전투기 미사일: 장약 큰 로켓, 느린 연사
+		RocketPod = "VWpn_RocketPod_T1", -- 헬기 로켓 포드: 로켓 연발
+		ChainGun = "VWpn_ChainGun_T1", -- 헬기 기관포: 아래로 기울어진 넓은 조준 원뿔
 	},
 
 	-- 상품 ID(2a단계 D-034). 후속 단계의 Assets/Data/소환 게이트가 이 문자열을 그대로 쓴다. Data/Unlocks 섹션의 키와 같아야 한다

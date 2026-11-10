@@ -20,6 +20,7 @@ return function(t)
 	local GUI, OPEN_GUI = "VehicleSummon", "VehicleSummonOpen"
 	local GET_STATE, SUMMON = Names.Remote.VehicleGetState, Names.Remote.VehicleSummon
 	local TANK, LAUNCHER, FIGHTER = Names.Item.Mil_Tank_T1, Names.Item.Mil_MissileLauncher_T1, Names.Item.Mil_Fighter_T1
+	local DESTROYER = Names.Item.Mil_Destroyer_T1 -- 6c: 항공은 켜졌고 소환이 꺼진 종류는 함선(7단계)뿐이다
 	local POLL = VehicleConfig.Client.SnapshotPollSeconds
 	local CLEAR = VehicleConfig.Client.ResultClearSeconds
 
@@ -285,13 +286,14 @@ return function(t)
 		)
 
 		t.test(
-			"줄 = 군대 차량 7종(Data/Vehicles 순서). 지상 둘은 소환 가능, 항공·함선은 '아직 소환할 수 없음'",
+			"줄 = 군대 차량 7종(Data/Vehicles 순서). 지상 둘·항공은 소환 가능, 함선은 '아직 소환할 수 없음'",
 			function()
 				local world = buildWorld({ unlocked = { [TANK] = true, [LAUNCHER] = true, [FIGHTER] = true } })
 				open(world)
 				expect(statusOf(world, TANK)).toBe(Strings.StatusReady)
 				expect(statusOf(world, LAUNCHER)).toBe(Strings.StatusReady)
-				expect(statusOf(world, FIGHTER)).toBe(Strings.StatusDisabled) -- 해금했어도 6c 전까지 막힘
+				expect(statusOf(world, FIGHTER)).toBe(Strings.StatusReady) -- 6c: 항공 소환이 켜졌다
+				expect(statusOf(world, DESTROYER)).toBe(Strings.StatusDisabled) -- 함선은 7단계까지 막힘
 				expect(rowPart(world, TANK, "Name").Text).toBe(ItemStrings[TANK].Name)
 				expect(rowPart(world, TANK, "Desc").Text).toBe(ItemStrings[TANK].Desc)
 				local rows = 0
@@ -503,12 +505,12 @@ return function(t)
 		t.test(
 			"누를 수 없는 줄(잠김·쿨다운·패드 없음·사용할 수 없음)의 버튼은 서버에 보내지 않는다",
 			function()
-				local world = buildWorld({ unlocked = { [TANK] = true, [FIGHTER] = true } })
+				local world = buildWorld({ unlocked = { [TANK] = true, [DESTROYER] = true } })
 				world.setSnapshot(world.vehicleSnapshot({ Pads = { Ground = "NoPad" } }))
 				open(world)
 				world.click(summonButton(world, TANK)) -- 패드 없음
 				world.click(summonButton(world, LAUNCHER)) -- 잠김
-				world.click(summonButton(world, FIGHTER)) -- 소환 불가 종류
+				world.click(summonButton(world, DESTROYER)) -- 소환 불가 종류(함선)
 				world.setSnapshot(world.vehicleSnapshot({ CooldownEndsAt = world.serverTime() + 5 }))
 				world.step(POLL)
 				world.click(summonButton(world, TANK)) -- 쿨다운

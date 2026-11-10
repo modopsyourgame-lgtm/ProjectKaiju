@@ -62,6 +62,7 @@ local MonsterWorld = require("./MonsterWorld")
 local DetectFlightWorld = require("./DetectFlightWorld")
 local VehicleWorld = require("./VehicleWorld")
 local ProjectileWorld = require("./ProjectileWorld")
+local AircraftWorld = require("./AircraftWorld")
 
 local ClientWorld = {}
 
@@ -91,8 +92,26 @@ end
 --   world.pressButton/releaseButton/tapButton, Motor6D·WeldConstraint 기본값·기록(Motor6D 는 Part1.CFrame = Part0 × C0 × Transform × C1⁻¹ 로 Part1 을 옮긴다)·world.solveMotors/motorFrame,
 --   world.aimCameraAt/screenCenterRay/addGround/stepFrames, world.addDrivenVehicle/setVehicleCFrame, Net.invokeServer 가짜 응답 Vehicle.WeaponGetState(world.weaponSnapshot/setWeaponSnapshot),
 --   world.sendWeaponState/sendProjectileSpawned/sendProjectileEnded.
+-- ■ 6c단계 확장(opts.aircraft = true 일 때만. 계약: docs/stages/stage-6c.md §9.1. 자세한 사용법은 tests/support/AircraftWorld.luau 머리말)
+--   opts.projectile 을 안 주면 projectile = true 를 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 더해지는 것: 가짜 game:GetService("ContextActionService")(world.actionBindings/
+--   actionBinding/actionBindCalls/actionUnbindCalls/pressSunk), 닫힌 Enum.ContextActionResult·ContextActionPriority, world.setGround(지면 Raycast 주입), world.addDrivenAircraft,
+--   world.integrateAircraft(LinearVelocity Vector 모드·AlignOrientation 대로 모델을 옮기고 돌린다).
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local aircraftOpts = nil
+	if opts.aircraft ~= nil and opts.aircraft ~= false then
+		aircraftOpts = type(opts.aircraft) == "table" and opts.aircraft or {}
+		if opts.projectile == false then
+			error(
+				"opts.aircraft 는 6b 부품(opts.projectile)이 필요하다: opts.projectile = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.projectile == nil then
+			opts = table.clone(opts)
+			opts.projectile = true
+		end
+	end
 	local projectileOpts = nil
 	if opts.projectile ~= nil and opts.projectile ~= false then
 		projectileOpts = type(opts.projectile) == "table" and opts.projectile or {}
@@ -858,6 +877,25 @@ function ClientWorld.new(opts)
 			Enum = fakeEnum,
 			uis = world.uis,
 			player = world.player,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 6단계(6c) 항공 시험 부품(6b 투사체 부품 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
+	if aircraftOpts ~= nil then
+		AircraftWorld.installClient(world, aircraftOpts, {
+			newInstance = newInstance,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			services = services,
+			Enum = fakeEnum,
 			isDestroyed = function(instance)
 				return world.isDestroyed(instance)
 			end,

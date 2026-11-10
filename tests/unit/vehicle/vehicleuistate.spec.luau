@@ -104,9 +104,9 @@ return function(t)
 		end)
 
 		t.test(
-			"Disabled: 6a 에서 소환이 꺼진 종류(항공·함선)는 해금·패드와 무관하게 비활성",
+			"Disabled: 소환이 꺼진 종류(함선, 7단계)는 해금·패드와 무관하게 비활성",
 			function()
-				for _, id in { "Mil_Fighter_T1", "Mil_Destroyer_T1", "Mil_Carrier_T1" } do
+				for _, id in { "Mil_Destroyer_T1", "Mil_Battleship_T1", "Mil_Carrier_T1" } do
 					local row = rowOf(State.summonCompute(summonInput()), id)
 					expect(row.Status).toBe("Disabled")
 					expect(row.StatusText).toBe(V.StatusDisabled)
@@ -177,7 +177,7 @@ return function(t)
 			function()
 				local busyCooldown = { Seq = 1, Pads = { Ground = "Busy", Air = "Busy" }, CooldownEndsAt = 130 }
 				local data = summonInput({ Unlocked = {}, Snapshot = busyCooldown })
-				expect(rowOf(State.summonCompute(data), "Mil_Fighter_T1").Status).toBe("Disabled") -- 항공: 꺼짐이 잠김보다 먼저
+				expect(rowOf(State.summonCompute(data), "Mil_Destroyer_T1").Status).toBe("Disabled") -- 함선: 꺼짐이 잠김보다 먼저
 				expect(rowOf(State.summonCompute(data), "Mil_Tank_T1").Status).toBe("Locked") -- 잠김이 쿨다운보다 먼저
 				data.Unlocked = { Mil_Tank_T1 = true }
 				expect(rowOf(State.summonCompute(data), "Mil_Tank_T1").Status).toBe("Cooldown") -- 쿨다운이 패드(Busy)보다 먼저

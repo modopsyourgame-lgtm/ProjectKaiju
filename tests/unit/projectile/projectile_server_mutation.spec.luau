@@ -448,8 +448,8 @@ return function(t)
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"local aim = VehicleWeapon.clampAim(wcfg.Mount, toVec(bodyFrame:VectorToObjectSpace(fromVec(unit))))",
-							"local aim = VehicleWeapon.clampAim({ PivotOffset = wcfg.Mount.PivotOffset, MuzzleLength = wcfg.Mount.MuzzleLength, YawMin = -180, YawMax = 180, PitchMin = -90, PitchMax = 90 }, toVec(bodyFrame:VectorToObjectSpace(fromVec(unit))))",
+							"VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount,",
+							"VehicleWeapon.clampAim({ PivotOffset = wcfg.Mount.PivotOffset, MuzzleLength = wcfg.Mount.MuzzleLength, YawMin = -180, YawMax = 180, PitchMin = -90, PitchMax = 90 },",
 						},
 					},
 				},

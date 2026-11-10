@@ -26,6 +26,7 @@ local MonsterWorld = require("./MonsterWorld")
 local DetectFlightWorld = require("./DetectFlightWorld")
 local VehicleWorld = require("./VehicleWorld")
 local ProjectileWorld = require("./ProjectileWorld")
+local AircraftWorld = require("./AircraftWorld")
 
 local ServiceWorld = {}
 
@@ -297,8 +298,26 @@ end
 --     opts.vehicle 을 안 주면 projectile 옵션에서 6a 부품을 같이 켠다(opts.vehicle = false 와는 함께 못 쓴다). 기본으로 맵 기본 차량 스폰은 건너뛴다(skipDefaultVehicles = false 로 끈다).
 --     더해지는 것: 회전을 아는 선분 Raycast·GetPartBoundsInRadius, world.addTarget(표)(폭발 대상: 캐릭터·더미·괴수·차량·좌석 탑승자)·addDrivenVehicle·boardVehicle·setVehicleCFrame·addGround,
 --     world.stepFrames, world.fireClientLog·spawnedSends·endedSends, 고정 수열 Random(world.setRandomSequence), 차량 무기 리모트 도우미(fireVehicle·aimVehicle·reloadVehicle·weaponState).
+-- ■ 6c단계 확장(항공 차량 시험 부품. 전부 추가 옵션이고 opts.aircraft 를 켤 때만 동작한다. 계약: docs/stages/stage-6c.md §9.1. 자세한 사용법은 tests/support/AircraftWorld.luau 머리말)
+-- opts.aircraft = true | { vehicle = { 6a 차량 옵션 }, fakes, fakeRelation, diedMode, skipDefaultVehicles, randomSequence }
+--     opts.projectile 을 안 주면 aircraft 옵션에서 6b 부품을 같이 켠다(opts.projectile = false 와는 함께 못 쓴다). 기지(bases)를 안 주면 AircraftWorld.defaultBases()(지상 기지 + Air 패드 4곳 공군기지).
+--     더해지는 것: world.addAirPilot·addAircraft·setAircraftGroundY·moveVehicle·stepAircraft·crashAircraft·flyAircraft.
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local aircraftOpts = nil
+	if opts.aircraft ~= nil and opts.aircraft ~= false then
+		aircraftOpts = type(opts.aircraft) == "table" and opts.aircraft or {}
+		if opts.projectile == false then
+			error(
+				"opts.aircraft 는 6b 부품(opts.projectile)이 필요하다: opts.projectile = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.projectile == nil then
+			opts = table.clone(opts)
+			opts.projectile = AircraftWorld.projectileOptions(aircraftOpts)
+		end
+	end
 	local projectileOpts = nil
 	if opts.projectile ~= nil and opts.projectile ~= false then
 		projectileOpts = type(opts.projectile) == "table" and opts.projectile or {}
@@ -1307,6 +1326,10 @@ function ServiceWorld.new(opts)
 	-- 6b: 투사체 시험 부품(6a 부품 위에)
 	if projectileOpts ~= nil then
 		ProjectileWorld.installServer(world, projectileOpts, { newFakeRandom = newFakeRandom })
+	end
+	-- 6c: 항공 시험 부품(6b 부품 위에)
+	if aircraftOpts ~= nil then
+		AircraftWorld.installServer(world, aircraftOpts)
 	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))

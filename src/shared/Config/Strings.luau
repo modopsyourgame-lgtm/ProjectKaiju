@@ -318,6 +318,10 @@ return {
 		Names = {
 			VWpn_TankCannon_T1 = "전차 포",
 			VWpn_Missile_T1 = "미사일 발사기",
+			VWpn_AutoCannon_T1 = "기관포",
+			VWpn_AirMissile_T1 = "공대지 미사일",
+			VWpn_RocketPod_T1 = "로켓 포드",
+			VWpn_ChainGun_T1 = "체인 건",
 		},
 		Ammo = "%d / %d", -- 현재 탄창 / 예비 탄(반올림 정수)
 		Reloading = "재장전 중", -- 재장전 중일 때 이름 아래 문구
@@ -329,5 +333,30 @@ return {
 		FireKey = "MouseButton1", -- PC 발사 입력 이름(표시 전용. 실제 입력은 마우스 왼쪽 버튼)
 		ReloadKey = "R", -- PC 재장전 KeyCode 이름(실제 키: Enum.KeyCode[이 값])
 		KeyNames = { MouseButton1 = "좌클릭", R = "R" }, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
+	},
+
+	-- 6c단계 항공 HUD(docs/stages/stage-6c.md §3.4, Logic/AircraftHudState). 6a 운전 HUD(역할·속도·내구도·하차)·6b 무기 HUD(탄약·조준선)와 별개로 고도·기종별 조종 힌트·상승/하강/무기 전환 버튼을 더한다.
+	Aircraft = {
+		Status = "고도 %d · 대기 속도 %d", -- %d = 지면 대비 고도(반올림 정수), %d = 3차원 속력(반올림 정수, Config.Vehicle.Client.SpeedDisplayScale 적용)
+		StateGround = "지상", -- 지상 활주·주기(Grounded)
+		StateAir = "비행 중", -- 공중
+		CeilingWarning = "고도 한계", -- 고도가 MaxHeight - WarnMargin 이상일 때
+		UpFixedWing = "기수 올림", -- 터치 버튼(전투기)
+		DownFixedWing = "기수 내림",
+		UpRotary = "상승", -- 터치 버튼(헬리콥터)
+		DownRotary = "하강",
+		SwitchButton = "무기 전환", -- 터치 무기 전환 버튼(무기 슬롯이 둘 이상일 때만 보인다)
+		-- PC 안내. %s = 키 표시 이름(KeyNames): 기수(상승·하강) 키 2개, 하차 키, 무기 슬롯 키 2개.
+		HintFixedWing = "[W/S] 추력 · [A/D] 선회 · [%s/%s] 기수 · [%s] 하차 · [%s/%s] 무기",
+		HintRotary = "[W/S] 전진·후진 · [A/D] 회전 · [%s/%s] 상승·하강 · [%s] 하차 · [%s/%s] 무기",
+		KeyNames = {
+			Space = "Space",
+			LeftControl = "Ctrl",
+			LeftShift = "Shift",
+			X = "X",
+			One = "1",
+			Two = "2",
+			Q = "Q",
+		}, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
 	},
 }

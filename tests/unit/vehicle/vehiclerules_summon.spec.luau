@@ -48,7 +48,7 @@ return function(t)
 			{ "Invalid: ID 가 nil", { VehicleId = "<nil>" }, Code.Invalid },
 			{ "Invalid: ID 가 숫자", { VehicleId = 7 }, Code.Invalid },
 			{ "Invalid: ID 가 표", { VehicleId = { "Mil_Tank_T1" } }, Code.Invalid },
-			{ "Disabled: 항공은 6a 에서 소환 불가", { VehicleId = "Mil_Fighter_T1" }, Code.Disabled },
+			{ "Disabled: 항모는 7단계까지 소환 불가", { VehicleId = "Mil_Carrier_T1" }, Code.Disabled },
 			{ "Disabled: 함선도 불가", { VehicleId = "Mil_Destroyer_T1" }, Code.Disabled },
 			{ "WrongFaction: 진영 없음", { Faction = "<nil>" }, Code.WrongFaction },
 			{ "WrongFaction: 괴수", { Faction = "Monster" }, Code.WrongFaction },
@@ -87,7 +87,7 @@ return function(t)
 		function()
 			local failures = {
 				{ Code.Invalid, { VehicleId = "Nope" } },
-				{ Code.Disabled, { VehicleId = "Mil_Fighter_T1" } },
+				{ Code.Disabled, { VehicleId = "Mil_Carrier_T1" } },
 				{ Code.WrongFaction, { Faction = "Civilian" } },
 				{ Code.NotAlive, { Alive = false } },
 				{ Code.NotReady, { Ready = false } },

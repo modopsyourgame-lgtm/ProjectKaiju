@@ -251,7 +251,7 @@ return function(t)
 				end)())
 				t.expect(keysOf(summon.SummonFactions)).toEqual(keysOf(Names.Faction))
 				t.expect(summon.EnabledClasses.Ground).toBe(true)
-				t.expect(summon.EnabledClasses.Air).toBe(false) -- 6c
+				t.expect(summon.EnabledClasses.Air).toBe(true) -- 6c 가 켰다
 				t.expect(summon.EnabledClasses.Ship).toBe(false) -- 7
 				t.expect(summon.SummonFactions.Military).toBe(true)
 				t.expect(summon.SummonFactions.Civilian).toBe(false) -- 6a: 민간 차량은 소환 불가

@@ -7,10 +7,17 @@
 -- 필드
 --   Class      "Cannon"(단발 포) | "RocketLauncher"(로켓 발사대) — 표시·구분용. 6c 항공 무장·7 함포가 종류를 더한다
 --   Kind       Names.DamageKind 값(Config.VehicleWeapons[ID].Kind 와 같아야 한다 — tests 가 검사). 폭발이 applyDamage 로 넘기는 종류
---   Turret     true 면 포탑(조준 방향이 차체와 독립) — 차량 Model 에 TurretPart 파트가 있어야 하고 Attr TurretYaw/TurretPitch 가 쓰인다. false 면 고정 무기(6c 전투기 기관포 등)
+--   Turret     true 면 포탑(조준 방향이 차체와 독립) — 차량 Model 에 TurretPart 파트가 있어야 하고 Attr TurretYaw/TurretPitch 가 쓰인다. false 면 고정 무기(6c 항공 무장): Mount.ConeHalfAngle·ConeAxisPitch 원뿔로 자른다
 
 return {
-	List = { "VWpn_TankCannon_T1", "VWpn_Missile_T1" }, -- 표시·검사 순서
+	List = {
+		"VWpn_TankCannon_T1",
+		"VWpn_Missile_T1",
+		"VWpn_AutoCannon_T1",
+		"VWpn_AirMissile_T1",
+		"VWpn_RocketPod_T1",
+		"VWpn_ChainGun_T1",
+	}, -- 표시·검사 순서
 	Classes = { "Cannon", "RocketLauncher" },
 	Info = {
 		VWpn_TankCannon_T1 = {
@@ -23,5 +30,10 @@ return {
 			Kind = "Heavy",
 			Turret = true,
 		},
+		-- 6c 항공 무장(고정 무기: 차체 정면 기준 조준 원뿔 안으로 자른다 — Logic/VehicleWeapon.clampFixed). 항공 무장도 중화기(Heavy, 건물 파괴 9단계).
+		VWpn_AutoCannon_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false }, -- 전투기 기관포(빠른 직진 연발)
+		VWpn_AirMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false }, -- 전투기 미사일(장약 큰 로켓)
+		VWpn_RocketPod_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false }, -- 헬기 로켓 포드(연발 로켓)
+		VWpn_ChainGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false }, -- 헬기 기관포(아래로 기울어진 넓은 원뿔)
 	},
 }

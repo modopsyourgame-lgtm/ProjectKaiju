@@ -487,8 +487,8 @@ return function(t)
 			return summonVm(M, { Phase = "Dead" }).ButtonVisible == false
 		end,
 		["줄 상태: 소환이 꺼진 차량은 해금과 무관하게 Disabled"] = function(M)
-			return rowStatus(summonVm(M), "Mil_Fighter_T1") == "Disabled"
-				and rowStatus(summonVm(M, { Unlocked = {} }), "Mil_Fighter_T1") == "Disabled"
+			return rowStatus(summonVm(M), "Mil_Destroyer_T1") == "Disabled"
+				and rowStatus(summonVm(M, { Unlocked = {} }), "Mil_Destroyer_T1") == "Disabled"
 		end,
 		["줄 상태: 쿨다운 중에는 패드가 비어 있어도 Cooldown"] = function(M)
 			local snapshot = { Seq = 1, Pads = { Ground = "Ready" }, CooldownEndsAt = 105 }

@@ -70,7 +70,7 @@ return function(t)
 					expect({ summon(world, player, bad) }).toEqual({ false, "Invalid" })
 				end
 				expect({ summon(world, player, nil) }).toEqual({ false, "Invalid" })
-				expect({ summon(world, player, "Mil_Fighter_T1") }).toEqual({ false, "Disabled" }) -- 항공은 6c 가 켠다
+				expect({ summon(world, player, "Mil_Destroyer_T1") }).toEqual({ false, "Disabled" }) -- 함선은 7단계가 켠다(항공은 6c 가 켰다)
 				expect({ summon(world, player, "Civ_Vehicle_1") }).toEqual({ false, "WrongFaction" }) -- 민간 차량은 6a 에서 소환 불가
 				world.setPhase(player, "Dead")
 				expect({ summon(world, player, "Mil_Tank_T1") }).toEqual({ false, "NotAlive" })

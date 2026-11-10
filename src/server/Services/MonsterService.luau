@@ -30,6 +30,7 @@ local UnlockCatalog = require(Shared:WaitForChild("UnlockCatalog"))
 local HabitatsData = require(Shared:WaitForChild("Data"):WaitForChild("Habitats"))
 local Logic = Shared:WaitForChild("Logic")
 local Catalog = require(Logic:WaitForChild("Catalog"))
+local FlightRules = require(Logic:WaitForChild("Flight"))
 local HabitatRules = require(Logic:WaitForChild("Habitat"))
 local MonsterMelee = require(Logic:WaitForChild("MonsterMelee"))
 local MonsterSelectState = require(Logic:WaitForChild("MonsterSelectState"))
@@ -311,8 +312,15 @@ local function writeStats(body: BodyState, stats: MonsterStats.Stats, levels: { 
 			humanoid.Health = newHealth
 		end
 	end
-	if humanoid.WalkSpeed ~= stats.WalkSpeed then
-		humanoid.WalkSpeed = stats.WalkSpeed
+	-- 5b: 착륙해 걷는 지상 속도 = 능력치 WalkSpeed × GroundSpeedMultiplier(비행 가능 서식지만). stats.WalkSpeed 자체는 배율이 곱해지지 않은 능력치 그대로다(비행 속도의 근원)
+	local habitatInfo = HabitatsData.Info[body.Habitat]
+	local groundSpeed = FlightRules.groundWalkSpeed(
+		Config.Monster.Flight,
+		habitatInfo ~= nil and habitatInfo.CanFly == true,
+		stats.WalkSpeed
+	)
+	if humanoid.WalkSpeed ~= groundSpeed then
+		humanoid.WalkSpeed = groundSpeed
 	end
 	if humanoid.JumpPower ~= stats.JumpPower then
 		humanoid.JumpPower = stats.JumpPower

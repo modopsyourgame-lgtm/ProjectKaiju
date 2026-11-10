@@ -288,4 +288,29 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+
+	-- 5b단계: 항공형 비행 HUD(비행/착륙 버튼·상승/하강 버튼(터치)·'비행 중 · 고도' 알약·PC 키 안내). docs/stages/stage-5b.md §3.5·§4.
+	-- 배치 원칙(최종은 12단계): 터치 버튼 3개(비행/착륙·상승·하강)는 오른쪽 아래 점프 영역(JumpReserve) 위쪽에 놓되 공격 버튼(5a MonsterHud)·이동 스틱 영역·왼쪽 가운데 포인트/상점/클랜·위쪽 가운데 진영 변경/카운트다운/'괴수 선택'과 겹치지 않게
+	-- 격자 탐색으로 자리를 찾는다(Logic/FlightHudState.layout). 상태 알약은 화면 가운데 아래(5a 쿨다운 막대 바로 아래)다. 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용.
+	FlightHud = {
+		DisplayOrder = 41, -- 임시값: ScreenGui.DisplayOrder (5a 괴수 HUD 와 같은 층: 포인트 HUD 40 위, 전투 HUD 42 아래. 두 HUD 의 버튼 자리는 겹치지 않게 배치한다)
+		ToggleButtonSize = { 120, 120 }, -- 임시값 (px): 비행/착륙 전환 버튼(터치, 높이 100px 이상)
+		UpDownButtonSize = { 110, 110 }, -- 임시값 (px): 상승·하강 버튼(터치, 누르는 동안, 높이 100px 이상)
+		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 16, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
+		StatusSize = { 300, 44 }, -- 임시값 (px): '비행 중 · 고도' 알약·PC 키 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다)
+		StatusOffsetY = 112, -- 임시값 (px): 화면 가운데에서 알약 중심까지 아래쪽 거리(5a 쿨다운 막대 CooldownBarOffsetY 80 보다 아래)
+		StatusTextSize = 22, -- 임시값
+		HintTextSize = 18, -- 임시값
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		PanelTransparency = 0.35, -- 임시값 (0~1)
+		TouchButtonColor = { 52, 58, 72 }, -- 임시값
+		TouchToggleColor = { 46, 96, 150 }, -- 임시값: 비행/착륙 버튼
+		TouchButtonTransparency = 0.25, -- 임시값 (0~1)
+		TouchButtonDisabledTransparency = 0.6, -- 임시값 (0~1): 전환 쿨다운 중
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TouchTextSize = 24, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 }

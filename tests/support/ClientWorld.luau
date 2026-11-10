@@ -42,12 +42,19 @@
 --     Model:GetBoundingBox/GetExtentsSize. Player.CameraMaxZoomDistance/CameraMinZoomDistance(기본 128/0.5)와 바뀐 기록 world.zoomLog.
 --   world.mouse1Down/mouse1Up/mouse1Click(gameProcessed?), world.aimCamera(방향)·world.cameraLook(). 괴수 캐릭터: world.addLocalMonster({ monsterId, position, health })(내 캐릭터),
 --     world.addMonster({ name, monsterId, position })(남의 괴수), world.removeMonster(모델), world.setMonsterAttr(모델, 이름, 값).
+--
+-- ■ 5b단계 확장(opts.detectflight = true 일 때만. 계약: docs/stages/stage-5b.md §9.1. 자세한 사용법은 tests/support/DetectFlightWorld.luau 머리말)
+--   opts.monster 를 안 주면 monster = true 를 같이 켠다(opts.monster = false 와는 함께 못 쓴다). 더해지는 것: 닫힌 가짜 Enum(HighlightDepthMode·ActuatorRelativeTo·VelocityConstraintMode·
+--   ForceLimitMode·OrientationAlignmentMode), Instance.new 로 만든 Highlight·LinearVelocity·AlignOrientation·Attachment·Humanoid 의 기록(world.createdInstances/liveInstances/peakLive)과
+--   속성 쓰기 기록(world.writesOf/lastWrite), Humanoid 기본값(MoveDirection·PlatformStand·AutoRotate·Died), Model:GetPivot, world.keyDown/keyUp/key, world.setMoveDirection,
+--   world.setFlight/setFaction/setPhase/killHumanoid, world.addTargetModel/moveModel/streamOut/streamIn/integrateFlight, world.sendDetection(Detection.State 수신).
 
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local MapWorld = require("./MapWorld")
 local CombatWorld = require("./CombatWorld")
 local MonsterWorld = require("./MonsterWorld")
+local DetectFlightWorld = require("./DetectFlightWorld")
 
 local ClientWorld = {}
 
@@ -74,6 +81,20 @@ end
 
 function ClientWorld.new(opts)
 	opts = opts or {}
+	local detectOpts = nil
+	if opts.detectflight ~= nil and opts.detectflight ~= false then
+		detectOpts = type(opts.detectflight) == "table" and opts.detectflight or {}
+		if opts.monster == false then
+			error(
+				"opts.detectflight 는 괴수 부품(opts.monster)이 필요하다: opts.monster = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.monster == nil then
+			opts = table.clone(opts)
+			opts.monster = true
+		end
+	end
 	local screen = opts.screen or DEFAULT_SCREEN
 	local world = {
 		now = 0, -- 가짜 시계(초)
@@ -403,7 +424,11 @@ function ClientWorld.new(opts)
 			end
 		end
 		instanceData[instance] = info
-		return setmetatable(instance, instanceMeta)
+		setmetatable(instance, instanceMeta)
+		if world.createHook ~= nil then
+			world.createHook(instance, className) -- 5b: 만든 Highlight·제약·Humanoid 를 기록한다(opts.detectflight 일 때만 있다)
+		end
+		return instance
 	end
 	world.newInstance = newInstance
 
@@ -444,6 +469,9 @@ function ClientWorld.new(opts)
 		local info = instanceData[self]
 		if key == "Parent" then
 			setParent(self, value)
+			if world.writeHook ~= nil then
+				world.writeHook(self, key, value)
+			end
 			return
 		end
 		if key == "Position" and BASE_PART_CLASSES[info.ClassName] then
@@ -454,6 +482,9 @@ function ClientWorld.new(opts)
 		end
 		local old = info.props[key]
 		info.props[key] = value
+		if world.writeHook ~= nil then
+			world.writeHook(self, key, value) -- 5b: 속성 쓰기 기록(opts.detectflight 일 때만 있다)
+		end
 		if old ~= value and info.propSignals[key] ~= nil then
 			info.propSignals[key]:Fire()
 		end
@@ -720,6 +751,29 @@ function ClientWorld.new(opts)
 				return world.isDestroyed(instance)
 			end,
 			player = world.player,
+			loadShared = function(name)
+				return world.loadShared(name)
+			end,
+		})
+	end
+
+	-- 5단계(5b) 감지 공유·비행 시험 부품(괴수 부품 뒤). 켜지 않으면 아무것도 바뀌지 않는다.
+	if detectOpts ~= nil then
+		DetectFlightWorld.installClient(world, {
+			newInstance = newInstance,
+			newSignal = newSignal,
+			flush = function()
+				world.flush()
+			end,
+			workspace = fakeWorkspace,
+			instanceMethods = instanceMethods,
+			classDefaults = classDefaults,
+			Enum = fakeEnum,
+			uis = world.uis,
+			player = world.player,
+			isDestroyed = function(instance)
+				return world.isDestroyed(instance)
+			end,
 			loadShared = function(name)
 				return world.loadShared(name)
 			end,

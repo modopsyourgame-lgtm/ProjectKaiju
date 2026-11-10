@@ -209,7 +209,7 @@ return function(t)
 				end
 				t.expect(Monster.Camera.MinZoomPerBodyHeight < Monster.Camera.MaxZoomPerBodyHeight).toBe(true)
 				t.expect(isPositive(Monster.Select.PickSeconds)).toBe(true)
-				t.expect(Monster.Flight.Enabled).toBe(false) -- 5a 는 비행 없음
+				t.expect(type(Monster.Flight.Enabled)).toBe("boolean") -- 5a 에서는 false 였고 5b 가 켠다(값은 detectflight_config.spec 가 검사)
 			end
 		)
 

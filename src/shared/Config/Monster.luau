@@ -182,9 +182,43 @@ return {
 		PickSeconds = 15, -- 임시값 (초): 선택 창 대기 시간. 지나거나 확인하면 현재 선택(기본 = 첫 기본 해금 괴수)으로 스폰한다
 	},
 
-	-- 5b 훅 자리(비행·착륙). 5b 가 값을 채운다. 5a 는 읽지 않는다.
+	----------------------------------------------------------------------
+	-- 5b 항공형 비행·착륙(Logic/Flight, 서버 FlightService, 클라이언트 FlightController). 계약: docs/stages/stage-5b.md, 결정 D-123~D-126.
+	-- 사양: "항공형: 속도 위주. 비행과 착륙(지상 이동)을 전환할 수 있다." 비행은 Data/Habitats.Info[서식지].CanFly 인 괴수(Bio_Air_T1·NonBio_Air_T1)만.
+	-- 비행 속도 = 능력치 WalkSpeed(서식지·환경 반영) × SpeedMultiplier(수평, MaxSpeed 로 자른다) / VerticalSpeed(상승·하강). 이동은 클라이언트 물리이고 서버가 속도·고도를 점검한다.
+	----------------------------------------------------------------------
 	Flight = {
-		Enabled = false, -- 임시값(불리언): 5a 에서는 항공형도 지상 이동만 한다
+		Enabled = true, -- 임시값(불리언): false 면 항공형도 지상 이동만 한다(5a 동작). 서버 토글 검사와 HUD 가 이 값을 본다
+		SpeedMultiplier = 2, -- 임시값: 비행 수평 속도 = 능력치 WalkSpeed × 이 값(Bio_Air_T1 36 × 서식지 1.4 × 2 ≈ 100 studs/초: 맵 한 변 10000 을 약 100초)
+		VerticalSpeed = 50, -- 임시값 (studs/초): 상승·하강 속도(수평 속도 배율과 무관)
+		MaxSpeed = 160, -- 임시값 (studs/초): 수평 속도 절대 상한(능력치가 커져도 이를 넘지 않는다. 서버 점검 한도의 기준이기도 하다)
+		MaxAltitude = 700, -- 임시값 (studs): 지면 대비 최대 고도(루트 중심 기준, 기준 높이 = Attr.MonsterFlightBaseY). 맵에서 가장 높은 건물 = CityHigh 30층 × 층 높이 12 = 360 을 넘어야 한다
+		AltitudeMargin = 25, -- 임시값 (studs): 서버 점검은 MaxAltitude + 이 값을 넘을 때 강제 착륙(클라이언트는 MaxAltitude 에서 상승을 멈추므로 물리 오차 여유)
+		ToggleCooldown = 0.75, -- 임시값 (초): 이륙·착륙 전환 사이 최소 간격(서버가 판정, 클라이언트 버튼도 같은 값으로 잠시 비활성)
+		GroundSpeedMultiplier = 1, -- 임시값: 착륙해 걷는 동안의 지상 속도 = 능력치 WalkSpeed × 이 값(비행 가능 서식지만). 1 = 5a 와 같다. 줄이면 비행을 쓰게 만드는 손잡이
+		-- 서버 속도·고도 점검(FlightService Heartbeat 한 곳). 비행 중인 괴수의 루트가 CheckInterval 마다 움직인 거리 ÷ 경과 시간 = 속도.
+		CheckInterval = 0.5, -- 임시값 (초): 점검 간격
+		SpeedTolerance = 1.4, -- 임시값: 속도 한도 = hypot(수평 한도, VerticalSpeed) × 이 값(네트워크 지터·물리 오차 여유)
+		ViolationTicks = 3, -- 임시값 (회): 한도를 연속으로 이만큼 넘으면 강제 착륙(순간 끊김 한 번으로는 착륙시키지 않는다). 고도 초과는 즉시
+		StallAllowanceSeconds = 2, -- 임시값 (초): 거리 예산 상한 = 속도 한도 × 이 값. 네트워크가 이만큼까지 멈췄다 따라붙는 정상 비행은 착륙시키지 않는다(모바일 회선 끊김). 동시에 한 번에 순간 이동할 수 있는 최대 거리(한도 × 이 값, 약 300 studs)이기도 하다. 점검 간격의 2배 이상
+		ForcedLockSeconds = 3, -- 임시값 (초): 강제 착륙 뒤 이 시간 동안은 다시 이륙할 수 없다(착륙은 언제나 가능)
+		-- 입력(KeyCode 이름 문자열: Enum.KeyCode[이름]). 수평 이동은 Humanoid.MoveDirection(PC WASD·모바일 스틱 모두, 카메라 기준)을 쓴다.
+		Keys = {
+			Toggle = "F", -- 임시값: 비행/착륙 전환 키(PC)
+			Ascend = "Space", -- 임시값: 상승(PC, 누르는 동안)
+			Descend = "LeftControl", -- 임시값: 하강(PC, 누르는 동안). Shift 는 Roblox 기본 Shift 잠금(마우스 잠금) 토글 키라 피한다(조준 때 Shift 잠금을 권장)
+		},
+		-- 클라이언트 비행 제어(FlightController가 로컬로 만드는 제약)
+		Client = {
+			VelocityMaxForce = 10000000, -- 임시값: LinearVelocity.MaxForce(중력·관성을 이기도록 크게. 루트 질량이 작아 이 값이면 목표 속도를 즉시 따른다)
+			AlignMaxTorque = 10000000, -- 임시값: AlignOrientation.MaxTorque
+			AlignResponsiveness = 25, -- 임시값: AlignOrientation.Responsiveness(몸이 카메라 수평 방향을 따라 도는 빠르기)
+			MinFlatLength = 0.05, -- 임시값: 수평 성분(카메라 시선·이동 입력)이 이보다 짧으면 방향이 없는 것으로 본다(거의 수직 시선에서 몸이 튀지 않게)
+			AltitudeRefreshSeconds = 0.1, -- 임시값 (초): HUD 고도 숫자 갱신 간격
+			-- 전환 버튼·키의 로컬 쿨다운 = ToggleCooldown + 이 값. 서버는 "받은" 시각 간격으로 ToggleCooldown 을 재므로, 같은 값이면 네트워크 지터로 두 번째 요청이
+			-- 먼저 도착한 듯 보여 경계 근처의 정상 입력이 서버에서 조용히 거절된다(응답이 없어 클라이언트는 모른다). 여유를 더해 그 경계를 피한다.
+			ToggleCooldownMargin = 0.15, -- 임시값 (초): 로컬 쿨다운 여유(왕복 지연 차이 흡수)
+		},
 	},
 
 	----------------------------------------------------------------------

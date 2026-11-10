@@ -23,6 +23,7 @@ local FakeTerrain = require("./FakeTerrain")
 local MapWorld = require("./MapWorld")
 local CombatWorld = require("./CombatWorld")
 local MonsterWorld = require("./MonsterWorld")
+local DetectFlightWorld = require("./DetectFlightWorld")
 
 local ServiceWorld = {}
 
@@ -277,8 +278,29 @@ end
 --     더해지는 것: 가짜 workspace:GetPartBoundsInRadius + OverlapParams, 모델 GetBoundingBox/GetExtentsSize, CollectionService:GetInstanceAddedSignal/RemovedSignal,
 --     Instance.new("Humanoid") 가 체력 규칙을 가진 가짜 Humanoid(속성 쓰기 기록), world.addMonster/spawnMonster, 가짜 서비스 확장(ShopService 업그레이드 레벨·
 --     MapService isNavigable 주입·괴수 스폰 점·SpawnService 게이트 기록).
+--
+-- ■ 5b단계 확장(감지 공유·비행 시험 부품. 전부 추가 옵션이고 opts.detectflight 를 켤 때만 동작한다. 계약: docs/stages/stage-5b.md §9.1. 자세한 사용법은 tests/support/DetectFlightWorld.luau 머리말)
+-- opts.detectflight = true | { fakes = { ... } | "all", diedMode = ..., spawnPoints = ..., fakeRelation = true }
+--     opts.monster 를 안 주면 { fakes = detectflight.fakes(기본 SpawnService·ShopService·PointsService·MapService), spawnPoints = "default" } 로 괴수 부품을 같이 켠다(opts.monster = false 와는 함께 못 쓴다).
+--     더해지는 것: world.addHuman/addVehicle/addSeat/seat/unseat/destroyVehicle, world.setDetectionScale/setDetectionRange/setPhase/setSpawnHeld/toggleFlight,
+--     world.fired(리모트)(보낸 번호별 수신자·진영·페이로드), world.rootWrites(모델)(루트 CFrame·속도 쓰기 기록), world.step(초)(서버 시계 + Heartbeat; 걸음 크기는 world.stepSize).
+--     world.step 은 이 옵션이 없으면 원래대로 걸음 크기 숫자다.
 function ServiceWorld.new(opts)
 	opts = opts or {}
+	local detectOpts = nil
+	if opts.detectflight ~= nil and opts.detectflight ~= false then
+		detectOpts = type(opts.detectflight) == "table" and opts.detectflight or {}
+		if opts.monster == false then
+			error(
+				"opts.detectflight 는 괴수 부품(opts.monster)이 필요하다: opts.monster = false 와 함께 쓸 수 없다",
+				2
+			)
+		end
+		if opts.monster == nil then
+			opts = table.clone(opts)
+			opts.monster = DetectFlightWorld.monsterOptions(detectOpts)
+		end
+	end
 	local monsterOpts = nil
 	if opts.monster ~= nil and opts.monster ~= false then
 		monsterOpts = type(opts.monster) == "table" and opts.monster or {}
@@ -326,7 +348,8 @@ function ServiceWorld.new(opts)
 	world.kicks = {} -- Player:Kick 기록: { { player = Player, message = 문자열 }, ... }
 	world.bindToCloseCallbacks = {} -- game:BindToClose 로 등록된 함수들
 	world.scheduler = opts.scheduler == true
-	world.step = opts.step or DEFAULT_STEP
+	world.stepSize = opts.step or DEFAULT_STEP -- 스케줄러가 시간을 흘리는 걸음(초)
+	world.step = world.stepSize -- 5b: opts.detectflight 를 켜면 world.step(초) 함수가 된다(걸음 크기는 world.stepSize)
 	world.serverName = opts.serverName or "A"
 	world.jobId = opts.jobId or ("JOB-" .. world.serverName)
 	world.isStudio = opts.isStudio == true -- 시험이 도중에 바꿔도 된다(RunService:IsStudio 가 읽는다)
@@ -1215,6 +1238,10 @@ function ServiceWorld.new(opts)
 	if monsterOpts ~= nil then
 		MonsterWorld.installServer(world, monsterOpts, { methods = methods, isLive = isLiveInstance })
 	end
+	-- 5b: 감지 공유·비행 시험 부품(괴수 부품 위에)
+	if detectOpts ~= nil then
+		DetectFlightWorld.installServer(world, detectOpts, { stepAll = ServiceWorld.stepAll })
+	end
 
 	world.Config = world.require(shared:FindFirstChild("Config"))
 	for sectionName in configOverrides do
@@ -1233,6 +1260,9 @@ function ServiceWorld.new(opts)
 		world.fakes = CombatWorld.makeFakes(world, opts.combat)
 		if monsterOpts ~= nil then
 			MonsterWorld.extendFakes(world, world.fakes, monsterOpts) -- 5a: 업그레이드 레벨·isNavigable 주입·게이트 기록 등
+		end
+		if detectOpts ~= nil then
+			DetectFlightWorld.extendFakes(world, world.fakes, detectOpts) -- 5b: 가짜 RelationService(옵션)
 		end
 		for name, fake in world.fakes do
 			overrideTable[name] = fake
@@ -1449,8 +1479,8 @@ function ServiceWorld.new(opts)
 			end
 			local waited = 0
 			while not call.done and waited < world.callBudget - TIME_EPSILON do
-				ServiceWorld.stepAll(world.driveWorlds, world.step, world.step)
-				waited += world.step
+				ServiceWorld.stepAll(world.driveWorlds, world.stepSize, world.stepSize)
+				waited += world.stepSize
 			end
 			if not call.done then
 				error(
@@ -1521,7 +1551,7 @@ function ServiceWorld.new(opts)
 	end
 
 	-- 시간을 흘린다(os.clock · 서버 시간 · epoch 모두).
-	-- scheduler 모드: 걸음(world.step)마다 시간을 흘리고 도래한 대기 스레드를 깨운 뒤 Heartbeat 를 발화한다. 그 외: 시간만 더한다(1단계 동작).
+	-- scheduler 모드: 걸음(world.stepSize)마다 시간을 흘리고 도래한 대기 스레드를 깨운 뒤 Heartbeat 를 발화한다. 그 외: 시간만 더한다(1단계 동작).
 	function world.advance(seconds)
 		if not world.scheduler then
 			timeline.shift(seconds)
@@ -1530,7 +1560,7 @@ function ServiceWorld.new(opts)
 			end
 			return
 		end
-		ServiceWorld.stepAll({ world }, seconds, world.step)
+		ServiceWorld.stepAll({ world }, seconds, world.stepSize)
 	end
 
 	-- 기다리고 있는 스레드 수(scheduler 모드)
@@ -1558,7 +1588,11 @@ function ServiceWorld.new(opts)
 		local startedAt = timeline.epoch
 		if world.scheduler then
 			while pending() > 0 and timeline.epoch - startedAt < budget - TIME_EPSILON do
-				ServiceWorld.stepAll({ world }, math.min(world.step, budget - (timeline.epoch - startedAt)), world.step)
+				ServiceWorld.stepAll(
+					{ world },
+					math.min(world.stepSize, budget - (timeline.epoch - startedAt)),
+					world.stepSize
+				)
 			end
 		end
 		local left = pending()

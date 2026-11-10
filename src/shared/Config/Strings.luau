@@ -253,4 +253,16 @@ return {
 			Throttled = "잠시 후 다시 시도하세요",
 		},
 	},
+
+	-- 5b단계 항공형 비행 HUD(docs/stages/stage-5b.md §4, Logic/FlightHudState). 감지 Highlight 에는 문구가 없다.
+	Flight = {
+		ToggleTakeoff = "비행", -- 지상에서 보이는 전환 버튼(터치)
+		ToggleLand = "착륙", -- 비행 중에 보이는 전환 버튼(터치)
+		Ascend = "상승", -- 터치 상승 버튼(비행 중에만)
+		Descend = "하강", -- 터치 하강 버튼(비행 중에만)
+		Status = "비행 중 · 고도 %d", -- 비행 중 알약. %d = 지면 대비 고도(반올림 정수)
+		StatusNoAltitude = "비행 중", -- 고도를 모를 때(기준 높이 Attribute 없음)
+		HintPc = "[%s] 비행/착륙 · [%s] 상승 · [%s] 하강", -- PC 안내. %s = 키 이름 3개(KeyNames 로 표시 이름을 바꾼다)
+		KeyNames = { Space = "Space", LeftShift = "Shift", LeftControl = "Ctrl" }, -- Config.Monster.Flight.Keys 의 KeyCode 이름 → 표시 이름(없으면 KeyCode 이름 그대로)
+	},
 }

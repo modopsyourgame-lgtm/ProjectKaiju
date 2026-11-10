@@ -37,6 +37,11 @@ return {
 		MonsterAttackCooldown = "MonsterAttackCooldown", -- Character: 지금 공격 간격(number, 초. 환경·업그레이드 반영. 클라이언트 쿨다운 표시용)
 		MonsterOffWater = "MonsterOffWater", -- Character: 바다형이 육지에 올라와 불이익 중인가(boolean). 아니면 false
 		MonsterAttackSeq = "MonsterAttackSeq", -- Character: 서버가 받아들인 공격 횟수(number, 증가만). 바뀌면 모든 클라이언트가 공격 이펙트를 보여 준다
+		-- 5b단계 감지 공유·항공형 비행(docs/stages/stage-5b.md §5)
+		MonsterFlying = "MonsterFlying", -- Character: 괴수가 지금 비행 중인가(boolean). 서버(FlightService)만 설정한다. 항공형이 아니거나 한 번도 뜨지 않았으면 nil/false. 클라이언트 FlightController 가 이 값에 반응해 제약을 만들고 지운다
+		MonsterFlightSpeed = "MonsterFlightSpeed", -- Character: 비행 수평 최고 속도(number, studs/초). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(= Flight.limits(cfg, 능력치 WalkSpeed).Horizontal). 클라이언트 FlightController 가 목표 속도에 쓴다(지상 속도 배율의 영향을 받지 않는다)
+		MonsterFlightBaseY = "MonsterFlightBaseY", -- Character: 비행 고도의 기준 높이(number, studs). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(맵 계획의 GroundY, 계획이 없으면 이륙 순간 루트 높이). 고도 = 루트 Y - 이 값. 서버 점검·클라이언트 HUD·고도 제한이 같은 값을 쓴다
+		DetectionScale = "DetectionScale", -- 차량 Model 또는 캐릭터 Model: 괴수 감지 거리 배율(number, 없으면 1). 10단계 반사판 개조가 1 미만 값을 설정한다(5b 는 읽기만). 서버가 쓰고 서버만 읽는다
 	},
 
 	-- CollectionService 태그
@@ -48,6 +53,7 @@ return {
 		CombatDummy = "CombatDummy", -- Studio 확인용 더미 표적 Model(4단계 CombatDummyService 가 부여). 모든 진영의 적이고 포인트를 주지 않는다(피아 판정 우회)
 		Monster = "Monster", -- 괴수 캐릭터 Model(5a MonsterService 가 부여). 5b 감지 공유·9단계 건물 파괴가 CollectionService:GetTagged 로 수집한다
 		MonsterBody = "MonsterBody", -- 괴수 몸 파트(BasePart, 5a 가 모든 몸 파트에 부여). 9단계 건물 파괴가 접촉 감지에 쓴다
+		Vehicle = "Vehicle", -- 차량 Model(6단계가 맵 기본 차량·소환 차량에 부여, 7단계 함선·항공기도 같다). 5b 감지 공유가 "좌석의 조상 Model 에 이 태그가 있으면 차량 전체가 감지 대상"으로 쓴다
 	},
 
 	-- 리모트 이름(Net.event / Net.func 에 사용). "영역.동작" 형식.
@@ -79,6 +85,8 @@ return {
 		MonsterGetState = "Monster.GetState", -- RemoteFunction, 클라이언트→서버: 내 괴수 선택 상태 스냅샷 조회 → Snapshot?
 		MonsterState = "Monster.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 괴수 선택 상태 스냅샷(Seq 로 순서 보장)
 		MonsterAttack = "Monster.Attack", -- RemoteEvent, 클라이언트→서버: 근접 공격 의도 (direction: Vector3 단위벡터). 응답 없음
+		MonsterToggleFlight = "Monster.ToggleFlight", -- RemoteEvent, 클라이언트→서버: 비행/착륙 전환 요청(인자 없음). 응답 없음(결과는 Character Attribute MonsterFlying)
+		DetectionState = "Detection.State", -- RemoteEvent, 서버→괴수 진영 클라이언트만: 감지된 인간 대상 전체 ({ Seq, Targets = { { Id, Instance, IsVehicle } } }, Seq 로 순서 보장)
 	},
 
 	-- Workspace 등에 만드는 폴더 이름

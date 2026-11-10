@@ -45,4 +45,13 @@ return {
 		SkipPickWindow = false, -- 임시값(불리언): true 면 괴수 선택 창 대기 없이 바로 스폰한다(Studio 에서 빠르게 확인할 때)
 		VerboseLog = false, -- 임시값(불리언): true 면 환경 전환·드레인·공격 판정을 Debug 로그로 자세히 남긴다
 	},
+
+	-- 5b단계 감지·비행 진단(전부 임시값 스위치. 라이브에서는 기본값 그대로 둔다)
+	Detection = {
+		VerboseLog = false, -- 임시값(불리언): true 면 감지 집합 변화·전송을 Debug 로그로 남긴다
+		IncludeDummies = true, -- 임시값(불리언): true 면 Tag.CombatDummy 더미(4단계, Studio 에만 있다)도 감지 대상이다. Studio 에서 혼자 괴수로 접속해도 빨간 테두리를 볼 수 있다
+	},
+	Flight = {
+		VerboseLog = false, -- 임시값(불리언): true 면 이륙·착륙·서버 점검(속도·고도 위반)을 Debug 로그로 남긴다
+	},
 }

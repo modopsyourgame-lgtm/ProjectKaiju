@@ -71,3 +71,9 @@ GetFocusedTextBox  # UserInputService:GetFocusedTextBox(): TextBox 채팅 입력
 LookVector  # CFrame.LookVector: Vector3 (속성) 루트가 바라보는 방향·카메라 시선 — https://create.roblox.com/docs/reference/engine/datatypes/CFrame
 GetInstanceAddedSignal  # CollectionService:GetInstanceAddedSignal(tag: string): RBXScriptSignal 클라이언트가 괴수 캐릭터(Tag.Monster) 추가를 추적 — https://create.roblox.com/docs/reference/engine/classes/CollectionService
 GetInstanceRemovedSignal  # CollectionService:GetInstanceRemovedSignal(tag: string): RBXScriptSignal 같은 문서, 태그가 빠질 때
+
+# --- 5b단계 감지 공유·항공형 비행 (docs/stages/stage-5b.md) — 설계자가 공식 문서/API 목록(roblox.yml, 2026-11-10)으로 실재를 확인하고 미리 등재 ---
+# (Highlight.Adornee/DepthMode/FillColor/OutlineColor/FillTransparency/OutlineTransparency/Enabled, LinearVelocity.Attachment0/RelativeTo/VelocityConstraintMode/VectorVelocity/MaxForce/ForceLimitMode/ForceLimitsEnabled,
+#  AlignOrientation.Mode/Attachment0/CFrame/RigidityEnabled/MaxTorque/Responsiveness/AlignType, Humanoid.SeatPart/PlatformStand/MoveDirection/AutoRotate 는 roblox.yml 의 클래스 속성 목록에 이미 있다 — 탐침으로 확인.
+#  Enum.HighlightDepthMode·ActuatorRelativeTo·VelocityConstraintMode·ForceLimitMode·OrientationAlignmentMode·AlignType·KeyCode 이름은 enum 값이라 점검 대상이 아니다. CFrame.lookAt·Instance:GetPivot/PivotTo/IsDescendantOf/FindFirstAncestorOfClass/HasTag 는 roblox.yml 에 있다)
+IsKeyDown  # UserInputService:IsKeyDown(keyCode: Enum.KeyCode): boolean 상승·하강 키를 누르고 있는가 — https://create.roblox.com/docs/reference/engine/classes/UserInputService

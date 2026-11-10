@@ -35,5 +35,7 @@ return {
 		["Monster.Select"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 괴수 선택·확인
 		["Monster.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 접속·진영 변경 직후 선택 상태 조회
 		["Monster.Attack"] = { PerSecond = 4, Burst = 6 }, -- 임시값: 근접 공격(쿨다운 약 0.86초 = 초당 1.2회 × 여유)
+		-- 5b 비행. 전환은 Config.Monster.Flight.ToggleCooldown 마다 한 번이 최대이므로 초당 1/쿨다운 × 여유보다 커야 한다(tests/unit/detectflight/detectflight_config.spec 가 검사). Detection.State 는 서버→클라이언트라 제한이 없다.
+		["Monster.ToggleFlight"] = { PerSecond = 3, Burst = 4 }, -- 임시값: 비행/착륙 전환(쿨다운 0.75초 = 초당 약 1.3회 × 여유)
 	} :: { [string]: { PerSecond: number?, Burst: number? } },
 }

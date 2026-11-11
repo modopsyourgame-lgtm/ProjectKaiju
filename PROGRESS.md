@@ -13,6 +13,7 @@
 - 차량 창문 피격(`6fcff16`, D-322): 민간 차량 두 종에 앞·뒤·양옆의 보이지 않는 창문 영역을 두고, 군 차량은 `Config.Vehicle.Windows.Military`로 설정한다(기본 꺼짐). 휴대·거치 총기, 산탄총 펠릿의 창문 통과·프레임 차단·같은 클랜 무효를 Lune으로 확인했다. `lune run scripts/check` 6단계 통과. Studio 빈 Baseplate를 Rojo에 연결하고 F5 실행 후 서버·클라이언트 부팅과 기본 차량 60대 생성을 확인했다.
 - Studio 서버와 클라이언트 2명으로 실행 점검을 완료했다. 진영 선택 전 정상적인 무전 상태 응답에 찍히던 경고를 고쳤다(`4acb14a`). `lune run scripts/check` 6단계 전체 통과(446개 스펙). 상대에게 텍스트가 도착하지 않는 현상은 Roblox 기본 채팅에서도 재현됐다. 아래 [Studio 2인 실행 점검] 참조.
 - Studio Output 후속 작업(`ab3b415`, D-323)에서 지형 장식을 품질 프리셋과 스크립트에서 제거했다. Rojo 빌드 기본값은 꺼짐이다. Studio 서버·클라이언트 2개와 `lune run scripts/check` 6단계로 검증했다. 아래 [Studio Output 경고 후속 점검] 참조.
+- 모바일 HUD 잘림 후속 작업(`20b42fa`, D-324): 모바일 기본 확대를 제거하고, 설정·무전·상단 버튼을 실제 화면 안전 영역으로 계산했다. 낮은 가로 화면에서는 상단 버튼을 나란히 배치하고 품질 설정 버튼의 터치 높이를 확보한다. 모바일 플레이스홀더 이름표는 120×28px, 최대 65 studs로 줄였다. Studio iPhone XR 가로·세로 회전과 설정 창 열기를 확인했고, 640×300 화면과 안전 영역을 Lune에 추가했다. `lune run scripts/check` 6단계 모두 통과. 비공개 서버에 이 변경을 게시한 뒤 실기기에서 버튼 잘림과 조작감을 확인한다.
 - 현재 단계: **모든 구현 단계 완료(0~13) — 사용자 직접 확인 단계**
 - 마지막 검증: `lune run scripts/check` 6단계 모두 통과(446개 스펙, Rojo 빌드 포함). 경보 슬롯 두 개의 독립 재생과 차량 직격 시 거치 무기 네 종류의 피해·거리 감쇠를 확인했다.
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨, Python 3.13, **Blender 5.3.0**(오케스트레이터가 `winget install --id BlenderFoundation.Blender` 로 2026-11-10 설치, 사용자가 Windows 권한 확인 창 승인; 경로 `C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`; D-246)

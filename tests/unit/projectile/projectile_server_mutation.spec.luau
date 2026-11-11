@@ -266,8 +266,8 @@ return function(t)
 					Service = "ProjectileService",
 					Edits = {
 						{
-							"local amount = Projectile.explosionDamage(ecfg, ecfg.Damage, target.Distance)",
-							"local amount = ecfg.Damage",
+							"amount = Projectile.explosionDamage(ecfg, ecfg.Damage, target.Distance)",
+							"amount = ecfg.Damage",
 						},
 					},
 				},

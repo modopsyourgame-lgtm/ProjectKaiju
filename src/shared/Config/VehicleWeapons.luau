@@ -366,7 +366,7 @@ return {
 	----------------------------------------------------------------------
 	-- 10b 민간 차량 거치 무기(Mod_WeaponMount, Data/VehicleWeapons 에 등록되지만 어느 차량의 Weapons 슬롯에도 없다 — 개조가 차량 인스턴스에 Attr MountedWeapon 으로 붙인다).
 	-- 투사체 체계 재사용(새 발사 경로 없음): ProjectileService 가 Bullet 을 받지 않고 Heavy 는 건물·건설물을 부수므로 Kind = "Explosion"(건물·건설물 무피해, Config.Destruction.Blast.Kinds·Config.Build.DamageKinds).
-	-- 한 발 피해는 같은 총을 든 인간의 한 발(Config.Weapons)보다 낮게 잡았다(차량 상대는 Bullet 0.05 대비 Explosion 1.0 이라 약 20배 — 밸런스는 12·13단계). Explosion 은 자해 허용(Config.Combat.SelfDamageKinds)이지만 폭발 반경이 작아 사실상 없다.
+	-- ExplosionDamage 는 사람·괴수에 대한 값이다. 차량 직격은 휴대 무기의 피해와 감쇠(Config.Weapons), Bullet 차량 배율과 Config.Mod.WeaponMount.VehicleDamageMultiplier 를 쓴다.
 	----------------------------------------------------------------------
 	-- 거치 권총
 	VWpn_MountPistol_T1 = {
@@ -390,7 +390,7 @@ return {
 			ExplosionRadius = 1.5, -- 임시값 (studs): 탄환이라 아주 작은 폭발 = 명중 판정 반경
 			ExplosionFullRadius = 1.5, -- 임시값 (studs)
 			ExplosionEdgeRatio = 1, -- 임시값
-			ExplosionDamage = 12, -- 임시값: 한 발 피해(차량 상대로는 Config.Vehicle.DamageMultiplier.Explosion 이 곱해진다 — 위 주석 참고)
+			ExplosionDamage = 12, -- 임시값: 사람·괴수에 대한 한 발 피해
 		},
 		Mount = {
 			PivotOffset = { 0, 3, 6 }, -- 임시값 (studs): Config.Mod.WeaponMount.VisualOffset 과 같다(민간 차량 두 종의 지붕 뒤쪽, 좌석 위)
@@ -426,7 +426,7 @@ return {
 			ExplosionRadius = 1.5, -- 임시값 (studs): 탄환이라 아주 작은 폭발 = 명중 판정 반경
 			ExplosionFullRadius = 1.5, -- 임시값 (studs)
 			ExplosionEdgeRatio = 1, -- 임시값
-			ExplosionDamage = 7, -- 임시값: 한 발 피해(차량 상대로는 Config.Vehicle.DamageMultiplier.Explosion 이 곱해진다 — 위 주석 참고)
+			ExplosionDamage = 7, -- 임시값: 사람·괴수에 대한 한 발 피해
 		},
 		Mount = {
 			PivotOffset = { 0, 3, 6 }, -- 임시값 (studs): Config.Mod.WeaponMount.VisualOffset 과 같다(민간 차량 두 종의 지붕 뒤쪽, 좌석 위)
@@ -462,7 +462,7 @@ return {
 			ExplosionRadius = 2.5, -- 임시값 (studs): 탄환이라 아주 작은 폭발 = 명중 판정 반경
 			ExplosionFullRadius = 2.5, -- 임시값 (studs)
 			ExplosionEdgeRatio = 1, -- 임시값
-			ExplosionDamage = 30, -- 임시값: 한 발 피해(차량 상대로는 Config.Vehicle.DamageMultiplier.Explosion 이 곱해진다 — 위 주석 참고)
+			ExplosionDamage = 30, -- 임시값: 사람·괴수에 대한 한 발 피해
 		},
 		Mount = {
 			PivotOffset = { 0, 3, 6 }, -- 임시값 (studs): Config.Mod.WeaponMount.VisualOffset 과 같다(민간 차량 두 종의 지붕 뒤쪽, 좌석 위)
@@ -498,7 +498,7 @@ return {
 			ExplosionRadius = 1.5, -- 임시값 (studs): 탄환이라 아주 작은 폭발 = 명중 판정 반경
 			ExplosionFullRadius = 1.5, -- 임시값 (studs)
 			ExplosionEdgeRatio = 1, -- 임시값
-			ExplosionDamage = 14, -- 임시값: 한 발 피해(차량 상대로는 Config.Vehicle.DamageMultiplier.Explosion 이 곱해진다 — 위 주석 참고)
+			ExplosionDamage = 14, -- 임시값: 사람·괴수에 대한 한 발 피해
 		},
 		Mount = {
 			PivotOffset = { 0, 3, 6 }, -- 임시값 (studs): Config.Mod.WeaponMount.VisualOffset 과 같다(민간 차량 두 종의 지붕 뒤쪽, 좌석 위)

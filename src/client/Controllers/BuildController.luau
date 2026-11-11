@@ -881,7 +881,8 @@ end
 -- 알림 소리: Sounds[종류].SoundId 가 비어 있으면 소리 없이 시각 알림만(Instance 도 만들지 않는다). 재생 실패가 토스트를 막지 않게 pcall 로 감싼다.
 local function playAlarmSound(s: State, kind: string)
 	local sounds: any = s.buildCfg.Alarm.Sounds
-	local entry: any = if type(sounds) == "table" then sounds[kind] else nil
+	local soundKey = if kind == Names.BuildKind.Tripwire then "Laser" else kind
+	local entry: any = if type(sounds) == "table" then sounds[soundKey] else nil
 	if type(entry) ~= "table" or not Validate.string(entry.SoundId, nil, 1) then
 		return
 	end
@@ -891,7 +892,8 @@ local function playAlarmSound(s: State, kind: string)
 	end
 	local sound = Instance.new("Sound")
 	sound.Name = "BuildAlarmSound"
-	sound.SoundId = entry.SoundId
+	local soundId: string = entry.SoundId
+	sound.SoundId = if string.match(soundId, "^%d+$") then "rbxassetid://" .. soundId else soundId
 	if Validate.number(entry.Volume, 0) then
 		sound.Volume = entry.Volume
 	end

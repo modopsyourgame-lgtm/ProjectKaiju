@@ -116,7 +116,7 @@ return function(t)
 				build = true,
 				screen = { 1280, 720 },
 				config = function(config)
-					config.Build.Alarm.Sounds.Tripwire.SoundId = "rbxassetid://123"
+					config.Build.Alarm.Sounds.Laser.SoundId = "rbxassetid://123"
 				end,
 			})
 			world.player.UserId = 7

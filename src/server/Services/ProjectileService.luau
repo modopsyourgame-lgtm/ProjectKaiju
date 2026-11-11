@@ -22,7 +22,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
-local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
+local Logic = Shared:WaitForChild("Logic")
+local Ballistics = require(Logic:WaitForChild("Ballistics"))
+local Projectile = require(Logic:WaitForChild("Projectile"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -61,6 +63,7 @@ type ProjectileRecord = {
 	WeaponId: string,
 	Kind: string,
 	Ignore: { Instance },
+	HandheldWeapon: any?, -- 거치 무기에 대응하는 휴대 무기의 Config.Weapons 설정
 	IgnoreSet: { [Instance]: boolean },
 	Passed: { Instance }, -- 데미지 불가라 통과한 모델(그 뒤 프레임에서도 계속 통과한다)
 	PassCount: number,
@@ -235,7 +238,8 @@ end
 -- 선분이 맞은 파트의 피해 후보 Model(캐릭터 또는 차량)과 데미지를 줄 수 있는가. 둘 다 아니면 (nil, false) = 세계.
 local function classifyHit(record: ProjectileRecord, instance: Instance): (Model?, boolean)
 	local victim: Model? = characterModelOf(instance)
-	if victim == nil and services.VehicleService ~= nil then
+	local isVehicleHit = victim == nil and services.VehicleService ~= nil
+	if isVehicleHit then
 		victim = services.VehicleService.getVehicleOf(instance)
 	end
 	if victim == nil then
@@ -252,7 +256,7 @@ local function classifyHit(record: ProjectileRecord, instance: Instance): (Model
 		Attacker = record.Attacker,
 		AttackerFaction = record.AttackerFaction,
 		Victim = victim,
-		Kind = record.Kind,
+		Kind = if isVehicleHit and record.HandheldWeapon ~= nil then Names.DamageKind.Bullet else record.Kind,
 	}) == true
 	return victim, damageable
 end
@@ -341,6 +345,17 @@ local function validInstanceList(list: any): boolean
 		end
 	end
 	return true
+end
+
+local function handheldWeaponOf(kind: string, weaponId: string): any?
+	if kind == Names.DamageKind.Explosion then
+		for handheldId, mountedId in Config.Mod.WeaponMount.Allowed do
+			if mountedId == weaponId then
+				return Config.Weapons[handheldId]
+			end
+		end
+	end
+	return nil
 end
 
 -- 8단계 TargetFactions: nil 이거나 문자열 배열(원소 1~MAX_FACTION_NAME_LENGTH 자, 개수 <= 진영 종류 수). 비어 있는 배열은 "아무도 안 맞힌다"로 받아들인다.
@@ -450,6 +465,7 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 		AttackerFaction = attackerFaction,
 		WeaponId = req.WeaponId,
 		Kind = req.Kind,
+		HandheldWeapon = handheldWeaponOf(req.Kind, req.WeaponId),
 		Ignore = ignore,
 		IgnoreSet = ignoreSet,
 		Passed = {},
@@ -496,36 +512,64 @@ end
 ----------------------------------------------------------------------
 
 -- 반경 안 대상에게 거리 감쇠 피해(CombatService.applyDamage 로만). 시험 세계처럼 CombatService 가 없으면 건너뛴다.
-local function applyBlastDamage(record: ProjectileRecord, position: Vector3)
+local function applyBlastDamage(record: ProjectileRecord, blast: Blast)
 	local combatService = services.CombatService
 	if combatService == nil then
 		return
 	end
 	local ecfg = record.Spec.Explosion
 	local cfg = Config.Projectile.Explosion
+	local position = blast.Position
+	local hit = blast.Hit
+	local handheld = record.HandheldWeapon
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = {}
 	params.MaxParts = cfg.MaxParts
 	local candidates: { Projectile.Candidate } = {}
+	-- 거치탄의 차량 피해는 충돌한 차량에만 적용한다. 차량 명중은 폭발 공간 질의 결과에 의존하지 않는다.
+	local directVehicle: Model? = nil
+	if handheld ~= nil and hit ~= nil then
+		local target = blastTargetOf(record, hit)
+		if target ~= nil and target:FindFirstChildOfClass("Humanoid") == nil then
+			directVehicle = target
+			table.insert(candidates, { Key = target, Distance = 0 })
+		end
+	end
 	for _, part in workspace:GetPartBoundsInRadius(position, ecfg.Radius, params) do
 		local target = blastTargetOf(record, part)
-		if target ~= nil then
+		if target ~= nil and (handheld == nil or target:FindFirstChildOfClass("Humanoid") ~= nil) then
 			local distance =
 				Projectile.boxDistance(toVec(part.CFrame:PointToObjectSpace(position)), toVec(part.Size / 2))
 			table.insert(candidates, { Key = target, Distance = distance })
 		end
 	end
 	for _, target in Projectile.pickTargets(candidates, ecfg.Radius, cfg.MaxTargets) do
-		local amount = Projectile.explosionDamage(ecfg, ecfg.Damage, target.Distance)
-		if amount >= cfg.MinDamage then
+		local kind = record.Kind
+		local amount: number
+		local minimum = cfg.MinDamage
+		if target.Key == directVehicle and hit ~= nil then
+			local distance = (position - fromVec(record.Spec.Origin)).Magnitude
+			local range = math.min(handheld.Range, Config.Combat.MaxRange)
+			kind = Names.DamageKind.Bullet
+			minimum = 0
+			-- 산탄총 거치탄 한 발은 펠릿 전부가 차량에 명중한 한 발에 해당한다.
+			amount = if distance <= range
+				then Ballistics.pelletDamage(handheld, Config.Combat, distance, hit.Name)
+					* handheld.Pellets
+					* Config.Mod.WeaponMount.VehicleDamageMultiplier
+				else 0
+		else
+			amount = Projectile.explosionDamage(ecfg, ecfg.Damage, target.Distance)
+		end
+		if amount > 0 and amount >= minimum then
 			counters.Targets += 1
 			combatService.applyDamage({
 				Attacker = record.Attacker,
 				AttackerFaction = record.AttackerFaction,
 				Victim = target.Key,
 				Amount = amount,
-				Kind = record.Kind,
+				Kind = kind,
 				HitPos = position,
 				Source = record.WeaponId,
 			})
@@ -582,7 +626,7 @@ end
 
 local function explode(record: ProjectileRecord, blast: Blast, endedBy: string?)
 	removeRecord(record)
-	local ok, err = pcall(applyBlastDamage, record, blast.Position)
+	local ok, err = pcall(applyBlastDamage, record, blast)
 	if not ok then
 		Log.error(LOG_TAG, "폭발 피해 처리 오류(%s): %s", record.WeaponId, tostring(err))
 	end

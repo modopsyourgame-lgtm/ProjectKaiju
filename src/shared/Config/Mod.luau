@@ -36,6 +36,7 @@ return {
 			Wpn_Shotgun_T1 = "VWpn_MountShotgun_T1",
 			Wpn_Rifle_T1 = "VWpn_MountRifle_T1",
 		},
+		VehicleDamageMultiplier = 1.0, -- 임시값 (배): 같은 휴대 무기가 같은 거리에서 차량에 주는 한 발 피해 기준
 		RequireOwned = true, -- 임시값(불리언): true 면 그 무기를 해금했거나 지금 소지품(로드아웃)에 가진 사람만 거치할 수 있다(거치로 파밍·해금을 건너뛰지 못하게)
 		VisualAsset = "Mod_MountVisual", -- 거치대 회색 박스 에셋 ID(Assets/Build). 서버가 차량 PrimaryPart 에 용접(충돌·질량 없음)
 		VisualOffset = { 0, 3, 6 }, -- 임시값 (studs): 차체 중심 기준 {오른쪽, 위, 앞(-Z)} 거치대 위치. 거치 무기 Mount.PivotOffset 과 같아야 한다(두 민간 차량의 지붕·좌석 위)

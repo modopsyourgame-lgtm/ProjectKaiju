@@ -104,10 +104,10 @@ return {
 			Monster = { Radius = 4, ReachAbove = 40, ReachBelow = 6 }, -- 임시값: 괴수(몸이 크고 루트가 높다)
 		},
 		SoundMaxSeconds = 10, -- 임시값 (초): 클라이언트 경보 소리 Sound 인스턴스가 남아 있을 수 있는 최대 시간(잘못된 에셋 ID 로 Ended 가 오지 않아도 이 뒤에 치운다)
-		-- 소리 자리표: 소리 에셋 ID 는 아직 없다(Assets 집계는 모델 명세만 받으므로 여기 한 곳에 둔다). 빈 문자열이면 소리 없이 시각 알림만. 사용자가 나중에 "rbxassetid://..." 를 넣는다.
+		-- 소리 ID 는 각 장치의 SoundId 에 숫자 문자열 또는 "rbxassetid://..." 로 넣는다. 빈 문자열이면 화면 알림만 표시한다.
 		Sounds = {
 			PressurePlate = { SoundId = "", Volume = 0.8 }, -- 임시값
-			Tripwire = { SoundId = "", Volume = 0.8 }, -- 임시값
+			Laser = { SoundId = "", Volume = 0.8 }, -- 임시값: 레이저 트립와이어
 		},
 	},
 

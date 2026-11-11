@@ -7,6 +7,7 @@ return function(t)
 	local MapWorld = require("../../support/MapWorld")
 	local Vector3 = MapWorld.Vector3
 	local expect = t.expect
+	local Ballistics = t.load("shared/Logic/Ballistics")
 
 	local SERVICES =
 		{ "FactionService", "RelationService", "WeaponService", "CombatService", "VehicleService", "ProjectileService" }
@@ -331,6 +332,74 @@ return function(t)
 			local driven = world.addDrivenVehicle({ Position = TANK_AT })
 			blast(world, NEXT_TO_TANK, { AttackerFaction = "Monster" })
 			expect(driven.Humanoid.Health).toBeLessThan(driven.Humanoid.MaxHealth)
+		end)
+	end)
+
+	t.describe("거치 무기의 차량 피해", function()
+		local function hitTank(world, mountId, distance)
+			local tank = world.addTarget({ Kind = "Vehicle", Position = Vector3.new(0, 22, 0) })
+			local spec = world.Config.VehicleWeapons[mountId].Projectile
+			local req = request({
+				AttackerFaction = "Civilian",
+				WeaponId = mountId,
+				Kind = "Explosion",
+				Origin = Vector3.new(0, 22, -8 - distance),
+				Velocity = Vector3.new(0, 0, spec.Speed),
+				Lifetime = spec.Lifetime,
+				MaxRange = spec.MaxRange,
+				Explosion = {
+					Radius = spec.ExplosionRadius,
+					FullRadius = spec.ExplosionFullRadius,
+					EdgeRatio = spec.ExplosionEdgeRatio,
+					Damage = spec.ExplosionDamage,
+				},
+			})
+			expect(select(2, world.Projectile.spawn(req))).toBe("Ok")
+			world.stepFrames(20, 0.05)
+			local event = world.exploded[1]
+			expect(event.hit).never.toBeNil()
+			expect(event.kind).toBe("Explosion")
+			expect(world.damaged[1][2]).toBe(tank.Model)
+			expect(world.damaged[1][5]).toBe("Bullet")
+			return tank.lost(), (event.position - req.Origin).Magnitude, event.hit.Name
+		end
+
+		t.test("네 무기 모두 같은 휴대 무기의 근거리 한 발 피해와 일치한다", function()
+			local mod = t.load("shared/Config/Mod")
+			for handheldId, mountId in mod.WeaponMount.Allowed do
+				local world = newWorld()
+				local actual = hitTank(world, mountId, 5)
+				local weapon = world.Config.Weapons[handheldId]
+				local expected = weapon.Damage * weapon.Pellets * world.Config.Vehicle.DamageMultiplier.Bullet
+				expect(actual).toBeNear(expected, 1e-6)
+			end
+		end)
+
+		t.test("휴대 소총의 거리 감쇠와 거치 차량 피해 배율 설정을 적용한다", function()
+			local world = newWorld({
+				config = {
+					Mod = function(section)
+						section.WeaponMount.VehicleDamageMultiplier = 0.5
+					end,
+				},
+			})
+			local actual, distance, partName = hitTank(world, "VWpn_MountRifle_T1", 180)
+			local handheld = world.Config.Weapons.Wpn_Rifle_T1
+			expect(distance).toBeGreaterThan(handheld.FalloffStart)
+			local raw = Ballistics.pelletDamage(handheld, world.Config.Combat, distance, partName)
+			expect(actual).toBeNear(raw * world.Config.Vehicle.DamageMultiplier.Bullet * 0.5, 1e-6)
+		end)
+
+		t.test("거치탄이 차량 근처에서 끝나면 차량에 빗맞은 피해를 주지 않는다", function()
+			local world = newWorld()
+			local tank = world.addTarget({ Kind = "Vehicle", Position = Vector3.new(0, 22, 0) })
+			local event = blast(world, Vector3.new(0, 22, -9), {
+				AttackerFaction = "Civilian",
+				WeaponId = "VWpn_MountRifle_T1",
+				Kind = "Explosion",
+			})
+			expect(event.hit).toBeNil()
+			expect(tank.lost()).toBe(0)
 		end)
 	end)
 

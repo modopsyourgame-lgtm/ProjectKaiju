@@ -234,13 +234,11 @@ return function(t)
 			t.expect(alarm.Candidates.Monster.Radius >= alarm.Candidates.Human.Radius).toBe(true)
 		end)
 
-		t.test("경보 소리 자리표는 종류별로 있고 소리 ID 는 아직 비어 있다", function()
-			for _, kind in BuildKinds.List do
-				if BuildKinds.Info[kind].Class == "Alarm" then
-					local sound = Build.Alarm.Sounds[kind]
-					t.expect(type(sound.SoundId)).toBe("string")
-					t.expect(isPositive(sound.Volume)).toBe(true)
-				end
+		t.test("경보 소리 슬롯은 두 장치에 따로 있으며 문자열 ID 를 받는다", function()
+			t.expect(sortedKeys(Build.Alarm.Sounds)).toEqual({ "Laser", "PressurePlate" })
+			for _, sound in Build.Alarm.Sounds do
+				t.expect(type(sound.SoundId)).toBe("string")
+				t.expect(isPositive(sound.Volume)).toBe(true)
 			end
 		end)
 
@@ -297,6 +295,7 @@ return function(t)
 					mounts[mountId] = true
 				end
 				t.expect(#VehicleWeaponData.MountList).toBe(4)
+				t.expect(Mod.WeaponMount.VehicleDamageMultiplier).toBe(1.0)
 				local pivot = Mod.WeaponMount.VisualOffset
 				for _, mountId in VehicleWeaponData.MountList do
 					local info = VehicleWeaponData.Info[mountId]

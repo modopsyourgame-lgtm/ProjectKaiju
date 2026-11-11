@@ -210,7 +210,11 @@ return function(t)
 			return idle == 0 and active == 1 and world.heartbeatCount() == 0
 		end,
 		noSoundWhenEmpty = function(make)
-			local world = make()
+			local world = make(nil, {
+				config = function(config)
+					config.Build.Alarm.Sounds.PressurePlate.SoundId = ""
+				end,
+			})
 			alarm(world, { Kind = "PressurePlate", X = 10, Z = 0 })
 			return sounds(world) == 0 and buildState(world).ToastCount == 1
 		end,

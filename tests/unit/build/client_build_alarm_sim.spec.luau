@@ -193,9 +193,13 @@ return function(t)
 	end)
 
 	t.describe("소리: 소리 ID 자리표", function()
-		t.test("기본(빈 문자열)에서는 소리 Instance 를 만들지 않고 시각 알림만 있다", function()
-			expect(Build.Alarm.Sounds.PressurePlate.SoundId).toBe("")
-			local world = buildWorld()
+		t.test("빈 문자열에서는 소리 Instance 를 만들지 않고 시각 알림만 있다", function()
+			local world = buildWorld({
+				config = function(config)
+					config.Build.Alarm.Sounds.PressurePlate.SoundId = ""
+					config.Build.Alarm.Sounds.Laser.SoundId = ""
+				end,
+			})
 			fire(world, { Kind = "PressurePlate", X = 10, Z = 0 })
 			fire(world, { Kind = "Tripwire", X = 10, Z = 0 })
 			expect(#sounds(world)).toBe(0)
@@ -208,8 +212,9 @@ return function(t)
 			function()
 				local world = buildWorld({
 					config = function(config)
-						config.Build.Alarm.Sounds.Tripwire.SoundId = "rbxassetid://123"
-						config.Build.Alarm.Sounds.Tripwire.Volume = 0.5
+						config.Build.Alarm.Sounds.PressurePlate.SoundId = ""
+						config.Build.Alarm.Sounds.Laser.SoundId = "rbxassetid://123"
+						config.Build.Alarm.Sounds.Laser.Volume = 0.5
 					end,
 				})
 				fire(world, { Kind = "PressurePlate", X = 10, Z = 0 })
@@ -222,6 +227,20 @@ return function(t)
 				expect(toastCount(world)).toBe(2) -- 소리와 상관없이 토스트도 같이 뜬다
 			end
 		)
+
+		t.test("감압판과 레이저 트립와이어는 각각의 소리 ID 를 재생한다", function()
+			local world = buildWorld({
+				config = function(config)
+					config.Build.Alarm.Sounds.PressurePlate.SoundId = "123"
+					config.Build.Alarm.Sounds.Laser.SoundId = "rbxassetid://456"
+				end,
+			})
+			fire(world, { Kind = "PressurePlate", X = 10, Z = 0 })
+			expect(sounds(world)[1].SoundId).toBe("rbxassetid://123")
+			fire(world, { Kind = "Tripwire", X = 10, Z = 0 })
+			expect(sounds(world)[2].SoundId).toBe("rbxassetid://456")
+			expect(toastCount(world)).toBe(2)
+		end)
 
 		t.test("형식이 틀린 경보에는 소리도 없다", function()
 			local world = buildWorld({

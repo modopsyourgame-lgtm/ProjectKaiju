@@ -24,9 +24,14 @@ return function(t)
 		return if screen.Touch then Platform.Mobile.UiScale else Platform.Pc.UiScale
 	end
 
-	local function rectOf(instance)
+	local function rectOf(instance, safeHeight)
 		local position, size = instance.Position, instance.Size
-		return { x = position.XOffset, y = position.YOffset, w = size.XOffset, h = size.YOffset }
+		return {
+			x = position.XOffset,
+			y = position.YOffset + position.YScale * (safeHeight or 0),
+			w = size.XOffset,
+			h = size.YOffset,
+		}
 	end
 
 	local function expectRect(actual, expected, label)
@@ -146,7 +151,8 @@ return function(t)
 						world.flush()
 					end
 					local expected = HudLayout.radioRect(ctx, virtualOf(screen), screen.Touch, scaleOf(screen))
-					expectRect(rectOf(world.get("RadioButton", "Button")), expected, "무전 버튼")
+					local safeHeight = virtualOf(screen).h - HudLayout.topInset(Hud, screen.Touch, scaleOf(screen))
+					expectRect(rectOf(world.get("RadioButton", "Button"), safeHeight), expected, "무전 버튼")
 					if screen.Touch then
 						local slot = MapLoadingState.otherHudRects(Ui, {
 							w = virtualOf(screen).w,
@@ -176,15 +182,17 @@ return function(t)
 			world.setRadioSnapshot(world.radioSnapshot({ Frequency = 300, FrequencyCount = 2, Target = "Frequency" }))
 			world.boot()
 
-			local safe = { w = 590, h = 242 }
+			local safe = { w = 590, h = 196 }
 			for _, name in { "QualitySettingsButton", "RadioButton" } do
 				world.gui(name).AbsoluteSize = world.Vector2.new(safe.w, safe.h)
+				expect(world.gui(name).SafeAreaCompatibility).toBe("SafeAreaCompatibility.None")
+				expect(world.get(name, "Button").Position.YScale).toBe(1)
 			end
 			world.flush()
 			assert(#world.errors == 0, table.concat(world.errors, "\n"))
 			local expected = MapLoadingState.otherHudRects(Ui, safe, #Factions.List)
-			local settings = rectOf(world.get("QualitySettingsButton", "Button"))
-			local radio = rectOf(world.get("RadioButton", "Button"))
+			local settings = rectOf(world.get("QualitySettingsButton", "Button"), safe.h)
+			local radio = rectOf(world.get("RadioButton", "Button"), safe.h)
 			expectRect(settings, expected.SettingsButton, "설정 버튼")
 			expectRect(radio, expected.RadioSlot, "무전 버튼")
 			expect(settings.y + settings.h).toBeLessThan(safe.h)

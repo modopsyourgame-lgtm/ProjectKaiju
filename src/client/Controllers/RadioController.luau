@@ -866,7 +866,7 @@ local function applyLayout(s: State)
 		buttonView:SetLayout(screen, s.mobile)
 	end
 	if panelView ~= nil then
-		panelView:SetLayout(screen, s.mobile)
+		panelView:SetLayout(screen)
 	end
 	requestRefresh(s)
 end

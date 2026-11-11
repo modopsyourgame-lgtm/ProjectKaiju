@@ -145,8 +145,10 @@ local function newTextButton(
 	return button
 end
 
-local function setRect(object: GuiObject, rect: Rect)
-	local position = UDim2.fromOffset(rect.x, rect.y)
+local function setRect(object: GuiObject, rect: Rect, screenHeight: number?)
+	local position = if screenHeight ~= nil
+		then UDim2.new(0, rect.x, 1, rect.y - screenHeight)
+		else UDim2.fromOffset(rect.x, rect.y)
 	if object.Position ~= position then
 		object.Position = position
 	end
@@ -256,7 +258,7 @@ local function applyLayout(self: View)
 			"QualitySettingsView: MapLoadingState.otherHudRects 에 SettingsButton 이 없다(hud-layout 패키지)"
 		)
 		self._buttonRect = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
-		setRect(self._button, rect)
+		setRect(self._button, rect, buttonScreen.h)
 	end
 	if vm == nil then
 		return
@@ -338,6 +340,7 @@ function QualitySettingsView.new(options: Options): View
 	buttonGui.DisplayOrder = numberOf(ui, "ButtonDisplayOrder")
 	buttonGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	buttonGui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	buttonGui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
 	janitor:Add(buttonGui)
 	local buttonScale = Instance.new("UIScale")
 	buttonScale.Scale = scale

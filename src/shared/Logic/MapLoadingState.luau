@@ -324,7 +324,7 @@ function MapLoadingState.otherHudRects(
 	local pillW, pillH = requirePair(uiAll.PointsHud, "Size")
 	local shopW, shopH = requirePair(uiAll.Shop, "OpenButtonSize")
 	local clanW, clanH = requirePair(uiAll.Clan, "OpenButtonSize")
-	local top = math.max(0, stack.AnchorY * (screen.h - stack.Height - stack.Margin))
+	local top = stack.AnchorY * (screen.h - stack.Height - stack.Margin)
 	local result: { [string]: Rect } = {
 		ChangeButton = { x = stack.Margin, y = top + (stack.Change :: number), w = changeW, h = changeH },
 		Countdown = countdown,

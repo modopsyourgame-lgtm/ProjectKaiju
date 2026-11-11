@@ -606,7 +606,6 @@ return {
 		PanelTitle = "무전",
 		NoticeTitle = "무전", -- 패널이 닫혀 있을 때 알림(SetCore SendNotification)의 제목
 		CloseButton = "닫기",
-		FrequencyHeader = "주파수",
 		FrequencyNone = "맞춘 주파수가 없습니다",
 		FrequencyFormat = "%d", -- 주파수 표시(번호)
 		FrequencyFixed = "군 공용 주파수 %d (고정)", -- 군인: 바꿀 수 없다

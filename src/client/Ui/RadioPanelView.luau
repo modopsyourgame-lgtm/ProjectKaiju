@@ -4,17 +4,16 @@
 -- 이 View 는 (1) 화면 구성 (2) 버튼 입력을 시그널로 알림 (3) PC/모바일 배율·좁은 화면 배치 적용만 맡는다. 비활성 버튼은 누르면 아무 일도 없다(표시일 뿐, 판정은 서버).
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "RadioPanel"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.Radio.DisplayOrder)
+--   ScreenGui "RadioPanel"  (ResetOnSpawn=false, ScreenInsets=CoreUISafeInsets, DisplayOrder = Config.Ui.Radio.DisplayOrder)
 --     UIScale               Config.Platform.Mobile/Pc.UiScale
 --     Backdrop              열렸을 때만 보이는 어두운 막(뒤쪽 3D 화면으로 입력이 새지 않게 막고, 바깥을 누르면 닫는다)
 --       Panel               가운데 패널(자리 = RadioUiState.panelRect. 화면보다 크면 안쪽 Scroll 이 스크롤한다)
---         Content           세로 목록(제목 · 결과 메시지 · 스크롤 · 닫기)
---           Scroll > Body   주파수 구역(FreqHeader·FreqText·CountText·TuneRow[TuneDown·TuneInput·TuneUp]·ActionRow[TuneSet·TuneLeave]) /
---                           클랜 채널 구역(ClanHeader·ClanNote·ClanRows > Clan_<채널 ID>) / 송신 대상 구역(TargetHeader·Target_<종류>) / 채팅 대상 구역(ChatHeader·Chat_<모드>) / VoiceText / HintText
+--         Content           세로 목록(제목과 닫기 · 결과 메시지 · 스크롤)
+--           Scroll > Body   주파수와 조절 / 채팅 대상 / 클랜 채널 / 송신 대상 / 음성 상태와 조작 안내
 -- 모든 높이는 Config.Ui.Radio 의 고정 값이라 내용 높이를 계산해서 패널 높이를 정한다(AutomaticSize 에 기대지 않는다).
 -- 입력은 전부 TextButton.Activated(마우스·터치 공통). 번호 입력 칸(TextBox)의 글자는 InputChanged(text) 로 컨트롤러에 알리기만 한다(서버로 보내지 않는다. 서버로는 '맞추기'를 눌렀을 때만 간다).
 -- 공개 신호(Util/Signal): TuneDown · TuneUp · TuneSet(text) · TuneLeave · JoinRequested(channelId) · LeaveClanRequested · TargetSelected(target) · ChatModeSelected(mode) · CloseRequested · InputChanged(text)
--- 공개: new · Render(panelModel) · SetOpen(open) · SetInput(text) · SetLayout(screen, isTouch) · LogicalScreen() · GetPanelRect() · Destroy()
+-- 공개: new · Render(panelModel) · SetOpen(open) · SetInput(text) · SetLayout(screen) · LogicalScreen() · GetPanelRect() · Destroy()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -60,8 +59,6 @@ type ViewFields = {
 	_message: TextLabel,
 	_scroll: ScrollingFrame,
 	_body: Frame,
-	_closeButton: TextButton,
-	_freqHeader: TextLabel,
 	_freqText: TextLabel,
 	_countText: TextLabel,
 	_tuneRow: Frame,
@@ -77,7 +74,7 @@ type ViewFields = {
 	_clanRows: { [string]: ClanRow },
 	_targetHeader: TextLabel,
 	_targetRows: { [string]: Btn },
-	_chatHeader: TextLabel,
+	_chatRow: Frame,
 	_chatRows: { [string]: Btn },
 	_voiceText: TextLabel,
 	_hintText: TextLabel,
@@ -88,7 +85,6 @@ type ViewFields = {
 	_model: PanelModel?,
 	_bodyHeight: number, -- 마지막으로 계산한 Body 높이
 	_screen: ScreenSize?,
-	_isTouch: boolean,
 	_open: boolean,
 	_settingInput: boolean, -- SetInput 이 입력 칸을 바꾸는 동안 InputChanged 를 보내지 않는다
 	_rect: Rect?,
@@ -106,7 +102,6 @@ local FONT_REGULAR = Enum.Font.Gotham
 
 -- 레이아웃 구조 상수(게임플레이 수치가 아니다)
 local TEXT_ROW_EXTRA = 6 -- px: 글자가 줄 상자 위아래에 딱 붙지 않게 하는 여유
-local OUTER_GAP_COUNT = 3 -- 패널 안 항목(제목·메시지·스크롤·닫기) 사이 간격 수
 local ROW_INNER = 8 -- px: 줄 안쪽 여백
 
 local function numberOf(ui: any, key: string): number
@@ -246,13 +241,11 @@ local function logicalScreen(self: View): ScreenSize?
 	if scale <= 0 then
 		return nil
 	end
+	local size = self._gui.AbsoluteSize
+	local width, height = size.X, size.Y
 	local screen = self._screen
-	local width, height
-	if screen ~= nil then
+	if (width <= 0 or height <= 0) and screen ~= nil then
 		width, height = screen.w, screen.h
-	else
-		local size = self._gui.AbsoluteSize
-		width, height = size.X, size.Y
 	end
 	if width <= 0 or height <= 0 then
 		return nil
@@ -273,8 +266,10 @@ local function relayout(self: View)
 	end
 	local ui = self._ui
 	local padding = numberOf(ui, "Padding")
-	local _, closeHeight = pairOf(ui, "CloseButtonSize")
-	local fixed = numberOf(ui, "TitleHeight") + numberOf(ui, "MessageHeight") + closeHeight + OUTER_GAP_COUNT * padding
+	local fixed = numberOf(ui, "TitleHeight") + padding
+	if self._message.Visible then
+		fixed += numberOf(ui, "MessageHeight") + padding
+	end
 	local rect = RadioUiState.panelRect(ui, screen, fixed + self._bodyHeight)
 	self._rect = rect
 	self._panel.Position = UDim2.fromOffset(rect.x, rect.y)
@@ -391,8 +386,6 @@ local function applyModel(self: View, model: PanelModel)
 
 	-- 주파수 구역
 	local frequency = model.Frequency
-	setText(self._freqHeader, stringOf(strings, "FrequencyHeader"))
-	item(true, headerHeight)
 	setText(self._freqText, frequency.Text)
 	item(true, numberOf(ui, "TuneDisplayHeight"))
 	local countText = frequency.CountText
@@ -494,24 +487,27 @@ local function applyModel(self: View, model: PanelModel)
 
 	-- 채팅 대상 구역
 	item(true, headerHeight)
+	local chatCount = #model.Chat
+	setVisible(self._chatRow, chatCount > 0)
+	item(chatCount > 0, rowHeight)
 	local chatNames: { [string]: boolean } = {}
 	for index, entry in model.Chat do
 		chatNames[entry.Mode] = true
 		local btn = self._chatRows[entry.Mode]
 		if btn == nil then
-			btn = newChoiceRow(self, "Chat_" .. entry.Mode, index, self._body)
+			btn = newChoiceRow(self, "Chat_" .. entry.Mode, index, self._chatRow)
 			self._chatRows[entry.Mode] = btn
 			local mode = entry.Mode
 			bind(self, btn, function()
 				self.ChatModeSelected:Fire(mode)
 			end)
 		end
-		btn.Button.LayoutOrder = 50 + index
+		btn.Button.LayoutOrder = index
+		btn.Button.Size = UDim2.new(1 / chatCount, -(chatCount - 1) * rowGap / chatCount, 0, rowHeight)
 		setText(btn.Button, entry.Text)
 		btn.Enabled = entry.Enabled
 		setColor(btn.Button, if entry.Selected then palette.RowSelected else palette.Row)
 		setTextColor(btn.Button, if entry.Enabled then palette.Text else palette.TextDisabled)
-		item(true, rowHeight)
 	end
 	for key, btn in self._chatRows do
 		if not chatNames[key] then
@@ -576,7 +572,8 @@ function RadioPanelView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")
@@ -614,15 +611,21 @@ function RadioPanelView.new(options: Options): View
 	contentList.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	contentList.Parent = content
 
+	local heading = Instance.new("Frame")
+	heading.Name = "Heading"
+	heading.BackgroundTransparency = 1
+	heading.LayoutOrder = 1
+	heading.Size = UDim2.new(1, 0, 0, numberOf(ui, "TitleHeight"))
+	heading.Parent = content
 	local title = newLabel("Title", FONT_BOLD, numberOf(ui, "TitleTextSize"), palette.Text)
-	title.LayoutOrder = 1
-	title.Size = UDim2.new(1, 0, 0, numberOf(ui, "TitleHeight"))
-	title.Parent = content
+	title.Size = UDim2.new(1, -closeWidth - padding, 1, 0)
+	title.Parent = heading
 
 	local message = newLabel("Message", FONT_REGULAR, hintSize, palette.Text)
 	message.LayoutOrder = 2
 	message.Size = UDim2.new(1, 0, 0, numberOf(ui, "MessageHeight"))
 	message.TextTruncate = Enum.TextTruncate.AtEnd
+	message.Visible = false
 	message.Parent = content
 
 	local scroll = Instance.new("ScrollingFrame")
@@ -649,11 +652,12 @@ function RadioPanelView.new(options: Options): View
 	body.Parent = scroll
 
 	local closeButton = newTextButton("Close", FONT_BOLD, buttonTextSize, palette.Button, palette.Text)
-	closeButton.LayoutOrder = 4
 	closeButton.Size = UDim2.fromOffset(closeWidth, closeHeight)
+	closeButton.AnchorPoint = Vector2.new(1, 0.5)
+	closeButton.Position = UDim2.fromScale(1, 0.5)
 	closeButton.Text = stringOf(strings, "CloseButton")
 	addCorner(closeButton, cornerRadius)
-	closeButton.Parent = content
+	closeButton.Parent = heading
 
 	-- 본문 항목(LayoutOrder 순서가 화면 순서)
 	local function header(name: string, order: number): TextLabel
@@ -663,8 +667,6 @@ function RadioPanelView.new(options: Options): View
 		label.Parent = body
 		return label
 	end
-	local freqHeader = header("FreqHeader", 1)
-
 	local freqText = newLabel("FreqText", FONT_BOLD, numberOf(ui, "FrequencyTextSize"), palette.Text)
 	freqText.LayoutOrder = 2
 	freqText.Size = UDim2.new(1, 0, 0, numberOf(ui, "TuneDisplayHeight"))
@@ -751,8 +753,20 @@ function RadioPanelView.new(options: Options): View
 
 	local targetHeader = header("TargetHeader", 20)
 	targetHeader.Text = stringOf(strings, "TargetHeader")
-	local chatHeader = header("ChatHeader", 40)
+	local chatHeader = header("ChatHeader", 6)
 	chatHeader.Text = stringOf(strings, "ChatHeader")
+	local chatRow = Instance.new("Frame")
+	chatRow.Name = "ChatRow"
+	chatRow.BackgroundTransparency = 1
+	chatRow.LayoutOrder = 7
+	chatRow.Size = UDim2.new(1, 0, 0, numberOf(ui, "RowHeight"))
+	chatRow.Visible = false
+	local chatLayout = Instance.new("UIListLayout")
+	chatLayout.FillDirection = Enum.FillDirection.Horizontal
+	chatLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	chatLayout.Padding = UDim.new(0, rowGap)
+	chatLayout.Parent = chatRow
+	chatRow.Parent = body
 
 	local voiceText = newLabel("VoiceText", FONT_REGULAR, hintSize, palette.TextDisabled)
 	voiceText.LayoutOrder = 60
@@ -786,8 +800,6 @@ function RadioPanelView.new(options: Options): View
 		_message = message,
 		_scroll = scroll,
 		_body = body,
-		_closeButton = closeButton,
-		_freqHeader = freqHeader,
 		_freqText = freqText,
 		_countText = countText,
 		_tuneRow = tuneRow,
@@ -803,7 +815,7 @@ function RadioPanelView.new(options: Options): View
 		_clanRows = {},
 		_targetHeader = targetHeader,
 		_targetRows = {},
-		_chatHeader = chatHeader,
+		_chatRow = chatRow,
 		_chatRows = {},
 		_voiceText = voiceText,
 		_hintText = hintText,
@@ -814,7 +826,6 @@ function RadioPanelView.new(options: Options): View
 		_model = nil,
 		_bodyHeight = 0,
 		_screen = nil,
-		_isTouch = false,
 		_open = false,
 		_settingInput = false,
 		_rect = nil,
@@ -892,13 +903,12 @@ end
 -- 공개 함수
 ----------------------------------------------------------------------
 
--- 화면 크기(실제 px)와 터치 여부를 알린다(처음과 화면 크기가 바뀔 때). View 가 배율로 나눠서 쓴다.
-function RadioPanelView.SetLayout(self: View, screen: ScreenSize, isTouch: boolean)
+-- GUI 안전 영역 크기가 준비되기 전 사용할 화면 크기(실제 px)를 알린다.
+function RadioPanelView.SetLayout(self: View, screen: ScreenSize)
 	if self._destroyed then
 		return
 	end
 	self._screen = { w = screen.w, h = screen.h }
-	self._isTouch = isTouch
 	applyScale(self)
 	relayout(self)
 end
@@ -935,13 +945,14 @@ end
 
 -- 패널을 열거나 닫는다. 열 때는 마지막으로 받은 모델로 바로 그린다.
 function RadioPanelView.SetOpen(self: View, open: boolean)
-	if self._destroyed then
+	if self._destroyed or self._open == open then
 		return
 	end
 	self._open = open
 	setVisible(self._backdrop, open)
 	if open and self._model ~= nil then
 		applyModel(self, self._model)
+		self._scroll.CanvasPosition = Vector2.new(0, 0)
 	end
 end
 

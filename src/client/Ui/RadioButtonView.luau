@@ -132,6 +132,12 @@ local function applyRect(self: View)
 		return
 	end
 	local position = UDim2.fromOffset(rect.x, rect.y)
+	if self._isTouch then
+		local screen = logicalScreen(self)
+		if screen ~= nil then
+			position = UDim2.new(0, rect.x, 1, rect.y - screen.h)
+		end
+	end
 	if self._button.Position ~= position then
 		self._button.Position = position
 	end
@@ -174,6 +180,7 @@ function RadioButtonView.new(options: Options): View
 	gui.DisplayOrder = numberOf(ui, "ButtonDisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

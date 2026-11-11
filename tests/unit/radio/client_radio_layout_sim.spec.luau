@@ -52,9 +52,14 @@ return function(t)
 		return { w = screen[1] / scale, h = screen[2] / scale }
 	end
 
-	local function rectOf(instance)
+	local function rectOf(instance, safeHeight)
 		local position, size = instance.Position, instance.Size
-		return { x = position.XOffset, y = position.YOffset, w = size.XOffset, h = size.YOffset }
+		return {
+			x = position.XOffset,
+			y = position.YOffset + position.YScale * (safeHeight or 0),
+			w = size.XOffset,
+			h = size.YOffset,
+		}
 	end
 
 	local function inside(rect, view)
@@ -97,7 +102,8 @@ return function(t)
 				function()
 					local world = newWorld(screen, touch)
 					local view = logical(screen, touch)
-					local rect = rectOf(world.get(BUTTON_GUI, "Button"))
+					local inset = HudLayout.topInset(hudCtx.Hud, touch, scaleOf(touch))
+					local rect = rectOf(world.get(BUTTON_GUI, "Button"), view.h - inset)
 					local list = hudRects(view, touch)
 					local expected, free = expectedRect(view, touch)
 					expect(free).toBe(true)
@@ -105,7 +111,6 @@ return function(t)
 					expect(rect.y).toBeNear(expected.y, 1e-6)
 					expect(rect.w).toBeNear(expected.w, 1e-6)
 					expect(rect.h).toBeNear(expected.h, 1e-6)
-					local inset = HudLayout.topInset(hudCtx.Hud, touch, scaleOf(touch))
 					expect(inside(rect, { w = view.w, h = view.h - inset })).toBe(true) -- 안전 영역 안
 					expect(rect.w >= 44 and rect.h >= 44).toBe(true)
 					for index, other in list do
@@ -151,6 +156,42 @@ return function(t)
 	end
 
 	t.describe("화면 변화·진영·정리", function()
+		t.test(
+			"낮은 가로 안전 영역에서 군 공용 주파수와 채팅 대상이 처음부터 모두 보인다",
+			function()
+				local world = newWorld({ 640, 300 }, true)
+				world.setRadioFaction("Military")
+				world.fireRadioState(world.radioSnapshot({
+					Faction = "Military",
+					Frequency = Radio.Frequency.Military,
+					FrequencyCount = 1,
+					Target = "Frequency",
+				}))
+				local gui = world.gui(PANEL_GUI)
+				local safe = { w = 580, h = 240 }
+				gui.AbsoluteSize = world.Vector2.new(safe.w, safe.h)
+				local button = world.get(BUTTON_GUI, "Button")
+				world.releaseButton(button, world.pressButton(button))
+				expect(gui.ScreenInsets).toBe("ScreenInsets.CoreUISafeInsets")
+				expect(gui.SafeAreaCompatibility).toBe("SafeAreaCompatibility.None")
+				expect(inside(rectOf(world.get(PANEL_GUI, "Panel")), safe)).toBe(true)
+				expect(world.get(PANEL_GUI, "Close").Parent.Name).toBe("Heading")
+				expect(world.get(PANEL_GUI, "Message").Visible).toBe(false)
+				local chatRow = world.get(PANEL_GUI, "ChatRow")
+				local height = chatRow.Size.YOffset
+				for _, item in world.get(PANEL_GUI, "Body"):GetChildren() do
+					if item:IsA("GuiObject") and item.Visible and item.LayoutOrder < chatRow.LayoutOrder then
+						height += item.Size.YOffset + Ui.Radio.RowGap
+					end
+				end
+				local scroll = world.get(PANEL_GUI, "Scroll")
+				expect(height).toBeLessThanOrEqual(scroll.Size.YOffset)
+				expect(scroll.Size.YOffset).toBeLessThan(scroll.CanvasSize.YOffset)
+				expect(world.get(PANEL_GUI, "FreqText").Text).toContain(tostring(Radio.Frequency.Military))
+				expect(world.get(PANEL_GUI, "Chat_Radio").Visible).toBe(true)
+			end
+		)
+
 		t.test(
 			"화면 크기가 바뀌면(카메라 ViewportSize) 버튼이 새 화면 기준 자리로 다시 놓인다",
 			function()

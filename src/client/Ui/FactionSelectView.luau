@@ -77,6 +77,7 @@ type ViewFields = {
 	_panel: Frame,
 	_scroll: ScrollingFrame,
 	_list: UIListLayout,
+	_scrollPadding: UIPadding,
 	_title: TextLabel,
 	_warning: TextLabel,
 	_message: TextLabel,
@@ -92,12 +93,10 @@ type ViewFields = {
 	_cornerRadius: number,
 	_labelTextSize: number,
 	_descTextSize: number,
-	_panelWidth: number, -- 패널 최대 너비(px, UiScale 적용 전)
 	_margin: number, -- 화면 가장자리 여백(px)
-	_padding: number, -- 패널 안쪽 여백(px). '진영 변경' 버튼과 그 아래 카운트다운 사이 간격으로도 쓴다
+	_panelStyle: any,
 	_countdownMaxWidth: number, -- 카운트다운 알약의 최대 폭(Config.Ui.FactionSelect.CountdownMaxWidth, 12단계: MapLoadingState.otherHudRects 의 Countdown 폭과 같다)
 	_countdownRestTop: number, -- 선택 패널이 닫혀 있을 때 카운트다운 윗면 y(MapLoadingState.countdownTop)
-	_changeHeight: number, -- '진영 변경' 버튼 높이(px, UiScale 적용 전)
 	_buttons: { [string]: ButtonView },
 	_busy: boolean,
 	_model: ViewModel?, -- 마지막으로 Render 한 값(요청 잠금 변화를 다시 그릴 때 쓴다)
@@ -199,14 +198,19 @@ local function addCorner(parent: GuiObject, radius: number)
 	corner.Parent = parent
 end
 
-local function addPadding(parent: Instance, pixels: number)
-	local padding = Instance.new("UIPadding")
+local function setPadding(padding: UIPadding, pixels: number)
 	local inset = UDim.new(0, pixels)
 	padding.PaddingTop = inset
 	padding.PaddingBottom = inset
 	padding.PaddingLeft = inset
 	padding.PaddingRight = inset
+end
+
+local function addPadding(parent: Instance, pixels: number): UIPadding
+	local padding = Instance.new("UIPadding")
+	setPadding(padding, pixels)
 	padding.Parent = parent
+	return padding
 end
 
 local function newLabel(name: string, font: Enum.Font, textSize: number, color: Color3): TextLabel
@@ -244,6 +248,46 @@ end
 -- 배치
 ----------------------------------------------------------------------
 
+local function layoutFactionButton(self: View, view: ButtonView)
+	local style = self._panelStyle
+	local pad = style.ButtonSpacing
+	local labelRow = style.LabelTextSize + style.RowExtra
+	local descRow = style.DescTextSize + style.RowExtra
+	local ui = self._ui
+
+	view.Button.Size = UDim2.new(1, 0, 0, style.ButtonHeight)
+	view.Label.TextSize = style.LabelTextSize
+	view.Label.Position = UDim2.fromOffset(pad, pad)
+	view.Label.Size = UDim2.new(ui.ColumnNameWidth, -pad, 0, labelRow)
+	view.Count.TextSize = style.LabelTextSize
+	view.Count.Position = UDim2.new(1, -pad, 0, pad)
+	view.Count.Size = UDim2.new(ui.ColumnCountWidth, -pad, 0, labelRow)
+	view.Desc.TextSize = style.DescTextSize
+	view.Desc.Position = UDim2.fromOffset(pad, pad + labelRow)
+	view.Desc.Size = UDim2.new(ui.ColumnDescWidth, -pad, 1, -(2 * pad + labelRow))
+	view.Hint.TextSize = style.DescTextSize
+	view.Hint.Position = UDim2.new(1, -pad, 0, pad + labelRow)
+	view.Hint.Size = UDim2.new(ui.ColumnHintWidth, -pad, 0, descRow)
+end
+
+local function applyPanelStyle(self: View, style: any)
+	if self._panelStyle == style then
+		return
+	end
+	self._panelStyle = style
+	self._list.Padding = UDim.new(0, style.ButtonSpacing)
+	setPadding(self._scrollPadding, style.ButtonSpacing)
+	self._title.Size = UDim2.new(1, 0, 0, style.TitleHeight)
+	self._title.TextSize = style.TitleTextSize
+	self._warning.TextSize = style.DescTextSize
+	self._message.Size = UDim2.new(1, 0, 0, style.MessageHeight)
+	self._message.TextSize = style.DescTextSize
+	setVisible(self._message, style == self._ui or self._message.Text ~= "")
+	for _, view in self._buttons do
+		layoutFactionButton(self, view)
+	end
+end
+
 -- 막·상시 표시 층(Hud)의 크기, 패널 크기, 카운트다운 알약의 최대 폭을 화면에 맞춘다.
 -- 패널: 너비 = Config 값과 (화면 너비 - 여백) 중 작은 쪽, 높이 = 내용 높이와 (화면 높이 - 여백) 중 작은 쪽.
 -- 내용이 화면보다 길면(모바일 가로 화면 등) 안쪽 ScrollingFrame 이 스크롤된다.
@@ -258,9 +302,10 @@ local function relayout(self: View)
 	self._backdrop.Size = UDim2.fromScale(1 / scale, 1 / scale)
 	self._hud.Size = UDim2.fromScale(1 / scale, 1 / scale)
 
-	local availableWidth = viewport.X / scale - 2 * self._margin
-	local availableHeight = viewport.Y / scale - 2 * self._margin
-	local width = math.max(0, math.min(self._panelWidth, availableWidth))
+	local screen = { w = viewport.X / scale, h = viewport.Y / scale }
+	local style = MapLoadingState.factionPanelStyle(self._ui, screen.h)
+	applyPanelStyle(self, style)
+	local availableWidth = screen.w - 2 * self._margin
 
 	-- 카운트다운 알약은 글자 폭만큼 자라되 화면 너비(양쪽 여백 제외)를 넘지 못한다. 넘치는 문구는 줄바꿈해서 높이가 늘어난다.
 	-- (좁은 세로 화면에서 알약이 양옆으로 잘리지 않게. 화면 크기·회전·배율이 바뀔 때마다 이 함수가 다시 정한다.)
@@ -268,14 +313,10 @@ local function relayout(self: View)
 	self._countdownLimit.MaxSize =
 		Vector2.new(math.floor(math.max(0, math.min(availableWidth, self._countdownMaxWidth))), math.huge)
 
-	local padding = 2 * self._padding
-	local content = self._list.AbsoluteContentSize.Y / scale + padding
-	-- 목록 배치가 끝나기 전(내용 높이 0)에는 화면 높이로 두고, 배치가 끝나면 AbsoluteContentSize 신호로 다시 맞춘다.
-	local height = availableHeight
-	if content > padding then
-		height = math.min(content, availableHeight)
-	end
-	self._panel.Size = UDim2.fromOffset(math.floor(width), math.ceil(math.max(0, height)))
+	local listHeight = self._list.AbsoluteContentSize.Y / scale
+	local content = if listHeight > 0 then listHeight + 2 * style.ButtonSpacing else 0
+	local panel = MapLoadingState.factionPanelRect(self._ui, screen, content)
+	self._panel.Size = UDim2.fromOffset(math.floor(panel.w), math.ceil(panel.h))
 end
 
 -- 카운트다운의 세로 위치를 정한다(가로는 항상 가운데).
@@ -312,32 +353,17 @@ end
 -- 진영 버튼 하나를 만든다(처음 Render 될 때 Buttons 순서대로 한 번씩).
 local function createFactionButton(self: View, faction: string): ButtonView
 	local palette = self._palette
-	local pad = numberOf(self._ui, "ButtonSpacing")
-	local rowExtra = numberOf(self._ui, "RowExtra") -- 글자가 줄 상자 위아래에 딱 붙지 않게 하는 여유
-	local labelRow = self._labelTextSize + rowExtra
-	local descRow = self._descTextSize + rowExtra
-	-- 가로 배분(버튼 너비에 대한 비율). 이름 + 인원 = 1, 설명 + 힌트 < 1 이라서 칸이 겹치지 않는다(stage1_consistency.spec 가 검사).
-	local nameWidth = numberOf(self._ui, "ColumnNameWidth")
-	local countWidth = numberOf(self._ui, "ColumnCountWidth")
-	local descWidth = numberOf(self._ui, "ColumnDescWidth")
-	local hintWidth = numberOf(self._ui, "ColumnHintWidth")
-
 	local button = newTextButton("Faction_" .. faction, FONT_BOLD, self._labelTextSize, palette.Button, palette.Text)
-	button.Size = UDim2.new(1, 0, 0, numberOf(self._ui, "ButtonHeight"))
 	addCorner(button, self._cornerRadius)
 
 	-- 왼쪽 위: 진영 이름 / 오른쪽 위: 인원. 왼쪽 아래: 설명 / 오른쪽 아래: 힌트(현재 진영·가득 참)
 	local label = newLabel("Label", FONT_BOLD, self._labelTextSize, palette.Text)
 	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.Position = UDim2.fromOffset(pad, pad)
-	label.Size = UDim2.new(nameWidth, -pad, 0, labelRow)
 	label.Parent = button
 
 	local count = newLabel("Count", FONT_BOLD, self._labelTextSize, palette.Text)
 	count.TextXAlignment = Enum.TextXAlignment.Right
 	count.AnchorPoint = Vector2.new(1, 0)
-	count.Position = UDim2.new(1, -pad, 0, pad)
-	count.Size = UDim2.new(countWidth, -pad, 0, labelRow)
 	count.Parent = button
 
 	-- 설명은 길면 줄바꿈하고, 칸을 넘치면 말줄임표로 자른다(좁은 모바일 세로 화면 대비).
@@ -346,15 +372,11 @@ local function createFactionButton(self: View, faction: string): ButtonView
 	desc.TextYAlignment = Enum.TextYAlignment.Top
 	desc.TextWrapped = true
 	desc.TextTruncate = Enum.TextTruncate.AtEnd
-	desc.Position = UDim2.fromOffset(pad, pad + labelRow)
-	desc.Size = UDim2.new(descWidth, -pad, 1, -(2 * pad + labelRow))
 	desc.Parent = button
 
 	local hint = newLabel("Hint", FONT_REGULAR, self._descTextSize, palette.Text)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
 	hint.AnchorPoint = Vector2.new(1, 0)
-	hint.Position = UDim2.new(1, -pad, 0, pad + labelRow)
-	hint.Size = UDim2.new(hintWidth, -pad, 0, descRow)
 	hint.Parent = button
 
 	local view: ButtonView = {
@@ -366,6 +388,7 @@ local function createFactionButton(self: View, faction: string): ButtonView
 		Hint = hint,
 		Active = false,
 	}
+	layoutFactionButton(self, view)
 	self._janitor:Add(button.Activated:Connect(function()
 		-- 비활성(가득 참·현재 진영·요청 중)이면 아무 일도 없다. 서버가 어차피 다시 검증하므로 이 검사는 편의다.
 		if view.Active and not self._destroyed then
@@ -473,6 +496,7 @@ function FactionSelectView.new(options: Options): View
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	gui.SafeAreaCompatibility = Enum.SafeAreaCompatibility.None
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")
@@ -513,7 +537,7 @@ function FactionSelectView.new(options: Options): View
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
 	scroll.ScrollBarThickness = numberOf(ui, "ScrollBarThickness")
 	scroll.Parent = panel
-	addPadding(scroll, spacing)
+	local scrollPadding = addPadding(scroll, spacing)
 
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
@@ -608,6 +632,7 @@ function FactionSelectView.new(options: Options): View
 		_panel = panel,
 		_scroll = scroll,
 		_list = list,
+		_scrollPadding = scrollPadding,
 		_title = title,
 		_warning = warning,
 		_message = message,
@@ -623,12 +648,10 @@ function FactionSelectView.new(options: Options): View
 		_cornerRadius = cornerRadius,
 		_labelTextSize = labelTextSize,
 		_descTextSize = descTextSize,
-		_panelWidth = panelWidth,
 		_margin = margin,
-		_padding = spacing,
+		_panelStyle = ui,
 		_countdownMaxWidth = numberOf(ui, "CountdownMaxWidth"),
 		_countdownRestTop = MapLoadingState.countdownTop(config.Ui),
-		_changeHeight = changeSize[2],
 		_buttons = {},
 		_busy = false,
 		_model = nil,
@@ -699,6 +722,7 @@ function FactionSelectView.SetMessage(self: View, text: string)
 		return
 	end
 	setText(self._message, text)
+	setVisible(self._message, self._panelStyle == self._ui or text ~= "")
 end
 
 -- 선택 요청이 서버 응답을 기다리는 동안 진영 버튼을 잠근다(중복 클릭 방지). 푸는 것도 같은 함수.

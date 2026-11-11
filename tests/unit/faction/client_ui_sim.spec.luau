@@ -1477,6 +1477,33 @@ return function(t)
 			expect(world.get("Backdrop.Panel").Size.XOffset).toBe(ui.PanelWidth)
 		end)
 
+		t.test("낮은 가로 안전 영역 안에 진영 버튼 세 개가 모두 들어간다", function()
+			local safeHeight = 240
+			local world = buildWorld({ touchOnly = true, screen = { 580, safeHeight } })
+			world.boot()
+			local ui = world.config.Ui.FactionSelect
+			local scroll = world.get("Backdrop.Panel.Scroll")
+			local list = scroll:FindFirstChild("UIListLayout")
+			local gap = list.Padding.Offset
+			local content = world.get("Title").Size.YOffset
+			for _, id in { "Monster", "Military", "Civilian" } do
+				local button = world.button(id)
+				expect(button.Size.YOffset).toBe(ui.Compact.ButtonHeight)
+				content += gap + button.Size.YOffset
+			end
+			expect(visible(world.get("Message"))).toBe(false)
+			expect(world.gui().SafeAreaCompatibility).toBe("SafeAreaCompatibility.None")
+			list.AbsoluteContentSize = world.Vector2.new(0, content)
+			local panelHeight = world.get("Backdrop.Panel").Size.YOffset
+			expect(panelHeight).toBe(content + 2 * gap)
+			expect(panelHeight + 2 * ui.ChangeButtonMargin).toBeLessThanOrEqual(safeHeight)
+
+			world.gui().AbsoluteSize = world.Vector2.new(580, 680)
+			expect(world.get("Faction_Civilian").Size.YOffset).toBe(ui.ButtonHeight)
+			expect(visible(world.get("Message"))).toBe(true)
+			noProblems(world)
+		end)
+
 		t.test(
 			"막(Backdrop)은 UIScale 로 같이 커지므로 1/배율 로 줄여서 화면을 정확히 덮는다",
 			function()

@@ -258,6 +258,21 @@ function MapLoadingState.countdownTop(uiAll: any): number
 	return rowBottom + requireNumber(faction, "ButtonSpacing")
 end
 
+function MapLoadingState.factionPanelStyle(faction: any, screenHeight: number): any
+	local compact = faction.Compact
+	if compact and screenHeight <= compact.MaxScreenHeight then
+		return compact
+	end
+	return faction
+end
+
+function MapLoadingState.factionPanelRect(faction: any, screen: { w: number, h: number }, contentHeight: number): Rect
+	local edge = requireNumber(faction, "ChangeButtonMargin")
+	local w = math.max(0, math.min(requireNumber(faction, "PanelWidth"), screen.w - 2 * edge))
+	local h = math.max(0, math.min(contentHeight, screen.h - 2 * edge))
+	return { x = (screen.w - w) / 2, y = (screen.h - h) / 2, w = w, h = h }
+end
+
 -- 겹침 시험용: 같은 화면 크기에서 다른 화면 요소의 영역 — 왼쪽 아래 열(진영 변경·포인트·상점·클랜·설정 버튼), 위쪽 가운데 카운트다운, 가운데 진영 선택 패널.
 -- uiAll = Config.Ui 전체, factionCount = 진영 선택 패널의 진영 버튼 수(Data/Factions.List 의 길이 — 인자로 받는다, require 없음).
 -- 계산식은 각 View 의 머리말(Ui/FactionSelectView, PointsHudView, ShopView, ClanView)과 같다.
@@ -267,8 +282,7 @@ end
 --     폭 = min(FactionSelect.CountdownMaxWidth, 화면 너비 - 2 × 여백)(View 가 UISizeConstraint 로 같은 폭을 넘지 못하게 한다. 넘치는 문구는 줄바꿈), 높이 = FactionSelect.CountdownLines × 글자 크기 + 2 × 간격.
 --     열기 버튼 열의 맨 아래 = 괴수 선택·차량 소환 버튼 윗면(여백)에서 시작해 스폰 위치·건설 버튼(차량 소환 버튼 아래 줄)까지.
 --   FactionPanel 은 FactionSelectView.relayout 과 같다: 폭 = min(PanelWidth, 화면 너비 - 2 × 여백), 높이 = min(내용 높이, 화면 높이 - 2 × 여백), 가운데 정렬.
---     내용 높이 = 위아래 안쪽 여백 + 제목 + (진영 버튼 수 × 버튼 높이) + 결과 메시지 줄 + 항목 사이 간격(항목 수 - 1).
---     맵 생성 중 처음 진영을 고르는 상태(전환 경고문·닫기 버튼이 없는 가장 낮은 패널)로 잡는다.
+--     맵 생성 중 처음 진영을 고르는 상태로 잡는다. 낮은 화면에서는 축소 배치를 쓰고 빈 결과 줄을 접는다.
 function MapLoadingState.otherHudRects(
 	uiAll: any,
 	screen: { w: number, h: number },
@@ -295,19 +309,15 @@ function MapLoadingState.otherHudRects(
 		type(factionCount) == "number" and factionCount == math.floor(factionCount) and factionCount >= 1,
 		"MapLoadingState.otherHudRects: factionCount 는 1 이상의 정수여야 한다"
 	)
-	local panelWidth = requireNumber(faction, "PanelWidth")
-	local buttonHeight = requireNumber(faction, "ButtonHeight")
-	local titleHeight = requireNumber(faction, "TitleHeight")
-	local messageHeight = requireNumber(faction, "MessageHeight")
-	local itemCount = factionCount + 2 -- 제목 + 진영 버튼들 + 결과 메시지
-	local contentHeight = 2 * spacing
-		+ titleHeight
-		+ factionCount * buttonHeight
-		+ messageHeight
-		+ (itemCount - 1) * spacing
-	local panelW = math.max(0, math.min(panelWidth, screen.w - 2 * edge))
-	local panelH = math.max(0, math.min(contentHeight, screen.h - 2 * edge))
-	local factionPanel: Rect = { x = (screen.w - panelW) / 2, y = (screen.h - panelH) / 2, w = panelW, h = panelH }
+	local style = MapLoadingState.factionPanelStyle(faction, screen.h)
+	local gap = requireNumber(style, "ButtonSpacing")
+	local contentHeight = requireNumber(style, "TitleHeight")
+		+ factionCount * requireNumber(style, "ButtonHeight")
+		+ (factionCount + 2) * gap
+	if style == faction then
+		contentHeight += requireNumber(style, "MessageHeight") + gap
+	end
+	local factionPanel = MapLoadingState.factionPanelRect(faction, screen, contentHeight)
 
 	-- 왼쪽 아래 열: 진영 변경 → 포인트 알약 → 상점 → 클랜 → 설정 (열 위치는 coreStack)
 	local stack = MapLoadingState.coreStack(uiAll)

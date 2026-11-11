@@ -11,6 +11,17 @@ return {
 		ChangeButtonGap = 4, -- 임시값 (px): 왼쪽 아래 열에서 '진영 변경' 버튼과 그 아래 포인트 알약 사이 간격(12단계)
 		TitleHeight = 56, -- 임시값 (px)
 		MessageHeight = 36, -- 임시값 (px): 선택 결과 메시지 줄 높이
+		Compact = {
+			MaxScreenHeight = 450, -- 임시값 (px): 안전 영역의 배율 적용 전 높이가 이하면 축소 배치
+			ButtonHeight = 48, -- 임시값 (px): 터치 영역을 유지하면서 진영 셋을 한 화면에 표시
+			ButtonSpacing = 4, -- 임시값 (px): 항목 간격과 패널 안쪽 여백
+			TitleHeight = 28, -- 임시값 (px)
+			MessageHeight = 22, -- 임시값 (px): 선택 결과가 있을 때만 표시
+			TitleTextSize = 20, -- 임시값
+			LabelTextSize = 18, -- 임시값
+			DescTextSize = 14, -- 임시값
+			RowExtra = 2, -- 임시값 (px): 글자 줄 여유
+		},
 		ChangeButtonSize = { 112, 44 }, -- 임시값 (px): 위쪽 가운데 '진영 변경' 버튼(우상단은 Roblox 기본 플레이어 목록이 가린다). 12단계: 작은 화면(휴대폰)에 다 들어가게 줄임(터치 최소 크기 Config.Hud.MinButtonPx 는 배율 곱해 충족)
 		ChangeButtonMargin = 8, -- 임시값 (px): 화면 가장자리와의 간격(안전 영역 안쪽 기준). 카운트다운 알약의 폭은 화면 너비 - 2 × 이 값 을 넘지 못한다
 		CountdownTextSize = 26, -- 임시값: 부활/전환 카운트다운 글자 크기

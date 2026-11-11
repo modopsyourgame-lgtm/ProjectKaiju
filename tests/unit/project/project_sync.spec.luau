@@ -18,6 +18,10 @@ return function(t)
 			t.expect(project.tree.Workspace.Terrain["$properties"].Decoration).toBe(false)
 		end)
 
+		t.test("모바일 시작 화면은 좌우 가로 방향을 허용한다", function()
+			t.expect(project.tree.StarterGui["$properties"].ScreenOrientation).toBe("LandscapeSensor")
+		end)
+
 		t.test("스트리밍 반경이 Config.Game.Streaming 과 같다", function()
 			t.expect(workspaceProps.StreamingMinRadius).toBe(Game.Streaming.MinRadius)
 			t.expect(workspaceProps.StreamingTargetRadius).toBe(Game.Streaming.TargetRadius)

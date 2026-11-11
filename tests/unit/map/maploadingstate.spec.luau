@@ -401,10 +401,14 @@ return function(t)
 					w = faction.PanelWidth,
 					h = content,
 				})
-				-- 낮은 화면(휴대폰 가로 논리 크기): 높이는 화면 높이 - 2 × 여백, 폭은 화면 너비 - 2 × 여백 이하
+				-- 낮은 화면에는 빈 결과 줄 없이 제목과 진영 세 칸을 모두 담는다.
 				local low = MapLoadingState.otherHudRects(Ui, { w = 556, h = 312.5 }, FACTION_COUNT).FactionPanel
-				expect(low.h).toBeNear(312.5 - 2 * faction.ChangeButtonMargin, 1e-9)
-				expect(low.y).toBeNear(faction.ChangeButtonMargin, 1e-9)
+				local compact = faction.Compact
+				local compactHeight = compact.TitleHeight
+					+ FACTION_COUNT * compact.ButtonHeight
+					+ (FACTION_COUNT + 2) * compact.ButtonSpacing
+				expect(low.h).toBe(compactHeight)
+				expect(low.y).toBeNear((312.5 - compactHeight) / 2, 1e-9)
 				expect(low.w).toBeNear(556 - 2 * faction.ChangeButtonMargin, 1e-9) -- 화면 너비 - 2 × 여백 < PanelWidth 이므로 좁아진다
 			end
 		)
@@ -471,14 +475,10 @@ return function(t)
 				end)
 			end
 
-			-- 진영 선택 패널(가운데, 높이 = min(내용, 화면 높이 - 2 × 여백))은 낮은 화면에서 알약 자리까지 내려온다.
-			-- 알약은 입력을 막지 않고(Active=false) 맵 생성 중에만 보이는 짧은 문구라 지금은 허용하되(D-074, 12단계에서 확정),
-			-- 어느 화면 크기에서 겹치는지를 여기에 못 박아 둔다 — 배치가 바뀌어 겹침이 생기거나 사라지면 이 시험이 알려 준다.
+			-- 축소 배치를 쓰는 가로 휴대폰에서는 로딩 안내가 진영 선택 패널 아래에 있다.
+			-- 넓은 배치에서 기존 겹침(D-074)을 허용하는 화면은 아래 두 종류다.
 			local PANEL_OVERLAP_SCREENS = {
 				["휴대폰 세로 360x640"] = true,
-				["휴대폰 가로 667x375"] = true,
-				["휴대폰 가로 844x390"] = true,
-				["휴대폰 가로 932x430"] = true,
 				["PC 800x600"] = true,
 			}
 			t.test(

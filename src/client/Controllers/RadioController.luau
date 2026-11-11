@@ -454,7 +454,8 @@ local function fetch(s: State)
 			break
 		end
 		failures += 1
-		if failures == 1 then
+		-- 진영 미선택·괴수에게 서버가 돌려주는 nil은 정상이다. 호출 오류와 잘못된 응답은 계속 기록한다.
+		if failures == 1 and (not ok or result ~= nil or mayHaveRadio(s)) then
 			local reason = if not ok
 				then tostring(result)
 				elseif

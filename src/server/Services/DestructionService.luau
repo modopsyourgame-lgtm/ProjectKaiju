@@ -95,7 +95,6 @@ local IGNORED_DISABLED = "Disabled"
 local IGNORED_INVALID = "Invalid"
 local ROOT_PART = "HumanoidRootPart"
 local ERROR_LOG_INTERVAL = 5 -- 초(진단 로그 간격, 게임플레이 수치 아님)
-local OLD_FOLDER_SUFFIX = "#Cleanup" -- 복구되어 삭제를 기다리는 옛 조각 폴더의 이름 꼬리(살아 있는 조각 폴더와 구별한다)
 
 local DestructionService = {}
 DestructionService.Name = "DestructionService"
@@ -211,13 +210,39 @@ local function logErrorThrottled(key: string, fmt: string, ...: any)
 end
 
 -- 조각 파트 하나를 만든다(실패해도 던지지 않는다: 그 조각만 비고 나머지는 계속).
-local function makePieceSafe(site: Site, pieceIndex: number, folder: Instance): BasePart?
-	local ok, part = pcall(PieceFactory.makePiece, site, site.Manifest, pieceIndex, folder)
+local function makePieceSafe(
+	site: Site,
+	pieceIndex: number,
+	folder: Instance,
+	above: BuildingManifest.Piece?
+): BasePart?
+	local ok, part = pcall(PieceFactory.makePiece, site, site.Manifest, pieceIndex, folder, above)
 	if not ok then
 		logErrorThrottled("makePiece", "조각 %s/%d 를 만들지 못했다: %s", site.Id, pieceIndex, tostring(part))
 		return nil
 	end
 	return part
+end
+
+-- 생성된 격자는 층마다 같은 순서다. 짝의 아래 번호를 파트 키로 쓰고, 실제 모델과 마지막 홀수 층은 조각 번호를 쓴다.
+local function partSlot(site: Site, index: number): (number, number?)
+	if index > site.PairedPieces then
+		return index, nil
+	end
+	local perFloor = site.Index.Count / site.Manifest.Floors
+	local floor = math.floor((index - 1) / perFloor)
+	local lower = if floor % 2 == 0 then index else index - perFloor
+	return lower, lower + perFloor
+end
+
+local function buildStandingPart(site: Site, index: number, alive: Support.Alive, folder: Instance)
+	local lower, upper = partSlot(site, index)
+	if site.Parts[lower] ~= nil then
+		return
+	end
+	local first = if alive[lower] then lower else index
+	local above = if upper ~= nil and first == lower and alive[upper] then site.Manifest.Pieces[upper] else nil
+	site.Parts[lower] = makePieceSafe(site, first, folder, above)
 end
 
 local function runFracture(job: Job, slicer: any, token: number)
@@ -230,11 +255,8 @@ local function runFracture(job: Job, slicer: any, token: number)
 		local index = job.Cursor
 		job.Cursor += 1
 		local alive = site.Alive
-		if alive ~= nil and alive[index] == true and site.Parts[index] == nil then
-			local part = makePieceSafe(site, index, job.Folder)
-			if part ~= nil then
-				site.Parts[index] = part
-			end
+		if alive ~= nil and alive[index] == true then
+			buildStandingPart(site, index, alive, job.Folder)
 		end
 		slicer:step(1) -- 일정 개수·시간을 일했으면 양보한다
 	end
@@ -313,8 +335,8 @@ local function ensureRoot(): Instance
 end
 
 -- 옛 조각 폴더를 없앤다. 조각이 많으면 삭제 작업(PiecesPerSlice 씩)으로 나누고, 큐가 가득 차면 그 자리에서 지운다.
-local function discardFolder(site: Site, folder: Instance)
-	folder.Name = site.Id .. OLD_FOLDER_SUFFIX -- 살아 있는 조각 폴더와 헷갈리지 않게 즉시 이름을 바꾼다
+local function discardFolder(folder: Instance)
+	folder.Parent = nil -- 복구된 프록시와 옛 조각이 같은 공간에 남지 않도록 삭제 작업 전에 월드에서 뺀다
 	if #folder:GetChildren() > Config.Destruction.Fracture.ImmediateMaxPieces then
 		if enqueue({ Kind = JOB_DESTROY, Site = nil, Epoch = 0, Folder = folder, Cursor = 1 }) then
 			return
@@ -339,10 +361,7 @@ local function startFracture(site: Site)
 		local alive = site.Alive :: Support.Alive
 		for index = 1, count do
 			if alive[index] == true then
-				local part = makePieceSafe(site, index, folder)
-				if part ~= nil then
-					site.Parts[index] = part
-				end
+				buildStandingPart(site, index, alive, folder)
 			end
 		end
 		folder.Parent = ensureRoot()
@@ -391,7 +410,7 @@ local function restoreSite(siteId: string): boolean
 	local folder = site.Folder
 	site.Folder = nil
 	if folder ~= nil then
-		discardFolder(site, folder)
+		discardFolder(folder)
 	end
 	table.clear(contactMemory) -- 괴수가 서 있던 자리에 건물이 되살아났을 수 있으니 접촉을 다시 본다
 	counters.Restores += 1
@@ -493,7 +512,7 @@ end
 ----------------------------------------------------------------------
 
 -- hit = 조각 번호 목록(이미 죽은 번호·중복은 무시), impact = 월드 충격 위치(연출 방향용, nil 가능). 반환: (직접 제거 수, 붕괴 수).
--- 순서: Support.remove → 존재하는 조각 파트 Destroy → RestorePlan.markDamaged(일반 건물만 Timed·Evictable) → (Evict 목록 즉시 복구) → 새 건물이면 분할 시작 → 연출 push → PiecesRemoved.
+-- 순서: Support.remove → 파트 축소·제거 → RestorePlan.markDamaged → (Evict 목록 즉시 복구) → 새 건물이면 분할 시작 → 연출 push → PiecesRemoved.
 local function damagePieces(site: Site, hit: { number }, cause: string, impact: Vector3?): (number, number)
 	if #hit == 0 then
 		return 0, 0
@@ -519,10 +538,16 @@ local function damagePieces(site: Site, hit: { number }, cause: string, impact: 
 
 	for _, list in { direct, collapsed } do
 		for _, pieceIndex in list do
-			local part = site.Parts[pieceIndex]
+			local lower, upper = partSlot(site, pieceIndex)
+			local part = site.Parts[lower]
 			if part ~= nil then
-				site.Parts[pieceIndex] = nil
-				part:Destroy()
+				local partner = if pieceIndex == lower then upper else lower
+				if partner ~= nil and alive[partner] then
+					PieceFactory.setBoxGeometry(site, part, site.Manifest.Pieces[partner])
+				else
+					site.Parts[lower] = nil
+					part:Destroy()
+				end
 			end
 		end
 	end

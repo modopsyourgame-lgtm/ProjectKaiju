@@ -117,7 +117,8 @@ return function(t)
 				local info = world.siteInfo(id)
 				expect(info.State).toBe("Fractured")
 				expect(info.AliveCount).toBeLessThan(info.PieceCount)
-				expect(world.pieceCount(id)).toBe(info.AliveCount)
+				expect(world.representedPieceCount(id)).toBe(info.AliveCount)
+				expect(world.pieceCount(id)).toBeLessThan(info.AliveCount)
 				expect(proxyIsHidden(world.proxy(id))).toBe(true)
 				expect(world.proxy(id).CastShadow).toBe(false)
 				local folder = piecesRoot(world):FindFirstChild(id)
@@ -152,16 +153,49 @@ return function(t)
 						expect(part:GetAttribute(Names.Attr.BuildingId)).toBe(id)
 						expect(part.Color).toBe(proxyColor)
 						expect(part.Size.X).toBeNear(piece.Size.x, 1e-6)
-						expect(part.Size.Y).toBeNear(piece.Size.y, 1e-6)
 						expect(part.Size.Z).toBeNear(piece.Size.z, 1e-6)
-						local world3 = BuildingManifest.toWorld(pose, piece.Center)
+						local merged = part.Size.Y > piece.Size.y
+						expect(part.Size.Y).toBeNear(piece.Size.y * (if merged then 2 else 1), 1e-6)
+						local center = table.clone(piece.Center)
+						if merged then
+							expect(piece.Floor % 2).toBe(0)
+							center.y += piece.Size.y / 2
+						end
+						local world3 = BuildingManifest.toWorld(pose, center)
 						expect(part.CFrame.Position.X).toBeNear(world3.x, 1e-6)
 						expect(part.CFrame.Position.Y).toBeNear(world3.y, 1e-6)
 						expect(part.CFrame.Position.Z).toBeNear(world3.z, 1e-6)
 					end
 				end
-				expect(checked).toBe(world.siteInfo(id).AliveCount)
+				expect(checked).toBe(world.pieceCount(id))
+				expect(checked).toBeLessThan(world.siteInfo(id).AliveCount)
 				expect(checked).toBeGreaterThan(0)
+			end
+		)
+
+		t.test(
+			"합쳐진 파트의 한쪽만 부서지면 같은 파트가 남은 조각의 경계로 줄어든다",
+			function()
+				for _, removeLower in { true, false } do
+					local world = newWorld()
+					local id = world.buildingId("Mid")
+					local manifest = manifestOf(world, id)
+					local lower, upper = manifest.Pieces[3], manifest.Pieces[3 + 19]
+					blastAt(world, id, { x = 0, y = 6, z = 0 }, TINY) -- 코어만 제거
+					local folder = piecesRoot(world):FindFirstChild(id)
+					local part = folder:FindFirstChild(lower.Name)
+					expect(part.Size.Y).toBe(24)
+					local count = world.pieceCount(id)
+					local hit, survivor = if removeLower then lower else upper, if removeLower then upper else lower
+					blastAt(world, id, hit.Center, 1.5)
+					expect(world.pieceCount(id)).toBe(count)
+					expect(folder:FindFirstChild(survivor.Name)).toBe(part)
+					expect(part.Size.Y).toBe(survivor.Size.y)
+					expect(part.CFrame.Position.Y).toBe(poseOf(world, id).Y + survivor.Center.y)
+					expect(world.representedPieces(id, manifest)[hit.Name]).toBeNil()
+					blastAt(world, id, survivor.Center, 1.5)
+					expect(world.isDestroyed(part)).toBe(true)
+				end
 			end
 		)
 
@@ -197,7 +231,7 @@ return function(t)
 				world.stepDestruction(1)
 				info = world.siteInfo(id)
 				expect(info.State).toBe("Fractured")
-				expect(world.pieceCount(id)).toBe(info.AliveCount)
+				expect(world.representedPieceCount(id)).toBe(info.AliveCount)
 				expect(proxyIsHidden(world.proxy(id))).toBe(true)
 				expect(world.yieldAttempts - yields0).toBe(math.floor(HIGH_PIECES / FRACTURE.PiecesPerSlice))
 				local counters = world.D.getCounters()
@@ -214,7 +248,7 @@ return function(t)
 				local yields0 = world.yieldAttempts
 				blast(world, id)
 				expect(world.siteInfo(id).State).toBe("Fractured")
-				expect(world.pieceCount(id)).toBe(world.siteInfo(id).AliveCount)
+				expect(world.representedPieceCount(id)).toBe(world.siteInfo(id).AliveCount)
 				expect(world.yieldAttempts).toBe(yields0)
 				expect(world.D.getCounters().JobsQueued).toBe(0)
 				expect(114).toBeLessThanOrEqual(FRACTURE.ImmediateMaxPieces)
@@ -240,13 +274,14 @@ return function(t)
 				local doomed = PieceSelect.byBlast(index, nil, topLocal, 8, 100000)
 				expect(#doomed).toBeGreaterThan(0)
 				for _, hit in doomed do
-					expect(world.pieces(id)[manifest.Pieces[hit.Index].Name]).toBeNil() -- 아직 만들지 않았으니 앞으로도 없다
+					expect(world.representedPieces(id, manifest)[manifest.Pieces[hit.Index].Name]).toBeNil()
 				end
 				world.stepDestruction(1)
 				expect(world.siteInfo(id).State).toBe("Fractured")
-				expect(world.pieceCount(id)).toBe(world.siteInfo(id).AliveCount)
+				expect(world.representedPieceCount(id)).toBe(world.siteInfo(id).AliveCount)
+				local present = world.representedPieces(id, manifest)
 				for _, hit in doomed do
-					expect(world.pieces(id)[manifest.Pieces[hit.Index].Name]).toBeNil()
+					expect(present[manifest.Pieces[hit.Index].Name]).toBeNil()
 				end
 			end
 		)
@@ -274,18 +309,16 @@ return function(t)
 				local id = world.buildingId("High")
 				blast(world, id)
 				world.stepDestruction(1)
-				local alive = world.siteInfo(id).AliveCount
-				expect(world.pieceCount(id)).toBe(alive)
+				local count = world.pieceCount(id)
+				local folder = piecesRoot(world):FindFirstChild(id)
 				local yields0 = world.yieldAttempts
 				expect(world.D.restoreSite(id)).toBe(true)
-				expect(world.pieceCount(id)).toBe(0) -- 살아 있는 조각 폴더는 비었다(옛 폴더는 이름이 바뀌어 삭제를 기다린다)
-				local garbage = piecesRoot(world):GetChildren()
-				expect(#garbage).toBe(1)
-				expect(garbage[1].Name).never.toBe(id)
-				world.stepDestruction(1)
+				expect(folder.Parent).toBeNil()
 				expect(#piecesRoot(world):GetChildren()).toBe(0)
+				world.stepDestruction(1)
+				expect(world.isDestroyed(folder)).toBe(true)
 				expect(world.yieldAttempts - yields0).toBeGreaterThanOrEqual(
-					math.floor(alive / FRACTURE.PiecesPerSlice) - 1
+					math.floor(count / FRACTURE.PiecesPerSlice) - 1
 				)
 				blast(world, id) -- 다시 부수면 새 폴더로 분할된다
 				expect(world.siteInfo(id).State).toBe("Fracturing")
@@ -499,7 +532,7 @@ return function(t)
 				expect(world.siteInfo(low).State).never.toBe("Intact")
 				world.stepDestruction(1)
 				expect(world.siteInfo(low).State).toBe("Fractured")
-				expect(world.pieceCount(low)).toBe(world.siteInfo(low).AliveCount)
+				expect(world.representedPieceCount(low)).toBe(world.siteInfo(low).AliveCount)
 				expect(proxyIsHidden(world.proxy(low))).toBe(true)
 			end
 		)

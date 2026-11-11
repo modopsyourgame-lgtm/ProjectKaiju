@@ -48,8 +48,9 @@ return function(t)
 
 	-- 사라진 조각 이름 집합(분할 전이면 아무것도 안 사라진 것)
 	local function absentNames(world, id)
-		local present, absent = world.pieces(id), {}
-		for _, piece in manifestOf(world, id).Pieces do
+		local manifest = manifestOf(world, id)
+		local present, absent = world.representedPieces(id, manifest), {}
+		for _, piece in manifest.Pieces do
 			if present[piece.Name] == nil then
 				absent[piece.Name] = true
 			end
@@ -366,7 +367,7 @@ return function(t)
 				end
 			end
 			expect(world.siteInfo(id).AliveCount).toBeLessThan(world.siteInfo(id).PieceCount - 20)
-			expect(world.pieceCount(id)).toBe(world.siteInfo(id).AliveCount)
+			expect(world.representedPieceCount(id)).toBe(world.siteInfo(id).AliveCount)
 		end)
 
 		t.test(

@@ -454,6 +454,19 @@ function BuildingManifest.pieceCount(cfg: any, spec: GridSpec): number
 	return spec.Floors * (2 * nx + 2 * nz + 1)
 end
 
+-- 생성된 격자에서 두 층씩 짝지을 수 있는 앞쪽 조각 수. 마지막 홀수 층은 따로 둔다.
+function BuildingManifest.pairedPieceCount(
+	maxHeight: number,
+	count: number,
+	floors: number,
+	floorHeight: number
+): number
+	if floorHeight * 2 > maxHeight then
+		return 0
+	end
+	return (floors - floors % 2) * (count / floors)
+end
+
 function BuildingManifest.generateBox(cfg: any, spec: GridSpec): Manifest
 	checkGrid(cfg)
 	checkSpec(spec)

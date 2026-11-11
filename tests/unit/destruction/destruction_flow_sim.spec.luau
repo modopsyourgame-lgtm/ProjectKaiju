@@ -100,7 +100,7 @@ return function(t)
 				local afterWalk = world.siteInfo(id)
 				expect(afterWalk.State).toBe("Fractured")
 				expect(afterWalk.AliveCount).toBeLessThan(afterWalk.PieceCount - 15) -- 지나간 길이 뚫렸다
-				expect(world.pieceCount(id)).toBe(afterWalk.AliveCount)
+				expect(world.representedPieceCount(id)).toBe(afterWalk.AliveCount)
 				expect(world.D.getCounters().PiecesCollapsed).toBeGreaterThan(0) -- 아래가 뚫려 위층이 무너졌다
 				expect(causeSet(world, id).Contact).toBe(true)
 				expect(proxy.Transparency).toBe(Cfg.Fracture.ProxyHiddenTransparency)

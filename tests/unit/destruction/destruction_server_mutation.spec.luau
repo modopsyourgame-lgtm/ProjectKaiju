@@ -279,8 +279,8 @@ return function(t)
 				Service = true,
 				Edits = {
 					{
-						"if alive ~= nil and alive[index] == true and site.Parts[index] == nil then",
-						"if alive ~= nil and site.Parts[index] == nil then",
+						"if alive ~= nil and alive[index] == true then",
+						"if alive ~= nil then",
 					},
 				},
 			},
@@ -289,7 +289,7 @@ return function(t)
 				local id = world.buildingId("High")
 				blastAtCenter(world, "High", 2) -- 분할 시작(코어 연쇄로 위쪽 코어가 먼저 죽는다)
 				world.stepDestruction(1)
-				return world.pieceCount(id) - world.siteInfo(id).AliveCount
+				return world.representedPieceCount(id) - world.siteInfo(id).AliveCount
 			end,
 		},
 		{

@@ -4,8 +4,7 @@
 -- tools/perf/budget 이 3a 맵 계획(MapPlan.Stats)과 Config 를 이 함수에 넣고 결과를 Markdown 으로 쓴다. 결과는 "측정이 아니라 설정에서 계산한 상한·예상"이다(Studio 실측 [PERF] 로그로 바로잡는다).
 -- Roblox 를 모르고 require 도 없다. 밸런스·수치를 바꾸지 않고 보고·권고만 만든다. 같은 입력이면 같은 출력(날짜·시간 없음).
 --
--- 조각 수 추정은 BuildingManifest.pieceCount 와 같은 식이다: 층마다 둘레 2·nx + 2·nz + 코어 1(= R + 1). 이 모듈은 require 를 못 해서 식을 여기에 한 번 더 두고,
--- 스펙(perfbudget.spec)이 실제 BuildingManifest.pieceCount 와 같은 값을 내는지 확인한다.
+-- 플레이스홀더 조각과 물리 파트 수를 계산할 때 런타임과 같은 BuildingManifest 규칙을 주입받는다.
 
 local PerfBudget = {}
 
@@ -19,6 +18,7 @@ export type Inputs = {
 	Config: any, -- { Map, MapBuild, Destruction, Vehicle, Build, Mod, Farm, Net, Perf, Base, AntiAir, Projectile, Combat, Platform } 섹션 모음
 	Remotes: { string }, -- Names.Remote 의 값 목록(리모트 호출 제한 합계 계산용)
 	PartFacts: PartFacts?, -- 에셋에서 센 파트 수(없으면 1 로 가정)
+	Manifest: any, -- Logic/BuildingManifest
 }
 
 export type PartRow = { Category: string, Estimate: number, Budget: number, Basis: string } -- Category = Map|Buildings|Pieces|Vehicles|Builds|Other
@@ -72,19 +72,15 @@ local function requireNumber(root: any, path: { string }): number
 	return value
 end
 
--- BuildingManifest.pieceCount 와 같은 식(층 × (둘레 + 코어))
-local function pieceCount(grid: any, width: number, depth: number, floors: number): number
-	local pieceWidth = requireNumber(grid, { "PieceWidth" })
-	local thickness = math.min(requireNumber(grid, { "WallThickness" }), math.min(width, depth) / 3)
-	local nx = math.ceil(width / pieceWidth)
-	local nz = math.ceil((depth - 2 * thickness) / pieceWidth)
-	return floors * (2 * nx + 2 * nz + 1)
-end
-
-local function structurePieces(grid: any, size: any): number
-	local floorHeight = requireNumber(grid, { "StructureFloorHeight" })
-	local floors = math.max(1, math.ceil(size.h / floorHeight))
-	return pieceCount(grid, size.w, size.d, floors)
+local function sumLargest(counts: { number }, limit: number): number
+	table.sort(counts, function(a, b)
+		return a > b
+	end)
+	local total = 0
+	for i = 1, math.min(limit, #counts) do
+		total += counts[i]
+	end
+	return total
 end
 
 ----------------------------------------------------------------------
@@ -225,7 +221,7 @@ local ACCUMULATOR_SPECS: { AccumulatorSpec } = {
 local RECOMMENDATIONS: { [string]: string } = {
 	Map = "나무·도로 조각 수가 대부분이다. 모바일에서 문제면 나무 파트를 합치거나(MeshPart 하나로) 표시 거리 밖은 스트리밍에 맡기는 쪽을 검토한다(수치는 바꾸지 않았다).",
 	Buildings = "건물은 평소 프록시 파트 하나라서 수가 적다. 늘리기 전에 PartsBuildings 예산과 MapBuild.Budget.MaxParts 를 함께 본다.",
-	Pieces = "분할 건물 조각이 가장 큰 변동 요인이다. MaxLivePieces·MaxFracturedBuildings 를 낮추거나, 거치 무기 개조(Mod)의 피해 배율을 낮춰 한 번에 부서지는 건물 수를 줄이는 것을 검토한다(밸런스라서 권고만).",
+	Pieces = "맞닿은 플레이스홀더 조각은 파트를 공유한다. 파괴가 집중되는 장면의 partsPieces 로 실제 파트 수를 확인한다.",
 	Vehicles = "차량 상한(Summon.MaxTotalVehicles)과 기본 차량 수(Default.MaxVehicles)가 파트 수를 정한다. 모바일은 원거리 차량이 스트리밍으로 빠지는지 Studio 에서 확인한다.",
 	Builds = "건설물 상한(Limits.MaxTotal)이 파트 수의 상한이다. 트립와이어는 기둥 파트가 더 붙는다.",
 	Other = "정적으로 계산할 수 없다(캐릭터·방공 포탑·잔해 등). Studio 실측 PartsOther 로 확인한다.",
@@ -254,44 +250,54 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 	local budgets: any = perf.Budgets
 	local grid: any = config.Destruction.Grid
 	local fracture: any = config.Destruction.Fracture
+	local manifest = inputs.Manifest
+	local maxMergedHeight = requireNumber(fracture, { "MaxMergedPartHeight" })
 	local stats: any = if type(plan) == "table" then plan.Stats else nil
 	local facts: { [string]: number } = {}
 
 	-- 맵(도로 선분·다리·나무·기지 파트), 건물 프록시
 	local roads = numberAt(stats, { "Roads", "Segments" }, 0) + numberAt(stats, { "Roads", "Bridges" }, 0)
 	local trees = numberAt(stats, { "Trees" }, #listOf(plan, "Trees"))
-	local baseParts, basePieces = 0, 0
+	local baseParts, basePieces, basePieceParts = 0, 0, 0
 	local bases = listOf(plan, "Bases")
 	for _, base in bases do
 		local structures = listOf(base, "Structures")
 		baseParts += #structures + #listOf(base, "SpawnPads") + #listOf(base, "SummonPads")
 		for _, structure in structures do
-			basePieces += structurePieces(grid, structure.Size)
+			local spec = manifest.specOfStructure(grid, structure)
+			local count = manifest.pieceCount(grid, spec)
+			basePieces += count
+			basePieceParts += count - manifest.pairedPieceCount(maxMergedHeight, count, spec.Floors, spec.FloorHeight) / 2
 		end
 	end
 	local buildings = listOf(plan, "Buildings")
 	local buildingProxies = numberAt(stats, { "Buildings", "Total" }, #buildings)
 	local fullyFractured = numberAt(stats, { "Buildings", "EstimatedParts" }, 0)
 
-	-- 일반 건물 조각 최악: 조각이 많은 건물부터 MaxFracturedBuildings 채가 분할되어도 MaxLivePieces 를 넘지 못한다
+	-- 물리 파트 상한 = 짝(두 조각이 한 파트) + 짝 없는 조각. 둘을 합치면 (논리 조각 + 짝 없는 조각) / 2.
+	-- 두 상한을 독립적으로 잡으면 어떤 건물이 분할되거나 각 짝의 일부가 파괴되어도 넘지 않는다.
 	local maxLive = requireNumber(fracture, { "MaxLivePieces" })
 	local maxBuildings = requireNumber(fracture, { "MaxFracturedBuildings" })
 	local generalWorst = maxLive
+	local generalPieceParts = maxLive
 	if #buildings > 0 then
 		local counts: { number } = {}
+		local unpaired: { number } = {}
 		for _, building in buildings do
-			table.insert(counts, pieceCount(grid, building.Size.w, building.Size.d, building.Floors))
+			local spec = manifest.specOfBuilding(building)
+			local count = manifest.pieceCount(grid, spec)
+			table.insert(counts, count)
+			table.insert(
+				unpaired,
+				count - manifest.pairedPieceCount(maxMergedHeight, count, spec.Floors, spec.FloorHeight)
+			)
 		end
-		table.sort(counts, function(a: number, b: number)
-			return a > b
-		end)
-		local topSum = 0
-		for index = 1, math.min(maxBuildings, #counts) do
-			topSum += counts[index]
-		end
-		generalWorst = math.min(maxLive, topSum)
+		local topSum = sumLargest(counts, maxBuildings)
+		-- RestorePlan 은 방금 피해를 입은 건물 하나가 상한보다 커도 분할을 유지한다.
+		generalWorst = math.min(math.max(maxLive, counts[1]), topSum)
+		generalPieceParts = math.min(generalWorst, math.floor((generalWorst + sumLargest(unpaired, maxBuildings)) / 2))
 	end
-	local piecesWorst = generalWorst + basePieces
+	local piecesWorst = generalPieceParts + basePieceParts
 
 	-- 차량·건설물(에셋에서 센 파트 수. 없으면 1 로 가정)
 	local partFacts: PartFacts = inputs.PartFacts or {}
@@ -332,11 +338,9 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 			Estimate = piecesWorst,
 			Budget = budgets.PartsPieces,
 			Basis = string.format(
-				"일반 건물 최악 %d (조각 많은 %d채 합과 MaxLivePieces %d 중 작은 값) + 기지 구조물 전부 분할 %d (MaxLivePieces 에 세지 않는다)",
-				generalWorst,
-				maxBuildings,
-				maxLive,
-				basePieces
+				"일반 건물 최대 %d 파트 + 기지 구조물 최대 %d 파트 (인접 층의 조각 쌍은 파트 하나를 공유)",
+				generalPieceParts,
+				basePieceParts
 			),
 		},
 		Vehicles = {
@@ -436,6 +440,7 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 	facts.MaxFracturedBuildings = maxBuildings
 	facts.GeneralPiecesWorst = generalWorst
 	facts.BasePiecesTotal = basePieces
+	facts.BasePieceParts = basePieceParts
 	facts.BaseCount = #bases
 	facts.BuildingCount = buildingProxies
 	facts.MapBuildMaxParts = mapBuildBudget
@@ -513,7 +518,7 @@ function PerfBudget.renderMarkdown(estimate: Estimate): string
 		"> 이 문서의 1~4절은 `lune run tools/perf/budget` 이 **설정(Config)과 맵 계획에서 계산한 상한·예상**을 쓴 것이다(측정값이 아니다). 같은 설정이면 같은 문서가 나온다(날짜 없음)."
 	)
 	add(
-		"> 수치는 하나도 바꾸지 않았다. 5절은 Studio 실측을 붙여 넣는 칸이며, 도구를 다시 돌려도 5절의 붙여 넣은 내용은 보존된다."
+		"> 파트 예상치는 기본 플레이스홀더 모델 기준이다. 도구를 다시 돌려도 5절의 Studio 실측 내용은 보존된다."
 	)
 	add("")
 
@@ -581,9 +586,10 @@ function PerfBudget.renderMarkdown(estimate: Estimate): string
 	)
 	add(
 		string.format(
-			"- 기지 구조물 조각 수 추정: 기지 %d곳 합계 %d, 기지 한 곳 평균 약 %d (구조물 크기·`Grid.StructureFloorHeight`·`Grid.PieceWidth` 로 BuildingManifest 격자를 가정). 기지 구조물은 `MaxLivePieces` 에 세지 않는다.",
+			"- 기지 %d곳의 구조물은 논리 조각 %d개, 파트 최대 %d개(기지 한 곳당 논리 조각 평균 약 %d개)다. 기지 구조물은 `MaxLivePieces` 에 세지 않는다.",
 			facts.BaseCount or 0,
 			facts.BasePiecesTotal or 0,
+			facts.BasePieceParts or 0,
 			estimate.PiecesPerBase
 		)
 	)
@@ -638,7 +644,7 @@ function PerfBudget.renderMarkdown(estimate: Estimate): string
 	end
 	add("")
 
-	add("## 4. 권고 (수치는 바꾸지 않았다)")
+	add("## 4. 권고")
 	add("")
 	local seen: { [string]: boolean } = {}
 	for _, bottleneck in estimate.Bottlenecks do
@@ -649,9 +655,6 @@ function PerfBudget.renderMarkdown(estimate: Estimate): string
 	end
 	add(
 		"- **Heartbeat 누적기 간격**: 간격이 0.25초 이하인 누적기가 여럿이면 같은 간격끼리 한 틱에 모으는 것을 검토한다(동작은 그대로, 틱 수만 줄인다). 실측에서 `hbAvgMs` 가 문제일 때만."
-	)
-	add(
-		"- **거치 무기(차량 무기 개조) 피해 배율**: 건물 피해가 크면 한 번에 분할되는 건물 수가 늘어 조각 수가 급증한다. 배율을 낮추는 것은 밸런스 결정이라 여기서는 권고만 한다."
 	)
 	add(
 		"- **스트리밍·이름표 거리**: 스트리밍 반경은 클라이언트가 바꿀 수 없다(서버 설정). 이름표(BillboardGui)는 서버가 만드는 플레이스홀더라 거리 제한 대상이 없다 — 필요하면 서버 쪽 `StreamingTargetRadius` 조정을 검토한다."

@@ -5,9 +5,9 @@
 -- 규칙
 --   · loadManifest(모델 이름): ServerStorage/Models/<Data.ModelsFolder>/<모델>/<Data.ManifestInstanceName>(StringValue) → HttpService:JSONDecode → BuildingManifest.validate.
 --     어느 단계든 실패하면 Log.warn 후 nil(호출자가 플레이스홀더로 폴백한다). 읽기·검증은 사이트를 만들 때 크기별로 한 번만 한다(SiteBuilder 가 캐시).
---   · makePiece(사이트, manifest, 조각 번호, 부모 폴더):
---       Source Generated = Placeholder.buildPart(Data.PieceAsset, 에셋 명세, { Size = manifest 조각 Size, Labels = false }), 색 = 프록시 Color(프록시가 없으면 에셋 기본색).
---         CFrame = CFrame.new(pose.X, pose.Y, pose.Z) * CFrame.Angles(0, rad(Yaw), 0) * CFrame.new(조각 Center).
+--   · makePiece(사이트, manifest, 조각 번호, 부모 폴더, 위쪽 조각?):
+--       Source Generated = Placeholder.buildPart(Data.PieceAsset, 에셋 명세, Labels = false), 색 = 프록시 Color(프록시가 없으면 에셋 기본색).
+--         크기와 위치는 조각 하나 또는 맞닿은 위아래 두 조각의 합집합이다.
 --       Source Model = 템플릿 폴더 안 <조각 이름> 파트 Clone. CFrame = 월드 자세 × (템플릿 폴더 피벗:ToObjectSpace(템플릿 파트.CFrame)). 템플릿에 그 파트가 없으면 그 조각만 플레이스홀더로 만든다.
 --       공통: Name = 조각 이름, Anchored = true, CanCollide = Fracture.PieceCanCollide, CanQuery = true, CanTouch = false, CastShadow = Fracture.PieceCastShadow, Tag.BuildingPiece,
 --         Attribute Attr.BuildingId(일반) 또는 Attr.StructureId(기지) = 사이트 Id. .Parent 는 모든 것을 정한 뒤 마지막에.
@@ -160,18 +160,29 @@ local function poseFrame(pose: BuildingManifest.Pose): CFrame
 	return CFrame.new(pose.X, pose.Y, pose.Z) * CFrame.Angles(0, math.rad(pose.Yaw), 0)
 end
 
-local function makePlaceholder(site: SiteLike, piece: BuildingManifest.Piece): BasePart
+-- 인접 층의 같은 위치를 잇는 박스. 하나만 서 있으면 원래 조각의 크기와 위치를 쓴다.
+function PieceFactory.setBoxGeometry(
+	site: SiteLike,
+	part: BasePart,
+	piece: BuildingManifest.Piece,
+	above: BuildingManifest.Piece?
+)
+	local size = piece.Size
+	local center = piece.Center
+	local extraHeight = if above ~= nil then above.Size.y else 0
+	part.Name = piece.Name
+	part.Size = Vector3.new(size.x, size.y + extraHeight, size.z)
+	part.CFrame = poseFrame(site.Pose) * CFrame.new(center.x, center.y + extraHeight / 2, center.z)
+end
+
+local function makePlaceholder(site: SiteLike, piece: BuildingManifest.Piece, above: BuildingManifest.Piece?): BasePart
 	local spec: any = Assets.get(BuildingModels.PieceAsset)
-	local part: BasePart = Placeholder.buildPart(
-		BuildingModels.PieceAsset,
-		spec,
-		{ Size = Vector3.new(piece.Size.x, piece.Size.y, piece.Size.z), Labels = false }
-	)
+	local part: BasePart = Placeholder.buildPart(BuildingModels.PieceAsset, spec, { Labels = false })
 	local proxyColor: any = if site.Proxy ~= nil then site.Proxy.Color else nil
 	if proxyColor ~= nil then
 		part.Color = proxyColor
 	end
-	part.CFrame = poseFrame(site.Pose) * CFrame.new(piece.Center.x, piece.Center.y, piece.Center.z)
+	PieceFactory.setBoxGeometry(site, part, piece, above)
 	return part
 end
 
@@ -198,7 +209,8 @@ function PieceFactory.makePiece(
 	site: SiteLike,
 	manifest: BuildingManifest.Manifest,
 	pieceIndex: number,
-	parentFolder: Instance
+	parentFolder: Instance,
+	above: BuildingManifest.Piece?
 ): BasePart?
 	local piece = manifest.Pieces[pieceIndex]
 	if piece == nil then
@@ -209,7 +221,7 @@ function PieceFactory.makePiece(
 		part = makeFromTemplate(site, piece)
 	end
 	if part == nil then
-		part = makePlaceholder(site, piece)
+		part = makePlaceholder(site, piece, above)
 	end
 	local built = part :: BasePart
 	local fracture = Config.Destruction.Fracture

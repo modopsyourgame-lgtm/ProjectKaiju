@@ -86,8 +86,9 @@ return function(t)
 	end
 
 	local function absentCount(world, id)
-		local present, absent = world.pieces(id), 0
-		for _, piece in manifestOf(world, id).Pieces do
+		local manifest = manifestOf(world, id)
+		local present, absent = world.representedPieces(id, manifest), 0
+		for _, piece in manifest.Pieces do
 			if present[piece.Name] == nil then
 				absent += 1
 			end
@@ -115,7 +116,7 @@ return function(t)
 				expect(#expected).toBeGreaterThan(5)
 				world.explode({ Position = at, Radius = 16 })
 				local manifest = manifestOf(world, id)
-				local present = world.pieces(id)
+				local present = world.representedPieces(id, manifest)
 				for _, hit in expected do
 					expect(present[manifest.Pieces[hit.Index].Name]).toBeNil()
 				end

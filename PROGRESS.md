@@ -1,10 +1,11 @@
 # PROGRESS — ProjectKaiju
 
 > **"이어서 진행"** 이라고 하면: 이 파일의 [현재 상태]와 [다음 할 일]을 읽고 이어서 진행한다.
-> 함께 읽을 것: `CLAUDE.md`, `docs/ARCHITECTURE.md`, `docs/SPEC.md`(사양 원문), `docs/DECISIONS.md`, 직전 단계의 `docs/stages/stage-N.md`.
+> 함께 읽을 것: `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/SPEC.md`(사양 원문), `docs/DECISIONS.md`, 관련 `docs/stages/stage-N.md`.
 
 ## 현재 상태
 
+- Codex 인수인계: 저장소 작업 규칙을 `AGENTS.md`로 정리했다(`6c704e9`, 작성자 SUL). 커밋 전 `lune run scripts/check` 6단계 모두 통과.
 - 현재 단계: **모든 구현 단계 완료(0~13) — 사용자 직접 확인 단계**
 - 마지막 완료 단계: 12·13 (모바일 터치 점검·품질 설정 + 성능 측정 도구; 커밋 "12·13단계: 모바일 터치 점검(HUD 겹침 0·터치 조작 전수)·모바일 품질 설정·성능 측정 도구와 예산 보고")
 - 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 11273개, 스펙 446개 — 정적 점검 requires·apinames·rojo build 포함, 12·13단계 마무리 단계, 전체 약 130초). 9b 의 순수 Python·`scripts/fracture selftest` 는 이번 단계에서 건드리지 않았다

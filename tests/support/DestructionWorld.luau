@@ -59,6 +59,7 @@
 
 local serde = require("@lune/serde")
 local MapWorld = require("./MapWorld")
+local BuildingManifest = require("../../src/shared/Logic/BuildingManifest")
 
 local Vector3, CFrame, Color3 = MapWorld.Vector3, MapWorld.CFrame, MapWorld.Color3
 
@@ -392,6 +393,41 @@ function DestructionWorld.installServer(world, destructionOpts)
 			return 0
 		end
 		return #folder:GetChildren()
+	end
+
+	-- 물리 파트의 이름과 실제 높이에서 그 파트가 나타내는 원래 격자 조각을 읽는다.
+	function world.representedPieces(siteId, manifest)
+		local folder = piecesFolder(siteId)
+		local result = {}
+		if folder == nil then
+			return result
+		end
+		manifest = manifest
+			or BuildingManifest.generateBox(
+				world.Config.Destruction.Grid,
+				BuildingManifest.specOfBuilding(world.buildingRecord(siteId))
+			)
+		local indices = {}
+		for i, piece in manifest.Pieces do
+			indices[piece.Name] = i
+		end
+		local perFloor = #manifest.Pieces / manifest.Floors
+		for _, part in folder:GetChildren() do
+			local i = need(indices, part.Name, "조각 번호")
+			result[part.Name] = true
+			if part.Size.Y > manifest.Pieces[i].Size.y * 1.5 then
+				result[manifest.Pieces[i + perFloor].Name] = true
+			end
+		end
+		return result
+	end
+
+	function world.representedPieceCount(siteId, manifest)
+		local count = 0
+		for _ in world.representedPieces(siteId, manifest) do
+			count += 1
+		end
+		return count
 	end
 
 	function world.siteInfo(siteId)

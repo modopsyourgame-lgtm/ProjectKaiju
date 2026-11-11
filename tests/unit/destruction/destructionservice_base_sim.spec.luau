@@ -96,7 +96,7 @@ return function(t)
 
 	local function presentIndexSet(world, id)
 		local index = indexOf(world, id)
-		local present, set = world.pieces(id), {}
+		local present, set = world.representedPieces(id, index.Manifest), {}
 		for i, piece in index.Manifest.Pieces do
 			set[i] = present[piece.Name] == true
 		end
@@ -282,16 +282,19 @@ return function(t)
 			expect(removed).toBeGreaterThan(0)
 		end)
 
-		t.test("남은 조각 파트 수 = 서 있는 조각 수이고, 신호의 cause 는 BaseHp 다", function()
-			local world = newWorld()
-			world.Base.damageStructure(HQ, 2000, HEAVY)
-			expect(world.pieceCount(HQ)).toBe(world.siteInfo(HQ).AliveCount)
-			for _, cause in causes(world, HQ) do
-				expect(cause).toBe("BaseHp")
+		t.test(
+			"파트가 나타내는 조각 수 = 서 있는 조각 수이고, 신호의 cause 는 BaseHp 다",
+			function()
+				local world = newWorld()
+				world.Base.damageStructure(HQ, 2000, HEAVY)
+				expect(world.representedPieceCount(HQ, indexOf(world, HQ).Manifest)).toBe(world.siteInfo(HQ).AliveCount)
+				for _, cause in causes(world, HQ) do
+					expect(cause).toBe("BaseHp")
+				end
+				expect(world.siteInfo(HQ).State).toBe("Fractured")
+				expect(world.siteInfo(HQ).RestoreAt).toBeNil() -- 복구 타이머가 없다
 			end
-			expect(world.siteInfo(HQ).State).toBe("Fractured")
-			expect(world.siteInfo(HQ).RestoreAt).toBeNil() -- 복구 타이머가 없다
-		end)
+		)
 
 		t.test(
 			"Debug.Destruction.Disabled 면 HP 는 BaseService 가 깎아도 조각은 건드리지 않는다",

@@ -281,7 +281,7 @@ return function(t)
 					world.workspace:FindFirstChild(Names.Folder.BuildingPieces):FindFirstChild(id):GetChildren()
 				local firstBefore = parts[1]
 				blastLocal(world, id, { x = 0, y = 6, z = -18 }, 1.5)
-				expect(world.pieceCount(id)).toBe(world.siteInfo(id).AliveCount) -- 남은 파트 수 = 서 있는 조각 수
+				expect(world.representedPieceCount(id)).toBe(world.siteInfo(id).AliveCount)
 				flush(world)
 				expect(world.workspace:FindFirstChild(Names.Folder.DebrisFx)).toBeNil() -- 잔해 폴더는 클라이언트 로컬이다
 				expect(world.isDestroyed(firstBefore)).toBe(false)

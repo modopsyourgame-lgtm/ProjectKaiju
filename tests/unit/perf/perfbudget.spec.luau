@@ -17,7 +17,7 @@ return function(t)
 	local GRID = { PieceWidth = 8, WallThickness = 4, SupportSpread = 1, StructureFloorHeight = 12 } -- 시험용 격자(게임 수치 아님)
 
 	local function building(w, d, floors)
-		return { Size = { w = w, d = d }, Floors = floors, FloorHeight = 4 }
+		return { Kind = "Building", Size = { w = w, d = d }, Floors = floors, FloorHeight = 4 }
 	end
 
 	local function piecesOfBuilding(b)
@@ -30,6 +30,7 @@ return function(t)
 	-- 작은 가짜 입력. extra(inputs) 로 덮어쓴다.
 	local function newInputs(extra)
 		local inputs = {
+			Manifest = Manifest,
 			Plan = {
 				Stats = {
 					Roads = { Segments = 10, Bridges = 2 },
@@ -39,18 +40,25 @@ return function(t)
 				Buildings = { building(20, 20, 2), building(40, 30, 3), building(10, 10, 1) },
 				Bases = {
 					{
-						Structures = { { Size = { w = 20, d = 10, h = 24 } }, { Size = { w = 8, d = 8, h = 5 } } },
+						Structures = {
+							{ Kind = "S", Size = { w = 20, d = 10, h = 24 } },
+							{ Kind = "S", Size = { w = 8, d = 8, h = 5 } },
+						},
 						SpawnPads = { {} },
 						SummonPads = { {}, {} },
 					},
-					{ Structures = { { Size = { w = 30, d = 30, h = 12 } } }, SpawnPads = {}, SummonPads = {} },
+					{
+						Structures = { { Kind = "S", Size = { w = 30, d = 30, h = 12 } } },
+						SpawnPads = {},
+						SummonPads = {},
+					},
 				},
 			},
 			Config = {
 				Perf = PERF,
 				Destruction = {
 					Grid = GRID,
-					Fracture = { MaxLivePieces = 100000, MaxFracturedBuildings = 2 },
+					Fracture = { MaxLivePieces = 100000, MaxFracturedBuildings = 2, MaxMergedPartHeight = 0 },
 					CheckInterval = 1,
 					Contact = { TickInterval = 0.25 },
 				},
@@ -138,7 +146,7 @@ return function(t)
 				for _, size in sizes do
 					local w, d, h = size[1], size[2], size[3]
 					local estimate = PerfBudget.estimate(newInputs(function(i)
-						i.Plan.Bases = { { Structures = { { Size = { w = w, d = d, h = h } } } } }
+						i.Plan.Bases = { { Structures = { { Kind = "S", Size = { w = w, d = d, h = h } } } } }
 					end))
 					local expected = Manifest.pieceCount(
 						GRID,
@@ -178,6 +186,34 @@ return function(t)
 			end))
 			expect(equal.Facts.GeneralPiecesWorst).toBe(total)
 			expect(equal.MaxLivePieces).toBe(total)
+		end)
+
+		t.test(
+			"파트 예산은 인접 층 조각 쌍을 한 번만 세고 홀수 층과 기지 구조물도 포함한다",
+			function()
+				local estimate = PerfBudget.estimate(newInputs(function(i)
+					i.Plan.Buildings = { building(20, 20, 2), building(20, 20, 3), building(20, 20, 1) }
+					i.Plan.Bases = { { Structures = { { Kind = "S", Size = { w = 20, d = 20, h = 24 } } } } }
+					i.Config.Destruction.Fracture.MaxLivePieces = 44
+					i.Config.Destruction.Fracture.MaxMergedPartHeight = 24
+				end))
+				local floor = piecesOfBuilding(building(20, 20, 1))
+				expect(estimate.Facts.GeneralPiecesWorst).toBe(44)
+				expect(estimate.Facts.BasePiecesTotal).toBe(2 * floor)
+				expect(estimate.Facts.BasePieceParts).toBe(floor)
+				expect(rowOf(estimate, "Pieces").Estimate).toBe(math.floor(44 / 2) + 2 * floor)
+			end
+		)
+
+		t.test("복구 규칙이 보존하는 한도보다 큰 단일 건물도 예산에 반영한다", function()
+			local estimate = PerfBudget.estimate(newInputs(function(i)
+				i.Plan.Buildings = { building(20, 20, 3) }
+				i.Config.Destruction.Fracture.MaxLivePieces = 1
+				i.Config.Destruction.Fracture.MaxMergedPartHeight = 8
+			end))
+			local floor = piecesOfBuilding(building(20, 20, 1))
+			expect(estimate.Facts.GeneralPiecesWorst).toBe(3 * floor)
+			expect(rowOf(estimate, "Pieces").Estimate).toBe(2 * floor + estimate.Facts.BasePieceParts)
 		end)
 
 		t.test(

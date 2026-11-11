@@ -52,7 +52,7 @@ return function(t)
 	-- 세계에 남은 조각 이름 → 서 있는 조각 마스크(Support.Alive)
 	local function aliveFromWorld(world, id)
 		local index = BuildingManifest.index(manifestOf(world, id))
-		local present, alive = world.pieces(id), {}
+		local present, alive = world.representedPieces(id, index.Manifest), {}
 		for i, piece in index.Manifest.Pieces do
 			alive[i] = present[piece.Name] == true
 		end
@@ -90,8 +90,9 @@ return function(t)
 				local signal = lastRemoved(world)
 				expect(signal.Removed).toBe(1)
 				expect(signal.Collapsed).toBe(0)
-				expect(world.pieces(id)[piece.Name]).toBeNil()
-				expect(world.pieces(id)[manifest.Pieces[3 + 19].Name]).toBe(true) -- 바로 위층 같은 구간 조각은 서 있다
+				local present = world.representedPieces(id, manifest)
+				expect(present[piece.Name]).toBeNil()
+				expect(present[manifest.Pieces[3 + 19].Name]).toBe(true) -- 바로 위층 같은 구간 조각은 서 있다
 				expect(world.siteInfo(id).AliveCount).toBe(world.siteInfo(id).PieceCount - 1)
 				expectNoFloatingPieces(world, id)
 			end
@@ -110,8 +111,8 @@ return function(t)
 				expect(signal.Collapsed).toBeGreaterThan(0)
 				local above = manifest.Pieces[3 + 19] -- 위층 같은 구간(받침 = 아래 세 조각이 모두 사라졌다)
 				expect(above.Floor).toBe(1)
-				expect(world.pieces(id)[above.Name]).toBeNil()
-				expect(world.pieceCount(id)).toBe(world.siteInfo(id).AliveCount) -- 붕괴 조각도 파트가 삭제됐다
+				expect(world.representedPieces(id, manifest)[above.Name]).toBeNil()
+				expect(world.representedPieceCount(id, manifest)).toBe(world.siteInfo(id).AliveCount)
 				expect(world.siteInfo(id).AliveCount).toBe(
 					world.siteInfo(id).PieceCount - signal.Removed - signal.Collapsed
 				) -- 한 번만 센다
@@ -128,10 +129,12 @@ return function(t)
 				local signal = lastRemoved(world)
 				expect(signal.Removed).toBe(1)
 				expect(signal.Collapsed).toBe(5) -- 2~6층 코어
-				expect(world.pieceCount(id)).toBe(114 - 6)
-				for _, piece in manifestOf(world, id).Pieces do
+				expect(world.representedPieceCount(id)).toBe(114 - 6)
+				local manifest = manifestOf(world, id)
+				local present = world.representedPieces(id, manifest)
+				for _, piece in manifest.Pieces do
 					if not string.find(piece.Name, "Core") then
-						expect(world.pieces(id)[piece.Name]).toBe(true)
+						expect(present[piece.Name]).toBe(true)
 					end
 				end
 				expectNoFloatingPieces(world, id)
@@ -160,7 +163,7 @@ return function(t)
 			local world = newWorld()
 			local id = world.buildingId("Mid")
 			blastLocal(world, id, { x = 0, y = 6, z = 0 }, 2) -- 코어 연쇄로 분할
-			local before = world.pieceCount(id)
+			local before = world.representedPieceCount(id)
 			expect(before).toBe(114 - 6)
 			blastLocal(world, id, { x = 0, y = -50, z = 0 }, 56) -- 1층 전체
 			expect(world.pieceCount(id)).toBe(0)

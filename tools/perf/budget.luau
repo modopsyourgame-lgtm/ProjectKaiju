@@ -12,6 +12,7 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 
 local MapPlan = require("../../src/shared/Logic/MapPlan")
+local BuildingManifest = require("../../src/shared/Logic/BuildingManifest")
 local PerfBudget = require("../../src/shared/Logic/PerfBudget")
 local Names = require("../../src/shared/Names")
 local BuildKinds = require("../../src/shared/Data/BuildKinds")
@@ -79,6 +80,7 @@ end
 local estimate = PerfBudget.estimate({
 	Plan = plan,
 	Config = config,
+	Manifest = BuildingManifest,
 	Remotes = remotes,
 	PartFacts = {
 		VehicleMaxParts = AssetParts.maxParts(AssetsVehicles),

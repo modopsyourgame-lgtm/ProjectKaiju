@@ -45,7 +45,8 @@ export type Site = {
 	State: State,
 	Alive: Support.Alive?, -- nil = 분할 전(전부 서 있음)
 	Epoch: number, -- 복구할 때마다 올라간다(진행 중인 분할·삭제 작업이 낡았는지 보는 토큰)
-	Parts: { [number]: BasePart }, -- 조각 번호 → 파트(분할 중이면 일부만 있다)
+	PairedPieces: number, -- 생성된 격자의 앞쪽 조각을 위아래로 짝지은 범위(실제 모델은 0)
+	Parts: { [number]: BasePart }, -- 조각 하나 또는 위아래 쌍의 아래 번호 → 파트
 	Folder: Instance?, -- Workspace.BuildingPieces/<Id>
 	TargetRatio: number?, -- 기지 구조물: 이어서 처리할 HP 비율(forHpRatio 의 More)
 	TargetImpact: Vector3?,
@@ -182,6 +183,14 @@ function SiteBuilder.build(plan: any, groundY: number, factory: any): Result
 			State = STATE_INTACT,
 			Alive = nil,
 			Epoch = 0,
+			PairedPieces = if source == SOURCE_GENERATED
+				then BuildingManifest.pairedPieceCount(
+					Config.Destruction.Fracture.MaxMergedPartHeight,
+					cached.Index.Count,
+					cached.Manifest.Floors,
+					cached.Manifest.FloorHeight
+				)
+				else 0,
 			Parts = {},
 			Folder = nil,
 			TargetRatio = nil,

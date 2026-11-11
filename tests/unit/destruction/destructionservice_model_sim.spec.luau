@@ -271,7 +271,7 @@ return function(t)
 						for _, part in folder:GetChildren() do
 							expect(part.ClassName).toBe("Part")
 						end
-						expect(world.pieceCount(id)).toBe(world.siteInfo(id).AliveCount)
+						expect(world.representedPieceCount(id)).toBe(world.siteInfo(id).AliveCount)
 						expect(world.D.isReady()).toBe(true)
 					end
 				)

@@ -8,6 +8,7 @@
 - Codex 인수인계: 저장소 작업 규칙을 `AGENTS.md`로 정리했다(`6c704e9`, 작성자 SUL). 커밋 전 `lune run scripts/check` 6단계 모두 통과.
 - 성능 후속: 건물·기지 플레이스홀더의 인접 층 조각을 파트 하나로 표현한다(`e9ca258`, D-318). `lune run tools/perf/budget` 재생성 결과 분할 파트 13,150→7,381 / 12,000(110%→62%), 차량 2,080 / 3,000(69%), 전체 25,532→19,763 / 40,000(64%→49%). `lune run scripts/check` 6단계 모두 통과.
 - 사용자 결정 반영(`31e0a5f`, D-319·D-320): 감압판과 레이저 트립와이어의 빈 소리 슬롯을 분리했다. 거치 무기 차량 피해는 기존 폭발 배율 1.0에서 휴대 무기의 차량 피해 기준 1.0배로 바꿨다. Studio 문제 수정은 메모가 생기면 진행한다.
+- 차량 밸런스 계산 보고서(`7e8d01f`): `docs/BALANCE_TTK.md`에 차량 9종과 체력 개조형 2종을 무기 17종으로 비교한 187개 조합을 기록했다. 전탄 명중과 설정 발사 간격을 기준으로 계산했으며 `lune run scripts/check` 6단계 모두 통과했다.
 - 현재 단계: **모든 구현 단계 완료(0~13) — 사용자 직접 확인 단계**
 - 마지막 검증: `lune run scripts/check` 6단계 모두 통과(446개 스펙, Rojo 빌드 포함). 경보 슬롯 두 개의 독립 재생과 차량 직격 시 거치 무기 네 종류의 피해·거리 감쇠를 확인했다.
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨, Python 3.13, **Blender 5.3.0**(오케스트레이터가 `winget install --id BlenderFoundation.Blender` 로 2026-11-10 설치, 사용자가 Windows 권한 확인 창 승인; 경로 `C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`; D-246)

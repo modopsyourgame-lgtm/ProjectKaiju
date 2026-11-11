@@ -424,8 +424,11 @@ return function(t)
 		t.test(
 			"키보드가 없는 터치 기기는 Mobile.UiScale, 있으면 Pc.UiScale 이고 블루투스 키보드를 연결하면 다음 갱신에서 바뀐다",
 			function()
-				local pc = bootAs(buildWorld(), "Military")
-				local mobile = bootAs(buildWorld({ touchOnly = true }), "Military")
+				local function distinguishScales(config)
+					config.Platform.Mobile.UiScale = 1.2
+				end
+				local pc = bootAs(buildWorld({ config = distinguishScales }), "Military")
+				local mobile = bootAs(buildWorld({ touchOnly = true, config = distinguishScales }), "Military")
 				local platform = pc.config.Platform
 				expect(platform.Mobile.UiScale).never.toBe(platform.Pc.UiScale)
 				for _, guiName in { HUD, SHOP } do

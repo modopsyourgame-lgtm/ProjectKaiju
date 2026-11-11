@@ -166,12 +166,10 @@ local function logicalScreen(self: View, gui: ScreenGui, scaleObject: UIScale): 
 		return nil
 	end
 	local screen = self._screen
-	local width, height
-	if screen ~= nil then
+	local size = gui.AbsoluteSize
+	local width, height = size.X, size.Y
+	if (width <= 0 or height <= 0) and screen ~= nil then
 		width, height = screen.w, screen.h
-	else
-		local size = gui.AbsoluteSize
-		width, height = size.X, size.Y
 	end
 	if width <= 0 or height <= 0 then
 		return nil

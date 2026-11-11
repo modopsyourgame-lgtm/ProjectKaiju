@@ -47,6 +47,7 @@ return function(t)
 					local nameplate = Placeholder.build("A", spec):FindFirstChild("Body"):FindFirstChild("Nameplate")
 					expect(nameplate).never.toBeNil()
 					expect(nameplate.ClassName).toBe("BillboardGui")
+					expect(world.CollectionService:HasTag(nameplate, "PlaceholderNameplate")).toBe(true)
 					expect(nameplate:FindFirstChild("Text").Text).toBe("시험 상자")
 				end
 			end

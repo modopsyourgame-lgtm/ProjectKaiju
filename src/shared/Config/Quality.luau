@@ -6,9 +6,10 @@ return {
 	DisplayOrder = 52, -- 임시값: 설정 패널·막 ScreenGui.DisplayOrder (무전 패널 51 위, 진영 선택 50 위)
 	ButtonDisplayOrder = 43, -- 임시값: 설정 버튼 ScreenGui.DisplayOrder (다른 열기 버튼과 같은 층)
 	PanelWidth = 420, -- 임시값 (px): 패널 너비(화면보다 크면 화면 너비에 맞춘다)
-	Padding = 14, -- 임시값 (px)
+	Padding = 10, -- 임시값 (px)
 	TitleHeight = 56, -- 임시값 (px)
 	RowHeight = 72, -- 임시값 (px): 프리셋 한 줄(터치 친화적)
+	RowMinHeight = 44, -- 임시값 (px): 낮은 화면에서 이 높이까지 줄이면 행 간격을 먼저 줄인다
 	RowGap = 10, -- 임시값 (px)
 	CloseButtonSize = { 140, 56 }, -- 임시값 (px)
 	HintHeight = 40, -- 임시값 (px): 패널 아래 안내 문구 줄

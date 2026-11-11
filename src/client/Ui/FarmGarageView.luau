@@ -387,7 +387,11 @@ local function relayout(self: View)
 	placeTab(self._tabMods, tabRects.Mods)
 
 	-- 열기 버튼: 위쪽 가운데(x 는 가운데 정렬, y = 군인의 '차량 소환' 열기 버튼과 같은 자리)
-	local openRect = VehicleUiState.openButtonRect(self._uiAll, screen)
+	local safeSize = self._openGui.AbsoluteSize
+	local openScreen = if safeSize.X > 0 and safeSize.Y > 0
+		then { w = safeSize.X / openScale, h = safeSize.Y / openScale }
+		else screen
+	local openRect = VehicleUiState.openButtonRect(self._uiAll, openScreen)
 	self._openButton.AnchorPoint = Vector2.new(0.5, 0)
 	self._openButton.Position = UDim2.new(0.5, 0, 0, openRect.y)
 	self._openButton.Size = UDim2.fromOffset(openRect.w, openRect.h)
@@ -1198,6 +1202,9 @@ function FarmGarageView.new(options: Options): View
 		end
 	end))
 	-- 화면 크기가 바뀌면 다시 맞춘다(이벤트가 있을 때만 실행된다).
+	janitor:Add(openGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		relayout(self)
+	end))
 	janitor:Add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		relayout(self)
 	end))

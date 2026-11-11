@@ -9,7 +9,11 @@
 -- 이름표: Spec.ShowLabel == false 인 에셋(건물·도로·나무처럼 수가 아주 많은 것)은 Options.Labels 와 무관하게 이름표를 만들지 않는다(생략하면 켜짐).
 -- buildPart(3b, D-072): 맵 파트(수천 개)용 단일 Part. Model·Body 두 겹 대신 Part 하나로 만든다(자식 파트·Attachment 는 만들지 않는다).
 
-local AssetSpec = require(script.Parent.Parent:WaitForChild("Logic"):WaitForChild("AssetSpec"))
+local CollectionService = game:GetService("CollectionService")
+
+local Shared = script.Parent.Parent
+local AssetSpec = require(Shared:WaitForChild("Logic"):WaitForChild("AssetSpec"))
+local Names = require(Shared:WaitForChild("Names"))
 
 type Spec = AssetSpec.Spec
 type PartSpec = AssetSpec.PartSpec
@@ -76,6 +80,7 @@ local function makeNameplate(label: string, bodyHeight: number, maxDistance: num
 	gui.AlwaysOnTop = true
 	gui.MaxDistance = maxDistance
 	gui.LightInfluence = 0
+	CollectionService:AddTag(gui, Names.Tag.PlaceholderNameplate)
 
 	local text = Instance.new("TextLabel")
 	text.Name = "Text"

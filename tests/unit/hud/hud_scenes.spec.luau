@@ -78,7 +78,7 @@ return function(t)
 		"MonsterGround",
 		"MonsterFlying",
 	}
-	local REQUIRED_SCREENS = { "Pc1280x720", "Touch360x640", "Touch667x375", "Touch844x390" }
+	local REQUIRED_SCREENS = { "Pc1280x720", "Touch360x640", "Touch667x375", "Touch640x300", "Touch844x390" }
 
 	local function toastGroups(scene)
 		local list = {}
@@ -92,7 +92,7 @@ return function(t)
 
 	t.describe("설정 구조(Config.Hud)", function()
 		t.test(
-			"화면 4종·장면 9종(+사망·전환 대기 2종)이 모두 있고 허용 면적은 0, 버튼 최소 크기는 44px",
+			"화면 5종·장면 9종(+사망·전환 대기 2종)이 모두 있고 허용 면적은 0, 버튼 최소 크기는 44px",
 			function()
 				local screenIds, sceneIds = {}, {}
 				for _, screen in Hud.Screens do

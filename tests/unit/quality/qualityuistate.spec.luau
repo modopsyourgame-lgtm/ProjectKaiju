@@ -133,17 +133,15 @@ return function(t)
 			end
 		)
 
-		t.test(
-			"패널이 낮으면 줄 높이·간격이 같은 비율로 줄고 닫기와 겹치지 않는다",
-			function()
-				local panel = QualityUiState.panelRect(Quality, { w = 600, h = 300 }, ROWS)
-				local rects = QualityUiState.rowRects(Quality, panel, ROWS)
-				expect(rects.Rows[1].h).toBeLessThan(Quality.RowHeight)
-				expect(rects.Rows[1].h).toBeGreaterThan(0)
-				expect(overlap(rects.Rows[ROWS], rects.Close)).toBe(false)
-				expect(rects.Rows[ROWS].y + rects.Rows[ROWS].h).toBeLessThanOrEqual(rects.Close.y + 1e-6)
-			end
-		)
+		t.test("패널이 낮으면 터치 높이를 확보하도록 줄과 간격을 줄인다", function()
+			local panel = QualityUiState.panelRect(Quality, { w = 600, h = 300 }, ROWS)
+			local rects = QualityUiState.rowRects(Quality, panel, ROWS)
+			expect(rects.Rows[1].h).toBeLessThan(Quality.RowHeight)
+			expect(rects.Rows[1].h).toBeGreaterThan(0)
+			expect(rects.Rows[1].h).toBeGreaterThanOrEqual(Hud.MinButtonPx)
+			expect(overlap(rects.Rows[ROWS], rects.Close)).toBe(false)
+			expect(rects.Rows[ROWS].y + rects.Rows[ROWS].h).toBeLessThanOrEqual(rects.Close.y + 1e-6)
+		end)
 
 		t.test("경계: 줄이 0개여도 닫기는 있다", function()
 			local panel = QualityUiState.panelRect(Quality, { w = 600, h = 600 }, 0)
@@ -153,7 +151,7 @@ return function(t)
 		end)
 	end)
 
-	t.describe("4개 화면(Config.Hud.Screens)", function()
+	t.describe("지원 화면(Config.Hud.Screens)", function()
 		for _, screen in Hud.Screens do
 			t.test(
 				screen.Id

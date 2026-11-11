@@ -34,6 +34,7 @@ export type Options = {
 type ViewFields = {
 	PressBegan: Signal.Signal, -- () 버튼 위에서 포인터 입력이 시작됐다
 	PressEnded: Signal.Signal, -- () 그 입력이 끝났다(버튼 밖에서 끝나도)
+	LayoutChanged: Signal.Signal, -- () ScreenGui 안전 영역의 크기가 달라졌다
 
 	_janitor: Janitor.Janitor,
 	_gui: ScreenGui,
@@ -114,12 +115,10 @@ local function logicalScreen(self: View): ScreenSize?
 		return nil
 	end
 	local screen = self._screen
-	local width, height
-	if screen ~= nil then
+	local size = self._gui.AbsoluteSize
+	local width, height = size.X, size.Y
+	if (not self._isTouch or width <= 0 or height <= 0) and screen ~= nil then
 		width, height = screen.w, screen.h
-	else
-		local size = self._gui.AbsoluteSize
-		width, height = size.X, size.Y
 	end
 	if width <= 0 or height <= 0 then
 		return nil
@@ -209,6 +208,7 @@ function RadioButtonView.new(options: Options): View
 	local self: View = setmetatable({
 		PressBegan = Signal.new(),
 		PressEnded = Signal.new(),
+		LayoutChanged = Signal.new(),
 
 		_janitor = janitor,
 		_gui = gui,
@@ -258,9 +258,11 @@ function RadioButtonView.new(options: Options): View
 	janitor:Add(function()
 		self.PressBegan:DisconnectAll()
 		self.PressEnded:DisconnectAll()
+		self.LayoutChanged:DisconnectAll()
 	end)
 	janitor:Add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		relayout(self)
+		self.LayoutChanged:Fire()
 	end))
 
 	-- 같은 이름의 낡은 화면이 남아 있으면(스튜디오에서 스크립트 재실행 등) 정리하고 붙인다.

@@ -40,6 +40,10 @@ return function(t)
 		end
 		world.setRadioSnapshot(world.radioSnapshot(fields))
 		world.boot()
+		if touch then
+			world.gui(BUTTON_GUI).AbsoluteSize = world.Vector2.new(screen[1], screen[2] - hudCtx.Hud.TopInsetPx.Touch)
+			world.flush()
+		end
 		return world
 	end
 

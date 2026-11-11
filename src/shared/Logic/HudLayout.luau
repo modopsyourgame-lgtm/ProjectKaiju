@@ -200,11 +200,13 @@ end
 local function openRects(ctx: Context, screen: Screen): { Monster: Rect, Vehicle: Rect, Spawn: Rect, Build: Rect }
 	local mods = ctx.Mods
 	local vehicle = mods.VehicleUiState.openButtonRect(ctx.Ui, screen)
+	local spawn = mods.SpawnChoiceUiState.buttonRect(ctx.Ui.SpawnChoice, screen, vehicle)
+	local build = mods.BuildUiState.openButtonRect(ctx.Ui.BuildMenu, vehicle)
 	return {
 		Monster = mods.MonsterSelectState.openButtonRect(ctx.Ui, screen),
 		Vehicle = vehicle,
-		Spawn = mods.SpawnChoiceUiState.buttonRect(ctx.Ui.SpawnChoice, screen, vehicle),
-		Build = mods.BuildUiState.openButtonRect(ctx.Ui.BuildMenu, vehicle),
+		Spawn = mods.VehicleUiState.compactSecondaryOpenRect(ctx.Ui, screen, vehicle, spawn),
+		Build = mods.VehicleUiState.compactSecondaryOpenRect(ctx.Ui, screen, vehicle, build),
 	}
 end
 
@@ -319,13 +321,14 @@ function HudLayout.fixedAvoid(ctx: any, screen: Screen, isTouch: boolean, scale:
 			local vehicle = mods.VehicleUiState.openButtonRect(ui, screenS)
 			table.insert(list, HudLayout.shifted(vehicle, inset))
 			if type(ui.SpawnChoice) == "table" then
-				table.insert(
-					list,
-					HudLayout.shifted(mods.SpawnChoiceUiState.buttonRect(ui.SpawnChoice, screenS, vehicle), inset)
-				)
+				local spawn = mods.SpawnChoiceUiState.buttonRect(ui.SpawnChoice, screenS, vehicle)
+				local rect = mods.VehicleUiState.compactSecondaryOpenRect(ui, screenS, vehicle, spawn)
+				table.insert(list, HudLayout.shifted(rect, inset))
 			end
 			if type(ui.BuildMenu) == "table" then
-				table.insert(list, HudLayout.shifted(mods.BuildUiState.openButtonRect(ui.BuildMenu, vehicle), inset))
+				local build = mods.BuildUiState.openButtonRect(ui.BuildMenu, vehicle)
+				local rect = mods.VehicleUiState.compactSecondaryOpenRect(ui, screenS, vehicle, build)
+				table.insert(list, HudLayout.shifted(rect, inset))
 			end
 		end
 	end

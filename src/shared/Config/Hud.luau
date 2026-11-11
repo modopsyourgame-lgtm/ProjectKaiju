@@ -4,11 +4,12 @@
 -- 장면(Scenes)의 Groups 는 그 상황에서 동시에 보이는 HUD 묶음 이름(HudLayout.GROUPS 와 같은 문자열). 새 HUD 를 만들면 여기와 HudLayout 에 함께 추가한다.
 
 return {
-	-- 검사 화면 4종(원본 크기 = 실제 화면 px). Touch = 터치 UI 판정(Config.Platform.Mobile 배율·터치 버튼 포함)
+	-- 검사 화면(원본 크기 = 실제 화면 px). Touch = 터치 UI 판정(Config.Platform.Mobile 배율·터치 버튼 포함)
 	Screens = {
 		{ Id = "Pc1280x720", W = 1280, H = 720, Touch = false }, -- 임시값
 		{ Id = "Touch360x640", W = 360, H = 640, Touch = true }, -- 임시값: 세로 휴대폰
 		{ Id = "Touch667x375", W = 667, H = 375, Touch = true }, -- 임시값: 가로 휴대폰(작은 쪽)
+		{ Id = "Touch640x300", W = 640, H = 300, Touch = true }, -- 임시값: 낮은 가로 화면
 		{ Id = "Touch844x390", W = 844, H = 390, Touch = true }, -- 임시값: 가로 휴대폰(노치 있는 쪽)
 	},
 

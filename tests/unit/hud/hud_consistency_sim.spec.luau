@@ -140,6 +140,11 @@ return function(t)
 						world.radioSnapshot({ Frequency = 300, FrequencyCount = 2, Target = "Frequency" })
 					)
 					world.boot()
+					if screen.Touch then
+						world.gui("RadioButton").AbsoluteSize =
+							world.Vector2.new(screen.W, screen.H - Hud.TopInsetPx.Touch)
+						world.flush()
+					end
 					local expected = HudLayout.radioRect(ctx, virtualOf(screen), screen.Touch, scaleOf(screen))
 					expectRect(rectOf(world.get("RadioButton", "Button")), expected, "무전 버튼")
 					if screen.Touch then
@@ -151,6 +156,39 @@ return function(t)
 					end
 				end)
 			end
+		end
+	)
+
+	t.test(
+		"노치와 상단 바가 있는 낮은 화면에서 설정과 무전 버튼은 실제 안전 영역 안에 있다",
+		function()
+			local world = ClientWorld.new({
+				controllers = { "QualityController", "RadioController" },
+				quality = true,
+				combat = true,
+				radio = true,
+				projectile = true,
+				screen = { 640, 300 },
+				touchOnly = true,
+			})
+			world.setRadioFaction("Civilian")
+			world.setRadioPhase("Alive")
+			world.setRadioSnapshot(world.radioSnapshot({ Frequency = 300, FrequencyCount = 2, Target = "Frequency" }))
+			world.boot()
+
+			local safe = { w = 590, h = 242 }
+			for _, name in { "QualitySettingsButton", "RadioButton" } do
+				world.gui(name).AbsoluteSize = world.Vector2.new(safe.w, safe.h)
+			end
+			world.flush()
+			assert(#world.errors == 0, table.concat(world.errors, "\n"))
+			local expected = MapLoadingState.otherHudRects(Ui, safe, #Factions.List)
+			local settings = rectOf(world.get("QualitySettingsButton", "Button"))
+			local radio = rectOf(world.get("RadioButton", "Button"))
+			expectRect(settings, expected.SettingsButton, "설정 버튼")
+			expectRect(radio, expected.RadioSlot, "무전 버튼")
+			expect(settings.y + settings.h).toBeLessThan(safe.h)
+			expect(radio.y + radio.h).toBeLessThan(safe.h)
 		end
 	)
 

@@ -1,22 +1,21 @@
 --!strict
 -- [Config 섹션: Platform] PC/모바일 분기 설정. 모바일 판정은 클라이언트가 한다(터치 가능 + 키보드·마우스를 다 갖춘 PC 형태가 아님).
 -- 12단계: Quality 표(품질 프리셋)를 추가했다. 계약 docs/stages/stage-12-13.md §3~§4.
--- 구 키(Mobile/Pc 의 GraphicsQualityLevel·ViewDistanceScale·NameplateMaxDistance)는 적용되지 않는다 — 엔진이 스크립트에서 못 바꾸거나(RenderSettings.QualityLevel 은 Studio 전용,
--- 스트리밍 반경은 PluginOrOpenCloud) 대상이 없어서다(D-308). 값은 호환을 위해 둔다. 실제로 적용되는 것은 UiScale(각 View 가 읽음)과 Quality 프리셋이다.
+-- GraphicsQualityLevel·ViewDistanceScale 은 호환용이다. UI 배율과 플레이스홀더 이름표는 클라이언트에서 적용한다.
 -- DebrisScale 구 키는 QualityController 가 없을 때(시험·초기화 전)의 대체값으로만 쓰인다.
 
 return {
 	Mobile = {
 		GraphicsQualityLevel = 4, -- 임시값: (미적용) 그래픽 품질 레벨(1~10)
 		ViewDistanceScale = 0.6, -- 임시값: (미적용) 표시 거리 배율
-		NameplateMaxDistance = 150, -- 임시값 (studs): (미적용)
-		UiScale = 1.2, -- 임시값: 터치 버튼 등 UI 확대 배율
+		NameplateMaxDistance = 65, -- 임시값 (studs): 터치 화면의 플레이스홀더 이름표 거리 상한
+		NameplateSize = { 120, 28 }, -- 임시값 (px): 터치 화면의 플레이스홀더 이름표 크기
+		UiScale = 1.0, -- 임시값: 44px 버튼의 터치 영역을 유지하며 20% 확대를 제거한다
 		DebrisScale = 0.5, -- 임시값: 9a 건물 파괴 잔해 연출 개수 배율(PC = 1). QualityController 가 없을 때의 대체값
 	},
 	Pc = {
 		GraphicsQualityLevel = 0, -- 임시값: (미적용)
 		ViewDistanceScale = 1.0, -- 임시값: (미적용)
-		NameplateMaxDistance = 400, -- 임시값 (studs): (미적용)
 		UiScale = 1.0, -- 임시값
 		DebrisScale = 1.0, -- 임시값: 9a 건물 파괴 잔해 연출 개수 배율. QualityController 가 없을 때의 대체값
 	},

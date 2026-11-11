@@ -338,8 +338,13 @@ local function relayout(self: View)
 	self._scroll.Size = UDim2.new(1, 0, 0, math.max(0, rect.h - fixed))
 
 	-- 열기 버튼: 차고 열기 버튼 바로 아래(군인의 '스폰 위치' 버튼과 같은 자리)
-	local garageRect = VehicleUiState.openButtonRect(self._uiAll, screen)
-	placeRect(self._openButton, BuildUiState.openButtonRect(ui, garageRect))
+	local safeSize = self._openGui.AbsoluteSize
+	local openScreen = if safeSize.X > 0 and safeSize.Y > 0
+		then { w = safeSize.X / openScale, h = safeSize.Y / openScale }
+		else screen
+	local garageRect = VehicleUiState.openButtonRect(self._uiAll, openScreen)
+	local secondary = BuildUiState.openButtonRect(ui, garageRect)
+	placeRect(self._openButton, VehicleUiState.compactSecondaryOpenRect(self._uiAll, openScreen, garageRect, secondary))
 	layoutBar(self, screen)
 end
 
@@ -732,6 +737,9 @@ function BuildMenuView.new(options: Options): View
 		end))
 	end
 	-- 화면 크기가 바뀌면 다시 맞춘다(이벤트가 있을 때만 실행된다).
+	janitor:Add(openGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		relayout(self)
+	end))
 	janitor:Add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		relayout(self)
 	end))

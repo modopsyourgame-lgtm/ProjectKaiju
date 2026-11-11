@@ -116,7 +116,7 @@ function QualityUiState.panelRect(ui: any, screen: Screen, rowCount: number): Re
 end
 
 -- 패널 안 줄·닫기 버튼 영역(패널 좌표가 아니라 화면 좌표). 줄은 위에서 아래로 rowCount 개, Close 는 패널 아래쪽 가운데.
--- 패널이 내용보다 낮으면(가로 휴대폰) 먼저 안내 줄이 줄고(없어지고), 그래도 모자라면 줄 높이·간격이 같은 비율로 줄어든다(닫기·제목은 그대로).
+-- 낮은 패널에서는 안내 줄을 줄인다. 줄 높이가 최소에 닿으면 간격을 줄이고, 그래도 모자랄 때만 줄을 더 낮춘다.
 -- 안내 문구 자리 = 마지막 줄 아래~닫기 위(View 가 그 높이가 HintHeight 이상일 때만 보인다).
 function QualityUiState.rowRects(ui: any, panel: Rect, rowCount: number): { Rows: { Rect }, Close: Rect }
 	local padding = numberOf(ui, "Padding")
@@ -124,17 +124,19 @@ function QualityUiState.rowRects(ui: any, panel: Rect, rowCount: number): { Rows
 	local rowGap = numberOf(ui, "RowGap")
 	local closeW, closeH = pairOf(ui, "CloseButtonSize")
 	local rowsFull = rowCount * (rowHeight + rowGap)
-	local available = panel.h - fixedHeight(ui)
-	local factor = 1
+	local available = math.max(0, panel.h - fixedHeight(ui))
 	if available < rowsFull and rowsFull > 0 then
-		factor = math.max(0, available / rowsFull)
+		local pitch = available / rowCount
+		local minHeight = numberOf(ui, "RowMinHeight")
+		rowHeight = math.min(rowHeight, pitch, math.max(minHeight, pitch - rowGap))
+		rowGap = pitch - rowHeight
 	end
 	local innerW = math.max(0, panel.w - 2 * padding)
 	local rows: { Rect } = {}
 	local top = panel.y + padding + numberOf(ui, "TitleHeight")
-	local pitch = (rowHeight + rowGap) * factor
+	local pitch = rowHeight + rowGap
 	for index = 1, rowCount do
-		table.insert(rows, { x = panel.x + padding, y = top + (index - 1) * pitch, w = innerW, h = rowHeight * factor })
+		table.insert(rows, { x = panel.x + padding, y = top + (index - 1) * pitch, w = innerW, h = rowHeight })
 	end
 	local width = math.min(closeW, innerW)
 	local close: Rect = {

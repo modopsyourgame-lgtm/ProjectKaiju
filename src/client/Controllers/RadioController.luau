@@ -213,7 +213,10 @@ local function computeButtonRect(s: State, screen: { w: number, h: number }): Re
 	end
 	local platform: any = s.config.Platform
 	local entry: any = if s.mobile then platform.Mobile else platform.Pc
-	local rect = HudLayout.radioRect(ctx, screen, s.mobile, entry.UiScale)
+	local rect = if s.mobile
+		then MapLoadingState.otherHudRects(s.config.Ui, screen, ctx.FactionCount).RadioSlot
+		else nil
+	rect = rect or HudLayout.radioRect(ctx, screen, s.mobile, entry.UiScale)
 	s.rectKey = key
 	s.rect = rect
 	return rect
@@ -893,6 +896,9 @@ local function setupViews(s: State, playerGui: Instance)
 	local buttonView = RadioButtonView.new({ Parent = playerGui, Config = s.config })
 	s.buttonView = buttonView
 	s.janitor:Add(buttonView)
+	s.janitor:Add(buttonView.LayoutChanged:Connect(function()
+		requestRefresh(s)
+	end))
 	s.janitor:Add(buttonView.PressBegan:Connect(function()
 		onButtonPressBegan(s)
 	end))

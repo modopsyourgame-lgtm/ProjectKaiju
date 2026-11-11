@@ -331,6 +331,7 @@ return {
 		DisplayOrder = 47, -- 임시값: 소환 창·막 ScreenGui.DisplayOrder (클랜 46 위, 진영 선택 50 아래)
 		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (전투 HUD 42 위, 상점 열기 45 아래)
 		OpenButtonSize = { 170, 44 }, -- 임시값 (px): 위쪽 가운데 '차량 소환' 버튼(12단계: 줄임)
+		CompactOpenHeight = 285, -- 임시값 (px): 낮은 가로 안전 영역에서 보조 버튼을 첫 줄에 놓는다
 		OpenButtonGap = 8, -- 임시값 (px): (12단계: 위치 계산에 쓰이지 않는다 — 열기 버튼은 위쪽 가운데 맨 윗줄에 놓인다. 키는 호환용)
 		PanelWidth = 560, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
 		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다

@@ -338,6 +338,24 @@ function VehicleUiState.shouldHideCombatHud(seated: boolean): boolean
 	return seated == true
 end
 
+local function compactRightWidth(uiAll: any, screen: Screen, primaryWidth: number, margin: number): number?
+	local maxHeight = uiAll.VehicleSummon.CompactOpenHeight
+	if type(maxHeight) ~= "number" or screen.h > maxHeight or screen.w <= screen.h then
+		return nil
+	end
+	local rightWidth = 0
+	for _, ui in { uiAll.SpawnChoice, uiAll.BuildMenu } do
+		if type(ui) == "table" then
+			local width = pairOf(ui, "OpenButtonSize", "Ui")
+			rightWidth = math.max(rightWidth, width + numberOf(ui, "OpenButtonGap", "Ui"))
+		end
+	end
+	if rightWidth == 0 or primaryWidth + rightWidth + 2 * margin > screen.w then
+		return nil
+	end
+	return rightWidth
+end
+
 -- 위쪽 가운데 '차량 소환' 열기 버튼 영역. 괴수 선택 버튼(MonsterSelectState.openButtonRect)과 같은 자리 계산: y = FactionSelect.ChangeButtonMargin(안전 영역 위쪽 끝에서, 위쪽 가운데 맨 윗줄), x 는 가운데 정렬.
 -- uiAll = Config.Ui 전체(FactionSelect·MonsterSelect·VehicleSummon). 12단계: 진영 변경 버튼·카운트다운이 이 줄 위가 아니라 왼쪽 아래 열·열기 버튼 줄 아래로 옮겨서 맨 위에 온다.
 function VehicleUiState.openButtonRect(uiAll: any, screen: Screen): Rect
@@ -346,12 +364,22 @@ function VehicleUiState.openButtonRect(uiAll: any, screen: Screen): Rect
 	local vehicleUi = tableOf(uiAll, "VehicleSummon", "Ui")
 	local edge = numberOf(faction, "ChangeButtonMargin", "Ui.FactionSelect")
 	local buttonWidth, buttonHeight = pairOf(vehicleUi, "OpenButtonSize", "Ui.VehicleSummon")
+	local rightWidth = compactRightWidth(uiAll, screen, buttonWidth, edge) or 0
 	return {
-		x = (screen.w - buttonWidth) / 2,
+		x = (screen.w - buttonWidth - rightWidth) / 2,
 		y = edge,
 		w = buttonWidth,
 		h = buttonHeight,
 	}
+end
+
+-- 낮은 가로 화면에서는 스폰 위치·건설 버튼을 첫 줄로 올려 조준선을 비운다.
+function VehicleUiState.compactSecondaryOpenRect(uiAll: any, screen: Screen, primary: Rect, secondary: Rect): Rect
+	if compactRightWidth(uiAll, screen, primary.w, primary.y) == nil then
+		return secondary
+	end
+	local gap = secondary.y - primary.y - primary.h
+	return { x = primary.x + primary.w + gap, y = primary.y, w = secondary.w, h = secondary.h }
 end
 
 -- 소환 창 영역: 화면 가운데. 폭 = min(PanelWidth, screen.w - 2 × Padding), 높이 = min(내용 높이, screen.h × PanelMaxHeightScale), 내용 높이 = Padding×2 + TitleHeight + MessageHeight + rowCount×RowHeight

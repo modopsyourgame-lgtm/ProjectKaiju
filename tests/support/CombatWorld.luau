@@ -1183,6 +1183,11 @@ function CombatWorld.installClient(world, hooks)
 	-- 화면 크기를 바꾼다(카메라 ViewportSize 와 world.screen)
 	function world.setViewport(width, height)
 		world.screen = { width, height }
+		for _, gui in world.playerGui:GetChildren() do
+			if gui:IsA("ScreenGui") then
+				gui.AbsoluteSize = world.Vector2.new(width, height)
+			end
+		end
 		camera.ViewportSize = Vector2.new(width, height)
 	end
 

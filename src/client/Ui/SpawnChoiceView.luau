@@ -282,8 +282,13 @@ local function relayout(self: View)
 	self._scroll.Size = UDim2.new(1, 0, 0, math.max(0, rect.h - fixed))
 
 	-- 열기 버튼: 차량 소환 열기 버튼(VehicleUiState.openButtonRect) 바로 아래 위쪽 가운데
-	local vehicleRect = VehicleUiState.openButtonRect(self._uiAll, screen)
-	local openRect = SpawnChoiceUiState.buttonRect(ui, screen, vehicleRect)
+	local safeSize = self._openGui.AbsoluteSize
+	local openScreen = if safeSize.X > 0 and safeSize.Y > 0
+		then { w = safeSize.X / openScale, h = safeSize.Y / openScale }
+		else screen
+	local vehicleRect = VehicleUiState.openButtonRect(self._uiAll, openScreen)
+	local secondary = SpawnChoiceUiState.buttonRect(ui, openScreen, vehicleRect)
+	local openRect = VehicleUiState.compactSecondaryOpenRect(self._uiAll, openScreen, vehicleRect, secondary)
 	self._openButton.AnchorPoint = Vector2.new(0, 0)
 	self._openButton.Position = UDim2.fromOffset(openRect.x, openRect.y)
 	self._openButton.Size = UDim2.fromOffset(openRect.w, openRect.h)
@@ -646,6 +651,9 @@ function SpawnChoiceView.new(options: Options): View
 		end
 	end))
 	-- 화면 크기가 바뀌면 다시 맞춘다(이벤트가 있을 때만 실행된다).
+	janitor:Add(openGui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		relayout(self)
+	end))
 	janitor:Add(gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		relayout(self)
 	end))

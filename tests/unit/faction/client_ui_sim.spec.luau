@@ -1413,7 +1413,7 @@ return function(t)
 				local mobile = buildWorld({ touchOnly = true })
 				mobile.init()
 				expect(mobile.gui():FindFirstChild("UIScale").Scale).toBe(mobile.config.Platform.Mobile.UiScale)
-				expect(mobile.config.Platform.Mobile.UiScale).never.toBe(mobile.config.Platform.Pc.UiScale)
+				expect(mobile.config.Platform.Mobile.UiScale).toBeLessThanOrEqual(1)
 			end
 		)
 
@@ -1438,6 +1438,7 @@ return function(t)
 
 		t.test("블루투스 키보드를 연결하면 다음 갱신에서 배율이 바뀐다", function()
 			local world = buildWorld({ touchOnly = true })
+			world.config.Platform.Mobile.UiScale = 1.2
 			world.boot()
 			local scale = world.gui():FindFirstChild("UIScale")
 			expect(scale.Scale).toBe(world.config.Platform.Mobile.UiScale)

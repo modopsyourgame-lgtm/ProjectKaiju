@@ -44,14 +44,20 @@ return {
 	----------------------------------------------------------------------
 	-- 내구도·파괴. 차량 Model 의 Attribute VehicleHealth/VehicleMaxHealth(서버만 쓴다). 피해는 CombatService.applyDamage 의 차량 분기가 VehicleService.damage 로 넘긴다.
 	----------------------------------------------------------------------
-	-- 종류별 피해 배율. 키 = Names.DamageKind 전부(tests 가 검사). 소총 Bullet 은 매우 낮고 Heavy·Explosion 은 1.0, 괴수 Melee 는 중간(사양에 없어 정함).
+	-- 종류별 피해 배율. Bullet 은 차량 장갑 배율도 곱한다. Heavy·Explosion·Melee·Environment 는 종류별 값만 사용한다.
 	-- 이 값은 Config.Combat.VersusMultiplier[공격자 진영][차량 진영] 과 곱해진다(둘 다 1.0 이 기본).
 	DamageMultiplier = {
-		Bullet = 0.05, -- 임시값
+		Bullet = 10 / 26, -- 임시값: 기본 피해 26인 소총이 비장갑 차량에 한 발당 10 피해
 		Heavy = 1.0, -- 임시값
 		Explosion = 1.0, -- 임시값
 		Melee = 0.5, -- 임시값
 		Environment = 1.0, -- 임시값
+	},
+	BulletArmorMultiplier = {
+		Unarmored = 1.0, -- 임시값: 비장갑
+		Light = 0.5, -- 임시값: 경장갑
+		Heavy = 0.2, -- 임시값: 소총 150발의 전차 피해를 최대 체력의 10%로 제한
+		Ship = 0.01, -- 임시값: 함선
 	},
 	Destroy = {
 		OccupantFate = "Kill", -- 임시값: 파괴될 때 탑승자 처리. "Kill" = 탑승자를 죽인다(CombatService.applyDamage, 공격자가 있으면 킬 크레딧) | "Eject" = 안전한 곳에 내려놓는다
@@ -106,6 +112,7 @@ return {
 	Stats = {
 		Mil_Tank_T1 = {
 			MaxHealth = 3000, -- 임시값
+			ArmorClass = "Heavy",
 			Drive = {
 				MaxSpeed = 45, -- 임시값
 				ReverseRatio = 0.5, -- 임시값
@@ -120,6 +127,7 @@ return {
 		},
 		Mil_MissileLauncher_T1 = {
 			MaxHealth = 1800, -- 임시값
+			ArmorClass = "Light",
 			Drive = {
 				MaxSpeed = 50, -- 임시값
 				ReverseRatio = 0.5, -- 임시값
@@ -134,6 +142,7 @@ return {
 		},
 		Civ_Vehicle_1 = {
 			MaxHealth = 600, -- 임시값
+			ArmorClass = "Unarmored",
 			Drive = {
 				MaxSpeed = 75, -- 임시값
 				ReverseRatio = 0.4, -- 임시값
@@ -148,6 +157,7 @@ return {
 		},
 		Civ_Vehicle_2 = {
 			MaxHealth = 900, -- 임시값
+			ArmorClass = "Unarmored",
 			Drive = {
 				MaxSpeed = 62, -- 임시값
 				ReverseRatio = 0.4, -- 임시값
@@ -161,11 +171,11 @@ return {
 			},
 		},
 		-- 항공(6c)·함선(7a): 내구도만 여기 두고 조종 표는 Config.Aircraft.Stats·Config.Ship.Stats(Drive 표 아님 — 지상 Drive 점검 경로가 항공·함선을 건너뛴다).
-		Mil_Fighter_T1 = { MaxHealth = 1200 }, -- 임시값
-		Mil_Heli_T1 = { MaxHealth = 1500 }, -- 임시값
-		Mil_Destroyer_T1 = { MaxHealth = 8000 }, -- 임시값
-		Mil_Battleship_T1 = { MaxHealth = 14000 }, -- 임시값
-		Mil_Carrier_T1 = { MaxHealth = 20000 }, -- 임시값
+		Mil_Fighter_T1 = { MaxHealth = 1200, ArmorClass = "Light" }, -- 임시값
+		Mil_Heli_T1 = { MaxHealth = 1500, ArmorClass = "Light" }, -- 임시값
+		Mil_Destroyer_T1 = { MaxHealth = 8000, ArmorClass = "Ship" }, -- 임시값
+		Mil_Battleship_T1 = { MaxHealth = 14000, ArmorClass = "Ship" }, -- 임시값
+		Mil_Carrier_T1 = { MaxHealth = 20000, ArmorClass = "Ship" }, -- 임시값
 	},
 
 	----------------------------------------------------------------------

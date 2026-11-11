@@ -1728,6 +1728,7 @@ end
 
 -- CombatService 용 피해 맥락. 차량이 아니면 nil.
 function VehicleService.getDamageContext(vehicle: Instance?): {
+	Id: string,
 	Faction: string,
 	Alive: boolean,
 	DriverPlayer: Player?,
@@ -1744,6 +1745,7 @@ function VehicleService.getDamageContext(vehicle: Instance?): {
 		ownerPlayer = Players:GetPlayerByUserId(record.Owner)
 	end
 	return {
+		Id = record.Id,
 		Faction = record.Info.Faction,
 		Alive = not record.Destroyed,
 		DriverPlayer = record.Driver,

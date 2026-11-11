@@ -37,13 +37,27 @@ function VehicleDamage.multiplier(vcfg: any, kind: any): number
 	return value
 end
 
--- 최종 피해량 = sanitizedAmount × multiplier(vcfg, kind) × versus. sanitizedAmount 는 호출자가 DamageRules.sanitizeAmount 로 정리한 값, versus 는 DamageRules.versusMultiplier(공격자 진영 → 차량 진영, false).
+-- 차량 ID가 있으면 총기 피해에 해당 차량의 장갑 배율을 적용한다. 등록되지 않은 차량이나 장갑 등급은 총기 피해 0.
 -- 결과는 항상 0 이상 유한(아니면 0).
-function VehicleDamage.finalAmount(vcfg: any, sanitizedAmount: number, kind: any, versus: number): number
+function VehicleDamage.finalAmount(
+	vcfg: any,
+	sanitizedAmount: number,
+	kind: any,
+	versus: number,
+	vehicleId: string?
+): number
 	if not isFinite(sanitizedAmount) or not isFinite(versus) then
 		return 0
 	end
 	local result = sanitizedAmount * VehicleDamage.multiplier(vcfg, kind) * versus
+	if kind == "Bullet" and vehicleId ~= nil then
+		local stats = vcfg.Stats[vehicleId]
+		local armor = if stats ~= nil then vcfg.BulletArmorMultiplier[stats.ArmorClass] else nil
+		if not isFinite(armor) or armor < 0 then
+			return 0
+		end
+		result *= armor
+	end
 	if not isFinite(result) or result < 0 then
 		return 0
 	end

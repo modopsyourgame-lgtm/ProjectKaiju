@@ -85,31 +85,27 @@ return function(t)
 	end
 
 	t.describe("applyDamage 차량 분기: 종류별 배율", function()
-		t.test(
-			"Bullet 은 매우 낮고 Heavy·Explosion 은 1.0, Melee 는 중간(배율 × 요청 피해량)",
-			function()
-				local world, shooter = newScene()
-				local expectedMultiplier = {
-					Bullet = world.cfg.DamageMultiplier.Bullet,
-					Heavy = 1,
-					Explosion = 1,
-					Melee = world.cfg.DamageMultiplier.Melee,
-				}
-				expect(expectedMultiplier.Bullet).toBeLessThanOrEqual(0.1)
-				for kind, multiplier in expectedMultiplier do
-					local vehicle = civCarAhead(world)
-					local before = health(vehicle)
-					local result =
-						world.Combat.applyDamage({ Attacker = shooter, Victim = vehicle, Amount = 100, Kind = kind })
-					expect(result.Applied).toBe(true)
-					expect(result.Code).toBe("Ok")
-					expect(result.Effective).toBeNear(100 * multiplier, 1e-6)
-					expect(result.Killed).toBe(false)
-					expect(before - health(vehicle)).toBeNear(100 * multiplier, 1e-6)
-					world.Vehicle.despawn(vehicle)
-				end
+		t.test("비장갑 차량은 총기 기본 배율을 적용하고 Heavy·Explosion 은 1.0이다", function()
+			local world, shooter = newScene()
+			local expectedMultiplier = {
+				Bullet = world.cfg.DamageMultiplier.Bullet,
+				Heavy = 1,
+				Explosion = 1,
+				Melee = world.cfg.DamageMultiplier.Melee,
+			}
+			for kind, multiplier in expectedMultiplier do
+				local vehicle = civCarAhead(world)
+				local before = health(vehicle)
+				local result =
+					world.Combat.applyDamage({ Attacker = shooter, Victim = vehicle, Amount = 100, Kind = kind })
+				expect(result.Applied).toBe(true)
+				expect(result.Code).toBe("Ok")
+				expect(result.Effective).toBeNear(100 * multiplier, 1e-6)
+				expect(result.Killed).toBe(false)
+				expect(before - health(vehicle)).toBeNear(100 * multiplier, 1e-6)
+				world.Vehicle.despawn(vehicle)
 			end
-		)
+		end)
 
 		t.test(
 			"Damaged 시그널의 victim 은 차량 Model, Killed 는 파괴 때 한 번(killer = 공격자)",

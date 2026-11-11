@@ -21,20 +21,16 @@ return function(t)
 	end)
 
 	t.describe("종류별 배율 multiplier", function()
-		t.test(
-			"Config 값 그대로: Bullet 매우 낮음(≤ 0.1), Heavy·Explosion 1.0, Melee 는 그 사이",
-			function()
-				local m = Config.DamageMultiplier
-				for kind, value in m do
-					expect(Damage.multiplier(Config, kind)).toBe(value)
-				end
-				expect(Damage.multiplier(Config, "Bullet")).toBeLessThanOrEqual(0.1)
-				expect(Damage.multiplier(Config, "Heavy")).toBe(1)
-				expect(Damage.multiplier(Config, "Explosion")).toBe(1)
-				expect(Damage.multiplier(Config, "Melee")).toBeGreaterThan(Damage.multiplier(Config, "Bullet"))
-				expect(Damage.multiplier(Config, "Melee")).toBeLessThan(Damage.multiplier(Config, "Heavy"))
+		t.test("Config 값 그대로: Heavy·Explosion 1.0, Bullet·Melee 는 별도 기본 배율", function()
+			local m = Config.DamageMultiplier
+			for kind, value in m do
+				expect(Damage.multiplier(Config, kind)).toBe(value)
 			end
-		)
+			expect(Damage.multiplier(Config, "Heavy")).toBe(1)
+			expect(Damage.multiplier(Config, "Explosion")).toBe(1)
+			expect(Damage.multiplier(Config, "Melee")).toBeGreaterThan(Damage.multiplier(Config, "Bullet"))
+			expect(Damage.multiplier(Config, "Melee")).toBeLessThan(Damage.multiplier(Config, "Heavy"))
+		end)
 		t.test("모든 Names.DamageKind 에 배율이 있다", function()
 			for _, kind in Names.DamageKind do
 				expect(Damage.multiplier(Config, kind)).toBeGreaterThan(0)
@@ -69,11 +65,51 @@ return function(t)
 				1e-9
 			)
 		end)
-		t.test("같은 피해에서 소총은 중화기·폭발보다 훨씬 약하다", function()
-			expect(Damage.finalAmount(Config, 25, "Bullet", 1) * 10).toBeLessThanOrEqual(
-				Damage.finalAmount(Config, 25, "Heavy", 1)
-			)
+		t.test("등록된 차량의 장갑 등급은 총기에만 적용된다", function()
+			local cases = {
+				Civ_Vehicle_1 = 10,
+				Civ_Vehicle_2 = 10,
+				Mil_Fighter_T1 = 5,
+				Mil_Heli_T1 = 5,
+				Mil_MissileLauncher_T1 = 5,
+				Mil_Tank_T1 = 2,
+				Mil_Destroyer_T1 = 0.1,
+				Mil_Battleship_T1 = 0.1,
+				Mil_Carrier_T1 = 0.1,
+			}
+			local weapons = t.load("shared/Config/Weapons")
+			for id, rifleDamage in cases do
+				for _, weapon in weapons do
+					local raw = weapon.Damage * weapon.Pellets
+					expect(Damage.finalAmount(Config, raw, "Bullet", 1, id)).toBeNear(
+						rifleDamage * raw / weapons.Wpn_Rifle_T1.Damage,
+						1e-9
+					)
+				end
+				expect(Damage.finalAmount(Config, 600, "Heavy", 1, id)).toBe(600)
+				expect(Damage.finalAmount(Config, 600, "Explosion", 1, id)).toBe(600)
+				expect(Damage.finalAmount(Config, 600, "Melee", 1, id)).toBe(300)
+			end
+			expect(Damage.finalAmount(Config, 26, "Bullet", 1, "Unknown")).toBe(0)
 		end)
+		t.test(
+			"소총 60발로 민간 차량 1 파괴, 초기 탄약 전부로 전차 체력 10% 이하 피해",
+			function()
+				local rifle = t.load("shared/Config/Weapons").Wpn_Rifle_T1
+				local carId, tankId = "Civ_Vehicle_1", "Mil_Tank_T1"
+				local carHp, tankHp = Config.Stats[carId].MaxHealth, Config.Stats[tankId].MaxHealth
+				local carDamage = Damage.finalAmount(Config, rifle.Damage, "Bullet", 1, carId)
+				local tankDamage = Damage.finalAmount(Config, rifle.Damage, "Bullet", 1, tankId)
+				local remaining = carHp
+				for _ = 1, 59 do
+					local hit = Damage.apply(carHp, remaining, carDamage)
+					expect(hit.Destroyed).toBe(false)
+					remaining = hit.Health
+				end
+				expect(Damage.apply(carHp, remaining, carDamage).Destroyed).toBe(true)
+				expect(tankDamage * (rifle.MagazineSize + rifle.ReserveAmmo)).toBeLessThanOrEqual(tankHp * 0.1)
+			end
+		)
 		t.test("알 수 없는 종류·0 배율은 0, 항상 0 이상 유한", function()
 			expect(Damage.finalAmount(Config, 100, "Laser", 1)).toBe(0)
 			expect(Damage.finalAmount(Config, 100, nil, 1)).toBe(0)

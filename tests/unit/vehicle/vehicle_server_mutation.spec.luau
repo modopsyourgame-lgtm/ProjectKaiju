@@ -407,8 +407,8 @@ return function(t)
 					Service = "CombatService",
 					Edits = {
 						{
-							"return { Allowed = allowed, Code = code, Faction = ctx.Faction, AttackerFaction = attackerFaction }",
-							"return { Allowed = true, Code = code, Faction = ctx.Faction, AttackerFaction = attackerFaction }",
+							"Id = ctx.Id, Allowed = allowed",
+							"Id = ctx.Id, Allowed = true",
 						},
 					},
 				},

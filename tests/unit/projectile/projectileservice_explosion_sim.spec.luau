@@ -370,7 +370,10 @@ return function(t)
 				local world = newWorld()
 				local actual = hitTank(world, mountId, 5)
 				local weapon = world.Config.Weapons[handheldId]
-				local expected = weapon.Damage * weapon.Pellets * world.Config.Vehicle.DamageMultiplier.Bullet
+				local expected = weapon.Damage
+					* weapon.Pellets
+					* world.Config.Vehicle.DamageMultiplier.Bullet
+					* world.Config.Vehicle.BulletArmorMultiplier.Heavy
 				expect(actual).toBeNear(expected, 1e-6)
 			end
 		end)
@@ -387,7 +390,11 @@ return function(t)
 			local handheld = world.Config.Weapons.Wpn_Rifle_T1
 			expect(distance).toBeGreaterThan(handheld.FalloffStart)
 			local raw = Ballistics.pelletDamage(handheld, world.Config.Combat, distance, partName)
-			expect(actual).toBeNear(raw * world.Config.Vehicle.DamageMultiplier.Bullet * 0.5, 1e-6)
+			local vehicle = world.Config.Vehicle
+			expect(actual).toBeNear(
+				raw * vehicle.DamageMultiplier.Bullet * vehicle.BulletArmorMultiplier.Heavy * 0.5,
+				1e-6
+			)
 		end)
 
 		t.test("거치탄이 차량 근처에서 끝나면 차량에 빗맞은 피해를 주지 않는다", function()

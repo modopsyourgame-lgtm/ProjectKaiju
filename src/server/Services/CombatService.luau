@@ -265,6 +265,7 @@ end
 ----------------------------------------------------------------------
 
 type VehicleDecision = {
+	Id: string,
 	Allowed: boolean,
 	Code: string,
 	Faction: string,
@@ -314,7 +315,7 @@ local function decideVehicle(
 		IsSelf = attackerPlayer ~= nil and attackerPlayer == victimPlayer,
 		RelationAllows = relationAllows,
 	})
-	return { Allowed = allowed, Code = code, Faction = ctx.Faction, AttackerFaction = attackerFaction }
+	return { Id = ctx.Id, Allowed = allowed, Code = code, Faction = ctx.Faction, AttackerFaction = attackerFaction }
 end
 
 -- 사격 레이가 맞은 차량에 피해를 줄 수 있는가(사격자 본인의 소유·탑승 차량 포함 — 자해 종류가 아니면 막힌다). 불가이면 탄은 통과한다.
@@ -337,7 +338,8 @@ local function applyVehicleDamage(req: any, vehicle: Model): DamageResult
 		Config.Vehicle,
 		DamageRules.sanitizeAmount(Config.Combat, req.Amount),
 		kind,
-		DamageRules.versusMultiplier(Config.Combat, decision.AttackerFaction, decision.Faction, false)
+		DamageRules.versusMultiplier(Config.Combat, decision.AttackerFaction, decision.Faction, false),
+		decision.Id
 	)
 	if final <= 0 then
 		return failure(CODE_NO_EFFECT)

@@ -282,17 +282,20 @@ return function(t)
 			t.expect(#Vehicle.Exit.Candidates > 0).toBe(true)
 		end)
 
-		t.test(
-			"피해 배율 표의 키는 Names.DamageKind 전부이고, 소총은 매우 낮고 중화기·폭발은 1.0, 근접은 중간이다",
-			function()
-				t.expect(keysOf(Vehicle.DamageMultiplier)).toEqual(keysOf(Names.DamageKind))
-				local m = Vehicle.DamageMultiplier
-				t.expect(m.Heavy).toBe(1.0)
-				t.expect(m.Explosion).toBe(1.0)
-				t.expect(m.Bullet > 0 and m.Bullet <= 0.1).toBe(true)
-				t.expect(m.Melee > m.Bullet and m.Melee < m.Heavy).toBe(true)
+		t.test("피해 배율 표의 키는 Names.DamageKind 전부이고, 중화기·폭발은 1.0이다", function()
+			t.expect(keysOf(Vehicle.DamageMultiplier)).toEqual(keysOf(Names.DamageKind))
+			local m = Vehicle.DamageMultiplier
+			t.expect(m.Heavy).toBe(1.0)
+			t.expect(m.Explosion).toBe(1.0)
+			t.expect(m.Bullet > 0).toBe(true)
+			t.expect(m.Melee > m.Bullet and m.Melee < m.Heavy).toBe(true)
+		end)
+
+		t.test("등록된 모든 차량의 장갑 등급에 유효한 총기 피해 배율이 있다", function()
+			for _, id in Vehicles.List do
+				t.expect(isPositive(Vehicle.BulletArmorMultiplier[Vehicle.Stats[id].ArmorClass])).toBe(true)
 			end
-		)
+		end)
 
 		t.test(
 			"파괴: 탑승자 처리는 Kill/Eject, Kill 피해는 인간 최대 체력 이상, 잔해 지연은 양수",

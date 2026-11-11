@@ -1,13 +1,16 @@
 --!nonstrict
 -- 6b단계 차량 무기 HUD(Ui/VehicleWeaponHudView + VehicleWeaponController 의 HUD 갱신) 시뮬레이션 스펙(PC·모바일). 계약: docs/stages/stage-6b.md §3.7·§9.2.
--- 사양: "PC·모바일 모두 지원"(터치 버튼 100px 이상·점프/이동 스틱과 겹치지 않음) · "승객은 사격하지 않는다"(운전자에게만 보임). 진짜 View·컨트롤러·순수 규칙(VehicleWeaponHudState)을 ClientWorld 에서 실행한다.
+-- 사양: "PC·모바일 모두 지원"(터치 버튼 MinButtonPx(44) 이상·점프/이동 스틱과 겹치지 않음) · "승객은 사격하지 않는다"(운전자에게만 보임). 진짜 View·컨트롤러·순수 규칙(VehicleWeaponHudState)을 ClientWorld 에서 실행한다.
 -- 확인하는 것: 운전자일 때만 보임(승객·무기 없는 차량·내리면 숨김)·무기 이름/탄약/재장전 문구·재장전 막대·조준선 벌어짐과 한계 색/문구·PC 안내(터치 버튼 없음)·
---   터치 버튼(≥100px·화면 안·점프/스틱과 안 겹침·눌러 발사/재장전)·ResetOnSpawn=false·모바일 배율·실제 연결 결과 = 순수 배치(VehicleWeaponHudState.layout)·6a 운전 HUD 와 겹침 허용치 고정.
+--   터치 버튼(≥MinButtonPx(44)·화면 안·점프/스틱과 안 겹침·눌러 발사/재장전)·ResetOnSpawn=false·모바일 배율·실제 연결 결과 = 순수 배치(VehicleWeaponHudState.layout)·6a 운전 HUD 와 겹침 허용치 고정.
 -- 확인하지 못하는 것: 실제 렌더링(색·글자 크기·겹침 체감)·실제 터치 → PROGRESS.md 의 사용자 직접 확인 목록.
 local ClientWorld = require("../../support/ClientWorld")
 local MapWorld = require("../../support/MapWorld")
 
+local HudCtx = require("../hud/hudctx")
+
 return function(t)
+	local HudConfig = t.load("shared/Config/Hud")
 	local Vector3 = MapWorld.Vector3
 	local expect = t.expect
 	local Names = t.load("shared/Names")
@@ -16,9 +19,6 @@ return function(t)
 	local Strings = t.load("shared/Config/Strings")
 	local VehicleWeapons = t.load("shared/Config/VehicleWeapons")
 	local State = t.load("shared/Logic/VehicleWeaponHudState")
-	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local Factions = t.load("shared/Data/Factions")
 
 	local GUI = "VehicleWeaponHud"
 	local HUD_UI = Ui.VehicleWeaponHud
@@ -27,10 +27,6 @@ return function(t)
 	local CANNON, MISSILE = Names.VehicleWeapon.TankCannon, Names.VehicleWeapon.MissileLauncher
 	local EQUIP_WAIT = 0.6
 	local SCREENS = { { 360, 640 }, { 667, 375 }, { 844, 390 }, { 932, 430 }, { 1280, 720 } }
-	-- 6a 하차 버튼·상태 알약과 겹침 허용치(px², 두 버튼의 합). 좁은 폰 화면은 한 줄에 다 못 넣는다 — 12단계 목표 0. 순수 배치 스펙(vehicleweaponhudstate.spec)과 같은 값.
-	local KNOWN_OVERLAP =
-		{ ["360x640"] = 1800, ["667x375"] = 200, ["844x390"] = 250, ["932x430"] = 0, ["1280x720"] = 0 }
-
 	local function newWorld(o)
 		o = o or {}
 		local controllers = { "ProjectileController", "VehicleController", "VehicleWeaponController" }
@@ -315,7 +311,7 @@ return function(t)
 			local name = screen[1] .. "x" .. screen[2]
 			t.test(
 				name
-					.. ": 버튼이 보이고(PC 안내 없음) 실제 배치 = 순수 배치, ≥100px·화면 안·점프/스틱·서로 안 겹침",
+					.. ": 버튼이 보이고(PC 안내 없음) 실제 배치 = 순수 배치, ≥MinButtonPx(44)·화면 안·점프/스틱·서로 안 겹침",
 				function()
 					local world = mobileWorld(screen)
 					board(world)
@@ -326,27 +322,16 @@ return function(t)
 					expect(element(world, "ReloadButton").Text).toBe(S.ReloadButton)
 					local scale = Platform.Mobile.UiScale
 					local logical = { w = (screen[1] * scale) / scale, h = (screen[2] * scale) / scale }
-					-- 순수 배치 시험과 같은 구성의 avoid
-					local others = MapLoadingState.otherHudRects(Ui, logical, #Factions.List)
-					local base = {
-						others.Points,
-						others.ShopButton,
-						others.ClanButton,
-						others.ChangeButton,
-						others.Countdown,
-						VehicleUiState.openButtonRect(Ui, logical),
-					}
-					local reserves = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
-					local hud = VehicleUiState.hudLayout(Ui, logical, reserves, base)
-					table.insert(base, hud.Status)
-					table.insert(base, hud.Exit)
+					-- View 와 같은 avoid(12단계): HudLayout.vehicleStack 의 WeaponAvoid = 고정 HUD + 6a 운전 HUD(Status·Exit). 실제 Config.Hud 의 안전 영역 보정 포함
+					local hudCtx, HudLayout = HudCtx.new(t)
+					local base = HudLayout.vehicleStack(hudCtx, logical, true, scale).WeaponAvoid
 					local layout = State.layout(Ui, logical, true, base)
 					local fire, reload = rectOf(element(world, "FireButton")), rectOf(element(world, "ReloadButton"))
 					expect(fire).toEqual(layout.Fire)
 					expect(reload).toEqual(layout.Reload)
 					expect(rectOf(element(world, "Ammo"))).toEqual(layout.Ammo)
 					for _, rect in { fire, reload } do
-						expect(rect.w >= 100 and rect.h >= 100).toBe(true)
+						expect(rect.w >= HudConfig.MinButtonPx and rect.h >= HudConfig.MinButtonPx).toBe(true)
 						expect(
 							rect.x >= 0
 								and rect.y >= 0
@@ -379,7 +364,7 @@ return function(t)
 			local name = screen[1] .. "x" .. screen[2]
 			t.test(
 				name
-					.. ": 실제 6a 운전 HUD(하차 버튼·상태 알약)와 겹침이 허용치 이하다(좁은 폰은 12단계에서 0)",
+					.. ": 실제 6a 운전 HUD(하차 버튼·상태 알약)와 겹침이 0 이다(12단계: 허용 표 삭제)",
 				function()
 					local world = mobileWorld(screen)
 					board(world)
@@ -393,7 +378,7 @@ return function(t)
 							total += areaOf(button, other)
 						end
 					end
-					expect(total <= KNOWN_OVERLAP[name] + 1e-6).toBe(true)
+					expect(total).toBe(0)
 				end
 			)
 		end

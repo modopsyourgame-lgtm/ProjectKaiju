@@ -1,14 +1,13 @@
 --!nonstrict
 -- 7a단계 ship-logic: Logic/ShipHudState(함선 HUD 표시 규칙·문자열·터치 전환 버튼/PC 안내 배치). 계약: docs/stages/stage-7a.md §3.4·§9.2, 결정 D-184.
 -- 사양 문장 "PC·모바일 모두 지원(함선 조종)": 함선 운전석에서만 보이고, PC 는 키 안내 한 줄, 터치는 100px 이상 무기 전환 버튼(슬롯 2개 이상일 때)이 점프·이동 스틱·메뉴 자리와 안 겹친다.
+local HudCtx = require("../hud/hudctx")
+
 return function(t)
+	local HudConfig = t.load("shared/Config/Hud")
 	local expect = t.expect
 	local Hud = t.load("shared/Logic/ShipHudState")
 	local CombatUiState = t.load("shared/Logic/CombatUiState")
-	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local VehicleWeaponHudState = t.load("shared/Logic/VehicleWeaponHudState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local Factions = t.load("shared/Data/Factions")
 	local VehicleData = t.load("shared/Data/Vehicles")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
@@ -147,23 +146,6 @@ return function(t)
 			{ w = 1280, h = 720 },
 			{ w = 1920, h = 1080 },
 		}
-		-- 알려진 겹침 허용치(px², 6a 운전 HUD·6b 무기 HUD·otherHudRects·열기 버튼과 겹친 면적 합의 상한). 좁은 폰 화면은 한 줄에 다 넣을 수 없다 — 12단계 목표 0.
-		local KNOWN_OVERLAP_TOUCH = {
-			["360x640"] = 3336,
-			["667x375"] = 2496,
-			["844x390"] = 1776,
-			["932x430"] = 0,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		}
-		local KNOWN_OVERLAP_PC = {
-			["360x640"] = 2380,
-			["667x375"] = 5840,
-			["844x390"] = 864,
-			["932x430"] = 480,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		}
 		local RESERVES = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
 		local ZERO = { x = 0, y = 0, w = 0, h = 0 }
 
@@ -189,34 +171,10 @@ return function(t)
 			return { x = 0, y = 0, w = H.MenuReserve[1], h = H.MenuReserve[2] }
 		end
 
-		-- ShipController 가 모으는 avoid 와 같은 구성: 6a 운전 HUD(Status·Exit)·6b 무기 HUD 결과 영역·otherHudRects·'차량 소환' 열기 버튼
+		-- ShipHudView 가 쓰는 avoid 와 같은 것(12단계): HudLayout.vehicleStack 의 UpperAvoid = 고정 HUD + 6a 운전 HUD + 6b 무기 HUD 결과 영역. 안전 영역 보정 없이(noInset) View 좌표 그대로 비교한다.
+		local ctx, HudLayout = HudCtx.new(t, { noInset = true })
 		local function avoidFor(screen, isTouch)
-			local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
-			local list = {
-				others.Points,
-				others.ShopButton,
-				others.ClanButton,
-				others.ChangeButton,
-				others.Countdown,
-				VehicleUiState.openButtonRect(Ui, screen),
-			}
-			local vehicleHud = VehicleUiState.hudLayout(Ui, screen, RESERVES, list)
-			local base = table.clone(list)
-			table.insert(list, vehicleHud.Status)
-			if isTouch then
-				table.insert(list, vehicleHud.Exit)
-			end
-			local weapon = VehicleWeaponHudState.layout(Ui, screen, isTouch, base)
-			for _, key in { "Ammo", "ReloadBar", "Crosshair", "LimitLabel" } do
-				table.insert(list, weapon[key])
-			end
-			if isTouch then
-				table.insert(list, weapon.Fire)
-				table.insert(list, weapon.Reload)
-			else
-				table.insert(list, weapon.Hint)
-			end
-			return list
+			return HudLayout.vehicleStack(ctx, screen, isTouch, 1).UpperAvoid
 		end
 
 		for _, screen in SCREENS do
@@ -224,14 +182,14 @@ return function(t)
 
 			t.test(
 				name
-					.. " 터치: 화면 안·100px 이상·점프/이동 스틱/메뉴 자리와 안 겹침(다른 HUD 를 avoid 로 줘도), 안내는 0 크기",
+					.. " 터치: 화면 안·MinButtonPx(44) 이상·점프/이동 스틱/메뉴 자리와 안 겹침(다른 HUD 를 avoid 로 줘도), 안내는 0 크기",
 				function()
 					local layout = Hud.layout(Ui, screen, true, RESERVES, avoidFor(screen, true))
 					expect(inside(layout.Switch, screen)).toBe(true)
-					expect(layout.Switch.w).toBe(math.max(H.SwitchButtonSize[1], 100))
-					expect(layout.Switch.h).toBe(math.max(H.SwitchButtonSize[2], 100))
-					expect(layout.Switch.w).toBeGreaterThanOrEqual(100)
-					expect(layout.Switch.h).toBeGreaterThanOrEqual(100)
+					expect(layout.Switch.w).toBe(math.max(H.SwitchButtonSize[1], HudConfig.MinButtonPx))
+					expect(layout.Switch.h).toBe(math.max(H.SwitchButtonSize[2], HudConfig.MinButtonPx))
+					expect(layout.Switch.w).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
+					expect(layout.Switch.h).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
 					for _, reserved in reserveRects(screen) do
 						expect(areaOf(layout.Switch, reserved)).toBe(0)
 						expect(CombatUiState.overlaps(layout.Switch, reserved)).toBe(false)
@@ -241,18 +199,19 @@ return function(t)
 				end
 			)
 
-			t.test(name .. " 터치: 다른 HUD(avoid)와의 겹침이 알려진 허용치 이하", function()
+			t.test(name .. " 터치: 다른 HUD(avoid)와의 겹침 0(12단계: 허용 표 삭제)", function()
 				local avoid = avoidFor(screen, true)
 				local layout = Hud.layout(Ui, screen, true, RESERVES, avoid)
 				local total = 0
 				for _, other in avoid do
 					total += areaOf(layout.Switch, other)
 				end
-				expect(total).toBeLessThanOrEqual(KNOWN_OVERLAP_TOUCH[name])
+				expect(total).toBe(0)
 			end)
 
 			t.test(
-				name .. " PC: 전환 버튼은 0 크기, 안내 알약은 화면 안·가운데·허용치 이하",
+				name
+					.. " PC: 전환 버튼은 0 크기, 안내 알약은 화면 안·가운데·다른 HUD 와 겹침 0(너비 1000 이상 PC 창)",
 				function()
 					local avoid = avoidFor(screen, false)
 					local layout = Hud.layout(Ui, screen, false, RESERVES, avoid)
@@ -264,7 +223,10 @@ return function(t)
 					for _, other in avoid do
 						total += areaOf(layout.Hint, other)
 					end
-					expect(total).toBeLessThanOrEqual(KNOWN_OVERLAP_PC[name])
+					-- PC 는 데스크톱 창 크기(너비 1000 이상)에서만 겹침 0 을 요구한다(휴대폰 크기의 PC 창은 현실에 없는 조합)
+					if screen.w >= 1000 then
+						expect(total).toBe(0)
+					end
 				end
 			)
 		end
@@ -284,13 +246,13 @@ return function(t)
 		)
 
 		t.test(
-			"버튼 크기가 100px 미만으로 설정돼 있으면 100 으로 키우고 Config 값이 더 크면 그대로",
+			"버튼 크기가 MinButtonPx(44) 미만으로 설정돼 있으면 44 로 키우고 Config 값이 더 크면 그대로",
 			function()
 				local small = TableUtil.deepCopy(Ui)
-				small.ShipHud.SwitchButtonSize = { 60, 40 }
+				small.ShipHud.SwitchButtonSize = { 20, 10 }
 				local layout = Hud.layout(small, { w = 1280, h = 720 }, true, RESERVES, nil)
-				expect(layout.Switch.w).toBe(100)
-				expect(layout.Switch.h).toBe(100)
+				expect(layout.Switch.w).toBe(HudConfig.MinButtonPx)
+				expect(layout.Switch.h).toBe(HudConfig.MinButtonPx)
 				local large = TableUtil.deepCopy(Ui)
 				large.ShipHud.SwitchButtonSize = { 140, 130 }
 				local big = Hud.layout(large, { w = 1280, h = 720 }, true, RESERVES, nil)

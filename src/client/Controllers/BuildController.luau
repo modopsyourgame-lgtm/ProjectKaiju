@@ -24,6 +24,15 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
+local AircraftHudState = require(Shared:WaitForChild("Logic"):WaitForChild("AircraftHudState"))
+local ShipHudState = require(Shared:WaitForChild("Logic"):WaitForChild("ShipHudState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
+local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
 local Net = require(Shared:WaitForChild("Net"))
 local BaseUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BaseUiState"))
 local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
@@ -31,7 +40,6 @@ local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLo
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local BuildKinds = require(Shared:WaitForChild("Data"):WaitForChild("BuildKinds"))
-local Factions = require(Shared:WaitForChild("Data"):WaitForChild("Factions"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
@@ -53,6 +61,7 @@ type GhostState = { Kind: string, X: number, Z: number, Yaw: number, Valid: bool
 
 type State = {
 	player: Player,
+	hudCtx: any?, -- HudLayout 문맥(처음 쓸 때 만든다)
 	janitor: Janitor.Janitor, -- 이 컨트롤러가 만든 모든 연결·View 를 모은다
 	controllers: { [string]: any }, -- 다른 컨트롤러(FarmController.closeWindow 만 부른다. 없을 수 있다)
 	config: any, -- 집계 Config
@@ -151,6 +160,61 @@ local function serverNow(): number
 end
 
 -- 터치 UI 를 켤지 판정: 터치가 되고, 키보드와 마우스를 "둘 다" 갖춘 PC 형태가 아닐 때(다른 컨트롤러와 같은 규칙)
+-- 12단계: 토스트가 피할 HUD 를 정하려고 내 상태(살아 있음·좌석에 앉음·항공기/함선·건설 모드)를 읽는다. HudLayout.toastRows 가 이 상태에서 보이는 HUD 를 모두 피한다.
+local function liveHudState(player: Player, buildMode: boolean): any
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	local seat: any = if humanoid ~= nil then humanoid.SeatPart else nil
+	local vehicleClass: string? = nil
+	if seat ~= nil then
+		vehicleClass = "Ground"
+		local node: any = seat.Parent
+		while node ~= nil and node:GetAttribute(Names.Attr.VehicleId) == nil do
+			node = node.Parent
+		end
+		local vehicleId: any = if node ~= nil then node:GetAttribute(Names.Attr.VehicleId) else nil
+		local info: any = if type(vehicleId) == "string" then (VehiclesData.Info :: any)[vehicleId] else nil
+		if type(info) == "table" and type(info.Class) == "string" then
+			vehicleClass = info.Class
+		end
+	end
+	return {
+		Alive = player:GetAttribute(Names.Attr.SpawnPhase) == SpawnFlow.Phase.Alive,
+		Seated = seat ~= nil,
+		VehicleClass = vehicleClass,
+		BuildMode = buildMode,
+	}
+end
+
+-- HudLayout 문맥(처음 쓸 때 만든다)
+local function hudContext(s: State): any
+	local ctx = s.hudCtx
+	if ctx == nil then
+		ctx = HudLayout.contextFor(s.config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			VehicleWeaponHudState = VehicleWeaponHudState,
+			AircraftHudState = AircraftHudState,
+			ShipHudState = ShipHudState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+			BaseUiState = BaseUiState,
+		})
+		s.hudCtx = ctx
+	end
+	return ctx
+end
+
+-- 토스트 ScreenGui 가 쓰는 UIScale(터치 판정에 따른 Platform 배율)
+local function uiScaleOf(s: State, mobile: boolean): number
+	local platform: any = s.config.Platform
+	local entry: any = if mobile then platform.Mobile else platform.Pc
+	return entry.UiScale
+end
+
 local function isMobile(): boolean
 	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 end
@@ -786,32 +850,23 @@ refreshToasts = function(s: State)
 		})
 		local screen = view:LogicalScreen()
 		if screen ~= nil then
-			-- 건설 열기 버튼(차고 열기 버튼 바로 아래) 아래부터 쌓는다. 기본 자리에 줄이 모자라면(모바일 가로·좁은 화면) 다른 HUD 를 피한 빈자리로 옮긴다.
-			-- 경보가 우선이다: 파밍 토스트가 이 줄을 피하고 이 줄은 파밍 토스트를 피하지 않는다. 진영 선택 패널(FactionPanel)은 캐릭터가 없을 때만 떠서 제외한다.
-			local garageRect = VehicleUiState.openButtonRect(s.config.Ui, screen)
-			local anchor = BuildUiState.openButtonRect(s.menuUi, garageRect)
-			local others = MapLoadingState.otherHudRects(s.config.Ui, screen, #Factions.List)
-			local avoid: { Rect } = {
-				garageRect,
-				others.ChangeButton,
-				others.Countdown,
-				others.Points,
-				others.ShopButton,
-				others.ClanButton,
-			}
-			-- 건설 모드 막대와 막대 위 한 줄도 피한다
+			-- 건설 열기 버튼(차고 열기 버튼 바로 아래) 아래부터 쌓는다. 기본 자리에 줄이 모자라면(모바일 가로·좁은 화면) 빈자리로 옮긴다: 지금 상태(살아 있음·앉음·건설 모드 막대)에서 보이는
+			-- 모든 HUD 를 피한다(HudLayout.toastRows — 장면 점검과 같은 계산). 경보가 우선이다: 파밍 토스트가 이 줄을 피하고 이 줄은 파밍 토스트를 피하지 않는다.
 			local menuView = s.menuView
+			local barVisible = false
 			if menuView ~= nil then
-				for _, rect in menuView:GetBarRects() do
-					table.insert(avoid, rect)
-				end
+				barVisible = next(menuView:GetBarRects()) ~= nil
 			end
-			rects = BaseUiState.toastRects(
-				s.toastUi,
+			rects = HudLayout.toastRows(
+				hudContext(s),
+				"BuildToast",
 				screen,
-				anchor,
+				s.mobile,
+				uiScaleOf(s, s.mobile),
+				liveHudState(s.player, barVisible),
 				#viewModel.Rows,
-				{ Avoid = avoid, Slots = s.maxVisible }
+				s.maxVisible,
+				nil
 			)
 		end
 		view:Render(viewModel, rects)
@@ -1073,6 +1128,7 @@ function BuildController.Init(ctx: Context)
 
 	local s: State = {
 		player = player,
+		hudCtx = nil,
 		janitor = Janitor.new(),
 		controllers = ctx.Controllers or {},
 		config = config,
@@ -1180,6 +1236,13 @@ function BuildController.Start(_ctx: Context)
 end
 
 -- 지금 보이는 경보 토스트 줄의 자리(배율 적용 전 px, 위에서부터). 복사본. FarmController 가 파밍 토스트의 Avoid 에 더한다.
+-- 건설 모드 막대가 보이는가(FarmController 가 파밍 토스트가 피할 HUD 를 정하려고 읽는다).
+function BuildController.isBarVisible(): boolean
+	local s = state
+	local menuView = if s ~= nil then s.menuView else nil
+	return menuView ~= nil and next(menuView:GetBarRects()) ~= nil
+end
+
 function BuildController.getToastRects(): { Rect }
 	local s = state
 	local copy: { Rect } = {}

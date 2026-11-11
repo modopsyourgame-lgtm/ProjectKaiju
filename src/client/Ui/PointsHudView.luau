@@ -21,6 +21,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 
 export type Options = {
@@ -71,9 +72,10 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드 없음)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 + 키보드·마우스가 모두 있지는 않음. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
-	local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local mobile = UserInputService.TouchEnabled
+		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -149,6 +151,8 @@ function PointsHudView.new(options: Options): View
 	)
 	local margin = numberOf(ui, "Margin")
 	local anchorY = numberOf(ui, "AnchorY")
+	-- 12단계: 왼쪽 열(포인트·상점·클랜·설정)은 AnchorY × (화면 높이 - 열 높이 - 아래 여백) 에서 시작한다(MapLoadingState.coreStack 이 열 높이·칸 위치를 정한다)
+	local stack = MapLoadingState.coreStack(config.Ui)
 
 	local janitor = Janitor.new()
 
@@ -188,7 +192,7 @@ function PointsHudView.new(options: Options): View
 	pill.Text = ""
 	pill.TextTruncate = Enum.TextTruncate.AtEnd
 	pill.AnchorPoint = Vector2.new(0, 0)
-	pill.Position = UDim2.new(0, margin, anchorY, 0)
+	pill.Position = UDim2.new(0, margin, anchorY, stack.Points - anchorY * (stack.Height + stack.Margin))
 	pill.Size = UDim2.fromOffset(size[1], size[2])
 	pill.AutomaticSize = Enum.AutomaticSize.X
 	pill.Visible = false

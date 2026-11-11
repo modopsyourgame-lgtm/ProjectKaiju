@@ -28,29 +28,6 @@ return function(t)
 		{ 1280, 720 },
 		{ 1920, 1080 },
 	}
-	-- 알려진 겹침 허용치(px², 배율 적용 전 화면 기준 다른 HUD 와 겹친 면적 합의 상한). 순수 spawnchoiceuistate.spec 의 PC 표와 같다 — 12단계 목표 0.
-	-- 360x640 은 왼쪽 가운데 포인트 표시와 조금 겹친다(7b 계약 §10 위험 ⑨). 모바일(터치)은 같은 화면이 배율로 작게 보이므로 따로 고정한다.
-	local KNOWN_OVERLAP = {
-		pc = {
-			["360x640"] = 4911,
-			["667x375"] = 0,
-			["844x390"] = 0,
-			["932x430"] = 0,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		},
-		touch = {
-			-- 배율 1.2 로 화면이 좁고 낮아져(예 667x375 → 556x312) 가운데 왼쪽의 상점·클랜 버튼(MapLoadingState.otherHudRects)·포인트 표시와 가로로 조금 겹친다.
-			-- 실제 면적을 올림해 고정했다(12단계에서 0 으로 — 7b 계약 §10 위험 ⑨, 사용자 직접 확인 목록).
-			["360x640"] = 6156,
-			["667x375"] = 6143,
-			["844x390"] = 5532,
-			["932x430"] = 5937,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		},
-	}
-
 	local function buildWorld(screen, touch)
 		local world = ClientWorld.new({
 			controllers = { "VehicleController", "SpawnChoiceController" },
@@ -140,7 +117,7 @@ return function(t)
 						expect(areaOf(rectOf(button), actualVehicle)).toBe(0)
 						expect(button.Position.YOffset >= actualVehicle.y + actualVehicle.h).toBe(true) -- 바로 아래
 
-						-- 다른 HUD(진영 변경·카운트다운·포인트·상점·클랜)와 겹친 면적 합이 알려진 허용치 이내
+						-- 다른 HUD(진영 변경·카운트다운·포인트·상점·클랜·설정)와 겹침 0(12단계: 허용 표 삭제. 사망 중에는 카운트다운과 같이 보인다)
 						local others = MapLoadingState.otherHudRects(Ui, view, #Factions.List)
 						local overlap = 0
 						for _, hud in
@@ -150,13 +127,12 @@ return function(t)
 								others.Points,
 								others.ShopButton,
 								others.ClanButton,
+								others.SettingsButton,
 							}
 						do
 							overlap += areaOf(pure, hud)
 						end
-						expect(overlap).toBeLessThanOrEqual(
-							KNOWN_OVERLAP[if touch then "touch" else "pc"][screen[1] .. "x" .. screen[2]]
-						)
+						expect(overlap).toBe(0)
 					end
 				)
 			end

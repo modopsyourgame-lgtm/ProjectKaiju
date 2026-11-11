@@ -10,6 +10,7 @@ return function(t)
 	local Net = t.load("shared/Config/Net")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local VehicleData = t.load("shared/Data/Vehicles")
 	local WeaponData = t.load("shared/Data/VehicleWeapons")
@@ -317,11 +318,11 @@ return function(t)
 		end)
 
 		t.test(
-			"터치 버튼은 높이·너비 100px 이상(터치 친화)이고 점프 영역(Combat.JumpReserve)을 읽을 수 있다",
+			"터치 버튼은 높이·너비 Hud.MinButtonPx 이상(터치 친화)이고 점프 영역(Combat.JumpReserve)을 읽을 수 있다",
 			function()
 				local ui = Ui.VehicleWeaponHud
 				for _, key in { "TouchFireSize", "TouchReloadSize" } do
-					t.expect(ui[key][1] >= 100 and ui[key][2] >= 100).toBe(true)
+					t.expect(ui[key][1] >= Hud.MinButtonPx and ui[key][2] >= Hud.MinButtonPx).toBe(true)
 				end
 				t.expect(#Ui.Combat.JumpReserve).toBe(2)
 				t.expect(#Ui.Combat.ThumbstickReserve).toBe(2)

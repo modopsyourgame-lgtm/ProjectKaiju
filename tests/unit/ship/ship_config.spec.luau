@@ -12,6 +12,7 @@ return function(t)
 	local Net = t.load("shared/Config/Net")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local MapCfg = t.load("shared/Config/Map")
 	local VehicleData = t.load("shared/Data/Vehicles")
@@ -548,11 +549,14 @@ return function(t)
 		)
 
 		t.test(
-			"Ui.ShipHud 표시 순서는 운전 HUD(41) 이상·열기 버튼(43) 미만이고 터치 버튼이 100px 이상이다",
+			"Ui.ShipHud 표시 순서는 운전 HUD(41) 이상·열기 버튼(43) 미만이고 터치 버튼이 Hud.MinButtonPx 이상이다",
 			function()
 				t.expect(Ui.ShipHud.DisplayOrder >= Ui.VehicleHud.DisplayOrder).toBe(true)
 				t.expect(Ui.ShipHud.DisplayOrder < Ui.VehicleSummon.OpenButtonDisplayOrder).toBe(true)
-				t.expect(Ui.ShipHud.SwitchButtonSize[1] >= 100 and Ui.ShipHud.SwitchButtonSize[2] >= 100).toBe(true)
+				t.expect(
+					Ui.ShipHud.SwitchButtonSize[1] >= Hud.MinButtonPx
+						and Ui.ShipHud.SwitchButtonSize[2] >= Hud.MinButtonPx
+				).toBe(true)
 				t.expect(isPositive(Ui.ShipHud.HintSize[1]) and isPositive(Ui.ShipHud.HintSize[2])).toBe(true)
 			end
 		)

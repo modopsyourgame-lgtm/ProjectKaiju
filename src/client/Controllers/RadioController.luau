@@ -26,12 +26,14 @@ local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
 local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
 local RadioFrequency = require(Shared:WaitForChild("Logic"):WaitForChild("RadioFrequency"))
 local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
-local Factions = require(Shared:WaitForChild("Data"):WaitForChild("Factions"))
 local RadioAccess = require(Shared:WaitForChild("Data"):WaitForChild("RadioAccess"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
@@ -53,6 +55,7 @@ type State = {
 	player: Player,
 	janitor: Janitor.Janitor, -- 이 컨트롤러가 만든 모든 연결·View 를 모은다
 	config: any, -- 집계 Config
+	hudCtx: any?, -- HudLayout 문맥(처음 버튼 자리를 구할 때 만든다)
 	cfg: any, -- Config.Radio
 	ui: any, -- Config.Ui.Radio
 	keys: { Panel: EnumItem, Talk: EnumItem },
@@ -187,39 +190,30 @@ end
 -- 버튼 자리
 ----------------------------------------------------------------------
 
--- 서 있을 때의 다른 HUD(진영 변경·카운트다운·포인트·상점·클랜·차고 열기·건설 열기, 터치는 전투 버튼 3개)를 피한 무전 버튼 자리. 같은 조건이면 이전 결과를 재사용한다.
+-- 무전 버튼 자리(안전 영역 좌표). 12단계: HudLayout.radioRect 가 정한다 — 터치는 왼쪽 아래 열의 설정 버튼 오른쪽 고정 자리, PC 는 고정 HUD(진영 변경·포인트·상점·클랜·설정·열기 버튼들·가운데 조준선)와
+-- 점프·이동 스틱 영역을 피한 가장 가까운 빈자리(RadioUiState.buttonRect). 다른 HUD 는 이 자리를 HudLayout.fixedAvoid 로 피한다(그래서 무전 버튼은 항상 같은 자리에 먼저 놓인다). 같은 조건이면 이전 결과를 재사용한다.
 local function computeButtonRect(s: State, screen: { w: number, h: number }): Rect
 	local key = string.format("%d,%d,%s", screen.w, screen.h, tostring(s.mobile))
 	local cached = s.rect
 	if cached ~= nil and s.rectKey == key then
 		return cached
 	end
-	local uiAll: any = s.config.Ui
-	local garage = VehicleUiState.openButtonRect(uiAll, screen)
-	local others = MapLoadingState.otherHudRects(uiAll, screen, #Factions.List)
-	local avoid: { Rect } = {
-		garage,
-		BuildUiState.openButtonRect(uiAll.BuildMenu, garage),
-		others.ChangeButton,
-		others.Countdown,
-		others.Points,
-		others.ShopButton,
-		others.ClanButton,
-	}
-	local reserved = CombatUiState.reservedRects(uiAll.Combat, screen)
-	if s.mobile then
-		local buttons = CombatUiState.touchLayout(uiAll.Combat, screen, table.clone(avoid))
-		table.insert(avoid, buttons.Fire)
-		table.insert(avoid, buttons.Reload)
-		table.insert(avoid, buttons.Switch)
+	local ctx = s.hudCtx
+	if ctx == nil then
+		ctx = HudLayout.contextFor(s.config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+		})
+		s.hudCtx = ctx
 	end
-	local rect = RadioUiState.buttonRect(
-		s.ui,
-		screen,
-		s.mobile,
-		avoid,
-		{ Jump = reserved.Jump, Thumbstick = reserved.Thumbstick }
-	)
+	local platform: any = s.config.Platform
+	local entry: any = if s.mobile then platform.Mobile else platform.Pc
+	local rect = HudLayout.radioRect(ctx, screen, s.mobile, entry.UiScale)
 	s.rectKey = key
 	s.rect = rect
 	return rect
@@ -1023,6 +1017,7 @@ function RadioController.Init(ctx: Context)
 		mobile = isMobile(),
 		rectKey = nil,
 		rect = nil,
+		hudCtx = nil,
 		chatWatching = false,
 		chatFolderHooked = false,
 		refreshQueued = false,

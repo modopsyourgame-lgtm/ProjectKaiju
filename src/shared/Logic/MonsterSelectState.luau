@@ -276,28 +276,20 @@ function MonsterSelectState.panelRect(ui: any, screen: { w: number, h: number },
 	return { x = (screen.w - width) / 2, y = (screen.h - height) / 2, w = width, h = height }
 end
 
--- 위쪽 가운데 '괴수 선택' 열기 버튼 영역. 1단계 '진영 변경' 버튼(ChangeButtonSize)·카운트다운 알약 아래에 OpenButtonGap 간격으로 쌓는다.
--- uiAll = Config.Ui 전체(FactionSelect·MonsterSelect). y = edge + changeH + spacing + (줄 수 × CountdownTextSize + 2 × spacing) + OpenButtonGap, x 는 가운데 정렬.
--- 카운트다운 알약은 글자에 맞춰 자라고 줄바꿈(TextWrapped)하므로 좁은 세로 화면(너비 < OpenButtonWrapMaxWidth)에서는 두 줄이 될 수 있다
---   → 그 화면에서는 줄 수 = OpenButtonCountdownLines(2)로 높이를 비워 둬 둘째 줄을 가리지 않는다. 넓은 화면(가로 폰·PC)은 한 줄(낮은 화면의 공간을 아낀다).
+-- 위쪽 가운데 '괴수 선택' 열기 버튼 영역(위쪽 가운데 맨 윗줄). uiAll = Config.Ui 전체(FactionSelect·MonsterSelect). y = FactionSelect.ChangeButtonMargin(안전 영역 위쪽 끝에서), x 는 가운데 정렬.
+-- 12단계: '진영 변경' 버튼은 왼쪽 아래 열(MapLoadingState.coreStack)로 옮겼고 카운트다운 알약은 열기 버튼 줄 아래(MapLoadingState.otherHudRects)라서, 열기 버튼이 위쪽 가운데 맨 위에 온다
+--   (낮은 가로 휴대폰에서 화면 가운데의 조준선을 가리지 않으려고).
 function MonsterSelectState.openButtonRect(uiAll: any, screen: { w: number, h: number }): Rect
 	local faction = uiAll.FactionSelect
 	local monsterUi = uiAll.MonsterSelect
 	if type(faction) ~= "table" or type(monsterUi) ~= "table" then
 		error("MonsterSelectState.openButtonRect: Config.Ui 에 FactionSelect·MonsterSelect 가 있어야 한다", 2)
 	end
-	local _, changeHeight = pairOf(faction, "ChangeButtonSize")
 	local edge = numberOf(faction, "ChangeButtonMargin")
-	local spacing = numberOf(faction, "ButtonSpacing")
-	local lines = 1
-	if screen.w < numberOf(monsterUi, "OpenButtonWrapMaxWidth") then
-		lines = math.max(1, math.floor(numberOf(monsterUi, "OpenButtonCountdownLines")))
-	end
-	local countdownHeight = lines * numberOf(faction, "CountdownTextSize") + 2 * spacing
 	local buttonWidth, buttonHeight = pairOf(monsterUi, "OpenButtonSize")
 	return {
 		x = (screen.w - buttonWidth) / 2,
-		y = edge + changeHeight + spacing + countdownHeight + numberOf(monsterUi, "OpenButtonGap"),
+		y = edge,
 		w = buttonWidth,
 		h = buttonHeight,
 	}

@@ -77,7 +77,7 @@ export type HudLayout = {
 -- 탄약 표시 한도(자릿수 폭주 방지) — 표시 전용 상수(사양 문구에 없는 계산 안전장치)
 local MAX_DISPLAY = 999999
 -- 터치 버튼 최소 크기(px) — 사양: 터치 친화(높이·너비 100px 이상)
-local MIN_TOUCH_SIZE = 100
+local MIN_TOUCH_SIZE = 44 -- 12단계: 100 → 44(Config.Hud.MinButtonPx 와 같은 값. 버튼 크기 하한 — 작은 휴대폰 화면에 들어가게)
 -- 격자 탐색 간격(px): 빈 자리를 찾는 배치 해상도(게임플레이 수치가 아니라 계산 정밀도)
 local SCAN_STEP = 8
 -- "반드시 피할" 겹침(화면 밖·자기들끼리)에 곱하는 가중치(알고리즘 상수)

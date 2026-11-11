@@ -375,6 +375,7 @@ return function(t)
 				local world = bootWorld({ touchOnly = true })
 				expect(world.get(GUI, "UIScale").Scale).toBe(Platform.Mobile.UiScale)
 				world.uis.KeyboardEnabled = true -- 블루투스 키보드 연결
+				world.uis.MouseEnabled = true -- 마우스까지 연결(키보드만으로는 터치 판정 유지)
 				world.setWorkspaceAttr(PROGRESS, 0.5)
 				expect(world.get(GUI, "UIScale").Scale).toBe(Platform.Pc.UiScale)
 				expect(world.get(GUI, "Hud").Size.XScale).toBeNear(1 / Platform.Pc.UiScale, 1e-9)

@@ -130,6 +130,9 @@ end
 --   다른 부품을 따로 켜지 않는다. 더해지는 것: 가짜 game:GetService("TextChatService")(ChatInputBarConfiguration·RBXGeneral 채널·world.chat.addChannel/removeChannel/target/targetName)·
 --   가짜 StarterGui:SetCore(world.chat.notifications/failSetCore)·world.radioSnapshot/setRadioSnapshot/fireRadioState(Radio.GetState·Radio.State)·setRadioResult(Radio.Tune·JoinClanChannel·SetTarget 가짜 응답)·
 --   radioTransmits(Radio.Transmit 기록)·setRadioFaction/setRadioPhase(내 Player Attribute).
+-- ■ 12단계 확장(opts.quality = true 일 때만. 계약: docs/stages/stage-12-13.md §3.4·§9. 사용: tests/unit/quality/client_quality_sim.spec.luau)
+--   다른 부품을 따로 켜지 않는다. 더해지는 것: 가짜 game:GetService("Lighting")(world.lighting: GlobalShadows·FogEnd)·workspace.Terrain(world.terrain: Decoration),
+--   쓰기 기록 world.qualityWrites / world.qualityWritesOf(키), 쓰기 실패 흉내 world.qualityFail[키] = 실패할 횟수(math.huge = 계속).
 function ClientWorld.new(opts)
 	opts = opts or {}
 	local radioOpts = nil
@@ -859,6 +862,41 @@ function ClientWorld.new(opts)
 		UserInputService = world.uis,
 		Workspace = fakeWorkspace,
 	}
+	-- 12단계(opts.quality = true): 가짜 Lighting 서비스·workspace.Terrain(품질 프리셋이 쓰는 값). 쓰기를 기록하고, 실패를 흉내 낼 수 있다.
+	if opts.quality ~= nil and opts.quality ~= false then
+		local function newGuarded(initial)
+			local store = table.clone(initial)
+			return setmetatable({}, {
+				__index = store,
+				__newindex = function(_self, key, value)
+					local remaining = world.qualityFail[key] or 0
+					if remaining > 0 then
+						world.qualityFail[key] = remaining - 1
+						table.insert(world.qualityWrites, { key = key, value = value, ok = false })
+						error("가짜 쓰기 실패: " .. tostring(key), 2)
+					end
+					table.insert(world.qualityWrites, { key = key, value = value, ok = true })
+					store[key] = value
+				end,
+			})
+		end
+		world.qualityWrites = {} -- { key, value, ok } 쓰기 시도 기록(성공·실패 모두)
+		world.qualityFail = {} -- 키(GlobalShadows·FogEnd·Decoration) → 앞으로 실패할 쓰기 횟수(math.huge = 계속)
+		world.lighting = newGuarded({ GlobalShadows = true, FogEnd = 100000 })
+		world.terrain = newGuarded({ Decoration = true })
+		services.Lighting = world.lighting
+		fakeWorkspace.Terrain = world.terrain
+		function world.qualityWritesOf(key)
+			local list = {}
+			for _, entry in world.qualityWrites do
+				if entry.key == key then
+					table.insert(list, entry)
+				end
+			end
+			return list
+		end
+	end
+
 	local fakeGame = {
 		GetService = function(_self, name)
 			local service = services[name]

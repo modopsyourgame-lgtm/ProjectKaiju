@@ -32,6 +32,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ClanUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ClanUiState"))
+local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
@@ -143,10 +144,7 @@ type ViewFields = {
 	_openButton: TextButton,
 	_hudMargin: number, -- 열기 버튼의 왼쪽 여백(포인트 알약과 같은 값)
 	_hudAnchorY: number, -- 열기 버튼의 세로 기준(화면 높이 비율, 포인트 알약과 같은 값)
-	_openStackY: number, -- 상점 버튼 바로 아래에 둘 때의 세로 오프셋(px)
-	_openBesideX: number, -- 아래에 둘 자리가 없을 때 상점 버튼 오른쪽에 둘 가로 위치(px)
-	_openBesideY: number, -- 그때의 세로 오프셋(px) = 상점 버튼과 같은 줄
-	_openHeight: number,
+	_openStackY: number, -- 상점 버튼 바로 아래 칸의 세로 오프셋(px, 열 맨 위 기준 - AnchorY × (열 높이 + 아래 여백))
 
 	_ui: any, -- Config.Ui.Clan
 	_strings: any, -- Config.Strings.Clan
@@ -238,9 +236,10 @@ local function stringOf(strings: any, key: string): string
 	return value
 end
 
--- 모바일 판정(터치 가능 + 키보드 없음)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 + 키보드·마우스가 모두 있지는 않음. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
-	local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local mobile = UserInputService.TouchEnabled
+		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -435,13 +434,8 @@ local function relayout(self: View)
 	end
 	self._panel.Size = UDim2.fromOffset(width, math.ceil(math.max(0, height)))
 
-	-- 열기 버튼 위치: 기본은 상점 버튼 바로 아래(Config.Ui.Clan 머리말의 식).
-	-- 그렇게 쌓으면 화면 아래로 넘치는 낮은 화면(휴대폰 가로)에서는 상점 버튼 오른쪽(같은 줄)으로 옮긴다. 최종 점검은 12단계.
-	local fitsBelow = self._hudAnchorY * screenHeight + self._openStackY + self._openHeight + self._hudMargin
-		<= screenHeight
-	local openPosition = if fitsBelow
-		then UDim2.new(0, self._hudMargin, self._hudAnchorY, self._openStackY)
-		else UDim2.new(0, self._openBesideX, self._hudAnchorY, self._openBesideY)
+	-- 열기 버튼 위치: 상점 버튼 바로 아래(12단계: 왼쪽 열 전체가 아래 가장자리에 붙어 있어 항상 들어간다. MapLoadingState.coreStack)
+	local openPosition = UDim2.new(0, self._hudMargin, self._hudAnchorY, self._openStackY)
 	if self._openButton.Position ~= openPosition then
 		self._openButton.Position = openPosition
 	end
@@ -808,11 +802,8 @@ function ClanView.new(options: Options): View
 	-- 열기 버튼 위치: 2a 상점 열기 버튼 바로 아래(Config.Ui.Clan 머리말의 식). 두 화면이 같은 Config 값으로 계산하므로 어긋나지 않는다.
 	local hudMargin = numberOf(hudUi, "Margin")
 	local hudAnchorY = numberOf(hudUi, "AnchorY")
-	local pillHeight = pairOf(hudUi, "Size")[2]
-	local shopOpenSize = pairOf(shopUi, "OpenButtonSize")
-	local shopOffsetY = pillHeight + numberOf(shopUi, "OpenButtonGap") -- 상점 버튼의 세로 오프셋
-	local openOffsetY = shopOffsetY + shopOpenSize[2] + numberOf(ui, "OpenButtonGap")
-	local besideX = hudMargin + shopOpenSize[1] + numberOf(ui, "OpenButtonGap")
+	local stack = MapLoadingState.coreStack(config.Ui) -- 12단계: 왼쪽 열의 칸 위치(포인트 알약·상점·클랜·설정). 항상 상점 버튼 아래에 쌓는다
+	local openOffsetY = stack.Clan - hudAnchorY * (stack.Height + stack.Margin)
 
 	local janitor = Janitor.new()
 
@@ -1158,9 +1149,6 @@ function ClanView.new(options: Options): View
 	fields._hudMargin = hudMargin
 	fields._hudAnchorY = hudAnchorY
 	fields._openStackY = openOffsetY
-	fields._openBesideX = besideX
-	fields._openBesideY = shopOffsetY
-	fields._openHeight = openSize[2]
 
 	-- 버튼 연결. 이름 입력은 누른 순간의 입력 칸 글자를 시그널로 넘긴다(서버로 보내는 것은 컨트롤러가 한다).
 	janitor:Add(openButton.Activated:Connect(function()

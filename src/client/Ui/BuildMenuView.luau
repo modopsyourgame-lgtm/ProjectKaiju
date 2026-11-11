@@ -25,6 +25,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -80,6 +86,7 @@ type ViewFields = {
 	_modeButtons: { [string]: TextButton },
 	_ui: any, -- Config.Ui.BuildMenu
 	_uiAll: any, -- Config.Ui 전체
+	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표). 12단계: 막대 자리를 전투 HUD·고정 HUD 를 피해 HudLayout.buildBarRects 가 정한다
 	_platform: any, -- Config.Platform
 	_strings: any, -- Config.Strings.Build
 	_palette: { [string]: Color3 },
@@ -109,8 +116,6 @@ local FONT_REGULAR = Enum.Font.Gotham
 local TEXT_ROW_EXTRA = 6 -- px: 글자가 줄 상자 위아래에 딱 붙지 않게 하는 여유
 local ROW_INNER = 6 -- px: 종류 줄 안쪽 여백
 local OUTER_GAP_COUNT = 4 -- 패널 안 항목(제목·결과 메시지·종류 줄 묶음·안내·닫기) 사이 간격 수. BuildUiState.panelRect 의 4곳과 같다
-local MODE_TEXT_GAP = 6 -- px: 막대 윗면과 막대 위 한 줄 사이 간격
-local MODE_TEXT_EXTRA = 8 -- px: 막대 위 한 줄 높이 = HintTextSize + 이 값
 local MODE_TEXT_KEY = "ModeText" -- GetBarRects 에서 막대 위 한 줄의 자리를 가리키는 키(막대 버튼 이름과 겹치지 않는다)
 
 -- 막대 버튼 이름 → Strings.Build 키
@@ -280,9 +285,13 @@ end
 
 -- 막대 버튼·막대 위 한 줄의 자리를 정한다(보이는 이름만 순서대로).
 local function layoutBar(self: View, screen: ScreenSize)
-	local ui = self._ui
 	local names = self._bar.Names
-	local rects = BuildUiState.modeBarRects(ui, screen, names)
+	-- 12단계: 네 칸 자리는 항상 HudLayout.buildBarRects(전투 HUD·고정 HUD·점프 영역을 피한 자리, 장면 점검과 같은 계산)가 정하고, 보일 이름만 그 칸에 놓는다. 막대 위 한 줄도 그 함수가 정한 자리다.
+	local all = HudLayout.buildBarRects(self._hudCtx, screen, self._isTouch, self._uiScale.Scale)
+	local rects: { [string]: Rect } = {}
+	for _, name in names do
+		rects[name] = all[name]
+	end
 	self._barRects = rects
 	for name, button in self._modeButtons do
 		local rect = rects[name]
@@ -290,21 +299,10 @@ local function layoutBar(self: View, screen: ScreenSize)
 			placeRect(button, rect)
 		end
 	end
-	-- 막대 위 한 줄: 막대 전체 너비(첫 버튼 왼쪽 ~ 마지막 버튼 오른쪽)와 같은 너비, 막대 윗면 바로 위
-	local first, last = rects[names[1] or ""], rects[names[#names] or ""]
-	if first ~= nil and last ~= nil then
-		local padding = numberOf(ui, "Padding")
-		local width = math.max(0, math.min(numberOf(ui, "PanelWidth"), screen.w - 2 * padding))
-		local height = numberOf(ui, "HintTextSize") + MODE_TEXT_EXTRA
-		local textRect = {
-			x = (screen.w - width) / 2,
-			y = first.y - MODE_TEXT_GAP - height,
-			w = width,
-			h = height,
-		}
-		placeRect(self._modeText, textRect)
+	if #names > 0 then
+		placeRect(self._modeText, all.Text)
 		if self._modeText.Visible then
-			rects[MODE_TEXT_KEY] = textRect -- 토스트가 피해야 하는 자리에 막대 위 한 줄도 넣는다(GetBarRects)
+			rects[MODE_TEXT_KEY] = all.Text -- 토스트가 피해야 하는 자리에 막대 위 한 줄도 넣는다(GetBarRects)
 		end
 	end
 end
@@ -682,6 +680,15 @@ function BuildMenuView.new(options: Options): View
 		_modeButtons = modeButtons,
 		_ui = ui,
 		_uiAll = uiAll,
+		_hudCtx = HudLayout.contextFor(config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+		}),
 		_platform = platform,
 		_strings = strings,
 		_palette = palette,

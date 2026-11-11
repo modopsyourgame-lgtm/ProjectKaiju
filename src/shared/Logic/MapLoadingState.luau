@@ -170,13 +170,102 @@ function MapLoadingState.layout(ui: any, screen: { w: number, h: number }): Rect
 	return { x = x, y = y, w = width, h = pillHeight }
 end
 
--- 겹침 시험용: 같은 화면 크기에서 다른 화면 요소의 영역 — 위쪽 가운데 "진영 변경" 버튼+카운트다운, 왼쪽 가운데 포인트·상점·클랜 버튼 묶음,
--- 가운데 진영 선택 패널.
+-- 왼쪽 열(진영 변경 버튼 → 포인트 알약 → 상점 버튼 → 클랜 버튼 → 설정 버튼)의 세로 배치(12단계). 열 맨 위 y = AnchorY × (화면 높이 - 열 높이 - 아래 여백(Margin)). AnchorY 1 이면 아래 가장자리에 붙는다.
+-- 왜 왼쪽 아래 열인가: 화면 가운데(조준선·재장전 막대)는 비워야 하고, 낮은 가로 휴대폰(높이 312)에는 위쪽 가운데 열이 가운데까지 내려올 자리가 없다 → 위쪽 가운데는 열기 버튼 두 줄만 쓰고
+-- (카운트다운은 그 아래), 나머지 고정 버튼은 왼쪽 아래 한 열에 모은다. 좁은 세로 휴대폰에서도 열 위쪽이 위쪽 가운데 열기 버튼 줄과 세로로 갈라진다.
+-- 이 함수는 열 안의 위치(맨 위 = 0)와 열 높이를 돌려준다 — 각 View 가 같은 값으로 Position 을 만든다: UDim2.new(0, Margin, AnchorY, 오프셋 - AnchorY × (Height + Margin)).
+-- uiAll = Config.Ui 전체(PointsHud·Shop·Clan 필수, FactionSelect·Settings 는 없으면 그 칸 없음).
+export type CoreStack = {
+	Height: number, -- 열 전체 높이
+	Margin: number, -- 왼쪽·아래 여백
+	AnchorY: number, -- 0~1
+	Change: number?, -- 열 맨 위에서 각 요소 윗면까지(px). 진영 변경 버튼 — 열의 첫 칸(없으면 nil)
+	Points: number,
+	Shop: number,
+	Clan: number,
+	Settings: number?,
+}
+function MapLoadingState.coreStack(uiAll: any): CoreStack
+	local points: any = uiAll.PointsHud
+	local shop: any = uiAll.Shop
+	local clan: any = uiAll.Clan
+	assert(
+		type(points) == "table" and type(shop) == "table" and type(clan) == "table",
+		"MapLoadingState: Config.Ui 에 PointsHud·Shop·Clan 이 있어야 한다"
+	)
+	local _, pillH = requirePair(points, "Size")
+	local _, shopH = requirePair(shop, "OpenButtonSize")
+	local shopGap = requireNumber(shop, "OpenButtonGap")
+	local _, clanH = requirePair(clan, "OpenButtonSize")
+	local clanGap = requireNumber(clan, "OpenButtonGap")
+	local anchorY = requireNumber(points, "AnchorY")
+	assert(anchorY <= 1, "MapLoadingState: Config.Ui.PointsHud.AnchorY 는 0~1 이어야 한다")
+	local changeY: number? = nil
+	local pointsY = 0
+	local faction: any = uiAll.FactionSelect
+	if type(faction) == "table" then -- 시험용 가짜 설정에 FactionSelect 가 없으면 그 칸은 없다
+		local _, changeH = requirePair(faction, "ChangeButtonSize")
+		changeY = 0
+		pointsY = changeH + requireNumber(faction, "ChangeButtonGap")
+	end
+	local shopY = pointsY + pillH + shopGap
+	local clanY = shopY + shopH + clanGap
+	local height = clanY + clanH
+	local settingsY: number? = nil
+	local settings: any = uiAll.Settings
+	if type(settings) == "table" then
+		local _, settingsH = requirePair(settings, "OpenButtonSize")
+		settingsY = clanY + clanH + requireNumber(settings, "OpenButtonGap")
+		height = (settingsY :: number) + settingsH
+	end
+	return {
+		Height = height,
+		Margin = requireNumber(points, "Margin"),
+		AnchorY = anchorY,
+		Change = changeY,
+		Points = pointsY,
+		Shop = shopY,
+		Clan = clanY,
+		Settings = settingsY,
+	}
+end
+
+-- 위쪽 가운데 카운트다운 알약의 윗면 y(안전 영역 기준) = 열기 버튼 열의 맨 아래 + ButtonSpacing. 열기 버튼 열 = 1줄: 괴수 선택·차량 소환(차고), 2줄: 스폰 위치·건설(차량 소환 버튼 아래 + 각자의 OpenButtonGap). 있는 구역만 센다.
+function MapLoadingState.countdownTop(uiAll: any): number
+	local faction: any = uiAll.FactionSelect
+	assert(type(faction) == "table", "MapLoadingState: Config.Ui 에 FactionSelect 가 있어야 한다")
+	local edge = requireNumber(faction, "ChangeButtonMargin")
+	local rowBottom = edge
+	local monsterSelect: any = uiAll.MonsterSelect
+	if type(monsterSelect) == "table" then
+		local _, h = requirePair(monsterSelect, "OpenButtonSize")
+		rowBottom = math.max(rowBottom, edge + h)
+	end
+	local vehicleBottom = edge
+	local vehicleSummon: any = uiAll.VehicleSummon
+	if type(vehicleSummon) == "table" then
+		local _, h = requirePair(vehicleSummon, "OpenButtonSize")
+		vehicleBottom = edge + h
+		rowBottom = math.max(rowBottom, vehicleBottom)
+	end
+	for _, name in { "SpawnChoice", "BuildMenu" } do
+		local section: any = uiAll[name]
+		if type(section) == "table" then
+			local _, h = requirePair(section, "OpenButtonSize")
+			rowBottom = math.max(rowBottom, vehicleBottom + requireNumber(section, "OpenButtonGap") + h)
+		end
+	end
+	return rowBottom + requireNumber(faction, "ButtonSpacing")
+end
+
+-- 겹침 시험용: 같은 화면 크기에서 다른 화면 요소의 영역 — 왼쪽 아래 열(진영 변경·포인트·상점·클랜·설정 버튼), 위쪽 가운데 카운트다운, 가운데 진영 선택 패널.
 -- uiAll = Config.Ui 전체, factionCount = 진영 선택 패널의 진영 버튼 수(Data/Factions.List 의 길이 — 인자로 받는다, require 없음).
 -- 계산식은 각 View 의 머리말(Ui/FactionSelectView, PointsHudView, ShopView, ClanView)과 같다.
--- 돌려주는 이름: ChangeButton, Countdown, Points, ShopButton, ClanButton, FactionPanel.
---   Countdown 은 가장 넓게 자랐을 때(화면 너비 - 양쪽 여백)의 한 줄 높이(글자 크기 + 위아래 안쪽 여백)로 어림한다(줄바꿈으로 더 커질 수는 있다).
---   '진영 변경' 버튼이 보이는 동안의 위치(그때가 알약과 같이 보일 수 있는 상태)다.
+-- 돌려주는 이름: ChangeButton, Countdown, Points, ShopButton, ClanButton, SettingsButton(12단계 — 열의 마지막 칸, 없으면 키 없음), RadioSlot(12단계 — 터치 무전 버튼 자리: 설정 버튼 오른쪽, Ui.Radio 가 없으면 키 없음), FactionPanel.
+--   ChangeButton: 열의 첫 칸(coreStack). 12단계 전에는 위쪽 가운데였다.
+--   Countdown 은 위쪽 가운데 열기 버튼들(괴수 선택·차량 소환/차고·스폰 위치·건설) 바로 아래(ButtonSpacing 간격)에 가운데 정렬로 놓인다 — 사망·전환 대기 중에만 보이고 그때는 전투·운전 HUD 가 숨는다.
+--     폭 = min(FactionSelect.CountdownMaxWidth, 화면 너비 - 2 × 여백)(View 가 UISizeConstraint 로 같은 폭을 넘지 못하게 한다. 넘치는 문구는 줄바꿈), 높이 = FactionSelect.CountdownLines × 글자 크기 + 2 × 간격.
+--     열기 버튼 열의 맨 아래 = 괴수 선택·차량 소환 버튼 윗면(여백)에서 시작해 스폰 위치·건설 버튼(차량 소환 버튼 아래 줄)까지.
 --   FactionPanel 은 FactionSelectView.relayout 과 같다: 폭 = min(PanelWidth, 화면 너비 - 2 × 여백), 높이 = min(내용 높이, 화면 높이 - 2 × 여백), 가운데 정렬.
 --     내용 높이 = 위아래 안쪽 여백 + 제목 + (진영 버튼 수 × 버튼 높이) + 결과 메시지 줄 + 항목 사이 간격(항목 수 - 1).
 --     맵 생성 중 처음 진영을 고르는 상태(전환 경고문·닫기 버튼이 없는 가장 낮은 패널)로 잡는다.
@@ -186,26 +275,19 @@ function MapLoadingState.otherHudRects(
 	factionCount: number
 ): { [string]: Rect }
 	local faction: any = uiAll.FactionSelect
-	local points: any = uiAll.PointsHud
-	local shop: any = uiAll.Shop
-	local clan: any = uiAll.Clan
-	assert(
-		type(faction) == "table" and type(points) == "table" and type(shop) == "table" and type(clan) == "table",
-		"MapLoadingState: Config.Ui 에 FactionSelect·PointsHud·Shop·Clan 이 있어야 한다"
-	)
+	assert(type(faction) == "table", "MapLoadingState: Config.Ui 에 FactionSelect 가 있어야 한다")
 
-	-- 위쪽 가운데: '진영 변경' 버튼, 그 아래(ButtonSpacing 간격) 카운트다운
 	local changeW, changeH = requirePair(faction, "ChangeButtonSize")
 	local edge = requireNumber(faction, "ChangeButtonMargin")
 	local spacing = requireNumber(faction, "ButtonSpacing")
 	local countdownText = requireNumber(faction, "CountdownTextSize")
-	local changeButton: Rect = { x = (screen.w - changeW) / 2, y = edge, w = changeW, h = changeH }
-	local countdownWidth = math.max(0, screen.w - 2 * edge)
+
+	local countdownWidth = math.max(0, math.min(requireNumber(faction, "CountdownMaxWidth"), screen.w - 2 * edge))
 	local countdown: Rect = {
-		x = edge,
-		y = edge + changeH + spacing,
+		x = (screen.w - countdownWidth) / 2,
+		y = MapLoadingState.countdownTop(uiAll),
 		w = countdownWidth,
-		h = countdownText + 2 * spacing,
+		h = requireNumber(faction, "CountdownLines") * countdownText + 2 * spacing,
 	}
 
 	-- 가운데: 진영 선택 패널(내용이 화면보다 길면 화면 높이에서 위아래 여백을 뺀 만큼으로 줄고 안쪽이 스크롤된다)
@@ -227,34 +309,36 @@ function MapLoadingState.otherHudRects(
 	local panelH = math.max(0, math.min(contentHeight, screen.h - 2 * edge))
 	local factionPanel: Rect = { x = (screen.w - panelW) / 2, y = (screen.h - panelH) / 2, w = panelW, h = panelH }
 
-	-- 왼쪽 가운데: 포인트 알약 →상점 버튼 → 클랜 버튼(아래에 자리가 없으면 상점 버튼 오른쪽)
-	local hudMargin = requireNumber(points, "Margin")
-	local hudAnchorY = requireNumber(points, "AnchorY")
-	local pillW, pillH = requirePair(points, "Size")
-	local shopW, shopH = requirePair(shop, "OpenButtonSize")
-	local shopGap = requireNumber(shop, "OpenButtonGap")
-	local clanW, clanH = requirePair(clan, "OpenButtonSize")
-	local clanGap = requireNumber(clan, "OpenButtonGap")
-
-	local top = screen.h * hudAnchorY
-	local shopOffsetY = pillH + shopGap
-	local clanStackY = shopOffsetY + shopH + clanGap
-	local clanFitsBelow = top + clanStackY + clanH + hudMargin <= screen.h
-	local clanButton: Rect
-	if clanFitsBelow then
-		clanButton = { x = hudMargin, y = top + clanStackY, w = clanW, h = clanH }
-	else
-		clanButton = { x = hudMargin + shopW + clanGap, y = top + shopOffsetY, w = clanW, h = clanH }
-	end
-
-	return {
-		ChangeButton = changeButton,
+	-- 왼쪽 아래 열: 진영 변경 → 포인트 알약 → 상점 → 클랜 → 설정 (열 위치는 coreStack)
+	local stack = MapLoadingState.coreStack(uiAll)
+	local pillW, pillH = requirePair(uiAll.PointsHud, "Size")
+	local shopW, shopH = requirePair(uiAll.Shop, "OpenButtonSize")
+	local clanW, clanH = requirePair(uiAll.Clan, "OpenButtonSize")
+	local top = math.max(0, stack.AnchorY * (screen.h - stack.Height - stack.Margin))
+	local result: { [string]: Rect } = {
+		ChangeButton = { x = stack.Margin, y = top + (stack.Change :: number), w = changeW, h = changeH },
 		Countdown = countdown,
-		Points = { x = hudMargin, y = top, w = pillW, h = pillH },
-		ShopButton = { x = hudMargin, y = top + shopOffsetY, w = shopW, h = shopH },
-		ClanButton = clanButton,
+		Points = { x = stack.Margin, y = top + stack.Points, w = pillW, h = pillH },
+		ShopButton = { x = stack.Margin, y = top + stack.Shop, w = shopW, h = shopH },
+		ClanButton = { x = stack.Margin, y = top + stack.Clan, w = clanW, h = clanH },
 		FactionPanel = factionPanel,
 	}
+	if stack.Settings ~= nil then
+		local settingsW, settingsH = requirePair(uiAll.Settings, "OpenButtonSize")
+		result.SettingsButton = { x = stack.Margin, y = top + stack.Settings, w = settingsW, h = settingsH }
+		-- 터치 무전 버튼 자리: 설정 버튼 오른쪽(같은 줄, 열 맨 아래). Ui.Radio 가 없으면 키 없음. PC 무전 버튼은 이 자리를 쓰지 않는다(RadioUiState.buttonRect 의 빈자리 탐색).
+		local radio: any = uiAll.Radio
+		if type(radio) == "table" and type(radio.TouchButtonSize) == "table" then
+			local radioW, radioH = requirePair(radio, "TouchButtonSize")
+			result.RadioSlot = {
+				x = stack.Margin + settingsW + requireNumber(uiAll.Settings, "OpenButtonGap"),
+				y = top + stack.Settings + (settingsH - radioH) / 2,
+				w = radioW,
+				h = radioH,
+			}
+		end
+	end
+	return result
 end
 
 return MapLoadingState

@@ -9,6 +9,7 @@ return function(t)
 	local Net = t.load("shared/Config/Net")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local Habitats = t.load("shared/Data/Habitats")
 	local Monsters = t.load("shared/Data/Unlocks/Monsters")
@@ -223,16 +224,20 @@ return function(t)
 		end)
 
 		t.test(
-			"Ui.FlightHud: 터치 버튼 높이 ≥ 100px, 표시 순서는 포인트 HUD 와 전투 HUD 사이(상점·클랜 모달보다 아래)",
+			"Ui.FlightHud: 터치 버튼 높이 ≥ Hud.MinButtonPx, 표시 순서는 포인트 HUD 와 전투 HUD 사이(상점·클랜 모달보다 아래)",
 			function()
 				local ui = Ui.FlightHud
 				for _, key in { "ToggleButtonSize", "UpDownButtonSize" } do
-					t.expect(ui[key][1] >= 100 and ui[key][2] >= 100).toBe(true)
+					t.expect(ui[key][1] >= Hud.MinButtonPx and ui[key][2] >= Hud.MinButtonPx).toBe(true)
 				end
 				t.expect(ui.DisplayOrder > Ui.PointsHud.DisplayOrder).toBe(true)
 				t.expect(ui.DisplayOrder <= Ui.Combat.DisplayOrder).toBe(true)
 				t.expect(ui.DisplayOrder < Ui.Shop.DisplayOrder).toBe(true)
-				t.expect(ui.StatusOffsetY > Ui.MonsterHud.CooldownBarOffsetY).toBe(true) -- 쿨다운 막대 아래
+				-- 쿨다운 막대와 겹치지 않는다(12단계: 상태 알약을 가운데 위쪽으로 옮겼다 — 세로 중심 거리 ≥ 두 높이의 절반 합)
+				t.expect(
+					math.abs(ui.StatusOffsetY - Ui.MonsterHud.CooldownBarOffsetY)
+						>= (ui.StatusSize[2] + Ui.MonsterHud.CooldownBarSize[2]) / 2
+				).toBe(true)
 				t.expect(isPositive(ui.TouchMargin) and isPositive(ui.TouchGap)).toBe(true)
 			end
 		)

@@ -26,11 +26,35 @@ local ShardPlan = require("./lib/ShardPlan")
 -- 정적 비용 힌트(대략의 단독 실행 시간, 초). 병렬 모드에서 이 스펙들을 먼저 시작해 느린 스펙이 마지막에 꼬리를 늘리지 않게 한다.
 -- 표에 없는 스펙은 그 뒤에 이름순. 실제 시간이 크게 바뀌면 여기만 고치면 된다(틀려도 결과는 같고 전체 시간만 달라진다).
 local COST_HINTS = {
-	["combat/combatfx_sim.spec"] = 30, -- 전투 연출 시뮬레이션
+	-- 13-다 실측(12-13단계 통합 전, 단독 실행이 아니라 3개 동시 실행·다른 작업과 겹친 측정이라 실제 단독 시간보다 크다). 3초 이상인 스펙만 적는다.
+	["aircraft/aircraft_client_mutation.spec"] = 49, -- 항공 클라이언트 변이 시험
+	["aircraft/client_aircraft_hud_sim.spec"] = 39,
+	["ship/ship_client_mutation.spec"] = 38,
+	["build/build_server_mutation.spec"] = 31,
+	["farm/farm_client_mutation.spec"] = 28,
 	["map/plan_mutation.spec"] = 27, -- 맵 계획 변이 시험
-	["map/mapplan_determinism.spec"] = 18.5, -- 맵 계획 결정성
-	["map/mapplan_towns.spec"] = 9,
-	["map/terrainplan.spec"] = 5,
+	["radio/radio_client_mutation.spec"] = 22,
+	["map/mapplan_determinism.spec"] = 18, -- 맵 계획 결정성
+	["build/mod_server_mutation.spec"] = 17,
+	["projectile/projectile_client_mutation.spec"] = 15,
+	["farm/farm_server_mutation.spec"] = 14,
+	["aircraft/client_aircraft_weapon_slot_sim.spec"] = 11,
+	["ship/client_ship_hud_sim.spec"] = 8.5,
+	["map/mapplan_towns.spec"] = 7.5,
+	["farm/serviceworld_farm.spec"] = 6,
+	["build/buildservice_place_sim.spec"] = 6,
+	["base/antiairservice_sim.spec"] = 4.5,
+	["destruction/serviceworld_destruction.spec"] = 4.5,
+	["radio/client_radio_button_sim.spec"] = 4,
+	["map/mapservice_sim.spec"] = 4,
+	["build/serviceworld_build.spec"] = 4,
+	["destruction/destruction_server_mutation.spec"] = 4,
+	["build/buildservice_alarm_sim.spec"] = 3.5,
+	["ship/serviceworld_ship.spec"] = 3.5,
+	["projectile/vehicleweaponservice_fire_sim.spec"] = 3,
+	["projectile/client_vehicleweapon_hud_sim.spec"] = 3,
+	["vehicle/vehicle_server_mutation.spec"] = 3,
+	["base/serviceworld_base.spec"] = 3,
 }
 
 -- 자식 한 개가 이 시간(초) 안에 끝나지 않으면 강제 종료하고 실패로 기록한다.

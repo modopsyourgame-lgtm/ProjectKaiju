@@ -286,15 +286,6 @@ return function(t)
 		{ w = 1280, h = 720 },
 		{ w = 1920, h = 1080 },
 	}
-	-- 알려진 겹침 허용치(px², 다른 HUD 와 겹친 면적 합의 상한). 360x640 은 왼쪽 가운데 포인트 표시와 조금 겹친다(위쪽 가운데 두 번째 줄이 좁은 폰에서 비좁다 — 7b 계약 §10 위험 ⑨) — 12단계 목표 0.
-	local KNOWN_OVERLAP = {
-		["360x640"] = 4911, -- 실제 4910.4(포인트 표시와 겹침)
-		["667x375"] = 0,
-		["844x390"] = 0,
-		["932x430"] = 0,
-		["1280x720"] = 0,
-		["1920x1080"] = 0,
-	}
 	local function inside(rect, screen)
 		return rect.x >= 0 and rect.y >= 0 and rect.x + rect.w <= screen.w and rect.y + rect.h <= screen.h
 	end
@@ -312,7 +303,7 @@ return function(t)
 			local name = screen.w .. "x" .. screen.h
 			t.test(
 				name
-					.. ": 가운데 정렬·화면 안·터치 44px 이상·차량 소환/진영 변경/HUD 와 겹침 허용치 이내",
+					.. ": 가운데 정렬·화면 안·터치 44px 이상·차량 소환/왼쪽 아래 열/카운트다운과 겹침 0(12단계: 허용 표 삭제)",
 				function()
 					local vehicleRect = VehicleUiState.openButtonRect(Ui, screen)
 					local rect = State.buttonRect(UI, screen, vehicleRect)
@@ -325,11 +316,18 @@ return function(t)
 					local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
 					local overlap = areaOf(rect, vehicleRect)
 					for _, hud in
-						{ others.ChangeButton, others.Countdown, others.Points, others.ShopButton, others.ClanButton }
+						{
+							others.ChangeButton,
+							others.Countdown,
+							others.Points,
+							others.ShopButton,
+							others.ClanButton,
+							others.SettingsButton,
+						}
 					do
 						overlap += areaOf(rect, hud)
 					end
-					expect(overlap <= KNOWN_OVERLAP[name]).toBe(true)
+					expect(overlap).toBe(0)
 				end
 			)
 		end

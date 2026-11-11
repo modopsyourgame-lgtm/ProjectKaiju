@@ -8,6 +8,7 @@ return function(t)
 	local Net = t.load("shared/Config/Net")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local Vehicles = t.load("shared/Data/Vehicles")
 	local AssetsVehicles = t.load("shared/Assets/Vehicles")
@@ -420,9 +421,12 @@ return function(t)
 		)
 
 		t.test(
-			"Ui: 하차 버튼 ≥ 100px, 표시 순서(PointsHud 40 < VehicleHud 41 ≤ Combat 42 < OpenButton 43 < Shop 45 < VehicleSummon 47 < FactionSelect 50)",
+			"Ui: 하차 버튼 ≥ Hud.MinButtonPx, 표시 순서(PointsHud 40 < VehicleHud 41 ≤ Combat 42 < OpenButton 43 < Shop 45 < VehicleSummon 47 < FactionSelect 50)",
 			function()
-				t.expect(Ui.VehicleHud.ExitButtonSize[2] >= 100 and Ui.VehicleHud.ExitButtonSize[1] >= 100).toBe(true)
+				t.expect(
+					Ui.VehicleHud.ExitButtonSize[2] >= Hud.MinButtonPx
+						and Ui.VehicleHud.ExitButtonSize[1] >= Hud.MinButtonPx
+				).toBe(true)
 				t.expect(Ui.VehicleSummon.SummonButtonSize[2] >= 60).toBe(true)
 				t.expect(Ui.PointsHud.DisplayOrder < Ui.VehicleHud.DisplayOrder).toBe(true)
 				t.expect(Ui.VehicleHud.DisplayOrder <= Ui.Combat.DisplayOrder).toBe(true)

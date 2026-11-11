@@ -13,19 +13,11 @@ return function(t)
 	local Ui = t.load("shared/Config/Ui")
 	local Platform = t.load("shared/Config/Platform")
 	local Combat = t.load("shared/Config/Combat")
-	local CombatUiState = t.load("shared/Logic/CombatUiState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
 
-	-- View 가 터치 배치에서 피하는 다른 HUD 자리(가운데 진영 선택 패널은 제외)
-	local function avoidRects(screen)
-		local list = {}
-		for name, rect in MapLoadingState.otherHudRects(Ui, screen, 1) do
-			if name ~= "FactionPanel" then
-				table.insert(list, rect)
-			end
-		end
-		return list
-	end
+	-- 12단계: View 는 HudLayout.combatRects 로 배치한다(고정 HUD·조준선·점프 영역을 피함). 시험도 같은 함수를 부른다.
+	local HudCtx = require("../hud/hudctx")
+	local hudCtx, HudLayout = HudCtx.new(t)
+	local HudCtx_MinButtonPx = t.load("shared/Config/Hud").MinButtonPx
 
 	local FIRE, RELOAD, EQUIP, GET_STATE =
 		Names.Remote.CombatFire, Names.Remote.CombatReload, Names.Remote.CombatEquip, Names.Remote.CombatGetState
@@ -367,14 +359,14 @@ return function(t)
 		end)
 
 		t.test(
-			"모바일: UIScale = Platform.Mobile.UiScale, 터치 버튼 3개가 보이고 높이 100px 이상",
+			"모바일: UIScale = Platform.Mobile.UiScale, 터치 버튼 3개가 보이고 높이 Hud.MinButtonPx 이상",
 			function()
 				local world = newWorld({ touchOnly = true, screen = PHONE })
 				ready(world)
 				expect(world.get("Combat", "UIScale").Scale).toBe(Platform.Mobile.UiScale)
 				for _, name in { "FireButton", "ReloadButton", "SwitchButton" } do
 					expect(button(world, name).Visible).toBe(true)
-					expect(button(world, name).Size.YOffset).toBeGreaterThanOrEqual(100)
+					expect(button(world, name).Size.YOffset).toBeGreaterThanOrEqual(HudCtx_MinButtonPx)
 					expect(button(world, name).Active).toBe(true)
 				end
 			end
@@ -407,9 +399,7 @@ return function(t)
 				ready(world)
 				local scale = Platform.Mobile.UiScale
 				local screen = { w = PHONE[1] / scale, h = PHONE[2] / scale }
-				local avoid = avoidRects(screen)
-				local buttons = CombatUiState.touchLayout(Ui.Combat, screen, avoid)
-				local layout = CombatUiState.hudLayout(Ui.Combat, screen, true, 1, avoid)
+				local layout, buttons = HudLayout.combatRects(hudCtx, screen, true, scale, 1)
 				for name, rect in
 					{
 						FireButton = buttons.Fire,
@@ -428,7 +418,7 @@ return function(t)
 				world.setViewport(390, 844)
 				world.step(0.05)
 				local portraitScreen = { w = 390 / scale, h = 844 / scale }
-				local portrait = CombatUiState.touchLayout(Ui.Combat, portraitScreen, avoidRects(portraitScreen))
+				local _, portrait = HudLayout.combatRects(hudCtx, portraitScreen, true, scale, 1)
 				expect(button(world, "FireButton").Position.XOffset).toBeNear(portrait.Fire.x, 1e-9)
 				expect(button(world, "FireButton").Position.YOffset).toBeNear(portrait.Fire.y, 1e-9)
 			end

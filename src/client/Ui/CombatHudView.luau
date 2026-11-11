@@ -27,6 +27,12 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
+local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
@@ -48,6 +54,7 @@ type ViewFields = {
 	_janitor: Janitor.Janitor,
 	_ui: any, -- Config.Ui.Combat
 	_uiAll: any, -- Config.Ui 전체(다른 단계 HUD 의 자리를 구한다. 없으면 nil)
+	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표). 12단계: 고정 HUD·전투 HUD 배치를 HudLayout 한 곳에서 계산한다
 	_strings: any, -- Config.Strings.Combat
 	_platform: any, -- Config.Platform
 	_gui: ScreenGui,
@@ -130,29 +137,6 @@ local function computeScale(platform: any): number
 		return scale
 	end
 	return 1
-end
-
--- 터치 버튼·탄약 패널·슬롯 바가 가리면 안 되는 다른 단계 HUD 의 자리(위쪽 가운데 진영 변경·카운트다운, 왼쪽 가운데 포인트·상점·클랜 버튼).
--- 상점·클랜 열기 버튼은 DisplayOrder 가 전투 HUD 보다 높아서, 겹치면 전투 버튼을 누르다 상점·클랜이 열린다. UIScale 적용 전 px 기준.
--- Config.Ui 에 해당 구역이 없으면(시험용 가짜 설정 등) nil = 피할 곳 없음. 가운데 진영 선택 패널은 캐릭터가 없을 때만 떠서 전투 HUD 가 숨겨지므로 뺀다.
-local function otherHudRects(uiAll: any, screen: CombatUiState.Screen): { CombatUiState.Rect }?
-	if
-		type(uiAll) ~= "table"
-		or type(uiAll.FactionSelect) ~= "table"
-		or type(uiAll.PointsHud) ~= "table"
-		or type(uiAll.Shop) ~= "table"
-		or type(uiAll.Clan) ~= "table"
-	then
-		return nil
-	end
-	local rects = MapLoadingState.otherHudRects(uiAll, screen, 1) -- 진영 수는 FactionPanel(안 쓴다)에만 영향
-	local list: { CombatUiState.Rect } = {}
-	for name, rect in rects do
-		if name ~= "FactionPanel" then
-			table.insert(list, rect)
-		end
-	end
-	return list
 end
 
 ----------------------------------------------------------------------
@@ -320,8 +304,8 @@ local function relayout(self: View)
 	end
 	local screen: CombatUiState.Screen = { w = width / scale, h = height / scale }
 	local ui = self._ui
-	local avoid = if self._isTouch then otherHudRects(self._uiAll, screen) else nil
-	local layout = CombatUiState.hudLayout(ui, screen, self._isTouch, self._slotCount, avoid)
+	-- 12단계: 터치는 고정 HUD(진영 변경·포인트·상점·클랜·설정·무전·열기 버튼들·위쪽 모서리 아이콘 줄)와 화면 가운데 조준선·재장전 막대를 피한다(HudLayout.combatRects — 장면 점검과 같은 계산)
+	local layout, buttons = HudLayout.combatRects(self._hudCtx, screen, self._isTouch, scale, self._slotCount)
 
 	setRect(self._crosshair, layout.Crosshair)
 	self._crosshairCenter = layout.Crosshair.w / 2
@@ -357,8 +341,7 @@ local function relayout(self: View)
 	setVisible(self._fireButton, self._isTouch)
 	setVisible(self._reloadButton, self._isTouch)
 	setVisible(self._switchButton, self._isTouch)
-	if self._isTouch then
-		local buttons = CombatUiState.touchLayout(ui, screen, avoid)
+	if self._isTouch and buttons ~= nil then
 		setRect(self._fireButton, buttons.Fire)
 		setRect(self._reloadButton, buttons.Reload)
 		setRect(self._switchButton, buttons.Switch)
@@ -529,6 +512,15 @@ function CombatHudView.new(options: Options): View
 		_janitor = janitor,
 		_ui = ui,
 		_uiAll = if type(config) == "table" then config.Ui else nil,
+		_hudCtx = HudLayout.contextFor(config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+		}),
 		_strings = strings,
 		_platform = platform,
 		_gui = gui,

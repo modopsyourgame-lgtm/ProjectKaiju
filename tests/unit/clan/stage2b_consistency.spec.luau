@@ -12,6 +12,8 @@ return function(t)
 	local RelationConfig = t.load("shared/Config/Relation")
 	local StringsConfig = t.load("shared/Config/Strings")
 	local UiConfig = t.load("shared/Config/Ui")
+	local HudConfig = t.load("shared/Config/Hud")
+	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
 	local ClanName = t.load("shared/Logic/ClanName")
 	local ClanRules = t.load("shared/Logic/ClanRules")
 	local ClanSync = t.load("shared/Logic/ClanSync")
@@ -562,14 +564,14 @@ return function(t)
 
 	t.describe("Config.Ui.Clan: 터치 크기·배치·색", function()
 		t.test(
-			"터치 크기 하한: 버튼 150×64 · 행 84 · 탭 64 · 입력 64 · 열기 버튼 높이 64",
+			"터치 크기 하한: 버튼 150×64 · 행 84 · 탭 64 · 입력 64 · 열기 버튼 높이 Hud.MinButtonPx",
 			function()
 				expectAtLeast(UiClan.ButtonSize[1], 150, "Ui.Clan.ButtonSize[1]")
 				expectAtLeast(UiClan.ButtonSize[2], 64, "Ui.Clan.ButtonSize[2]")
 				expectAtLeast(UiClan.RowHeight, 84, "Ui.Clan.RowHeight")
 				expectAtLeast(UiClan.TabHeight, 64, "Ui.Clan.TabHeight")
 				expectAtLeast(UiClan.InputHeight, 64, "Ui.Clan.InputHeight")
-				expectAtLeast(UiClan.OpenButtonSize[2], 64, "Ui.Clan.OpenButtonSize[2]")
+				expectAtLeast(UiClan.OpenButtonSize[2], HudConfig.MinButtonPx, "Ui.Clan.OpenButtonSize[2]")
 				expect(UiClan.RowHeight).toBeGreaterThanOrEqual(UiClan.ButtonSize[2]) -- 행 안에 버튼이 들어간다
 			end
 		)
@@ -588,15 +590,12 @@ return function(t)
 		t.test(
 			"클랜 열기 버튼은 상점 열기 버튼 바로 아래(겹치지 않고 화면 안에 든다)",
 			function()
-				local hud, shop = UiConfig.PointsHud, UiConfig.Shop
-				local shopBottom = REFERENCE_SCREEN_HEIGHT * hud.AnchorY
-					+ hud.Size[2]
-					+ shop.OpenButtonGap
-					+ shop.OpenButtonSize[2]
-				local clanTop = shopBottom + UiClan.OpenButtonGap
+				-- 12단계: 왼쪽 아래 열(진영 변경 → 포인트 → 상점 → 클랜 → 설정). 클랜 버튼은 상점 버튼 바로 아래(간격 OpenButtonGap), 열 전체가 화면 안.
+				local stack = MapLoadingState.coreStack(UiConfig)
 				expect(UiClan.OpenButtonGap).toBeGreaterThan(0)
-				expect(clanTop).toBeGreaterThan(shopBottom)
-				expect(clanTop + UiClan.OpenButtonSize[2]).toBeLessThanOrEqual(REFERENCE_SCREEN_HEIGHT)
+				expect(stack.Clan).toBe(stack.Shop + UiConfig.Shop.OpenButtonSize[2] + UiClan.OpenButtonGap)
+				expect(stack.Clan).toBeGreaterThan(stack.Shop + UiConfig.Shop.OpenButtonSize[2] - 1)
+				expect(stack.Height + stack.Margin).toBeLessThanOrEqual(REFERENCE_SCREEN_HEIGHT)
 			end
 		)
 

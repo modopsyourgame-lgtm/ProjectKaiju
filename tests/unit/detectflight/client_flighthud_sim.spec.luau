@@ -1,13 +1,14 @@
 --!nonstrict
 -- 항공형 비행 HUD(Ui/FlightHudView + FlightController 의 HUD 갱신) 시뮬레이션 스펙. 계약: docs/stages/stage-5b.md §3.8·§9.2.
 -- 사양: "PC 와 모바일 모두 지원." 진짜 View·컨트롤러·순수 규칙(FlightHudState)을 ClientWorld(opts.detectflight)의 가짜 Roblox 세계에서 실행한다.
--- 확인하는 것: ScreenGui FlightHud(ResetOnSpawn=false·표시 순서·모바일 UIScale 배율)·PC 키 안내·비행 중 상태 알약('비행 중 · 고도')·터치 버튼 3개(≥100px·화면 안·서로/점프·스틱 영역/5a 공격 버튼과 겹치지 않음)·
+-- 확인하는 것: ScreenGui FlightHud(ResetOnSpawn=false·표시 순서·모바일 UIScale 배율)·PC 키 안내·비행 중 상태 알약('비행 중 · 고도')·터치 버튼 3개(≥MinButtonPx(44)·화면 안·서로/점프·스틱 영역/5a 공격 버튼과 겹치지 않음)·
 --   비행 중에만 상승/하강 버튼·전환 쿨다운 동안 흐린 버튼·버튼 신호(전환·누르고 있기)·정리.
 -- 확인하지 못하는 것: 실제 렌더링·실제 터치·겹침의 시각적 확인 → PROGRESS.md 의 "사용자 직접 확인 목록".
 local ClientWorld = require("../../support/ClientWorld")
 local MapWorld = require("../../support/MapWorld")
 
 return function(t)
+	local HudCfg = t.load("shared/Config/Hud")
 	local Vector3 = MapWorld.Vector3
 	local expect = t.expect
 	local Names = t.load("shared/Names")
@@ -253,29 +254,23 @@ return function(t)
 		end)
 
 		t.test(
-			"버튼은 높이·너비 100px 이상이고 Active(카메라 드래그로 입력이 새지 않는다)",
+			"버튼은 높이·너비 MinButtonPx(44) 이상이고 Active(카메라 드래그로 입력이 새지 않는다)",
 			function()
 				local world = buildWorld({ touchOnly = true, screen = { 844, 390 } })
 				takeoff(world, spawnMonster(world))
 				for _, name in { "ToggleButton", "AscendButton", "DescendButton" } do
 					local button = element(world, name)
-					expect(button.Size.XOffset >= 100).toBe(true)
-					expect(button.Size.YOffset >= 100).toBe(true)
+					expect(button.Size.XOffset >= HudCfg.MinButtonPx).toBe(true)
+					expect(button.Size.YOffset >= HudCfg.MinButtonPx).toBe(true)
 					expect(button.Active).toBe(true)
 				end
 			end
 		)
 
-		-- 알려진 겹침 허용치(px², UIScale 로 나눈 가상 화면 기준). 모바일 UIScale(1.2)가 화면을 작게 만들어 좁은 폰 화면은 한 줄에 다 넣을 수 없다 — 12단계 목표 0.
-		-- 상태 알약과 버튼 사이·5a 공격 버튼과의 겹침만 허용하고, 화면 밖·점프/이동 스틱 영역·버튼끼리의 겹침은 절대 허용하지 않는다.
-		local KNOWN_PILL_OVERLAP = { ["360x640"] = 0, ["667x375"] = 200, ["844x390"] = 0, ["932x430"] = 0 }
-		local KNOWN_ATTACK_OVERLAP = { ["360x640"] = 3400, ["667x375"] = 10000, ["844x390"] = 2400, ["932x430"] = 300 }
-
 		t.test(
-			"화면 크기 4종: 버튼 3개는 화면 안에서 서로·점프·이동 스틱 영역과 겹치지 않고, 알약·5a 공격 버튼과의 겹침은 알려진 허용치 이하",
+			"화면 크기 4종: 버튼 3개는 화면 안에서 서로·점프·이동 스틱 영역과 겹치지 않고, 알약·5a 공격 버튼과의 겹침도 0(12단계: 허용 표 삭제)",
 			function()
 				for _, size in TOUCH_SCREENS do
-					local name = size[1] .. "x" .. size[2]
 					local world = buildWorld({
 						controllers = { "MonsterController", "FlightController" },
 						touchOnly = true,
@@ -318,10 +313,8 @@ return function(t)
 					end
 					expect(overlap(rects.Status, jump)).toBe(0)
 					expect(overlap(rects.Status, stick)).toBe(0)
-					expect(pillOverlap).toBeLessThanOrEqual(KNOWN_PILL_OVERLAP[name])
-					expect(attackOverlap + overlap(rects.Status, attack)).toBeLessThanOrEqual(
-						KNOWN_ATTACK_OVERLAP[name]
-					)
+					expect(pillOverlap).toBe(0)
+					expect(attackOverlap + overlap(rects.Status, attack)).toBe(0)
 				end
 			end
 		)

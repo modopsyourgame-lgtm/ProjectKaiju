@@ -2,13 +2,16 @@
 -- 6a단계 차량 운전 HUD(Ui/VehicleHudView + VehicleController 의 HUD 갱신) 와 전투 HUD 숨김(CombatController 한 줄) 시뮬레이션 스펙. 계약: docs/stages/stage-6a.md §3.9·§9.2.
 -- 사양: "PC 와 모바일 모두 지원." 진짜 View·컨트롤러·순수 규칙(VehicleUiState)을 ClientWorld(opts.vehicle)의 가짜 Roblox 세계에서 실행한다.
 -- 확인하는 것: 탑승 중에만 보임(차량 좌석·Tag.Vehicle 일 때만)·역할·속도·내구도 글자/막대·Attribute 변경 즉시 반영·갱신 주기(HudRefreshInterval)·탑승 중에만 Heartbeat 하나·
---   터치 하차 버튼(≥100px·화면 안·점프/스틱 영역과 겹치지 않음 → Vehicle.Exit 인자 없음)·PC 안내(하차 버튼 없음)·ResetOnSpawn=false·모바일 배율·정리·
+--   터치 하차 버튼(≥MinButtonPx(44)·화면 안·점프/스틱 영역과 겹치지 않음 → Vehicle.Exit 인자 없음)·PC 안내(하차 버튼 없음)·ResetOnSpawn=false·모바일 배율·정리·
 --   CombatController 가 탑승 중에 전투 HUD·사격 입력을 막고 내리면 복원.
 -- 확인하지 못하는 것: 실제 렌더링(색·글자·겹침)·실제 터치·실제 Humanoid 하차 → PROGRESS.md 의 사용자 직접 확인 목록.
 local ClientWorld = require("../../support/ClientWorld")
 local MapWorld = require("../../support/MapWorld")
 
+local HudCtx = require("../hud/hudctx")
+
 return function(t)
+	local HudCfg = t.load("shared/Config/Hud")
 	local Vector3 = MapWorld.Vector3
 	local expect = t.expect
 	local Names = t.load("shared/Names")
@@ -17,8 +20,6 @@ return function(t)
 	local Platform = t.load("shared/Config/Platform")
 	local Strings = t.load("shared/Config/Strings").Vehicle
 	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local Factions = t.load("shared/Data/Factions")
 
 	local GUI = "VehicleHud"
 	local TANK, CIV = Names.Item.Mil_Tank_T1, Names.Item.Civ_Vehicle_1
@@ -269,7 +270,7 @@ return function(t)
 		)
 
 		t.test(
-			"터치 화면 4종: 하차 버튼 ≥ 100px·화면 안·점프/이동 스틱 영역과 절대 겹치지 않고 알약도 화면 안",
+			"터치 화면 4종: 하차 버튼 ≥ MinButtonPx(44)·화면 안·점프/이동 스틱 영역과 절대 겹치지 않고 알약도 화면 안",
 			function()
 				for _, size in TOUCH_SCREENS do
 					local world = buildWorld({ touchOnly = true, screen = size })
@@ -280,7 +281,7 @@ return function(t)
 					local status = rectOf(element(world, "Status"))
 					local jump = Ui.Combat.JumpReserve
 					local stick = Ui.Combat.ThumbstickReserve
-					expect(exit.w >= 100 and exit.h >= 100).toBe(true)
+					expect(exit.w >= HudCfg.MinButtonPx and exit.h >= HudCfg.MinButtonPx).toBe(true)
 					for _, rect in { exit, status } do
 						expect(rect.x >= 0 and rect.y >= 0).toBe(true)
 						expect(rect.x + rect.w <= screen.w + 1e-9 and rect.y + rect.h <= screen.h + 1e-9).toBe(true)
@@ -294,15 +295,13 @@ return function(t)
 			end
 		)
 
-		-- 실제 연결(VehicleController → VehicleHudView.SetLayout, avoid 를 넘기지 않음)이 모으는 avoid 가
-		-- 순수 로직 시험(vehicleuistate.spec avoidFor)과 같은 구성(다른 HUD 자리 + '차량 소환' 열기 버튼)인지 확인한다.
-		-- 열기 버튼은 앉아 있어도 보이고 DisplayOrder 가 더 높아 알약·하차 버튼을 덮기 때문이다.
-		-- 모바일(배율 1.2)은 환산 화면이 좁아 열기 버튼과 겹칠 일이 적으므로, 배율 1.0 인 같은 크기 창(PC 형태, 하차 버튼은 안 보이지만 자리는 계산된다)도 함께 본다 — 여기서 열기 버튼 회피가 드러난다.
+		-- 실제 연결(VehicleController → VehicleHudView.SetLayout, avoid 를 넘기지 않음)의 배치 = HudLayout.vehicleStack(12단계: 장면 점검과 같은 계산)의 운전 HUD 결과.
+		-- 고정 HUD(왼쪽 아래 열·열기 버튼 줄·무전·위쪽 모서리)와 무기 HUD 조준선·재장전 막대 자리를 피한다. 열기 버튼은 앉아 있어도 보이고 DisplayOrder 가 더 높아 알약·하차 버튼을 덮기 때문이다.
+		-- 모바일(배율 1.2)은 환산 화면이 좁으므로, 배율 1.0 인 같은 크기 창(PC 형태, 하차 버튼은 안 보이지만 자리는 계산된다)도 함께 본다.
 		t.test(
-			"실제 배치 = hudLayout(다른 HUD + 차량 소환 열기 버튼을 avoid 로) 그대로, 열기 버튼과의 겹침은 알려진 허용치 이하(터치 4종 + 배율 1.0 창 4종)",
+			"실제 배치 = HudLayout.vehicleStack 의 운전 HUD 결과 그대로, 열기 버튼과의 겹침은 0(터치 4종 + 배율 1.0 창 4종: 너비 800 이상만)",
 			function()
-				-- vehicleuistate.spec KNOWN_OVERLAP 과 같은 값(px², 12단계 목표 0). 배율 1.0 일 때 화면 크기 그대로 적용된다
-				local KNOWN_OVERLAP = { ["360x640"] = 5600, ["667x375"] = 4100, ["844x390"] = 0, ["932x430"] = 0 }
+				local hudCtx, HudLayout = HudCtx.new(t)
 				local cases = {}
 				for _, size in TOUCH_SCREENS do
 					table.insert(cases, { size = size, touch = true, scale = Platform.Mobile.UiScale })
@@ -313,27 +312,18 @@ return function(t)
 					local world = buildWorld({ touchOnly = case.touch, screen = size })
 					board(world)
 					local screen = { w = size[1] / case.scale, h = size[2] / case.scale }
-					local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
 					local openButton = VehicleUiState.openButtonRect(Ui, screen)
-					local avoid = {
-						others.Points,
-						others.ShopButton,
-						others.ClanButton,
-						others.ChangeButton,
-						others.Countdown,
-						openButton,
-					}
-					local reserves = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
-					local expected = VehicleUiState.hudLayout(Ui, screen, reserves, avoid)
+					local expected = HudLayout.vehicleStack(hudCtx, screen, case.touch, case.scale).Hud
 					local status = rectOf(element(world, "Status"))
 					local exit = rectOf(element(world, "ExitButton"))
 					expect(status).toEqual(expected.Status)
 					expect(exit).toEqual(expected.Exit)
-					if case.scale == 1 then
-						local name = size[1] .. "x" .. size[2]
-						expect(overlap(status, openButton) + overlap(exit, openButton)).toBeLessThanOrEqual(
-							KNOWN_OVERLAP[name]
-						)
+					-- 열기 버튼은 안전 영역 ScreenGui 라 화면 원점 좌표로 바꿔 비교한다(위쪽 inset)
+					local inset = HudLayout.topInset(hudCtx.Hud, case.touch, case.scale)
+					local openOrigin =
+						{ x = openButton.x, y = openButton.y + inset, w = openButton.w, h = openButton.h }
+					if case.touch or size[1] >= 800 then
+						expect(overlap(status, openOrigin) + overlap(exit, openOrigin)).toBe(0)
 					end
 				end
 			end

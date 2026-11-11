@@ -5,9 +5,9 @@
 
 ## 현재 상태
 
-- 현재 단계: **12·13단계 시작 전 (11단계 완료)**
-- 마지막 완료 단계: 11 (무전 — 주파수별 텍스트 채널·군 공용 주파수·민간 주파수 맞추기·클랜 하위 채널·음성 무전; 커밋 "11단계: 무전(주파수별 텍스트 채널·군 공용 주파수·민간 주파수 맞추기·클랜 하위 채널·음성 무전)")
-- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 10983개, 스펙 430개 — 정적 점검 requires·apinames·rojo build 포함, 11단계 마무리 단계, 전체 약 130초; 무전 스펙만 `tests/run radio` 596개·23 스펙). 9b 의 순수 Python·`scripts/fracture selftest` 는 이번 단계에서 건드리지 않았다
+- 현재 단계: **모든 구현 단계 완료(0~13) — 사용자 직접 확인 단계**
+- 마지막 완료 단계: 12·13 (모바일 터치 점검·품질 설정 + 성능 측정 도구; 커밋 "12·13단계: 모바일 터치 점검(HUD 겹침 0·터치 조작 전수)·모바일 품질 설정·성능 측정 도구와 예산 보고")
+- 마지막 검증: `lune run scripts/check fix` 모두 통과 (테스트 11273개, 스펙 446개 — 정적 점검 requires·apinames·rojo build 포함, 12·13단계 마무리 단계, 전체 약 130초). 9b 의 순수 Python·`scripts/fracture selftest` 는 이번 단계에서 건드리지 않았다
 - 환경: Windows 11, Rokit 1.2.0 / Rojo 7.7.1 / Selene 0.32.0 / StyLua 2.6.0 / Lune 0.11.1, Rojo Studio 플러그인 설치됨, Python 3.13, **Blender 5.3.0**(오케스트레이터가 `winget install --id BlenderFoundation.Blender` 로 2026-11-10 설치, 사용자가 Windows 권한 확인 창 승인; 경로 `C:/Program Files/Blender Foundation/Blender 5.3/blender.exe`; D-246)
 
 ## 단계별 진행표
@@ -36,8 +36,9 @@
 | 10a | 민간인 파밍·해금·민간 차량 소환(마을 집 파밍 지점·파밍품 정리 규칙·소지품 패널) | ✅ 완료 (docs/stages/stage-10a.md) |
 | 10b | 민간인 건설(벽·감압판·레이저 트립와이어)·클랜 경보·차량 개조 5종 | ✅ 완료 (docs/stages/stage-10b.md) |
 | 11 | 무전(텍스트 채널, 주파수, 클랜 하위 채널, 음성 무전) | ✅ 완료 (docs/stages/stage-11.md) |
-| 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | 🔄 진행 중 |
-| 13 | 성능 점검: 파트 수와 스크립트 부하 로그, 상위 병목 보고 | 🔄 진행 중 (12 와 함께) |
+| 12 | 모바일 터치 조작 전체 점검과 모바일 품질 설정 | ✅ 완료 (docs/stages/stage-12-13.md, 13과 합본) |
+| 13 | 성능 점검: 파트 수와 스크립트 부하 로그, 상위 병목 보고 | ✅ 완료 (docs/stages/stage-12-13.md, 12와 합본) |
+| 확인 | 사용자 직접 확인 체크리스트(아래 [사용자 직접 확인 목록]) | 🔄 진행 중 |
 
 ## 단계 진행 절차 (모든 단계 공통)
 
@@ -52,6 +53,13 @@
 자세한 내용은 `docs/DECISIONS.md`. (사양에 없는 부분을 어떻게 정했는지 단계마다 누적 기록)
 
 ## 알려진 문제
+
+12·13단계에서 남은 것(자세한 내용: `docs/stages/stage-12-13.md` §12 "결과 (마무리 단계)" → 알려진 한계; 리뷰 보류 항목 없음). **아래 단계별 목록의 "12단계에서 0 으로"·"12단계가 정리" 항목(HUD 겹침 허용치 전부)은 12단계에서 모두 해결됐다**(`KNOWN_*OVERLAP` 표 삭제, `hud_scenes.spec` 이 4화면×9장면 겹침 0 증명).
+
+- **겹침 0 은 가상 화면·추정 안전 영역 기준**: 실제 기기의 `ScreenInsets`(노치·홈 바)·Roblox 기본 UI 크기가 `Config.Hud.TopInsetPx`·`ReservedTouch`/`ReservedPc` 추정과 다르면 Studio 에서만 알 수 있다(D-305). 터치 버튼 하한 44px(D-314)·Core 고정 버튼 왼쪽 아래 한 열(D-313)은 사용자가 바꿀 수 있는 결정이다. 이동 스틱은 겹침 검사에서 뺐다.
+- **품질 프리셋은 가짜 환경에서만 시험**: `Lighting.GlobalShadows`·`FogEnd`·`Terrain.Decoration` 클라이언트 쓰기가 실제로 먹는지는 Studio 확인(안 되면 `pcall` 경고 1회, 잔해·이펙트 배율은 항상 동작). 스트리밍 반경·이름표 거리는 클라이언트가 못 바꿔 적용하지 않는다. 선택은 영속 저장하지 않는다(D-317).
+- **성능은 정적 예산만 있다**: `docs/PERF_REPORT.md` 1~4절은 계산한 상한이다. 상위 병목 = 분할 건물 조각 110%(13150/12000)·차량 파트 69%·전체 파트 64%. 5절 실측 표는 비어 있다(사용자 확인 목록). 거치 무기 피해 배율 밸런스는 권고만 했다(D-316).
+- 전체 게이트가 약 2분이다(스펙 분할·리팩터는 하지 않았다, D-311).
 
 11단계에서 남은 것(자세한 내용: `docs/stages/stage-11.md` §12 "결과 (마무리 단계)" → 알려진 한계; 리뷰 보류 항목 없음)
 
@@ -299,23 +307,17 @@
 - [ ] (11단계) 텍스트 무전이 주파수별로 갈리는지와 군 공용 주파수 보호(Studio 에서 플레이어 2명 로컬 서버로 확인 가능): 군대로 시작하면 군 공용 주파수에 자동으로 들어가 끊기·바꾸기가 안 되고, 민간인은 처음에 채널이 없다가 번호를 맞추면 그 주파수 사람끼리만 채팅이 보이는지, 민간인이 군 공용 번호를 맞추려 하면 막히는지(+/- 가 그 번호를 건너뛰는지), 채팅 입력창을 무전 채팅으로 바꿨을 때만 무전으로 가고 기본은 일반 채팅인지.
 - [ ] (11단계) 클랜 하위 채널: 같은 클랜 구성원(군대·민간인)이 클랜 패널에서 만든 하위 채널에 무전 패널에서 참가·나가기를 할 수 있고, 클랜이 다른 사람·괴수는 못 들어가는지, 클랜을 바꾸거나 채널이 지워지면 자동으로 빠지는지, 사망·재스폰 뒤 주파수·선택한 채널이 유지되는지.
 - [ ] (11단계) 음성 무전(**게임 게시 후 계정 2개**, 둘 다 음성 채팅 사용 가능한 계정): 송신 키(`Z`·버튼 길게 누르기)를 누르는 동안만 같은 주파수 상대에게 거리와 무관하게 들리고 떼면 끊기는지, 다른 주파수·무전 없는 상대에게는 안 들리는지, 무전 이퀄라이저(좁은 대역 라디오 느낌)가 자연스러운지(`Config.Radio.Voice.Equalizer` 로 조절), 가까이 있을 때 근거리 음성과 겹쳐 들리는 정도가 견딜 만한지, **음성 자격이 없는 계정**은 송신이 거절되고 텍스트 무전만 되는지, 게임 설정(Creator Dashboard)의 음성 채팅이 켜져 있는지.
+- [ ] (12단계) 모바일 버튼 배치·조작감(Studio Device Emulator 의 휴대폰 가로·세로, 가능하면 실기기): 왼쪽 아래 고정 버튼 열(진영 변경·포인트·상점·클랜·설정)·무전 버튼·전투/운전/항공/함선/건설 버튼이 **손가락으로 누르기 편한 크기·위치**인지(겹침 자체는 테스트로 증명했으므로 제외, 44px 하한이 너무 작게 느껴지면 `Config.Hud.MinButtonPx`·`Config.Ui` 값을 알려 주세요), 노치·홈 바에 가려지지 않는지, 이동 스틱을 쓸 때 GUI 버튼이 먼저 눌리는 느낌이 자연스러운지.
+- [ ] (12단계) 품질 프리셋 체감: 설정 버튼(왼쪽 아래 열 끝)에서 Low/Medium/High 를 바꿨을 때 그림자·지형 장식·안개·잔해 양이 실제로 달라지는지(Studio 에서 클라이언트의 `Lighting`·`Terrain` 쓰기가 먹는지 포함), 모바일은 처음부터 Low 로 시작하고 PC 는 High 인지, 프레임이 눈에 띄게 좋아지는지.
+- [ ] (13단계) 성능 실측 수집: Studio 에서 `src/shared/Config/Debug.luau` 의 `Perf.ServerLog`·`Perf.ClientLog` 를 `true` 로 바꿔 플레이(장면: 빈 맵·플레이어 여러 명·건물 파괴·차량 여러 대·건설물 많이) → Output 에서 `[PERF]` 로 걸러 줄을 복사해 `docs/PERF_REPORT.md` 5절 표(`<!-- PERF-PASTE-BEGIN -->` 아래)에 붙이거나 Claude 에게 그대로 전달 → Claude 가 `PerfReport.rank` 로 순위를 갱신하고 `lune run tools/perf/budget` 으로 정적 예산을 다시 쓴다(붙여 넣은 내용은 보존). 확인 후 두 값을 `false` 로 되돌린다(라이브 기본 꺼짐).
 
 ## 다음 할 일
 
-1. **12단계 + 13단계(합본, 12 먼저).** 시작 전에 읽을 것: `docs/SPEC.md` "단계" 12·13번·"모바일" 문장(16행), `docs/stages/stage-11.md` §12·§8, 각 단계 결과 섹션의 알려진 한계, `docs/DECISIONS.md`(D-264·D-288·D-300 등 겹침 결정). 결정 번호는 D-303 부터(D-302 까지 사용).
-   - **12 — 모바일 터치 조작 전체 점검과 모바일 품질 설정**(사양: "모바일 터치 조작(이동, 조준·사격, 차량·항공기·함선 조종, 건설, 무전 송신 버튼)을 PC 조작과 함께 만든다. 모바일은 그래픽 품질과 표시 거리를 낮추는 설정을 Config로 둔다."): 터치 화면 전체 HUD 배치 점검과 **알려진 UI 겹침을 허용치 0 으로** 만들기, 모바일 품질 설정(그래픽 품질·표시 거리 등)을 Config 로.
-   - **13 — 성능 점검**(사양: "파트 수와 스크립트 부하를 로그로 측정하고 상위 병목을 보고"): 파트 수(맵 3b·9a 조각 `MaxLivePieces`·9b 리포트 `Totals`)와 서비스별 스크립트 부하를 로그로 측정하고 상위 병목을 보고. 카운터: `FarmService.getCounters()`·`BuildService.getCounters()`(`AlarmScans·AlarmChecked`)·`ModService.getCounters()`(`CamoSamples`)·`RadioService.getCounters()`(`Outputs·Equalizers·Wires·TextChannels·Reconciles·VoiceChecks`)·Heartbeat 누적기.
-   - **알려진 UI 겹침 목록(12단계가 0 으로, 테스트가 현재 값을 상한으로 고정 중 — 상한을 낮출 때 해당 스펙의 표를 같이 고친다)**:
-     - 비행 HUD(`flighthudstate.spec` `KNOWN_OVERLAP`): 터치 360x640 9600·667x375 8000·844x390 1100 px²(그 외 0).
-     - 항공 HUD(`aircrafthudstate.spec` `KNOWN_OVERLAP_TOUCH/PC`, `client_aircraft_hud_sim`): 터치 23770·24000·9816·7340 px²(360x640·667x375·844x390·932x430), PC 7480·2445·704(앞 세 화면).
-     - 함선 HUD(`shiphudstate.spec` `KNOWN_OVERLAP_TOUCH/PC`, `client_ship_hud_sim`): 터치 3336·2496·1776, PC 2380·5840·864·480.
-     - 차량 HUD(`vehicleuistate.spec` `KNOWN_OVERLAP`, `client_vehicle_hud_sim`): 360x640 5600·667x375 4100 / 차량 무기 HUD(`client_vehicleweapon_hud_sim`): 1800·200·250.
-     - 스폰 선택 열기 버튼(`spawnchoiceuistate.spec`·`client_spawnchoice_layout_sim` `KNOWN_OVERLAP`): 360x640 4911 px²(포인트 표시와 겹침).
-     - 기지 알림 토스트(`BaseToast`, `client_basetoast_layout_sim`): 좁은 화면에서 `MaxVisible` 3 보다 적게 보인다(`BaseUiState.toastRects` 빈자리 탐색).
-     - 10a 차고 열기 버튼(`client_farm_layout_sim` `SCREENS` 허용 상한): 터치 3개 화면 약 3.8k·5.2k·3.1k px²(군인 '차량 소환' 버튼과 같은 자리, D-264).
-     - 10b 건설 모드 막대(`client_build_layout_sim` `KNOWN_BAR_OVERLAP`): 터치 360x640 7728·667x375 17628·844x390 13736 px²(PC 0, D-288).
-     - 11 무전 패널·버튼: 서 있을 때 HUD 겹침 0(`client_radio_layout_sim`, 허용 목록 없음). 패널은 가운데 모달이라 수치 없음. **차량·항공기·함선 탑승 중 HUD 와의 겹침은 12단계가 정리**(D-300).
-   - **검사 시간 정보**: 전체 게이트 `lune run scripts/check` 약 2분(테스트가 대부분 — Bash 호출에 `timeout 600000`), 항공·지도 스펙이 가장 느리다. 일부만 보려면 `lune run tests/run <필터>`(맵 쪽을 건드리지 않았다면 맵 스펙은 필터로 제외).
+모든 구현 단계(0~13)가 끝났다. 남은 것은 사람만 할 수 있는 확인과 선택 개선이다.
+
+1. **사용자 직접 확인 체크리스트 수행**: 위 [사용자 직접 확인 목록] 의 미확인 항목(단계별)을 Studio·실기기·게시 후 환경에서 하나씩 확인하고, 문제가 있으면 내용(Output 의 오류 줄·화면 상태)을 Claude 에게 전달한다. 12·13단계 항목: 모바일 버튼 배치·조작감, 품질 프리셋 체감, `[PERF]` 실측 수집 → `docs/PERF_REPORT.md` 5절.
+2. **선택 개선(사용자가 원할 때)**: ① 거치 무기 차량 상대 피해 배율 밸런스(`Explosion` 종류, D-316) ② 경보 알림 소리 에셋 ID(`Config.Build.Alarm.Sounds[종류].SoundId`) ③ 실제 건물 GLB 처리(`lune run scripts/fracture run`, 9b) ④ 검사 속도 추가 개선(항공 client·map 스펙) ⑤ 실측 후 '분할 건물 조각' 예산(110%) 조정 ⑥ 품질 설정·무전 설정 영속 저장.
+3. **검사 시간 정보**: 전체 게이트 `lune run scripts/check` 약 2분(테스트가 대부분 — Bash 호출에 `timeout 600000`), 일부만 보려면 `lune run tests/run <필터>`.
 
 ## 작업 기록
 
@@ -364,3 +366,6 @@
 - 11단계(통합·리뷰 포함): 무전을 만들었다. 서버 `RadioService`(90: 순수 장부 `RadioLedger` 가 정본·텍스트 채널 조정(reconcile)·송신 판정·음성 자격 캐시)와 보조 `TextChannels`(주파수·클랜 채널마다 `TextChannel`, 멤버는 `AddUserAsync`/`TextSource:Destroy()`)·`AudioRouter`(`RadioAudio` 폴더의 `AudioDeviceOutput`·`AudioEqualizer`·`Wire`), 군인은 군 공용 주파수 자동 참가·고정, 민간인은 번호(+/-·입력)로 맞추기, 클랜 하위 채널 선택 참가, 송신 키를 누르는 동안만 같은 대상에 음성, 음성 자격 없으면 텍스트만. 클라이언트 `RadioController`(81)·무전 버튼 한 개(짧게 = 패널, 길게 = 송신)·가운데 모달 패널, PC 키 `H`·`Z`. 모든 문구·수치는 Config. 결정 D-292~D-301.
 - 11단계 검증: 게이트 `lune run scripts/check fix` 전체 통과(테스트 10983개, 스펙 430개, 10b 이후 +596개·+23 스펙, 약 130초). 순수 로직 스펙·가짜 Roblox 환경(`RadioWorld`) 시뮬레이션 스펙·변이 시험 3종(로직·서버·클라이언트)·서버·클라이언트 통합(`radio_flow_sim`). 서 있을 때 HUD 겹침 0 을 시험으로 고정. 음성 연결은 게시 후 계정 2개로만 확인된다(사용자 확인 목록).
 - 11단계 최종 마무리: 게이트 재통과, 결정 D-302 추가, `docs/stages/stage-11.md` §12 "결과 (마무리 단계)" 를 더하고 12·13단계 시작 상태로 이 파일을 갱신한 뒤 커밋했다. 리뷰 보류 항목 없음. 다음은 12(모바일 점검·품질 설정)·13(성능 점검)이다.
+- 12·13단계(통합·리뷰 포함): 12 — 4개 화면×9개 장면의 모든 HUD 를 한 곳에 모아 겹침 0·버튼 44px·화면 안을 검사하는 `HudAudit`·`HudLayout`(+`TouchParity`·`Data/TouchActions` 로 PC 조작↔터치 요소 정적 점검)을 만들고, 기존 `KNOWN_*OVERLAP` 허용 표를 전부 없애도록 HUD 배치(Core 고정 버튼 왼쪽 아래 한 열 등, D-313·D-314)를 고쳤다. 모바일 품질 설정은 `QualityController`·`QualitySettingsView`(Low/Medium/High, 모바일 기본 Low·PC High, 그림자·지형 장식·안개·잔해·이펙트 상한 배율, 세션 한정).
+- 13 — `PerfService`·`PerfController` 가 켜질 때만(라이브 기본 꺼짐) `[PERF]` 한 줄 로그를 남기고, `lune run tools/perf/budget` 이 `docs/PERF_REPORT.md`(정적 파트 예산·스크립트 부하·상위 병목 순위·권고·Studio 실측 붙여넣기 칸)를 쓴다. 결정 D-303~D-317.
+- 12·13단계 검증·최종 마무리: 게이트 `lune run scripts/check fix` 첫 실행에 전부 통과(테스트 11273개·스펙 446개, 11단계 이후 +290개·+16 스펙, 약 130초). `docs/stages/stage-12-13.md` §12 "결과" 추가, 마지막 구현 단계라 PROGRESS 를 '사용자 직접 확인 단계'로 갱신하고 커밋했다. 리뷰 보류 항목 없음.

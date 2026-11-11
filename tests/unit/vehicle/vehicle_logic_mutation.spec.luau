@@ -5,7 +5,7 @@
 --   VehicleDrive   : 후진 조향 반전 삭제·가속 한도 삭제·제동 삭제·제자리 회전 삭제·전차 제자리 회전 삭제·고속 감쇠 삭제·조향 부호 반전·배율 무시·MoveDirection 분해 부호·forwardSpeed 부호·입력 정리·topSpeed
 --   VehicleCheck   : 속도 점검 삭제·연속 횟수 무시·경계 변경·위반 중 기준 갱신·예산 상한 삭제·수직 거리 포함·높이 점검 삭제
 --   VehicleDamage  : 피아 대상 선정(운전자 우선) 반전·종류 배율 무시·Bullet 배율 1.0·이미 0 인 내구도 재파괴·내구도 자르기 삭제·최소 1 삭제
---   VehicleUiState : 열기 버튼 진영 검사 삭제·낡은 스냅샷 채택·하차 버튼 터치만 삭제·전투 HUD 숨김 삭제·줄 상태 순서(Disabled·Cooldown)·하차 버튼 reserves 회피 삭제·좁은 화면 줄 수
+--   VehicleUiState : 열기 버튼 진영 검사 삭제·낡은 스냅샷 채택·하차 버튼 터치만 삭제·전투 HUD 숨김 삭제·줄 상태 순서(Disabled·Cooldown)·하차 버튼 reserves 회피 삭제(12단계: 열기 버튼 줄 수 변이는 열기 버튼이 y = 여백 한 줄로 단순해져 삭제)
 -- 각 검사(check)는 모듈을 받아 사양 규칙 하나를 확인한다. 원본은 모든 검사를 통과하고, 변이체는 지정한 검사에서 실패해야 한다(오류로 죽는 것도 실패로 센다).
 -- 시험이 쓰는 설정 표는 이 파일 안의 고정값이다(Config 를 조정해도 변이 시험이 깨지지 않게).
 local Mutate = require("../../support/Mutate")
@@ -531,16 +531,12 @@ return function(t)
 			return M.shouldHideCombatHud(true) == true and M.shouldHideCombatHud(false) == false
 		end,
 		["하차 버튼은 점프·이동 스틱 영역을 피한다"] = function(M)
-			local screen = { w = 300, h = 400 }
+			-- 12단계: 하차 버튼이 작아져(52px) 폭 300 에서는 기본 자리가 스틱 영역 오른쪽이다 → 기본 자리가 스틱 영역과 겹치는 폭 280 으로 시험한다
+			local screen = { w = 280, h = 400 }
 			local layout = M.hudLayout(Ui, screen, RESERVES, {})
 			local jump = { x = screen.w - 130, y = screen.h - 130, w = 130, h = 130 }
 			local stick = { x = 0, y = screen.h - 230, w = 230, h = 230 }
 			return not overlaps(layout.Exit, jump) and not overlaps(layout.Exit, stick)
-		end,
-		["좁은 세로 화면에서는 열기 버튼이 카운트다운 두 줄만큼 더 아래"] = function(M)
-			local narrow = M.openButtonRect(Ui, { w = 360, h = 640 })
-			local wide = M.openButtonRect(Ui, { w = 1280, h = 720 })
-			return narrow.y > wide.y
 		end,
 	}
 
@@ -627,7 +623,6 @@ VehicleUiState ||| PC 에서도 하차 버튼 표시 ||| ExitVisible = visible a
 VehicleUiState ||| 터치에서도 PC 안내 표시 ||| HintVisible = visible and not input.IsTouch ||| HintVisible = visible ||| 하차 버튼은 터치에서만, PC 안내는 PC 에서만
 VehicleUiState ||| 전투 HUD 숨김 삭제 ||| return seated == true ||| return false ||| 탑승 중이면 전투 HUD 를 숨긴다
 VehicleUiState ||| 하차 버튼이 점프·스틱 영역을 피하지 않음 ||| { jumpRect, stickRect }, ||| {}, ||| 하차 버튼은 점프·이동 스틱 영역을 피한다
-VehicleUiState ||| 좁은 화면 줄 수 무시 ||| if screen.w < numberOf(monsterUi, "OpenButtonWrapMaxWidth", "Ui.MonsterSelect") then ||| if false then ||| 좁은 세로 화면에서는 열기 버튼이 카운트다운 두 줄만큼 더 아래
 ]==]
 
 	local checksByFile = {

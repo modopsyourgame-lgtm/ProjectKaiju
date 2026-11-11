@@ -8,7 +8,10 @@
 local ClientWorld = require("../../support/ClientWorld")
 local MapWorld = require("../../support/MapWorld")
 
+local HudCtx = require("../hud/hudctx")
+
 return function(t)
+	local HudConfig = t.load("shared/Config/Hud")
 	local Vector3 = MapWorld.Vector3
 	local expect = t.expect
 	local Names = t.load("shared/Names")
@@ -19,10 +22,6 @@ return function(t)
 	local Platform = t.load("shared/Config/Platform")
 	local Strings = t.load("shared/Config/Strings")
 	local AircraftHudState = t.load("shared/Logic/AircraftHudState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local VehicleWeaponHudState = t.load("shared/Logic/VehicleWeaponHudState")
-	local Factions = t.load("shared/Data/Factions")
 
 	local GUI = "AircraftHud"
 	local FIGHTER, HELI, TANK = "Mil_Fighter_T1", "Mil_Heli_T1", "Mil_Tank_T1"
@@ -208,7 +207,7 @@ return function(t)
 		)
 
 		t.test(
-			"터치: 안내는 없고 상승·하강·전환 버튼이 보인다(≥ 100px, 기종별 글자, 눌러 받는다 Active)",
+			"터치: 안내는 없고 상승·하강·전환 버튼이 보인다(≥ MinButtonPx, 기종별 글자, 눌러 받는다 Active)",
 			function()
 				for _, case in
 					{
@@ -226,7 +225,7 @@ return function(t)
 						expect(visible(world, name)).toBe(true)
 						expect(element(world, name).Active).toBe(true)
 						local rect = rectOf(element(world, name))
-						expect(rect.w >= 100 and rect.h >= 100).toBe(true)
+						expect(rect.w >= HudConfig.MinButtonPx and rect.h >= HudConfig.MinButtonPx).toBe(true)
 					end
 				end
 			end
@@ -429,30 +428,11 @@ return function(t)
 		function()
 			local reserves = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
 
-			-- View 가 모으는 avoid 와 같은 구성: 다른 HUD 자리 + 열기 버튼 + 6a 운전 HUD Status·Exit + 6b 무기 HUD 결과 영역
+			-- View 가 모으는 avoid 와 같은 것(12단계): HudLayout.vehicleStack 의 UpperAvoid = 고정 HUD + 6a 운전 HUD Status·Exit + 6b 무기 HUD 결과 영역(실제 Config.Hud 의 안전 영역 보정 포함)
+			local hudCtx, HudLayout = HudCtx.new(t)
 			local function expectedAvoid(screen, isTouch)
-				local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
-				local list = {
-					others.Points,
-					others.ShopButton,
-					others.ClanButton,
-					others.ChangeButton,
-					others.Countdown,
-					VehicleUiState.openButtonRect(Ui, screen),
-				}
-				local hud = VehicleUiState.hudLayout(Ui, screen, reserves, list)
-				table.insert(list, hud.Status)
-				table.insert(list, hud.Exit)
-				local weapon =
-					VehicleWeaponHudState.layout(Ui, screen, isTouch, if isTouch then table.clone(list) else nil)
-				for _, rect in { weapon.Ammo, weapon.Hint, weapon.ReloadBar, weapon.Crosshair, weapon.LimitLabel } do
-					table.insert(list, rect)
-				end
-				if isTouch then
-					table.insert(list, weapon.Fire)
-					table.insert(list, weapon.Reload)
-				end
-				return list
+				local scale = if isTouch then Platform.Mobile.UiScale else Platform.Pc.UiScale
+				return HudLayout.vehicleStack(hudCtx, screen, isTouch, scale).UpperAvoid
 			end
 
 			local CASES = {
@@ -465,7 +445,7 @@ return function(t)
 			}
 
 			t.test(
-				"6개 화면: 알약·버튼 위치 = 순수 배치. 터치 버튼은 ≥ 100px·화면 안·서로·점프/스틱과 겹치지 않는다",
+				"6개 화면: 알약·버튼 위치 = 순수 배치. 터치 버튼은 ≥ MinButtonPx·화면 안·서로·점프/스틱과 겹치지 않는다",
 				function()
 					for _, case in CASES do
 						local size = case.size
@@ -506,7 +486,9 @@ return function(t)
 						if case.touch then
 							for _, key in { "Up", "Down", "Switch" } do
 								expect(rects[key]).toEqual(expected[key])
-								expect(rects[key].w >= 100 and rects[key].h >= 100).toBe(true)
+								expect(rects[key].w >= HudConfig.MinButtonPx and rects[key].h >= HudConfig.MinButtonPx).toBe(
+									true
+								)
 								expect(rects[key].x >= 0 and rects[key].y >= 0).toBe(true)
 								expect(rects[key].x + rects[key].w <= screen.w + 1e-9).toBe(true)
 								expect(rects[key].y + rects[key].h <= screen.h + 1e-9).toBe(true)
@@ -536,11 +518,10 @@ return function(t)
 				end
 			)
 
-			-- 좁은 폰 화면은 한 줄에 다 넣을 수 없어 알려진 겹침이 남는다(aircrafthudstate.spec KNOWN_OVERLAP_TOUCH 와 같은 상한, 12단계 목표 0). 여기서는 실제 6b 무기 HUD 버튼과의 겹침이 그 안인지 본다.
+			-- 12단계: 허용 표 없음 — 실제 6b 무기 HUD 의 발사·재장전 버튼과 겹침이 0 이다.
 			t.test(
-				"터치 버튼과 6b 무기 HUD 의 발사·재장전 버튼의 겹침은 알려진 허용치 이하(844x390·932x430)",
+				"터치 버튼과 6b 무기 HUD 의 발사·재장전 버튼의 겹침은 0(844x390·932x430)",
 				function()
-					local KNOWN = { ["844x390"] = 9018, ["932x430"] = 4160 }
 					for _, size in { { 844, 390 }, { 932, 430 } } do
 						local world = buildWorld({
 							controllers = {
@@ -563,7 +544,7 @@ return function(t)
 							local rect = rectOf(element(world, name))
 							total += overlap(rect, fire) + overlap(rect, reload)
 						end
-						expect(total).toBeLessThanOrEqual(KNOWN[size[1] .. "x" .. size[2]])
+						expect(total).toBe(0)
 					end
 				end
 			)

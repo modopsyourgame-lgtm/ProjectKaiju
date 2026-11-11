@@ -224,16 +224,20 @@ return function(t)
 		return m.Hud.compute(hudInput({ Bloom = 1000 })).CrosshairGap == Ui.VehicleWeaponHud.CrosshairMaxGap
 	end
 	function checks.layoutAvoidsStick(m)
-		-- 360x640: 기본 자리가 이동 스틱 영역과 겹친다 → 반드시 비켜야 한다
-		local screen = { w = 360, h = 640 }
-		local layout = m.Hud.layout(Ui, screen, true, nil)
-		local reserved = CombatUiState.reservedRects(Ui.Combat, screen)
-		for _, button in { layout.Fire, layout.Reload } do
-			if m.Hud.overlaps(button, reserved.Thumbstick) or m.Hud.overlaps(button, reserved.Jump) then
+		-- 12단계: 버튼이 작아져(44px) 360x640 에서는 기본 자리가 스틱 영역과 겹치지 않는다. 폭이 좁은 300x300 에서 기본 자리가 스틱 영역과 겹치므로 반드시 비켜야 한다
+		for _, screen in { { w = 360, h = 640 }, { w = 300, h = 300 } } do
+			local layout = m.Hud.layout(Ui, screen, true, nil)
+			local reserved = CombatUiState.reservedRects(Ui.Combat, screen)
+			for _, button in { layout.Fire, layout.Reload } do
+				if m.Hud.overlaps(button, reserved.Thumbstick) or m.Hud.overlaps(button, reserved.Jump) then
+					return false
+				end
+			end
+			if m.Hud.overlaps(layout.Fire, layout.Reload) then
 				return false
 			end
 		end
-		return not m.Hud.overlaps(layout.Fire, layout.Reload)
+		return true
 	end
 
 	local function originals()

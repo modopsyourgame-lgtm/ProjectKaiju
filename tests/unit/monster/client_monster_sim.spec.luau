@@ -2,7 +2,7 @@
 -- 괴수 공격 클라이언트(Controllers/MonsterController + Ui/MonsterHudView, 그리고 CombatController 의 괴수 HUD 숨김) 시뮬레이션 스펙. 계약: docs/stages/stage-5a.md §3.9·§6·§9.2.
 -- 진짜 컨트롤러·View·순수 규칙(MonsterHudState·MonsterStats)을 ClientWorld 의 가짜 Roblox 세계에서 실행한다(시간은 world.step 의 가짜 시계).
 -- 확인하는 것: PC 마우스 왼쪽 공격(살아 있는 괴수일 때만, 채팅 중·처리된 입력·살아 있지 않음·괴수 아님은 무시), 쿨다운 안에는 보내지 않음(연사 간격),
---   모바일 공격 버튼(≥100px·점프 영역 회피·누르고 있으면 연사), 쿨다운 막대·물 밖 경고, 공격 이펙트는 서버가 확정한 MonsterAttackSeq 증가에만 반응(거리·개수·수명),
+--   모바일 공격 버튼(≥Hud.MinButtonPx·점프 영역 회피·누르고 있으면 연사), 쿨다운 막대·물 밖 경고, 공격 이펙트는 서버가 확정한 MonsterAttackSeq 증가에만 반응(거리·개수·수명),
 --   카메라 줌 설정·복원, 전투 HUD 가 괴수에게 숨겨짐, Heartbeat 연결 수, 정리.
 -- 확인하지 못하는 것: 실제 렌더링·실제 터치·Humanoid 카메라와의 상호작용 → PROGRESS.md 의 "사용자 직접 확인 목록".
 local ClientWorld = require("../../support/ClientWorld")
@@ -13,8 +13,9 @@ return function(t)
 	local expect = t.expect
 	local Names = t.load("shared/Names")
 	local MonsterStats = t.load("shared/Logic/MonsterStats")
-	local MonsterHudState = t.load("shared/Logic/MonsterHudState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
+	local HudCtx = require("../hud/hudctx")
+	local hudCtx, HudLayout = HudCtx.new(t)
+	local MIN_BUTTON = t.load("shared/Config/Hud").MinButtonPx
 
 	local ATTACK = Names.Remote.MonsterAttack
 	local SEQ = Names.Attr.MonsterAttackSeq
@@ -229,7 +230,7 @@ return function(t)
 		for _, size in TOUCH_SCREENS do
 			t.test(
 				string.format(
-					"버튼이 화면 안·점프 영역 밖에 있고 높이·너비 ≥ 100px 이다: %dx%d",
+					"버튼이 화면 안·점프 영역 밖에 있고 높이·너비 ≥ Hud.MinButtonPx 이다: %dx%d",
 					size[1],
 					size[2]
 				),
@@ -248,21 +249,15 @@ return function(t)
 						w = button.Size.XOffset,
 						h = button.Size.YOffset,
 					}
-					expect(rect.w >= 100 and rect.h >= 100).toBe(true)
+					expect(rect.w >= MIN_BUTTON and rect.h >= MIN_BUTTON).toBe(true)
 					expect(rect.x >= 0 and rect.y >= 0).toBe(true)
 					expect(rect.x + rect.w <= screen.w + 1e-6 and rect.y + rect.h <= screen.h + 1e-6).toBe(true)
 					local jump = world.config.Ui.Combat.JumpReserve
 					local overlapX = rect.x < screen.w and rect.x + rect.w > screen.w - jump[1]
 					local overlapY = rect.y < screen.h and rect.y + rect.h > screen.h - jump[2]
 					expect(overlapX and overlapY).toBe(false)
-					-- 계약의 배치 규칙(점프·다른 HUD 회피)과 같은 자리
-					local avoid = {}
-					for name, other in MapLoadingState.otherHudRects(world.config.Ui, screen, 1) do
-						if name ~= "FactionPanel" then
-							table.insert(avoid, other)
-						end
-					end
-					local expected = MonsterHudState.attackButtonRect(world.config.Ui.MonsterHud, screen, jump, avoid)
+					-- 12단계: 장면 점검과 같은 계산(고정 HUD·쿨다운 막대·점프 영역 회피 — HudLayout.monsterRects)과 같은 자리
+					local expected = HudLayout.monsterRects(hudCtx, screen, true, scale).Attack
 					expect(rect.x).toBeNear(expected.x, 1e-6)
 					expect(rect.y).toBeNear(expected.y, 1e-6)
 					noProblems(world)
@@ -369,9 +364,13 @@ return function(t)
 			local bar, warning = world.get(GUI, "CooldownBar"), world.get(WARN_GUI, "Warning")
 			expect(bar.Position.XOffset + bar.Size.XOffset / 2).toBeNear(640, 1e-6)
 			expect(bar.Position.YOffset + bar.Size.YOffset / 2).toBeNear(360 + ui.CooldownBarOffsetY, 1e-6)
-			-- 경고 알약은 위쪽 가운데 버튼들 아래로 밀려 WarningAnchorY 보다 아래에 놓인다(겹침 없음은 아래 시험)
-			expect(warning.Position.YOffset + warning.Size.YOffset / 2 >= 720 * ui.WarningAnchorY - 1e-6).toBe(true)
-			expect(warning.Position.YOffset + warning.Size.YOffset <= 720).toBe(true)
+			-- 경고 알약은 안전 영역 ScreenGui 라 화면 높이에서 위쪽 inset 을 뺀 화면 안에 있고 HudLayout.monsterRects 와 같은 자리다
+			local expectedWarning = HudLayout.monsterRects(hudCtx, { w = 1280, h = 720 }, false, 1).Warning
+			expect(warning.Position.YOffset).toBeNear(expectedWarning.y, 1e-6)
+			expect(warning.Position.YOffset >= 0).toBe(true)
+			expect(
+				warning.Position.YOffset + warning.Size.YOffset <= 720 - HudLayout.topInset(hudCtx.Hud, false, 1) + 1e-6
+			).toBe(true)
 			expect(world.gui(WARN_GUI).DisplayOrder).toBe(ui.DisplayOrder)
 			expect(world.gui(WARN_GUI).ScreenInsets).toBe("ScreenInsets.CoreUISafeInsets")
 		end)
@@ -397,18 +396,15 @@ return function(t)
 					}
 					expect(warning.Position.XScale).toBeNear(0.5, 1e-9)
 					expect(rect.y >= 0 and rect.y + rect.h <= screen.h + 1e-6).toBe(true)
-					local others = MapLoadingState.otherHudRects(world.config.Ui, screen, 1)
-					for _, blocker in
-						{
-							others.ChangeButton,
-							others.Countdown,
-							MonsterSelectState.openButtonRect(world.config.Ui, screen),
-						}
-					do
-						local overlapX = rect.x < blocker.x + blocker.w and blocker.x < rect.x + rect.w
-						local overlapY = rect.y < blocker.y + blocker.h and blocker.y < rect.y + rect.h
-						expect(overlapX and overlapY).toBe(false)
-					end
+					-- 12단계: 진영 변경 버튼은 왼쪽 아래 열, 카운트다운은 사망 중에만 보인다 → 위쪽 가운데에는 '괴수 선택' 열기 버튼 줄만 있고 경고는 그 아래로 비킨다
+					-- (경고 알약은 안전 영역 좌표 — 열기 버튼도 같은 좌표계)
+					local isTouch = size[1] < 1000
+					local safeScreen =
+						{ w = screen.w, h = screen.h - HudLayout.topInset(world.config.Hud, isTouch, scale) }
+					local blocker = MonsterSelectState.openButtonRect(world.config.Ui, safeScreen)
+					local overlapX = rect.x < blocker.x + blocker.w and blocker.x < rect.x + rect.w
+					local overlapY = rect.y < blocker.y + blocker.h and blocker.y < rect.y + rect.h
+					expect(overlapX and overlapY).toBe(false)
 					noProblems(world)
 				end
 			end

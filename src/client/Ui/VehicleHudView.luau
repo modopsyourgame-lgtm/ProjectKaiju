@@ -19,6 +19,15 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
+local AircraftHudState = require(Shared:WaitForChild("Logic"):WaitForChild("AircraftHudState"))
+local ShipHudState = require(Shared:WaitForChild("Logic"):WaitForChild("ShipHudState"))
+local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
+local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -36,6 +45,7 @@ type ViewFields = {
 	ExitPressed: Signal.Signal,
 	_janitor: Janitor.Janitor,
 	_ui: any, -- Config.Ui.VehicleHud
+	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표). 12단계: 고정 HUD·운전 HUD 스택 배치를 HudLayout 한 곳에서 계산한다
 	_uiAll: any, -- Config.Ui 전체(점프·스틱 영역·다른 HUD 자리를 구한다)
 	_platform: any, -- Config.Platform
 	_exitText: string, -- Strings.Vehicle.ExitButton
@@ -68,7 +78,6 @@ local FONT_BOLD = Enum.Font.GothamBold -- 한글 글자는 Roblox 가 대체 글
 local PILL_PAD = 8 -- px: 알약 안쪽 여백
 local LINE_EXTRA = 6 -- px: 글자가 줄 상자 위아래에 딱 붙지 않게 하는 여유
 local BAR_BOTTOM = 10 -- px: 내구도 막대 아랫면과 알약 아랫면 사이
-local HINT_EXTRA = 12 -- px: 안내 알약 높이 = 안내 글자 크기 + 이 값
 local SPEED_WIDTH = 0.5 -- 상태 알약 첫 줄에서 속도 글자가 차지하는 너비 비율(나머지는 역할)
 
 ----------------------------------------------------------------------
@@ -124,37 +133,6 @@ local function reservesOf(uiAll: any): VehicleUiState.Reserves
 	return { Jump = pairValue("JumpReserve"), Thumbstick = pairValue("ThumbstickReserve") }
 end
 
-local function hasHudSections(uiAll: any): boolean
-	return type(uiAll) == "table"
-		and type(uiAll.FactionSelect) == "table"
-		and type(uiAll.PointsHud) == "table"
-		and type(uiAll.Shop) == "table"
-		and type(uiAll.Clan) == "table"
-end
-
--- 차량 소환 열기 버튼 자리를 구할 수 있는 Config 인가(VehicleUiState.openButtonRect 가 읽는 표)
-local function hasOpenButtonSections(uiAll: any): boolean
-	return type(uiAll) == "table" and type(uiAll.MonsterSelect) == "table" and type(uiAll.VehicleSummon) == "table"
-end
-
--- 가급적 피할 다른 HUD 의 자리(왼쪽 가운데 포인트·상점·클랜 버튼, 위쪽 가운데 진영 변경·카운트다운, 위쪽 가운데 '차량 소환' 열기 버튼). FactionPanel(가운데 진영 선택 창)은 운전 중 열릴 일이 없어 뺀다.
--- 열기 버튼은 앉아 있어도 계속 보이고(VehicleUiState.summonCompute 의 ButtonVisible 은 좌석을 보지 않는다) DisplayOrder 가 운전 HUD 보다 높아 알약·하차 버튼 위를 덮으므로 반드시 넣는다.
--- 순수 규칙 시험(vehicleuistate.spec avoidFor)과 같은 구성이다: otherHudRects(FactionPanel 제외) + openButtonRect.
-local function collectAvoid(uiAll: any, screen: ScreenSize): { Rect }
-	local list: { Rect } = {}
-	if hasHudSections(uiAll) then
-		for name, rect in MapLoadingState.otherHudRects(uiAll, screen, 1) do -- 진영 수는 FactionPanel(안 쓴다)에만 영향
-			if name ~= "FactionPanel" then
-				table.insert(list, rect)
-			end
-		end
-	end
-	if hasHudSections(uiAll) and hasOpenButtonSections(uiAll) then
-		table.insert(list, VehicleUiState.openButtonRect(uiAll, screen))
-	end
-	return list
-end
-
 ----------------------------------------------------------------------
 -- Instance 도우미 (바뀐 값만 대입해서 불필요한 재배치를 피한다)
 ----------------------------------------------------------------------
@@ -192,13 +170,6 @@ end
 -- 배치
 ----------------------------------------------------------------------
 
--- 안내 알약 자리: 상태 알약 바로 위(TouchGap 간격). 위로 넘치면 화면 안으로 민다.
-local function hintRect(self: View, status: Rect): Rect
-	local gap = numberOf(self._ui, "TouchGap")
-	local height = numberOf(self._ui, "HintTextSize") + HINT_EXTRA
-	return { x = status.x, y = math.max(0, status.y - gap - height), w = status.w, h = height }
-end
-
 -- 현재 화면 크기·배율·터치 여부로 모든 요소의 자리를 다시 정한다.
 local function relayout(self: View)
 	local scale = self._uiScale.Scale
@@ -219,15 +190,18 @@ local function relayout(self: View)
 	end
 	local screen: ScreenSize = { w = width / scale, h = height / scale }
 
+	-- 12단계: 기본 배치는 HudLayout.vehicleStack(장면 점검과 같은 계산: 고정 HUD + 무기 HUD 조준선·재장전 막대 자리를 피한다). SetLayout 이 avoid 를 주면 그것을 쓴다.
 	local avoid = self._avoid
-	if avoid == nil then
-		avoid = collectAvoid(self._uiAll, screen)
+	local layout
+	if avoid ~= nil then
+		layout = VehicleUiState.hudLayout(self._uiAll, screen, reservesOf(self._uiAll), avoid)
+	else
+		layout = HudLayout.vehicleStack(self._hudCtx, screen, self._isTouch, scale).Hud
 	end
-	local layout = VehicleUiState.hudLayout(self._uiAll, screen, reservesOf(self._uiAll), avoid)
 	self._layout = layout
 	setRect(self._status, layout.Status)
 	setRect(self._exit, layout.Exit)
-	setRect(self._hint, hintRect(self, layout.Status))
+	setRect(self._hint, VehicleUiState.hintRect(self._uiAll, layout.Status))
 end
 
 -- 플랫폼 배율을 다시 평가한다(블루투스 키보드 연결 등으로 바뀔 수 있다).
@@ -385,6 +359,18 @@ function VehicleHudView.new(options: Options): View
 		_janitor = janitor,
 		_ui = ui,
 		_uiAll = uiAll,
+		_hudCtx = HudLayout.contextFor(config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			VehicleWeaponHudState = VehicleWeaponHudState,
+			AircraftHudState = AircraftHudState,
+			ShipHudState = ShipHudState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+		}),
 		_platform = platform,
 		_exitText = vehicleStrings.ExitButton,
 		_gui = gui,

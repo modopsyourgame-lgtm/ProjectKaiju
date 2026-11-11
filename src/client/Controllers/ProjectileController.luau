@@ -44,6 +44,7 @@ type State = {
 	config: any,
 	limits: any, -- Config.Projectile.Limits(비정상 값 거르기)
 	client: any, -- Config.Projectile.Client
+	effectCap: (base: number) -> number, -- 12단계: 기본 상한 → 품질 배율을 곱한 상한(QualityController 가 없으면 그대로)
 	weapons: any, -- Config.VehicleWeapons
 	fx: ProjectileFx.Fx,
 	live: { [Live]: boolean },
@@ -218,7 +219,8 @@ local function register(
 	if sameSeq ~= nil then
 		forget(s, sameSeq)
 	end
-	while s.count >= s.client.MaxLiveProjectiles do
+	local cap = math.max(1, s.effectCap(s.client.MaxLiveProjectiles)) -- 품질 프리셋 배율(사용 시점마다)
+	while s.count >= cap and s.count > 0 do
 		evictOldest(s)
 	end
 	local spec: Projectile.Spec = {
@@ -365,13 +367,23 @@ function ProjectileController.Init(ctx: Context)
 	end
 
 	local janitor = Janitor.new()
-	local fx = ProjectileFx.new({ Config = config })
+	local controllers = ctx.Controllers
+	local function effectCap(base: number): number
+		local quality: any = if controllers ~= nil then controllers.QualityController else nil
+		-- Init 실패·teardown 뒤(state == nil)에는 getEffectCap 이 assert 로 터지므로 준비 여부를 먼저 본다
+		if quality ~= nil and (quality.isReady == nil or quality.isReady()) then
+			return quality.getEffectCap(base)
+		end
+		return base
+	end
+	local fx = ProjectileFx.new({ Config = config, EffectCap = effectCap })
 	janitor:Add(fx)
 	local s: State = {
 		janitor = janitor,
 		config = config,
 		limits = limits,
 		client = client,
+		effectCap = effectCap,
 		weapons = config.VehicleWeapons,
 		fx = fx,
 		live = {},

@@ -1,14 +1,14 @@
 --!nonstrict
 -- 6b단계 projectile-logic: Logic/VehicleWeaponHudState(차량 무기 HUD 문구·탄약·재장전·조준선·버튼 활성·PC 안내와 화면 배치). 계약: docs/stages/stage-6b.md §3.3·§9.2.
 -- 사양: "PC·모바일 모두 지원"(터치 버튼 100px 이상·점프/이동 스틱과 겹치지 않음)·"승객은 사격하지 않는다"(운전자에게만 보임). 문구·수치는 Config.Strings·Config.Ui·Config.VehicleWeapons 에서 읽는다.
+local HudCtx = require("../hud/hudctx")
+
 return function(t)
+	local HudConfig = t.load("shared/Config/Hud")
 	local expect = t.expect
 	local State = t.load("shared/Logic/VehicleWeaponHudState")
 	local WeaponRules = t.load("shared/Logic/WeaponRules")
-	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
 	local CombatUiState = t.load("shared/Logic/CombatUiState")
-	local Factions = t.load("shared/Data/Factions")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
 	local VehicleWeapons = t.load("shared/Config/VehicleWeapons")
@@ -313,22 +313,11 @@ return function(t)
 		end
 		return total
 	end
-	-- VehicleWeaponController 가 모으는 avoid: 6a 운전 HUD(Status·Exit) + 왼쪽 가운데(포인트·상점·클랜)·위쪽 가운데(진영 변경·카운트다운)·'차량 소환' 열기 버튼
+	-- VehicleWeaponHudView 가 쓰는 avoid 와 같은 것(12단계): HudLayout.vehicleStack 의 WeaponAvoid = 고정 HUD(왼쪽 아래 열·열기 버튼 줄·무전·위쪽 모서리·가운데 조준선/막대) + 6a 운전 HUD(Status·Exit).
+	-- 안전 영역 보정 없이(noInset) View 좌표 그대로 비교한다.
+	local ctx, HudLayout = HudCtx.new(t, { noInset = true })
 	local function avoidFor(screen)
-		local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
-		local base = {
-			others.Points,
-			others.ShopButton,
-			others.ClanButton,
-			others.ChangeButton,
-			others.Countdown,
-			VehicleUiState.openButtonRect(Ui, screen),
-		}
-		local reserves = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
-		local hud = VehicleUiState.hudLayout(Ui, screen, reserves, base)
-		table.insert(base, hud.Status)
-		table.insert(base, hud.Exit)
-		return base
+		return HudLayout.vehicleStack(ctx, screen, true, 1).WeaponAvoid
 	end
 	local function reservedOf(screen)
 		local reserved = CombatUiState.reservedRects(Ui.Combat, screen)
@@ -431,38 +420,21 @@ return function(t)
 	end)
 
 	t.describe(
-		"layout 터치: 발사·재장전 버튼(점프·이동 스틱과 절대 겹치지 않음, 100px 이상, 화면 안)",
+		"layout 터치: 발사·재장전 버튼(점프·이동 스틱과 절대 겹치지 않음, MinButtonPx(44) 이상, 화면 안)",
 		function()
-			-- 알려진 겹침 허용치(px², 두 버튼이 다른 HUD(avoid)와 겹친 면적 합의 상한). 좁은 폰 화면은 6a 하차 버튼·알약과 한 줄에 다 못 넣는다 — 12단계 목표 0.
-			local KNOWN_BUTTON_OVERLAP = {
-				["360x640"] = 1800,
-				["667x375"] = 200,
-				["844x390"] = 250,
-				["932x430"] = 0,
-				["1280x720"] = 0,
-				["1920x1080"] = 0,
-			}
-			-- 탄약 패널(터치)이 avoid 와 겹친 면적 허용치
-			local KNOWN_AMMO_OVERLAP = {
-				["360x640"] = 11500,
-				["667x375"] = 3900,
-				["844x390"] = 0,
-				["932x430"] = 0,
-				["1280x720"] = 0,
-				["1920x1080"] = 0,
-			}
-
 			for _, screen in SCREENS do
 				local name = nameOf(screen)
 				t.test(
 					name
-						.. ": 화면 안·100px 이상·점프/이동 스틱과 안 겹침·서로 안 겹침(다른 HUD 를 avoid 로 줘도 안 줘도)",
+						.. ": 화면 안·MinButtonPx(44) 이상·점프/이동 스틱과 안 겹침·서로 안 겹침(다른 HUD 를 avoid 로 줘도 안 줘도)",
 					function()
 						for _, avoid in { avoidFor(screen), {}, "<nil>" } do
 							local layout = State.layout(Ui, screen, true, if avoid == "<nil>" then nil else avoid)
 							for _, button in { layout.Fire, layout.Reload } do
 								expect(inside(button, screen)).toBe(true)
-								expect(button.w >= 100 and button.h >= 100).toBe(true)
+								expect(button.w >= HudConfig.MinButtonPx and button.h >= HudConfig.MinButtonPx).toBe(
+									true
+								)
 								for _, reserved in reservedOf(screen) do
 									expect(State.overlaps(button, reserved)).toBe(false)
 								end
@@ -474,18 +446,15 @@ return function(t)
 
 				t.test(
 					name
-						.. ": 탄약 패널은 발사·재장전 버튼과 안 겹치고 화면 안이며, 다른 HUD 와의 겹침은 허용치 이하",
+						.. ": 탄약 패널은 발사·재장전 버튼과 안 겹치고 화면 안이며, 다른 HUD 와의 겹침은 0(12단계: 허용 표 삭제)",
 					function()
 						local avoid = avoidFor(screen)
 						local layout = State.layout(Ui, screen, true, avoid)
 						expect(inside(layout.Ammo, screen) and inside(layout.Hint, screen)).toBe(true)
 						expect(State.overlaps(layout.Ammo, layout.Fire)).toBe(false)
 						expect(State.overlaps(layout.Ammo, layout.Reload)).toBe(false)
-						expect(
-							totalArea(layout.Fire, avoid) + totalArea(layout.Reload, avoid)
-								<= KNOWN_BUTTON_OVERLAP[name]
-						).toBe(true)
-						expect(totalArea(layout.Ammo, avoid) <= KNOWN_AMMO_OVERLAP[name]).toBe(true)
+						expect(totalArea(layout.Fire, avoid) + totalArea(layout.Reload, avoid)).toBe(0)
+						expect(totalArea(layout.Ammo, avoid)).toBe(0)
 					end
 				)
 			end
@@ -540,15 +509,15 @@ return function(t)
 				end
 			)
 
-			t.test("Config 의 버튼 크기가 100px 보다 작아도 100px 로 키운다", function()
+			t.test("Config 의 버튼 크기가 MinButtonPx(44) 보다 작아도 44 로 키운다", function()
 				local small = TableUtil.deepCopy(Ui)
-				small.VehicleWeaponHud.TouchFireSize = { 60, 70 }
-				small.VehicleWeaponHud.TouchReloadSize = { 40, 99 }
+				small.VehicleWeaponHud.TouchFireSize = { 20, 30 }
+				small.VehicleWeaponHud.TouchReloadSize = { 40, 10 }
 				local layout = State.layout(small, SCREENS[5], true, nil)
-				expect(layout.Fire.w).toBe(100)
-				expect(layout.Fire.h).toBe(100)
-				expect(layout.Reload.w).toBe(100)
-				expect(layout.Reload.h).toBe(100)
+				expect(layout.Fire.w).toBe(HudConfig.MinButtonPx)
+				expect(layout.Fire.h).toBe(HudConfig.MinButtonPx)
+				expect(layout.Reload.w).toBe(HudConfig.MinButtonPx)
+				expect(layout.Reload.h).toBe(HudConfig.MinButtonPx)
 			end)
 
 			t.test("같은 입력은 같은 배치이고(결정적) 입력 표를 바꾸지 않는다", function()

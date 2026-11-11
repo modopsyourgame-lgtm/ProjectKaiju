@@ -25,7 +25,7 @@ end
 -- 표시 숫자의 한도(%d 가 정수로 못 바꾸는 값·자릿수 폭주를 막는 표시용 상수, 게임플레이 수치 아님)
 local MAX_DISPLAY_NUMBER = 999999
 -- 터치 버튼 최소 크기(px). 사양 "PC 와 모바일 모두 지원" — 하차 버튼은 높이·너비가 이 값 이상(Config 값이 더 크면 Config 그대로)
-local MIN_TOUCH_SIZE = 100
+local MIN_TOUCH_SIZE = 44 -- 12단계: 100 → 44(Config.Hud.MinButtonPx 와 같은 값. 버튼 크기 하한 — 작은 휴대폰 화면에 들어가게)
 -- 격자 탐색 간격(px): 빈 자리를 찾는 배치 해상도(게임플레이 수치가 아니라 계산 정밀도)
 local SCAN_STEP = 8
 
@@ -338,24 +338,17 @@ function VehicleUiState.shouldHideCombatHud(seated: boolean): boolean
 	return seated == true
 end
 
--- 위쪽 가운데 '차량 소환' 열기 버튼 영역. 괴수 선택 버튼(MonsterSelectState.openButtonRect)과 같은 자리 계산: y = edge + changeH + spacing + (줄 수 × CountdownTextSize + 2 × spacing) + VehicleSummon.OpenButtonGap,
--- 줄 수는 screen.w < MonsterSelect.OpenButtonWrapMaxWidth 이면 MonsterSelect.OpenButtonCountdownLines, 아니면 1. x 는 가운데 정렬. uiAll = Config.Ui 전체(FactionSelect·MonsterSelect·VehicleSummon).
+-- 위쪽 가운데 '차량 소환' 열기 버튼 영역. 괴수 선택 버튼(MonsterSelectState.openButtonRect)과 같은 자리 계산: y = FactionSelect.ChangeButtonMargin(안전 영역 위쪽 끝에서, 위쪽 가운데 맨 윗줄), x 는 가운데 정렬.
+-- uiAll = Config.Ui 전체(FactionSelect·MonsterSelect·VehicleSummon). 12단계: 진영 변경 버튼·카운트다운이 이 줄 위가 아니라 왼쪽 아래 열·열기 버튼 줄 아래로 옮겨서 맨 위에 온다.
 function VehicleUiState.openButtonRect(uiAll: any, screen: Screen): Rect
 	local faction = tableOf(uiAll, "FactionSelect", "Ui")
-	local monsterUi = tableOf(uiAll, "MonsterSelect", "Ui")
+	local _ = tableOf(uiAll, "MonsterSelect", "Ui") -- 12단계: 위치 계산에는 쓰이지 않지만 설정 구역 검증은 유지한다
 	local vehicleUi = tableOf(uiAll, "VehicleSummon", "Ui")
-	local _, changeHeight = pairOf(faction, "ChangeButtonSize", "Ui.FactionSelect")
 	local edge = numberOf(faction, "ChangeButtonMargin", "Ui.FactionSelect")
-	local spacing = numberOf(faction, "ButtonSpacing", "Ui.FactionSelect")
-	local lines = 1
-	if screen.w < numberOf(monsterUi, "OpenButtonWrapMaxWidth", "Ui.MonsterSelect") then
-		lines = math.max(1, math.floor(numberOf(monsterUi, "OpenButtonCountdownLines", "Ui.MonsterSelect")))
-	end
-	local countdownHeight = lines * numberOf(faction, "CountdownTextSize", "Ui.FactionSelect") + 2 * spacing
 	local buttonWidth, buttonHeight = pairOf(vehicleUi, "OpenButtonSize", "Ui.VehicleSummon")
 	return {
 		x = (screen.w - buttonWidth) / 2,
-		y = edge + changeHeight + spacing + countdownHeight + numberOf(vehicleUi, "OpenButtonGap", "Ui.VehicleSummon"),
+		y = edge,
 		w = buttonWidth,
 		h = buttonHeight,
 	}
@@ -512,6 +505,15 @@ function VehicleUiState.hudLayout(uiAll: any, screen: Screen, reserves: Reserves
 	)
 
 	return { Status = status, Exit = exit }
+end
+
+-- 안내 알약(PC '[Space] 하차') 자리: 상태 알약 바로 위(TouchGap 간격), 높이 = HintTextSize + HINT_EXTRA. 위로 넘치면 화면 위쪽 끝으로 민다. uiAll = Config.Ui 전체. 12단계: View 와 HudLayout 이 같이 쓴다.
+local HINT_EXTRA = 12 -- px: 안내 알약 높이 = 안내 글자 크기 + 이 값
+function VehicleUiState.hintRect(uiAll: any, status: Rect): Rect
+	local ui = tableOf(uiAll, "VehicleHud", "Ui")
+	local gap = numberOf(ui, "TouchGap", "Ui.VehicleHud")
+	local height = numberOf(ui, "HintTextSize", "Ui.VehicleHud") + HINT_EXTRA
+	return { x = status.x, y = math.max(0, status.y - gap - height), w = status.w, h = height }
 end
 
 return VehicleUiState

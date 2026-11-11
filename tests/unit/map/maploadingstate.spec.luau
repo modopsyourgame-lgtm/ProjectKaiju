@@ -275,50 +275,104 @@ return function(t)
 	end)
 
 	t.describe("배치: 다른 HUD 영역 계산(otherHudRects)", function()
-		t.test("1280x720: 각 View 머리말의 식과 같은 자리를 돌려준다", function()
-			local rects = MapLoadingState.otherHudRects(Ui, { w = 1280, h = 720 }, FACTION_COUNT)
-			local faction, points, shop, clan = Ui.FactionSelect, Ui.PointsHud, Ui.Shop, Ui.Clan
-			expect(rects.ChangeButton).toEqual({
-				x = (1280 - faction.ChangeButtonSize[1]) / 2,
-				y = faction.ChangeButtonMargin,
-				w = faction.ChangeButtonSize[1],
-				h = faction.ChangeButtonSize[2],
-			})
-			expect(rects.Countdown.y).toBe(
-				faction.ChangeButtonMargin + faction.ChangeButtonSize[2] + faction.ButtonSpacing
-			)
-			expect(rects.Countdown.x).toBe(faction.ChangeButtonMargin)
-			expect(rects.Countdown.w).toBe(1280 - 2 * faction.ChangeButtonMargin)
-			local top = 720 * points.AnchorY
-			expect(rects.Points).toEqual({ x = points.Margin, y = top, w = points.Size[1], h = points.Size[2] })
-			local shopY = top + points.Size[2] + shop.OpenButtonGap
-			expect(rects.ShopButton).toEqual({
-				x = points.Margin,
-				y = shopY,
-				w = shop.OpenButtonSize[1],
-				h = shop.OpenButtonSize[2],
-			})
-			expect(rects.ClanButton).toEqual({
-				x = points.Margin,
-				y = shopY + shop.OpenButtonSize[2] + clan.OpenButtonGap,
-				w = clan.OpenButtonSize[1],
-				h = clan.OpenButtonSize[2],
-			})
+		t.test(
+			"1280x720: 각 View 머리말의 식과 같은 자리를 돌려준다(12단계: 진영 변경·포인트·상점·클랜·설정은 왼쪽 아래 열, 카운트다운은 열기 버튼 줄 아래)",
+			function()
+				local screen = { w = 1280, h = 720 }
+				local rects = MapLoadingState.otherHudRects(Ui, screen, FACTION_COUNT)
+				local faction, points, shop, clan = Ui.FactionSelect, Ui.PointsHud, Ui.Shop, Ui.Clan
+				local stack = MapLoadingState.coreStack(Ui)
+				local top = points.AnchorY * (screen.h - stack.Height - points.Margin)
+				expect(rects.ChangeButton).toEqual({
+					x = points.Margin,
+					y = top,
+					w = faction.ChangeButtonSize[1],
+					h = faction.ChangeButtonSize[2],
+				})
+				local pointsY = top + faction.ChangeButtonSize[2] + faction.ChangeButtonGap
+				expect(rects.Points).toEqual({ x = points.Margin, y = pointsY, w = points.Size[1], h = points.Size[2] })
+				local shopY = pointsY + points.Size[2] + shop.OpenButtonGap
+				expect(rects.ShopButton).toEqual({
+					x = points.Margin,
+					y = shopY,
+					w = shop.OpenButtonSize[1],
+					h = shop.OpenButtonSize[2],
+				})
+				local clanY = shopY + shop.OpenButtonSize[2] + clan.OpenButtonGap
+				expect(rects.ClanButton).toEqual({
+					x = points.Margin,
+					y = clanY,
+					w = clan.OpenButtonSize[1],
+					h = clan.OpenButtonSize[2],
+				})
+				expect(rects.SettingsButton).toEqual({
+					x = points.Margin,
+					y = clanY + clan.OpenButtonSize[2] + Ui.Settings.OpenButtonGap,
+					w = Ui.Settings.OpenButtonSize[1],
+					h = Ui.Settings.OpenButtonSize[2],
+				})
+				-- 카운트다운: 위쪽 가운데, 열기 버튼 줄 아래. 폭은 CountdownMaxWidth 와 화면 너비 - 2 × 여백 중 작은 쪽
+				expect(rects.Countdown.w).toBe(
+					math.min(faction.CountdownMaxWidth, 1280 - 2 * faction.ChangeButtonMargin)
+				)
+				expect(rects.Countdown.x + rects.Countdown.w / 2).toBeNear(640, 1e-9)
+				expect(rects.Countdown.y).toBe(MapLoadingState.countdownTop(Ui))
+				expect(rects.Countdown.h).toBe(
+					faction.CountdownLines * faction.CountdownTextSize + 2 * faction.ButtonSpacing
+				)
+			end
+		)
+
+		t.test(
+			"왼쪽 아래 열(coreStack): AnchorY 1 이면 아래 여백(Margin)에 붙어 화면 높이와 상관없이 같은 오프셋으로 쌓이고, 낮은 화면에서도 화면 안에 다 들어간다",
+			function()
+				for _, size in { { 300, 533 }, { 556, 312.5 }, { 1280, 720 } } do
+					local rects = MapLoadingState.otherHudRects(Ui, { w = size[1], h = size[2] }, FACTION_COUNT)
+					local bottom = rects.SettingsButton.y + rects.SettingsButton.h
+					expect(bottom).toBeNear(size[2] - Ui.PointsHud.Margin, 1e-9)
+					expect(rects.ChangeButton.y >= 0).toBe(true)
+					-- 위에서 아래로: 진영 변경 → 포인트 → 상점 → 클랜 → 설정, 서로 겹치지 않는다
+					local order =
+						{ rects.ChangeButton, rects.Points, rects.ShopButton, rects.ClanButton, rects.SettingsButton }
+					for index = 2, #order do
+						expect(order[index].y >= order[index - 1].y + order[index - 1].h).toBe(true)
+						expect(order[index].x).toBe(Ui.PointsHud.Margin)
+					end
+				end
+				expect(MapLoadingState.coreStack(Ui).Height).toBeGreaterThan(0)
+			end
+		)
+
+		t.test("AnchorY 0 이면 열이 위쪽에 붙는다(0 ~ 1 사이 비례, 1 보다 크면 오류)", function()
+			local top = table.clone(Ui)
+			top.PointsHud = table.clone(Ui.PointsHud)
+			top.PointsHud.AnchorY = 0
+			expect(MapLoadingState.otherHudRects(top, { w = 556, h = 312 }, FACTION_COUNT).ChangeButton.y).toBe(0)
+			top.PointsHud.AnchorY = 1.5
+			expect(function()
+				MapLoadingState.coreStack(top)
+			end).toThrow("AnchorY")
 		end)
 
 		t.test(
-			"낮은 화면(아래에 자리가 없다)에서는 클랜 버튼이 상점 버튼 오른쪽 같은 줄로 옮겨진다(ClanView 와 같은 규칙)",
+			"Settings 구역이 없으면(시험용 설정) 설정 칸·무전 자리 없이 클랜 버튼까지만 쌓는다",
 			function()
-				local rects = MapLoadingState.otherHudRects(Ui, { w = 556, h = 312.5 }, FACTION_COUNT)
-				local shopRect, clanRect = rects.ShopButton, rects.ClanButton
-				expect(clanRect.y).toBe(shopRect.y)
-				expect(clanRect.x).toBe(shopRect.x + shopRect.w + Ui.Clan.OpenButtonGap)
-				-- 높은 화면에서는 아래로 쌓는다
-				local tall = MapLoadingState.otherHudRects(Ui, { w = 300, h = 533 }, FACTION_COUNT)
-				expect(tall.ClanButton.x).toBe(tall.ShopButton.x)
-				expect(tall.ClanButton.y).toBeGreaterThan(tall.ShopButton.y + tall.ShopButton.h - 1e-9)
+				local noSettings = table.clone(Ui)
+				noSettings.Settings = nil
+				local rects = MapLoadingState.otherHudRects(noSettings, { w = 556, h = 312 }, FACTION_COUNT)
+				expect(rects.SettingsButton).toBeNil()
+				expect(rects.RadioSlot).toBeNil()
+				expect(rects.ClanButton.y + rects.ClanButton.h).toBeNear(312 - Ui.PointsHud.Margin, 1e-9)
 			end
 		)
+
+		t.test("터치 무전 버튼 자리(RadioSlot): 설정 버튼 오른쪽 같은 줄", function()
+			local rects = MapLoadingState.otherHudRects(Ui, { w = 300, h = 533 }, FACTION_COUNT)
+			local slot, settings = rects.RadioSlot, rects.SettingsButton
+			expect(slot.x).toBe(settings.x + settings.w + Ui.Settings.OpenButtonGap)
+			expect(slot.y + slot.h / 2).toBeNear(settings.y + settings.h / 2, 1e-9)
+			expect(slot.w).toBe(Ui.Radio.TouchButtonSize[1])
+		end)
 
 		t.test("Config.Ui 에 필요한 구역이 없으면 오류", function()
 			expect(function()
@@ -391,8 +445,9 @@ return function(t)
 					expect(pill.y + pill.h / 2 > logical.h / 2).toBe(true)
 					-- 다른 HUD
 					for name, rect in MapLoadingState.otherHudRects(Ui, logical, FACTION_COUNT) do
-						-- 가운데 진영 선택 패널은 아래의 별도 시험이 본다(낮은 화면에서는 패널이 알약 자리까지 내려온다)
-						if name == "FactionPanel" then
+						-- 가운데 진영 선택 패널은 아래의 별도 시험이 본다(낮은 화면에서는 패널이 알약 자리까지 내려온다).
+						-- 12단계: 맵 생성 중은 진영을 고르기 전이라 포인트·상점·클랜·진영 변경 버튼은 아직 보이지 않는다(각 View 가 숨긴다). 설정 버튼과 카운트다운 자리만 비운다.
+						if name ~= "SettingsButton" and name ~= "Countdown" then
 							continue
 						end
 						if overlaps(pill, rect, MIN_GAP) then

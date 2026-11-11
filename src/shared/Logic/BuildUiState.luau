@@ -390,7 +390,143 @@ function BuildUiState.ghostCompute(input: any): Ghost
 	}
 end
 
-function BuildUiState.modeBarRects(ui: any, screen: Screen, names: { string }): { [string]: Rect }
+-- 막대 위 한 줄(힌트 문구) 크기: 높이 = HintTextSize + ModeTextExtra, 막대 윗면과의 간격 ModeTextGap(구조 상수 — View 가 같이 쓴다)
+BuildUiState.ModeTextGap = 6
+BuildUiState.ModeTextExtra = 8
+function BuildUiState.modeTextHeight(ui: any): number
+	return numberOf(ui, "HintTextSize", "ui") + BuildUiState.ModeTextExtra
+end
+
+local BAR_SCAN_STEP = 8 -- 격자 탐색 간격(px): 막대 세로 자리를 찾는 배치 해상도(게임플레이 수치가 아니라 계산 정밀도)
+
+local function rectOverlapArea(a: Rect, b: Rect): number
+	local width = math.min(a.x + a.w, b.x + b.w) - math.max(a.x, b.x)
+	local height = math.min(a.y + a.h, b.y + b.h) - math.max(a.y, b.y)
+	if width <= 0 or height <= 0 then
+		return 0
+	end
+	return width * height
+end
+
+-- 막대 위 한 줄(힌트 문구)의 자리(12단계): 막대 첫 줄 바로 위 → 막대 바로 아래 → 격자 탐색(avoid·막대 버튼과 겹침 0, 막대에 가까운 순) → 모두 안 되면 막대 바로 위. 너비 = 막대 첫 줄 너비(ModeTextMinWidth 이상).
+function BuildUiState.modePlaceText(
+	ui: any,
+	screen: Screen,
+	rects: { [string]: Rect },
+	names: { string },
+	avoid: { Rect }?
+): Rect
+	local first = rects[names[1]]
+	local last = BuildUiState.firstRowLast(rects, names) :: Rect
+	local above = BuildUiState.modeTextRect(ui, screen, first, last)
+	if avoid == nil then
+		return above
+	end
+	local blockers: { Rect } = table.clone(avoid)
+	for _, name in names do
+		table.insert(blockers, rects[name])
+	end
+	local function free(rect: Rect): boolean
+		if
+			rect.x < -1e-9
+			or rect.y < -1e-9
+			or rect.x + rect.w > screen.w + 1e-9
+			or rect.y + rect.h > screen.h + 1e-9
+		then
+			return false
+		end
+		for _, other in blockers do
+			if rectOverlapArea(rect, other) > 0 then
+				return false
+			end
+		end
+		return true
+	end
+	if free(above) then
+		return above
+	end
+	local bottomMost = first
+	for _, name in names do
+		if rects[name].y + rects[name].h > bottomMost.y + bottomMost.h then
+			bottomMost = rects[name]
+		end
+	end
+	local below = { x = above.x, y = bottomMost.y + bottomMost.h + BuildUiState.ModeTextGap, w = above.w, h = above.h }
+	if free(below) then
+		return below
+	end
+	-- 격자 탐색: 막대 첫 줄 너비 → 그보다 좁은 너비들(ModeTextMinWidth 의 1·0.75·0.5 배, 글자는 잘린다) 순서로 시도한다
+	local widths = { above.w }
+	local minWidth = if type(ui.ModeTextMinWidth) == "number" then ui.ModeTextMinWidth else above.w
+	for _, factor in { 1, 0.75, 0.5 } do
+		if minWidth * factor < above.w then
+			table.insert(widths, minWidth * factor)
+		end
+	end
+	for _, width in widths do
+		local best: Rect? = nil
+		local bestDistance = math.huge
+		local top = 0
+		while top + above.h <= screen.h + 1e-9 do
+			local left = 0
+			while left + width <= screen.w + 1e-9 do
+				local candidate = { x = left, y = top, w = width, h = above.h }
+				local distance = math.abs(top - above.y) + math.abs(left - above.x)
+				if distance < bestDistance and free(candidate) then
+					best, bestDistance = candidate, distance
+				end
+				left += BAR_SCAN_STEP
+			end
+			top += BAR_SCAN_STEP
+		end
+		if best ~= nil then
+			return best
+		end
+	end
+	return above
+end
+
+-- 첫 줄의 마지막 버튼(막대가 두 줄로 놓였을 수 있다: 첫 버튼과 윗면 y 가 같은 마지막 버튼). 막대 위 한 줄은 첫 줄 너비다.
+function BuildUiState.firstRowLast(rects: { [string]: Rect }, names: { string }): Rect?
+	local first = rects[names[1]]
+	if first == nil then
+		return nil
+	end
+	local last = first
+	for _, name in names do
+		local rect = rects[name]
+		if rect ~= nil and math.abs(rect.y - first.y) < 1e-6 then
+			last = rect
+		end
+	end
+	return last
+end
+
+-- 막대 위 한 줄 영역: 가운데 정렬, 폭 = min(PanelWidth, 화면 너비 - 2 × Padding), 막대 첫 버튼 윗면 바로 위(ModeTextGap).
+function BuildUiState.modeTextRect(ui: any, screen: Screen, firstBar: Rect, lastBar: Rect?): Rect
+	local height = BuildUiState.modeTextHeight(ui)
+	if lastBar ~= nil then
+		-- 12단계: 첫 줄 전체 너비(첫 버튼 왼쪽 ~ 첫 줄 마지막 버튼 오른쪽)와 같다(좁은 화면에서 다른 HUD 를 덜 가리게). 그 너비가 ModeTextMinWidth 보다 좁으면(세로 한 줄 막대) 오른쪽 끝을 맞춰 왼쪽으로 넓힌다.
+		local right = lastBar.x + lastBar.w
+		local width = right - firstBar.x
+		local minWidth = if type(ui.ModeTextMinWidth) == "number" then ui.ModeTextMinWidth else 0
+		if width < minWidth then
+			width = minWidth
+		end
+		return {
+			x = math.max(0, right - width),
+			y = firstBar.y - BuildUiState.ModeTextGap - height,
+			w = width,
+			h = height,
+		}
+	end
+	local padding = numberOf(ui, "Padding", "ui")
+	local width = math.max(0, math.min(numberOf(ui, "PanelWidth", "ui"), screen.w - 2 * padding))
+	return { x = (screen.w - width) / 2, y = firstBar.y - BuildUiState.ModeTextGap - height, w = width, h = height }
+end
+
+-- avoid(12단계, 선택): 막대와 막대 위 한 줄이 피할 다른 HUD 영역들(전투 HUD·점프 영역 등). 기본 자리(아래 규칙)가 avoid 와 겹치면 세로 위치를 8px 격자로 훑어 겹침 0 인 가장 가까운 자리를 쓴다(없으면 기본 자리).
+function BuildUiState.modeBarRects(ui: any, screen: Screen, names: { string }, avoid: { Rect }?): { [string]: Rect }
 	local rects: { [string]: Rect } = {}
 	local count = #names
 	if count == 0 then
@@ -407,10 +543,75 @@ function BuildUiState.modeBarRects(ui: any, screen: Screen, names: { string }): 
 	local total = count * width + gaps
 	local startX = (screen.w - total) / 2
 	local y = screen.h - numberOf(ui, "ModeBarBottomMargin", "ui") - buttonH
-	for index, name in names do
-		rects[name] = { x = startX + (index - 1) * (width + gap), y = y, w = width, h = buttonH }
+	-- 12단계: 위쪽 띠 규칙. ModeBarBandTop 이 있고 "막대 위 한 줄 + 막대"가 위쪽 가운데 열기 버튼 줄(윗면 ModeBarBandTop) 아래·화면 가운데 조준선(가운데 ModeBarCenterHalf 위) 위의 띠에 들어가면(높은 화면) 거기에 둔다.
+	-- 낮은 화면(휴대폰 가로)에는 그 띠가 없어 위의 아래 여백 식(조준선·재장전 막대 아래)을 쓴다.
+	if type(ui.ModeBarBandTop) == "number" then
+		local barTop = ui.ModeBarBandTop + BuildUiState.modeTextHeight(ui) + BuildUiState.ModeTextGap
+		if barTop + buttonH <= screen.h / 2 - numberOf(ui, "ModeBarCenterHalf", "ui") then
+			y = barTop
+		end
 	end
-	return rects
+	-- cols 칸씩 줄바꿈해서 놓는다(cols == count 면 한 줄). 위 한 줄(힌트 문구)은 첫 줄 위 · 첫 줄 너비.
+	local function build(top: number, left: number, cols: number): { [string]: Rect }
+		local built: { [string]: Rect } = {}
+		for index, name in names do
+			local column = (index - 1) % cols
+			local row = (index - 1) // cols
+			built[name] = {
+				x = left + column * (width + gap),
+				y = top + row * (buttonH + gap),
+				w = width,
+				h = buttonH,
+			}
+		end
+		return built
+	end
+	local function layoutWidth(cols: number): number
+		return cols * width + (cols - 1) * gap
+	end
+	local function overlap(top: number, left: number, cols: number): number
+		local built = build(top, left, cols)
+		local sum = 0
+		for _, other in avoid :: { Rect } do
+			for _, rect in built do
+				sum += rectOverlapArea(rect, other)
+			end
+		end
+		return sum
+	end
+	local x = startX
+	local columns = count
+	if avoid ~= nil and overlap(y, x, columns) > 0 then
+		-- 기본 자리와 가장 가까운(세로 거리 + 가로 거리) 겹침 0 자리를 8px 격자로 찾는다(막대 버튼만 본다 — 막대 위 한 줄은 modePlaceText 가 따로 놓는다).
+		-- 한 줄로 안 되면 두 줄(칸 수의 절반씩), 그래도 안 되면 세로 한 줄로 바꿔 다시 찾는다(좁은 화면에서 전투 HUD 와 같이 보이는 건설 모드를 위해).
+		local found = false
+		for _, cols in { count, math.ceil(count / 2), 1 } do
+			local rows = math.ceil(count / cols)
+			local height = rows * buttonH + (rows - 1) * gap
+			local best: { number }? = nil
+			local bestDistance = math.huge
+			local top = 0
+			while top + height <= screen.h + 1e-9 do
+				local left = 0
+				while left + layoutWidth(cols) <= screen.w + 1e-9 do
+					local distance = math.abs(top - y) + math.abs(left - startX)
+					if distance < bestDistance and overlap(top, left, cols) == 0 then
+						best, bestDistance = { top, left }, distance
+					end
+					left += BAR_SCAN_STEP
+				end
+				top += BAR_SCAN_STEP
+			end
+			if best ~= nil then
+				y, x, columns, found = best[1], best[2], cols, true
+				break
+			end
+		end
+		if not found then
+			columns = count
+		end
+	end
+	return build(y, x, columns)
 end
 
 function BuildUiState.panelRect(ui: any, screen: Screen, rowCount: number): Rect

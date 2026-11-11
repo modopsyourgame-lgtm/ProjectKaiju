@@ -413,43 +413,19 @@ return function(t)
 		)
 
 		t.test(
-			"'괴수 선택' 버튼: 위쪽 가운데, 진영 변경·카운트다운 아래에 쌓는다",
+			"'괴수 선택' 버튼: 위쪽 가운데 맨 윗줄(y = FactionSelect.ChangeButtonMargin) — 진영 변경 버튼은 왼쪽 아래 열, 카운트다운은 열기 버튼 줄 아래",
 			function()
 				local F = Ui.FactionSelect
-				local screen = { w = 1280, h = 720 }
-				local rect = State.openButtonRect(Ui, screen)
-				expect(rect.w).toBe(S.OpenButtonSize[1])
-				expect(rect.h).toBe(S.OpenButtonSize[2])
-				expect(rect.x + rect.w / 2).toBeNear(screen.w / 2, 1e-9)
-				local expectedY = F.ChangeButtonMargin
-					+ F.ChangeButtonSize[2]
-					+ F.ButtonSpacing
-					+ (F.CountdownTextSize + 2 * F.ButtonSpacing) -- 넓은 화면(1280): 한 줄
-					+ S.OpenButtonGap
-				expect(rect.y).toBeNear(expectedY, 1e-9)
-			end
-		)
-
-		t.test(
-			"'괴수 선택' 버튼은 카운트다운이 줄바꿈으로 두 줄이 돼도 가리지 않는다(알약 높이 = 줄 수 × 글자 크기 + 위아래 안쪽 여백)",
-			function()
-				local F = Ui.FactionSelect
-				expect(S.OpenButtonCountdownLines).toBeGreaterThanOrEqual(2)
-				local screen = { w = 360, h = 640 } -- 좁은 세로 폰: OpenButtonWrapMaxWidth 보다 좁다
-				expect(screen.w < S.OpenButtonWrapMaxWidth).toBe(true)
-				local rect = State.openButtonRect(Ui, screen)
-				local pillBottom = F.ChangeButtonMargin
-					+ F.ChangeButtonSize[2]
-					+ F.ButtonSpacing
-					+ 2 * F.CountdownTextSize
-					+ 2 * F.ButtonSpacing
-				expect(rect.y).toBeGreaterThanOrEqual(pillBottom)
-				-- 넓은 화면(가로 폰·PC)은 한 줄 높이만 비운다
-				local wide = State.openButtonRect(Ui, { w = S.OpenButtonWrapMaxWidth, h = 640 })
-				expect(wide.y).toBeNear(
-					pillBottom - F.CountdownTextSize * (S.OpenButtonCountdownLines - 1) + S.OpenButtonGap,
-					1e-9
-				)
+				for _, screen in { { w = 1280, h = 720 }, { w = 360, h = 640 } } do
+					local rect = State.openButtonRect(Ui, screen)
+					expect(rect.w).toBe(S.OpenButtonSize[1])
+					expect(rect.h).toBe(S.OpenButtonSize[2])
+					expect(rect.x + rect.w / 2).toBeNear(screen.w / 2, 1e-9)
+					expect(rect.y).toBeNear(F.ChangeButtonMargin, 1e-9)
+					-- 카운트다운 알약은 이 버튼 아래에 놓인다(가리지 않는다)
+					local countdown = MapLoadingState.otherHudRects(Ui, screen, #Factions.List).Countdown
+					expect(countdown.y).toBeGreaterThanOrEqual(rect.y + rect.h)
+				end
 			end
 		)
 

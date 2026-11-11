@@ -9,6 +9,7 @@ return function(t)
 	local Strings = t.load("shared/Config/Strings")
 	local Net = t.load("shared/Config/Net")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local Habitats = t.load("shared/Data/Habitats")
 	local Monsters = t.load("shared/Data/Unlocks/Monsters")
@@ -372,7 +373,7 @@ return function(t)
 		)
 
 		t.test(
-			"Ui.MonsterSelect·MonsterHud: 필요한 키가 있고 터치 버튼 높이 ≥ 100, 표시 순서가 모달 규약을 지킨다",
+			"Ui.MonsterSelect·MonsterHud: 필요한 키가 있고 터치 버튼 높이 ≥ Hud.MinButtonPx, 표시 순서가 모달 규약을 지킨다",
 			function()
 				local S, H = Ui.MonsterSelect, Ui.MonsterHud
 				for _, key in
@@ -395,10 +396,15 @@ return function(t)
 				do
 					t.expect(isPositive(S[key])).toBe(true)
 				end
-				t.expect(S.ConfirmButtonSize[2] >= 60 and S.CloseButtonSize[2] >= 60 and S.OpenButtonSize[2] >= 50)
+				t.expect(
+					S.ConfirmButtonSize[2] >= 60
+						and S.CloseButtonSize[2] >= 60
+						and S.OpenButtonSize[2] >= Hud.MinButtonPx
+				)
 					.toBe(true)
 				t.expect(S.CardHeight >= 100).toBe(true)
-				t.expect(H.AttackButtonSize[1] >= 100 and H.AttackButtonSize[2] >= 100).toBe(true)
+				t.expect(H.AttackButtonSize[1] >= Hud.MinButtonPx and H.AttackButtonSize[2] >= Hud.MinButtonPx)
+					.toBe(true)
 				t.expect(S.DisplayOrder > Ui.Clan.DisplayOrder and S.DisplayOrder < Ui.FactionSelect.DisplayOrder)
 					.toBe(true)
 				t.expect(

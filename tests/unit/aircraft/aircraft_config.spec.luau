@@ -11,6 +11,7 @@ return function(t)
 	local Net = t.load("shared/Config/Net")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local MapCfg = t.load("shared/Config/Map")
 	local VehicleData = t.load("shared/Data/Vehicles")
@@ -390,13 +391,13 @@ return function(t)
 		end)
 
 		t.test(
-			"항공 HUD: 표시 순서는 6a 운전 HUD 41 이상·열기 버튼 43 미만, 터치 버튼은 100px 이상이다",
+			"항공 HUD: 표시 순서는 6a 운전 HUD 41 이상·열기 버튼 43 미만, 터치 버튼은 Hud.MinButtonPx 이상이다",
 			function()
 				local ui = Ui.AircraftHud
 				t.expect(ui.DisplayOrder >= Ui.VehicleHud.DisplayOrder).toBe(true)
 				t.expect(ui.DisplayOrder < Ui.VehicleSummon.OpenButtonDisplayOrder).toBe(true)
 				for _, key in { "UpDownButtonSize", "SwitchButtonSize" } do
-					t.expect(ui[key][1] >= 100 and ui[key][2] >= 100).toBe(true)
+					t.expect(ui[key][1] >= Hud.MinButtonPx and ui[key][2] >= Hud.MinButtonPx).toBe(true)
 				end
 				for _, key in { "StatusSize", "StateSize", "HintSize" } do
 					t.expect(isPositive(ui[key][1]) and isPositive(ui[key][2])).toBe(true)

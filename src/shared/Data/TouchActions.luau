@@ -1,0 +1,396 @@
+--!strict
+-- [Data 레지스트리 · 순수] 12-나 터치 조작 전수 점검표: PC 조작(키·마우스) ↔ 터치 대응 요소. 계약 docs/stages/stage-12-13.md §3·§9.
+-- 구조적 사실만 둔다(수치 없음). Logic/TouchParity.audit 가 이 표를 읽어 (1) PC 키가 Config 에 실제로 있는지 (2) 터치 대응 요소의 소스·표지 문자열이 실제 파일에 있는지 (3) 터치 버튼은 HudLayout 요소 ID 가 있는지를 정적으로 검사한다.
+-- 새 PC 조작을 만들면 반드시 여기에 한 줄을 더한다(스펙이 "컨트롤러가 읽는 Config 키 이름" 목록과 표를 대조해 빠진 것을 잡는다 — Pc.ConfigPath 가 있는 키 기준).
+--
+-- 항목 모양:
+--   Id        "<영역>.<동작>"
+--   Context   언제 쓰는 조작인가: "Walk"(걷는 인간) | "Monster" | "Vehicle" | "Aircraft" | "Ship" | "Menu"(열기·패널) | "Any"
+--   Pc        { Kind = "Key", ConfigPath = "Build.Client.OpenKey" }     Config 값이 Enum.KeyCode 이름 문자열인 키(경로는 점으로 이어 쓴다. 배열이면 모든 원소)
+--             { Kind = "Key", Literal = "R", Source = "경로" }        코드에 박힌 키(Source 파일에 "Enum.KeyCode.<Literal>"(뒤에 식별자 문자 없음) 또는 따옴표 친 "<Literal>"(키 이름 표)이 있어야 한다)
+--             { Kind = "Mouse", Note = "왼쪽 클릭" }                  마우스 조작(키 아님)
+--             { Kind = "Prompt", ConfigPath = "Farm.Prompt.PromptKey" } ProximityPrompt(터치에서도 화면 탭으로 동작)
+--   Touch     { Kind = "Button", Element = "<HudLayout 요소 ID>", Source = "<View 소스 경로>", Marker = "<소스에 있는 버튼 이름 문자열>" }
+--             { Kind = "Auto", Note = "..." }                       별도 UI 없이 터치로 동작(Roblox 기본 이동 스틱·점프, ProximityPrompt 탭, 카메라 드래그)
+--             { Kind = "None", Waiver = "사유" }                    터치 대응 없음 — 사유가 있어야 하고, 스펙이 개수를 PROGRESS.md 에 보고하도록 센다(0 이 목표)
+
+local TouchActions = {}
+
+TouchActions.List = {
+	-- 걷는 인간: 전투(4단계)
+	{
+		Id = "Combat.Fire",
+		Context = "Walk",
+		Pc = { Kind = "Mouse", Note = "왼쪽 클릭(누르고 있는 동안 연사)" },
+		Touch = {
+			Kind = "Button",
+			Element = "Combat.Fire",
+			Source = "src/client/Ui/CombatHudView.luau",
+			Marker = "FireButton",
+		},
+	},
+	{
+		Id = "Combat.Reload",
+		Context = "Walk",
+		Pc = { Kind = "Key", Literal = "R", Source = "src/client/Controllers/CombatController.luau" },
+		Touch = {
+			Kind = "Button",
+			Element = "Combat.Reload",
+			Source = "src/client/Ui/CombatHudView.luau",
+			Marker = "ReloadButton",
+		},
+	},
+	{
+		Id = "Combat.Switch",
+		Context = "Walk",
+		Pc = { Kind = "Mouse", Note = "마우스 휠로 다음 무기" },
+		Touch = {
+			Kind = "Button",
+			Element = "Combat.Switch",
+			Source = "src/client/Ui/CombatHudView.luau",
+			Marker = "SwitchButton",
+		},
+	},
+	{
+		Id = "Combat.Slot",
+		Context = "Walk",
+		Pc = { Kind = "Key", Literal = "One", Source = "src/client/Controllers/CombatController.luau" }, -- 숫자키 1~9 (NUMBER_KEY_NAMES)
+		Touch = {
+			Kind = "Button",
+			Element = "Combat.SlotBar",
+			Source = "src/client/Ui/CombatHudView.luau",
+			Marker = "SlotBar",
+		},
+	},
+	{
+		Id = "Combat.Aim",
+		Context = "Walk",
+		Pc = { Kind = "Mouse", Note = "마우스 이동 = 시점" },
+		Touch = {
+			Kind = "Auto",
+			Note = "화면 드래그 = 카메라(Roblox 기본). 발사 방향은 카메라 가운데",
+		},
+	},
+	-- 걷는 인간: 이동·점프는 Roblox 기본 조작
+	{
+		Id = "Move.Walk",
+		Context = "Any",
+		Pc = { Kind = "Mouse", Note = "WASD·Space(Roblox 기본 조작 모듈)" },
+		Touch = {
+			Kind = "Auto",
+			Note = "Roblox 기본 이동 스틱·점프 버튼(Config.Ui.Combat.ThumbstickReserve·JumpReserve 가 자리를 비워 둔다)",
+		},
+	},
+	-- 괴수(5a·5b)
+	{
+		Id = "Monster.Attack",
+		Context = "Monster",
+		Pc = { Kind = "Mouse", Note = "왼쪽 클릭 = 근접 공격" },
+		Touch = {
+			Kind = "Button",
+			Element = "MonsterHud.Attack",
+			Source = "src/client/Ui/MonsterHudView.luau",
+			Marker = "AttackButton",
+		},
+	},
+	{
+		Id = "Monster.FlightToggle",
+		Context = "Monster",
+		Pc = { Kind = "Key", ConfigPath = "Monster.Flight.Keys.Toggle" },
+		Touch = {
+			Kind = "Button",
+			Element = "FlightHud.Toggle",
+			Source = "src/client/Ui/FlightHudView.luau",
+			Marker = "ToggleButton",
+		},
+	},
+	{
+		Id = "Monster.Ascend",
+		Context = "Monster",
+		Pc = { Kind = "Key", ConfigPath = "Monster.Flight.Keys.Ascend" },
+		Touch = {
+			Kind = "Button",
+			Element = "FlightHud.Up",
+			Source = "src/client/Ui/FlightHudView.luau",
+			Marker = "AscendButton",
+		},
+	},
+	{
+		Id = "Monster.Descend",
+		Context = "Monster",
+		Pc = { Kind = "Key", ConfigPath = "Monster.Flight.Keys.Descend" },
+		Touch = {
+			Kind = "Button",
+			Element = "FlightHud.Down",
+			Source = "src/client/Ui/FlightHudView.luau",
+			Marker = "DescendButton",
+		},
+	},
+	{
+		Id = "Monster.SelectOpen",
+		Context = "Menu",
+		Pc = { Kind = "Mouse", Note = "'괴수 선택' 버튼 클릭(키 없음)" },
+		Touch = {
+			Kind = "Button",
+			Element = "MonsterSelectOpen.Open",
+			Source = "src/client/Ui/MonsterSelectView.luau",
+			Marker = "OpenButtonSize",
+		},
+	},
+	-- 차량 공통·지상(6a·6b)
+	{
+		Id = "Vehicle.SummonOpen",
+		Context = "Menu",
+		Pc = { Kind = "Key", Literal = "V", Source = "src/client/Controllers/VehicleController.luau" },
+		Touch = {
+			Kind = "Button",
+			Element = "VehicleSummonOpen.Open",
+			Source = "src/client/Ui/VehicleSummonView.luau",
+			Marker = "OpenButtonSize",
+		},
+	},
+	{
+		Id = "Vehicle.Board",
+		Context = "Walk",
+		Pc = { Kind = "Prompt", ConfigPath = "Vehicle.Board.PromptKey" },
+		Touch = { Kind = "Auto", Note = "ProximityPrompt 는 화면 탭으로도 동작한다" },
+	},
+	{
+		Id = "Vehicle.Drive",
+		Context = "Vehicle",
+		Pc = { Kind = "Mouse", Note = "WASD = 운전석 VehicleSeat 입력" },
+		Touch = {
+			Kind = "Auto",
+			Note = "Roblox 기본 이동 스틱이 운전석 입력(ThrottleFloat·SteerFloat)을 채운다",
+		},
+	},
+	{
+		Id = "Vehicle.Exit",
+		Context = "Vehicle",
+		Pc = {
+			Kind = "Key",
+			ConfigPath = "Strings.Vehicle.ExitKey",
+			Note = "Space(Roblox 기본 점프 = 하차, 표시 전용 키 이름)",
+		},
+		Touch = {
+			Kind = "Button",
+			Element = "VehicleHud.Exit",
+			Source = "src/client/Ui/VehicleHudView.luau",
+			Marker = "ExitButton",
+		},
+	},
+	{
+		Id = "VehicleWeapon.Fire",
+		Context = "Vehicle",
+		Pc = {
+			Kind = "Key",
+			ConfigPath = "Strings.VehicleWeapon.FireKey",
+			Note = "왼쪽 클릭(표시 전용 입력 이름)",
+		},
+		Touch = {
+			Kind = "Button",
+			Element = "VehicleWeaponHud.Fire",
+			Source = "src/client/Ui/VehicleWeaponHudView.luau",
+			Marker = "FireButton",
+		},
+	},
+	{
+		Id = "VehicleWeapon.Reload",
+		Context = "Vehicle",
+		Pc = { Kind = "Key", ConfigPath = "Strings.VehicleWeapon.ReloadKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "VehicleWeaponHud.Reload",
+			Source = "src/client/Ui/VehicleWeaponHudView.luau",
+			Marker = "ReloadButton",
+		},
+	},
+	{
+		Id = "VehicleWeapon.Aim",
+		Context = "Vehicle",
+		Pc = { Kind = "Mouse", Note = "마우스 이동 = 조준" },
+		Touch = { Kind = "Auto", Note = "카메라 방향이 조준점(화면 드래그로 카메라 이동)" },
+	},
+	-- 항공(6c)
+	{
+		Id = "Aircraft.Ascend",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Client.Keys.Ascend" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftHud.Up",
+			Source = "src/client/Ui/AircraftHudView.luau",
+			Marker = "UpButton",
+		},
+	},
+	{
+		Id = "Aircraft.Descend",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Client.Keys.Descend" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftHud.Down",
+			Source = "src/client/Ui/AircraftHudView.luau",
+			Marker = "DownButton",
+		},
+	},
+	{
+		Id = "Aircraft.Exit",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Client.Keys.Exit" },
+		Touch = {
+			Kind = "Button",
+			Element = "VehicleHud.Exit",
+			Source = "src/client/Ui/VehicleHudView.luau",
+			Marker = "ExitButton",
+		},
+	},
+	{
+		Id = "Aircraft.SlotSelect",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Client.Keys.Slot" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftHud.Switch",
+			Source = "src/client/Ui/AircraftHudView.luau",
+			Marker = "SwitchButton",
+		},
+	},
+	{
+		Id = "Aircraft.SlotCycle",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Client.Keys.CycleSlot" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftHud.Switch",
+			Source = "src/client/Ui/AircraftHudView.luau",
+			Marker = "SwitchButton",
+		},
+	},
+	-- 함선(7a)
+	{
+		Id = "Ship.SlotSelect",
+		Context = "Ship",
+		Pc = { Kind = "Key", ConfigPath = "Ship.Client.Keys.Slot" },
+		Touch = {
+			Kind = "Button",
+			Element = "ShipHud.Switch",
+			Source = "src/client/Ui/ShipHudView.luau",
+			Marker = "SwitchButton",
+		},
+	},
+	{
+		Id = "Ship.SlotCycle",
+		Context = "Ship",
+		Pc = { Kind = "Key", ConfigPath = "Ship.Client.Keys.CycleSlot" },
+		Touch = {
+			Kind = "Button",
+			Element = "ShipHud.Switch",
+			Source = "src/client/Ui/ShipHudView.luau",
+			Marker = "SwitchButton",
+		},
+	},
+	-- 항모 스폰 선택(7b)
+	{
+		Id = "Spawn.ChoiceOpen",
+		Context = "Menu",
+		Pc = { Kind = "Key", ConfigPath = "Carrier.Client.OpenKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "SpawnChoiceOpen.Open",
+			Source = "src/client/Ui/SpawnChoiceView.luau",
+			Marker = "OpenButtonSize",
+		},
+	},
+	-- 파밍·차고(10a)
+	{
+		Id = "Farm.Interact",
+		Context = "Walk",
+		Pc = { Kind = "Prompt", ConfigPath = "Farm.Site.PromptKey" },
+		Touch = { Kind = "Auto", Note = "ProximityPrompt 는 화면 탭으로도 동작한다" },
+	},
+	{
+		Id = "Farm.GarageOpen",
+		Context = "Menu",
+		Pc = { Kind = "Key", ConfigPath = "Farm.Client.OpenKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "FarmGarageOpen.Open",
+			Source = "src/client/Ui/FarmGarageView.luau",
+			Marker = "OpenButtonSize",
+		},
+	},
+	-- 건설(10b)
+	{
+		Id = "Build.Open",
+		Context = "Menu",
+		Pc = { Kind = "Key", ConfigPath = "Build.Client.OpenKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "BuildOpen.Open",
+			Source = "src/client/Ui/BuildMenuView.luau",
+			Marker = "BuildMenuOpen",
+		},
+	},
+	{
+		Id = "Build.Place",
+		Context = "Walk",
+		Pc = { Kind = "Key", ConfigPath = "Build.Client.PlaceKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "BuildModeBar.Place",
+			Source = "src/client/Ui/BuildMenuView.luau",
+			Marker = "PlaceButton",
+		},
+	},
+	{
+		Id = "Build.Rotate",
+		Context = "Walk",
+		Pc = { Kind = "Key", ConfigPath = "Build.Client.RotateKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "BuildModeBar.Rotate",
+			Source = "src/client/Ui/BuildMenuView.luau",
+			Marker = "RotateButton",
+		},
+	},
+	{
+		Id = "Build.Demolish",
+		Context = "Walk",
+		Pc = { Kind = "Key", ConfigPath = "Build.Client.DemolishKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "BuildModeBar.Demolish",
+			Source = "src/client/Ui/BuildMenuView.luau",
+			Marker = "DemolishButton",
+		},
+	},
+	-- 무전(11)
+	{
+		Id = "Radio.Panel",
+		Context = "Menu",
+		Pc = { Kind = "Key", ConfigPath = "Radio.Client.PanelKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "Radio.Button",
+			Source = "src/client/Ui/RadioButtonView.luau",
+			Marker = "RadioButton",
+		},
+	},
+	{
+		Id = "Radio.Talk",
+		Context = "Any",
+		Pc = { Kind = "Key", ConfigPath = "Radio.Client.TalkKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "Radio.Button",
+			Source = "src/client/Ui/RadioButtonView.luau",
+			Marker = "RadioButton",
+		}, -- 같은 버튼을 길게 누르는 동안 송신
+	},
+}
+
+-- PC 조작 키가 아닌데 이름이 "…Key" 로 끝나는 Config 경로(역방향 검사에서 제외한다)
+TouchActions.IgnoreConfigKeys = { "Data.ProbeKey", "MapBuild.Run.SpawnGateKey" }
+
+return TouchActions

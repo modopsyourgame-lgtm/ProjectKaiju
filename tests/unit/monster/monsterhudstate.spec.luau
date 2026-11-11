@@ -9,6 +9,7 @@ return function(t)
 	local Factions = t.load("shared/Data/Factions")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
+	local HudCfg = t.load("shared/Config/Hud")
 	local Monster = t.load("shared/Config/Monster")
 
 	local MONSTER, ALIVE = "Monster", "Alive"
@@ -158,7 +159,7 @@ return function(t)
 				expect(rect.h).toBe(H.AttackButtonSize[2])
 				expect(rect.x).toBeNear(screen.w - JUMP[1] - H.TouchGap - rect.w, 1e-9)
 				expect(rect.y).toBeNear(screen.h - H.TouchMargin - rect.h, 1e-9)
-				expect(rect.h).toBeGreaterThanOrEqual(100)
+				expect(rect.h).toBeGreaterThanOrEqual(HudCfg.MinButtonPx)
 			end
 		)
 
@@ -257,8 +258,8 @@ return function(t)
 		local H = Ui.MonsterHud
 
 		local function topRects(screen)
-			local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
-			return { others.ChangeButton, others.Countdown, MonsterSelectState.openButtonRect(Ui, screen) }
+			-- 12단계: 진영 변경 버튼은 왼쪽 아래 열, 카운트다운은 사망 중에만 보인다 → 살아 있는 괴수 화면의 위쪽 가운데에는 '괴수 선택' 열기 버튼만 있다
+			return { MonsterSelectState.openButtonRect(Ui, screen) }
 		end
 
 		t.test(
@@ -274,13 +275,14 @@ return function(t)
 		)
 
 		t.test("좁은 화면에서는 너비를 화면에 맞춘다", function()
-			local rect = Hud.warningRect(H, { w = 300, h = 640 }, nil)
-			expect(rect.w).toBe(300)
+			local narrow = H.WarningSize[1] - 40
+			local rect = Hud.warningRect(H, { w = narrow, h = 640 }, nil)
+			expect(rect.w).toBe(narrow)
 			expect(rect.x).toBe(0)
 		end)
 
 		t.test(
-			"여러 화면 크기에서 진영 변경·카운트다운·괴수 선택 버튼과 겹치지 않고 화면 안이다(WarningGap 만큼 떨어진다)",
+			"여러 화면 크기에서 괴수 선택 버튼(위쪽 가운데)과 겹치지 않고 화면 안이다(WarningGap 만큼 떨어진다)",
 			function()
 				for _, screen in SCREENS do
 					local avoid = topRects(screen)
@@ -295,7 +297,10 @@ return function(t)
 					for _, blocker in avoid do
 						bottom = math.max(bottom, blocker.y + blocker.h)
 					end
-					expect(rect.y).toBeGreaterThanOrEqual(bottom + H.WarningGap - 1e-9)
+					local unpushed = Hud.warningRect(H, screen, nil)
+					if CombatUiState.overlaps(unpushed, avoid[1]) then
+						expect(rect.y).toBeGreaterThanOrEqual(bottom + H.WarningGap - 1e-9)
+					end
 				end
 			end
 		)

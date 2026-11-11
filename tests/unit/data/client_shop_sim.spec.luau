@@ -353,13 +353,12 @@ return function(t)
 		-- 겹침 방지: 포인트 알약과 '상점' 열기 버튼은 같은 Hud 틀(화면 크기에 맞춘 투명 틀) 안에서 왼쪽 가운데에 위아래로 쌓는다.
 		-- 가짜 환경은 렌더링을 못 하므로 "겹칠 수 없는 구조인가"(위치 관계)를 본다. 실제 모양은 사람이 확인한다.
 		t.test(
-			"포인트 알약과 열기 버튼은 왼쪽 가운데에 위아래로 쌓이고(겹치지 않음) 위쪽 가운데 UI 와 떨어져 있다",
+			"포인트 알약과 열기 버튼은 왼쪽 아래 열에 위아래로 쌓이고(겹치지 않음) 화면 안이다",
 			function()
 				for _, screen in SCREENS do
 					local world = buildWorld({ touchOnly = screen.touch, screen = screen.size })
 					bootAs(world, "Military")
 					local hudUi, shopUi = world.config.Ui.PointsHud, world.config.Ui.Shop
-					local faction = world.config.Ui.FactionSelect
 					local pill = world.get(HUD, "Pill")
 					local open = world.get(SHOP, "OpenButton")
 					local where = screen.name
@@ -380,20 +379,20 @@ return function(t)
 						expect(hud.Size.XScale * scale).toBeNear(1, 1e-9)
 						expect(hud.Size.YScale * scale).toBeNear(1, 1e-9)
 					end
-					-- 화면상 위치(px): 쌓음 전체가 화면 안, 위쪽 가운데 '진영 변경' 버튼 줄보다 아래
+					-- 화면상 위치(12단계: 왼쪽 아래 열): 쌓음 전체가 화면 안(위쪽 가운데 열기 버튼 줄과의 겹침은 hud_scenes.spec 이 검사한다)
 					local scale = uiScaleOf(world, HUD)
-					local top = hudUi.AnchorY * screen.size[2]
-					local bottom = top + (pill.Size.YOffset + shopUi.OpenButtonGap + open.Size.YOffset) * scale
-					if
-						bottom > screen.size[2]
-						or top < (faction.ChangeButtonMargin + faction.ChangeButtonSize[2]) * scale
-					then
+					local virtualH = screen.size[2] / scale
+					local top = hudUi.AnchorY * virtualH + pill.Position.YOffset
+					local bottom = top + pill.Size.YOffset + shopUi.OpenButtonGap + open.Size.YOffset
+					if bottom > virtualH + 1e-6 or top < 0 then
 						error(
 							where
-								.. ": 왼쪽 가운데 쌓음이 화면 밖이거나 위쪽 가운데 UI 와 겹친다 (위 "
+								.. ": 왼쪽 아래 쌓음이 화면 밖이다 (위 "
 								.. top
 								.. ", 아래 "
 								.. bottom
+								.. ", 화면 높이 "
+								.. virtualH
 								.. ")",
 							0
 						)
@@ -434,6 +433,7 @@ return function(t)
 					expect(uiScaleOf(mobile, guiName)).toBe(platform.Mobile.UiScale)
 				end
 				mobile.uis.KeyboardEnabled = true
+				mobile.uis.MouseEnabled = true
 				mobile.fire(PROFILE_CHANGED, viewOf(2, 10)) -- 아무 갱신
 				for _, guiName in { HUD, SHOP } do
 					expect(uiScaleOf(mobile, guiName)).toBe(platform.Pc.UiScale)

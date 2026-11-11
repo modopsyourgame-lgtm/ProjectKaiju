@@ -1,13 +1,12 @@
 --!nonstrict
 -- 5b단계 detect-flight-logic: Logic/FlightHudState(비행 HUD 표시 규칙·문자열·터치 버튼/알약 배치). 계약: docs/stages/stage-5b.md §3.4·§9.2.
+local HudCtx = require("../hud/hudctx")
+
 return function(t)
+	local HudConfig = t.load("shared/Config/Hud")
 	local expect = t.expect
 	local Hud = t.load("shared/Logic/FlightHudState")
 	local CombatUiState = t.load("shared/Logic/CombatUiState")
-	local MonsterHudState = t.load("shared/Logic/MonsterHudState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local MonsterSelectState = t.load("shared/Logic/MonsterSelectState")
-	local Factions = t.load("shared/Data/Factions")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
 	local Monster = t.load("shared/Config/Monster")
@@ -210,15 +209,6 @@ return function(t)
 			{ w = 1280, h = 720 },
 			{ w = 1920, h = 1080 },
 		}
-		-- 알려진 겹침 허용치(px², 다른 HUD 와의 겹친 면적 합의 상한). 좁은 폰 화면은 한 줄에 다 넣을 수 없다 — 12단계 목표 0.
-		local KNOWN_OVERLAP = {
-			["360x640"] = 9600,
-			["667x375"] = 8000,
-			["844x390"] = 1100,
-			["932x430"] = 0,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		}
 		local RESERVES = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
 
 		local function inside(rect, screen)
@@ -243,33 +233,10 @@ return function(t)
 			return { reserved.Jump, reserved.Thumbstick }
 		end
 
-		-- FlightController 가 모으는 avoid 와 같은 구성: 5a 공격 버튼·쿨다운 막대·otherHudRects(왼쪽 가운데·위쪽 가운데)·괴수 선택 버튼·경고 알약
+		-- FlightHudView 가 쓰는 avoid 와 같은 것(12단계): HudLayout.flightAvoid = 고정 HUD + 5a 공격 버튼·쿨다운 막대·경고 알약. 안전 영역 보정 없이(noInset) View 좌표 그대로 비교한다.
+		local ctx, HudLayout = HudCtx.new(t, { noInset = true })
 		local function avoidFor(screen)
-			local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
-			local selectButton = MonsterSelectState.openButtonRect(Ui, screen)
-			local monsterUi = Ui.MonsterHud
-			local barW, barH = monsterUi.CooldownBarSize[1], monsterUi.CooldownBarSize[2]
-			local bar = {
-				x = (screen.w - barW) / 2,
-				y = screen.h / 2 + monsterUi.CooldownBarOffsetY - barH / 2,
-				w = barW,
-				h = barH,
-			}
-			local warning =
-				MonsterHudState.warningRect(monsterUi, screen, { others.ChangeButton, others.Countdown, selectButton })
-			local list = {
-				others.Points,
-				others.ShopButton,
-				others.ClanButton,
-				others.ChangeButton,
-				others.Countdown,
-				selectButton,
-				bar,
-				warning,
-			}
-			local attack = MonsterHudState.attackButtonRect(monsterUi, screen, Ui.Combat.JumpReserve, list)
-			table.insert(list, attack)
-			return list
+			return HudLayout.flightAvoid(ctx, screen, true, 1)
 		end
 
 		for _, screen in SCREENS do
@@ -295,12 +262,12 @@ return function(t)
 
 			t.test(
 				name
-					.. ": 터치 버튼은 100px 이상, 크기는 Config 그대로(상태 알약만 너비를 화면에 맞춘다)",
+					.. ": 터치 버튼은 MinButtonPx(44) 이상, 크기는 Config 그대로(상태 알약만 너비를 화면에 맞춘다)",
 				function()
 					local layout = Hud.layout(H, screen, RESERVES, avoidFor(screen))
 					for _, rect in { layout.Toggle, layout.Up, layout.Down } do
-						expect(rect.w).toBeGreaterThanOrEqual(100)
-						expect(rect.h).toBeGreaterThanOrEqual(100)
+						expect(rect.w).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
+						expect(rect.h).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
 					end
 					expect(layout.Toggle.w).toBe(H.ToggleButtonSize[1])
 					expect(layout.Up.w).toBe(H.UpDownButtonSize[1])
@@ -310,20 +277,17 @@ return function(t)
 				end
 			)
 
-			t.test(
-				name .. ": 다른 HUD 와의 겹침은 알려진 허용치 이하로 고정(12단계 목표 0)",
-				function()
-					local avoid = avoidFor(screen)
-					local layout = Hud.layout(H, screen, RESERVES, avoid)
-					local total = 0
-					for _, rect in rectsOf(layout) do
-						for _, blocker in avoid do
-							total += areaOf(rect, blocker)
-						end
+			t.test(name .. ": 다른 HUD 와의 겹침은 0(12단계: 허용 표 삭제)", function()
+				local avoid = avoidFor(screen)
+				local layout = Hud.layout(H, screen, RESERVES, avoid)
+				local total = 0
+				for _, rect in rectsOf(layout) do
+					for _, blocker in avoid do
+						total += areaOf(rect, blocker)
 					end
-					expect(total).toBeLessThanOrEqual(KNOWN_OVERLAP[name])
 				end
-			)
+				expect(total).toBe(0)
+			end)
 
 			t.test(name .. ": avoid 가 없으면 점프·스틱·서로와 겹치지 않는다", function()
 				local layout = Hud.layout(H, screen, RESERVES, nil)
@@ -367,9 +331,9 @@ return function(t)
 		)
 
 		t.test(
-			"낮은 가로 화면(667x375)·avoid 없음: 세로로 못 쌓으면 상승이 하강의 왼쪽에 나란히, 전환은 그 왼쪽",
+			"아주 낮은 가로 화면(667x220)·avoid 없음: 세로로 못 쌓으면 상승이 하강의 왼쪽에 나란히, 전환은 그 왼쪽",
 			function()
-				local screen = { w = 667, h = 375 }
+				local screen = { w = 667, h = 220 } -- 12단계: 버튼을 줄여서 375 높이에서는 세로로 쌓인다 — 세로로 못 쌓는 높이로 낮춘다
 				local layout = Hud.layout(H, screen, RESERVES, nil)
 				expect(layout.Up.y).toBeNear(layout.Down.y, 1e-9)
 				expect(layout.Up.x).toBeNear(layout.Down.x - H.TouchGap - H.UpDownButtonSize[1], 1e-9)
@@ -381,7 +345,7 @@ return function(t)
 		t.test(
 			"좁은 화면에서는 상태 알약 너비를 화면 너비 - 2 × TouchMargin 으로 줄인다",
 			function()
-				local screen = { w = 320, h = 640 }
+				local screen = { w = H.StatusSize[1] - 20 + 2 * H.TouchMargin, h = 640 } -- 알약 기본 너비보다 20 좁은 화면
 				local status = Hud.layout(H, screen, RESERVES, nil).Status
 				expect(status.w).toBe(screen.w - 2 * H.TouchMargin)
 				expect(status.x).toBeNear(H.TouchMargin, 1e-9)

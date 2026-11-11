@@ -669,4 +669,48 @@ return {
 		OkClanLeft = "클랜 채널에서 나갔습니다",
 		OkTarget = "송신 대상을 바꿨습니다",
 	},
+
+	-- 12단계 품질 설정(Logic/QualityUiState·Ui/QualitySettingsView). 버튼·패널 문구.
+	Quality = {
+		ButtonText = "설정", -- 설정 버튼 글자(터치·PC 공통)
+		Title = "그래픽 품질",
+		Close = "닫기",
+		Levels = { -- 프리셋 이름(Config.Platform.Quality.Order 의 키)
+			Low = "낮음",
+			Medium = "보통",
+			High = "높음",
+		},
+		LevelHints = { -- 줄 아래 설명
+			Low = "그림자·지형 장식을 끄고 이펙트를 줄입니다(모바일 기본)",
+			Medium = "그림자를 켜고 이펙트를 조금 줄입니다",
+			High = "모든 효과를 켭니다(PC 기본)",
+		},
+		Current = "현재: %s", -- %s = 프리셋 이름
+		Note = "이 기기에서만 적용되며 게임을 나가면 기본값으로 돌아갑니다",
+	},
+
+	-- 13단계 성능 보고(Logic/PerfReport). 경고 문구와 예산 항목 이름. 키 = Config.Perf.Budgets 의 키.
+	Perf = {
+		WarnLine = "[주의] %s %s / 예산 %s (%d%%)", -- 항목 이름, 측정값, 예산, 비율(%)
+		OverLine = "[초과] %s %s / 예산 %s (%d%%)",
+		NoBudget = "예산 없음", -- 예산이 정해지지 않은 항목
+		Labels = {
+			ServerHeartbeatAvgMs = "서버 Heartbeat 평균(ms)",
+			ServerHeartbeatMaxMs = "서버 Heartbeat 최대(ms)",
+			ClientFrameAvgMs = "클라이언트 프레임 평균(ms)",
+			ClientFrameMobileAvgMs = "클라이언트 프레임 평균(모바일, ms)",
+			ClientFrameMaxMs = "클라이언트 프레임 최대(ms)",
+			MemoryMb = "서버 메모리(MB)",
+			ClientMemoryMb = "클라이언트 메모리(MB)",
+			RemoteCallsPerSecond = "리모트 호출(회/초)",
+			PartsMap = "파트: 맵(도로·나무·기지)",
+			PartsBuildings = "파트: 건물",
+			PartsPieces = "파트: 건물 조각",
+			PartsVehicles = "파트: 차량",
+			PartsBuilds = "파트: 건설물",
+			PartsOther = "파트: 기타",
+			PartsTotal = "파트: 전체",
+			ClientDebrisParts = "클라이언트 잔해·이펙트 파트",
+		},
+	},
 }

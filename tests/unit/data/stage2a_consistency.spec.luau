@@ -13,6 +13,7 @@ return function(t)
 	local Strings = t.load("shared/Config/Strings")
 	local NetConfig = t.load("shared/Config/Net")
 	local UiConfig = t.load("shared/Config/Ui")
+	local HudConfig = t.load("shared/Config/Hud")
 	local TableUtil = t.load("shared/Util/TableUtil")
 	local Catalog = t.load("shared/Logic/Catalog")
 	local Points = t.load("shared/Logic/Points")
@@ -377,14 +378,14 @@ return function(t)
 		)
 
 		t.test(
-			"상점 UI: 터치 버튼 크기(구매 버튼 150×64 이상, 행 100px 이상)와 HUD 세로 위치",
+			"상점 UI: 터치 버튼 크기(구매 버튼 150×64 이상, 행 100px 이상, 열기 버튼 Hud.MinButtonPx 이상)와 HUD 세로 위치",
 			function()
 				local shopUi = UiConfig.Shop
 				t.expect(shopUi.BuyButtonSize[1]).toBeGreaterThanOrEqual(150)
 				t.expect(shopUi.BuyButtonSize[2]).toBeGreaterThanOrEqual(64)
 				t.expect(shopUi.RowHeight).toBeGreaterThanOrEqual(100)
-				t.expect(shopUi.OpenButtonSize[2]).toBeGreaterThanOrEqual(64)
-				t.expect(UiConfig.PointsHud.AnchorY > 0 and UiConfig.PointsHud.AnchorY < 1).toBe(true)
+				t.expect(shopUi.OpenButtonSize[2]).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
+				t.expect(UiConfig.PointsHud.AnchorY > 0 and UiConfig.PointsHud.AnchorY <= 1).toBe(true)
 				t.expect(shopUi.DisplayOrder).toBeGreaterThan(UiConfig.PointsHud.DisplayOrder)
 				t.expect(shopUi.DisplayOrder).toBeLessThan(UiConfig.FactionSelect.DisplayOrder) -- 진영 선택(모달) 뒤: 열기 버튼이 막을 뚫고 눌리지 않는다
 				t.expect(shopUi.ProfileRetrySeconds)

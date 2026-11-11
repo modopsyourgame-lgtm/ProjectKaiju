@@ -24,6 +24,14 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local AircraftHudState = require(Shared:WaitForChild("Logic"):WaitForChild("AircraftHudState"))
+local ShipHudState = require(Shared:WaitForChild("Logic"):WaitForChild("ShipHudState"))
+local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
+local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
@@ -44,6 +52,7 @@ type ViewFields = {
 	ReloadPressed: Signal.Signal,
 	_janitor: Janitor.Janitor,
 	_ui: any, -- Config.Ui.VehicleWeaponHud
+	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표). 12단계
 	_uiAll: any, -- Config.Ui 전체
 	_platform: any, -- Config.Platform
 	_colors: { [string]: Color3 }, -- Config 색(키 → Color3) 캐시
@@ -121,50 +130,6 @@ local function scaleFor(platform: any, mobile: boolean): number
 		return scale
 	end
 	return 1
-end
-
--- 점프·이동 스틱 영역 추정 크기(Config.Ui.Combat.JumpReserve·ThumbstickReserve = { 너비, 높이 }). 없으면 { 0, 0 }.
-local function reservesOf(uiAll: any): VehicleUiState.Reserves
-	local combat = if type(uiAll) == "table" then uiAll.Combat else nil
-	local function pairValue(key: string): { number }
-		local value = if type(combat) == "table" then combat[key] else nil
-		if type(value) == "table" and type(value[1]) == "number" and type(value[2]) == "number" then
-			return { value[1], value[2] }
-		end
-		return { 0, 0 }
-	end
-	return { Jump = pairValue("JumpReserve"), Thumbstick = pairValue("ThumbstickReserve") }
-end
-
--- 가급적 피할 다른 HUD 의 자리 = 6a 운전 HUD(VehicleHudView)가 피하는 영역(왼쪽 가운데 포인트·상점·클랜 버튼, 위쪽 가운데 진영 변경·카운트다운, '차량 소환' 열기 버튼)
--- + 6a 운전 HUD 자신(Status·Exit — 같은 avoid 로 VehicleUiState.hudLayout 을 불러 같은 자리를 얻는다). 가운데 진영 선택 패널은 운전 중 열릴 일이 없어 뺀다.
--- Config.Ui 에 해당 구역이 없으면(시험용 가짜 설정) 있는 것만 모은다. UIScale 적용 전 px 기준.
-local function collectAvoid(uiAll: any, screen: ScreenSize): { Rect }
-	local list: { Rect } = {}
-	if type(uiAll) ~= "table" then
-		return list
-	end
-	local hasHud = type(uiAll.FactionSelect) == "table"
-		and type(uiAll.PointsHud) == "table"
-		and type(uiAll.Shop) == "table"
-		and type(uiAll.Clan) == "table"
-	if not hasHud then
-		return list
-	end
-	for name, rect in MapLoadingState.otherHudRects(uiAll, screen, 1) do -- 진영 수는 FactionPanel(안 쓴다)에만 영향
-		if name ~= "FactionPanel" then
-			table.insert(list, rect)
-		end
-	end
-	if type(uiAll.MonsterSelect) == "table" and type(uiAll.VehicleSummon) == "table" then
-		table.insert(list, VehicleUiState.openButtonRect(uiAll, screen))
-	end
-	if type(uiAll.VehicleHud) == "table" then
-		local hud = VehicleUiState.hudLayout(uiAll, screen, reservesOf(uiAll), list)
-		table.insert(list, hud.Status)
-		table.insert(list, hud.Exit)
-	end
-	return list
 end
 
 ----------------------------------------------------------------------
@@ -341,11 +306,14 @@ local function relayout(self: View)
 		return -- 아직 화면 크기를 모른다(부모에 붙기 전). SetLayout 이 크기를 알려 준다.
 	end
 	local screen: ScreenSize = { w = width / scale, h = height / scale }
+	-- 12단계: 기본 배치는 HudLayout.vehicleStack(장면 점검과 같은 계산: 고정 HUD + 운전 HUD 의 Status·Exit 를 피한다). SetLayout 이 avoid 를 주면 그것을 쓴다(PC 배치는 avoid 를 쓰지 않는다).
 	local avoid = self._avoid
-	if avoid == nil and self._isTouch then
-		avoid = collectAvoid(self._uiAll, screen) -- PC 배치는 avoid 를 쓰지 않는다
+	local layout
+	if avoid ~= nil or not self._isTouch then
+		layout = VehicleWeaponHudState.layout(self._uiAll, screen, self._isTouch, if self._isTouch then avoid else nil)
+	else
+		layout = HudLayout.vehicleStack(self._hudCtx, screen, self._isTouch, scale).Weapon
 	end
-	local layout = VehicleWeaponHudState.layout(self._uiAll, screen, self._isTouch, avoid)
 	self._layout = layout
 
 	setRect(self._crosshair, layout.Crosshair)
@@ -505,6 +473,18 @@ function VehicleWeaponHudView.new(options: Options): View
 		_janitor = janitor,
 		_ui = ui,
 		_uiAll = uiAll,
+		_hudCtx = HudLayout.contextFor(config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			VehicleWeaponHudState = VehicleWeaponHudState,
+			AircraftHudState = AircraftHudState,
+			ShipHudState = ShipHudState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+		}),
 		_platform = platform,
 		_colors = {},
 		_gui = gui,

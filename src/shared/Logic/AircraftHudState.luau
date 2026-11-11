@@ -71,7 +71,7 @@ end
 -- 표시 숫자의 한도(%d 가 정수로 못 바꾸는 값·자릿수 폭주를 막는 표시용 상수, 게임플레이 수치 아님)
 local MAX_DISPLAY_NUMBER = 999999
 -- 터치 버튼 최소 크기(px). 사양 "PC 와 모바일 모두 지원" — Config 값이 더 크면 Config 그대로
-local MIN_TOUCH_SIZE = 100
+local MIN_TOUCH_SIZE = 44 -- 12단계: 100 → 44(Config.Hud.MinButtonPx 와 같은 값. 버튼 크기 하한 — 작은 휴대폰 화면에 들어가게)
 -- 격자 탐색 간격(px): 빈 자리를 찾는 배치 해상도(게임플레이 수치가 아니라 계산 정밀도)
 local SCAN_STEP = 8
 
@@ -439,6 +439,12 @@ function AircraftHudState.layout(
 	local buttons: { Rect } = {}
 	if isTouch then
 		local placed: { Rect } = { jumpRect, stickRect, menuRect }
+		-- 12단계: 오른쪽 위 Roblox 아이콘 줄(플레이어 목록 등)도 비운다(Ui.AircraftHud.MenuReserveRight 가 있을 때)
+		local rightW, rightH = 0, 0
+		if type(ui.MenuReserveRight) == "table" then
+			rightW, rightH = pairOf(ui, "MenuReserveRight", "Ui.AircraftHud")
+			table.insert(placed, { x = screen.w - rightW, y = 0, w = rightW, h = rightH })
+		end
 		-- 하강: 오른쪽 가장자리, 점프 영역 바로 위. 상승·전환은 하강 옆에 붙은 한 덩어리(placeButtons)
 		up, down, switch = placeButtons(
 			udW,

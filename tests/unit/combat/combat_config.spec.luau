@@ -12,6 +12,7 @@ return function(t)
 	local Strings = t.load("shared/Config/Strings")
 	local Net = t.load("shared/Config/Net")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local Loadout = t.load("shared/Logic/Loadout")
 
@@ -313,10 +314,10 @@ return function(t)
 			end
 		)
 
-		t.test("Config.Ui.Combat: 터치 버튼은 높이 100px 이상, 필수 키가 있다", function()
+		t.test("Config.Ui.Combat: 터치 버튼은 높이 Hud.MinButtonPx 이상, 필수 키가 있다", function()
 			local ui = Ui.Combat
 			for _, key in { "TouchFireSize", "TouchReloadSize", "TouchSwitchSize" } do
-				t.expect({ key, ui[key][2] >= 100 }).toEqual({ key, true })
+				t.expect({ key, ui[key][2] >= Hud.MinButtonPx }).toEqual({ key, true })
 			end
 			for _, key in
 				{

@@ -17,6 +17,7 @@ local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile
 
 export type Options = {
 	Config: any, -- 집계 Config. Projectile.Client · VehicleWeapons 를 읽는다
+	EffectCap: ((base: number) -> number)?, -- 12단계: 기본 상한(MaxLiveExplosions) → 품질 배율을 곱한 상한. 없으면 기본 상한 그대로
 }
 
 type Explosion = {
@@ -38,6 +39,7 @@ type FxFields = {
 	_explosions: { Explosion }, -- 오래된 것이 앞
 	_flashes: { Flash }, -- 오래된 것이 앞
 	_maxExplosions: number,
+	_effectCap: ((base: number) -> number)?,
 	_visual: { Lifetime: number, StartScale: number, Transparency: number }, -- Logic/Projectile.VisualCfg
 	_explosionColor: Color3,
 	_flashSize: number,
@@ -100,6 +102,19 @@ local function newPart(name: string): BasePart
 	return part
 end
 
+-- 지금의 폭발·섬광 동시 상한: 기본 MaxLiveExplosions 에 품질 프리셋 배율을 곱한다(사용 시점마다 읽는다). 항상 1 이상.
+local function currentCap(self: Fx): number
+	local cap = self._maxExplosions
+	local provider = self._effectCap
+	if provider ~= nil then
+		local scaled = provider(cap)
+		if type(scaled) == "number" and scaled == scaled then
+			cap = scaled
+		end
+	end
+	return math.max(1, cap)
+end
+
 -- 가장 오래된 폭발을 거둔다(상한일 때 새 것을 위해 자리를 만든다)
 local function evictExplosion(self: Fx)
 	local oldest = table.remove(self._explosions, 1)
@@ -158,6 +173,7 @@ function ProjectileFx.new(options: Options): Fx
 		_explosions = {},
 		_flashes = {},
 		_maxExplosions = maxExplosions,
+		_effectCap = options.EffectCap,
 		_visual = {
 			Lifetime = numberOf(client, "ExplosionLifetime", 0),
 			StartScale = numberOf(client, "ExplosionStartScale", 0),
@@ -227,7 +243,8 @@ function ProjectileFx.Explode(self: Fx, position: Vector3, radius: number)
 	then
 		return
 	end
-	if #self._explosions >= self._maxExplosions then
+	local cap = currentCap(self)
+	while #self._explosions >= cap do -- 상한이 줄었으면 넘치는 만큼 거둔다
 		evictExplosion(self)
 	end
 	local part = newPart("Explosion")
@@ -263,7 +280,8 @@ function ProjectileFx.Flash(self: Fx, position: Vector3)
 	if self._destroyed or not isFiniteVector(position) then
 		return
 	end
-	if #self._flashes >= self._maxExplosions then
+	local cap = currentCap(self)
+	while #self._flashes >= cap do
 		evictFlash(self)
 	end
 	local part = newPart("Flash")

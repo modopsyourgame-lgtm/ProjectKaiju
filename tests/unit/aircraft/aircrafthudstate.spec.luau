@@ -1,14 +1,14 @@
 --!nonstrict
 -- 6c단계 air-logic: Logic/AircraftHudState(항공 HUD 표시 규칙·문자열·터치 버튼/알약 배치). 계약: docs/stages/stage-6c.md §3.4·§9.2, 결정 D-167.
 -- 사양 문장 "PC·모바일 모두 지원": 항공기 운전석에서만 보이고, PC 는 키 안내(기종별), 터치는 100px 이상 버튼(상승·하강·무기 전환 — 슬롯 2개 이상일 때)이 점프·이동 스틱과 겹치지 않는다.
+local HudCtx = require("../hud/hudctx")
+
 return function(t)
+	local HudConfig = t.load("shared/Config/Hud")
 	local expect = t.expect
 	local Hud = t.load("shared/Logic/AircraftHudState")
 	local CombatUiState = t.load("shared/Logic/CombatUiState")
 	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local VehicleWeaponHudState = t.load("shared/Logic/VehicleWeaponHudState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local Factions = t.load("shared/Data/Factions")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
 	local Aircraft = t.load("shared/Config/Aircraft")
@@ -227,23 +227,6 @@ return function(t)
 			{ w = 1280, h = 720 },
 			{ w = 1920, h = 1080 },
 		}
-		-- 알려진 겹침 허용치(px², 6a 운전 HUD·6b 무기 HUD·otherHudRects·열기 버튼과의 겹친 면적 합의 상한). 좁은 폰 화면은 한 줄에 다 넣을 수 없다 — 12단계 목표 0. 터치 버튼은 상승·하강을 한 덩어리로 붙여 놓는 대신(6c 수정) 겹침을 더 감수한다.
-		local KNOWN_OVERLAP_TOUCH = {
-			["360x640"] = 23770,
-			["667x375"] = 24000,
-			["844x390"] = 9816,
-			["932x430"] = 7340,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		}
-		local KNOWN_OVERLAP_PC = {
-			["360x640"] = 7480,
-			["667x375"] = 2445,
-			["844x390"] = 704,
-			["932x430"] = 0,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		}
 		local RESERVES = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
 
 		local function inside(rect, screen)
@@ -271,34 +254,11 @@ return function(t)
 			return { reserved.Jump, reserved.Thumbstick }
 		end
 
-		-- AircraftController 가 모으는 avoid 와 같은 구성: 6a 운전 HUD(Status·Exit)·6b 무기 HUD 결과 영역·otherHudRects(왼쪽 가운데·위쪽 가운데)·'차량 소환' 열기 버튼
+		-- AircraftHudView 가 쓰는 avoid 와 같은 것(12단계): HudLayout.vehicleStack 의 UpperAvoid = 고정 HUD(왼쪽 아래 열·열기 버튼 줄·무전·위쪽 모서리) + 6a 운전 HUD + 6b 무기 HUD 결과 영역.
+		-- 안전 영역 보정 없이(noInset) View 가 그리는 좌표 그대로 비교한다.
+		local ctx, HudLayout = HudCtx.new(t, { noInset = true })
 		local function avoidFor(screen, isTouch)
-			local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
-			local list = {
-				others.Points,
-				others.ShopButton,
-				others.ClanButton,
-				others.ChangeButton,
-				others.Countdown,
-				VehicleUiState.openButtonRect(Ui, screen),
-			}
-			local vehicleHud = VehicleUiState.hudLayout(Ui, screen, RESERVES, list)
-			local base = table.clone(list)
-			table.insert(list, vehicleHud.Status)
-			if isTouch then
-				table.insert(list, vehicleHud.Exit)
-			end
-			local weapon = VehicleWeaponHudState.layout(Ui, screen, isTouch, base)
-			for _, key in { "Ammo", "ReloadBar", "Crosshair", "LimitLabel" } do
-				table.insert(list, weapon[key])
-			end
-			if isTouch then
-				table.insert(list, weapon.Fire)
-				table.insert(list, weapon.Reload)
-			else
-				table.insert(list, weapon.Hint)
-			end
-			return list
+			return HudLayout.vehicleStack(ctx, screen, isTouch, 1).UpperAvoid
 		end
 
 		local function visibleRects(layout, isTouch)
@@ -334,12 +294,12 @@ return function(t)
 
 			t.test(
 				name
-					.. " 터치: 버튼은 100px 이상, 크기는 Config 그대로(알약만 너비를 화면에 맞춘다)",
+					.. " 터치: 버튼은 MinButtonPx(44) 이상, 크기는 Config 그대로(알약만 너비를 화면에 맞춘다)",
 				function()
 					local layout = Hud.layout(Ui, screen, true, RESERVES, avoidFor(screen, true))
 					for _, rect in { layout.Up, layout.Down, layout.Switch } do
-						expect(rect.w).toBeGreaterThanOrEqual(100)
-						expect(rect.h).toBeGreaterThanOrEqual(100)
+						expect(rect.w).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
+						expect(rect.h).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
 					end
 					expect(layout.Up.w).toBe(H.UpDownButtonSize[1])
 					expect(layout.Down.h).toBe(H.UpDownButtonSize[2])
@@ -368,7 +328,7 @@ return function(t)
 				end
 			)
 
-			t.test(name .. " 터치: 다른 HUD(avoid)와의 겹침이 알려진 허용치 이하", function()
+			t.test(name .. " 터치: 다른 HUD(avoid)와의 겹침 0(12단계: 허용 표 삭제)", function()
 				local avoid = avoidFor(screen, true)
 				local layout = Hud.layout(Ui, screen, true, RESERVES, avoid)
 				local total = 0
@@ -377,12 +337,12 @@ return function(t)
 						total += areaOf(rect, other)
 					end
 				end
-				expect(total).toBeLessThanOrEqual(KNOWN_OVERLAP_TOUCH[name])
+				expect(total).toBe(0)
 			end)
 
 			t.test(
 				name
-					.. " PC: 터치 버튼은 0 크기, 알약·안내는 화면 안에서 서로 겹치지 않고 허용치 이하",
+					.. " PC: 터치 버튼은 0 크기, 알약·안내는 화면 안에서 서로 겹치지 않고 다른 HUD 와도 겹침 0(너비 1000 이상 PC 창)",
 				function()
 					local avoid = avoidFor(screen, false)
 					local layout = Hud.layout(Ui, screen, false, RESERVES, avoid)
@@ -402,7 +362,10 @@ return function(t)
 					end
 					expect(layout.Hint.w).toBe(math.min(H.HintSize[1], screen.w - 2 * H.TouchMargin))
 					expect(layout.Hint.h).toBe(H.HintSize[2])
-					expect(total).toBeLessThanOrEqual(KNOWN_OVERLAP_PC[name])
+					-- PC 는 데스크톱 창 크기(너비 1000 이상)에서만 겹침 0 을 요구한다(휴대폰 크기의 PC 창은 현실에 없는 조합이라 장면 점검(hud_scenes)도 하지 않는다)
+					if screen.w >= 1000 then
+						expect(total).toBe(0)
+					end
 				end
 			)
 		end
@@ -471,17 +434,17 @@ return function(t)
 			end
 		)
 
-		t.test("버튼 크기가 100px 미만으로 설정돼 있으면 100 으로 키운다", function()
+		t.test("버튼 크기가 MinButtonPx(44) 미만으로 설정돼 있으면 44 로 키운다", function()
 			local ui = TableUtil.deepCopy(Ui)
-			ui.AircraftHud.UpDownButtonSize = { 60, 70 }
-			ui.AircraftHud.SwitchButtonSize = { 90, 40 }
+			ui.AircraftHud.UpDownButtonSize = { 20, 30 }
+			ui.AircraftHud.SwitchButtonSize = { 40, 10 }
 			local layout = Hud.layout(ui, { w = 1280, h = 720 }, true, RESERVES, nil)
 			for _, rect in { layout.Up, layout.Down, layout.Switch } do
-				expect(rect.w).toBeGreaterThanOrEqual(100)
-				expect(rect.h).toBeGreaterThanOrEqual(100)
+				expect(rect.w).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
+				expect(rect.h).toBeGreaterThanOrEqual(HudConfig.MinButtonPx)
 			end
-			expect(layout.Up.w).toBe(100)
-			expect(layout.Switch.h).toBe(100)
+			expect(layout.Up.w).toBe(HudConfig.MinButtonPx)
+			expect(layout.Switch.h).toBe(HudConfig.MinButtonPx)
 		end)
 
 		t.test(

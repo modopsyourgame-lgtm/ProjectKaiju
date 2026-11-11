@@ -2,14 +2,16 @@
 -- 11단계 radio-client 변이 시험(계약 §9): RadioController 의 핵심 줄을 일부러 망가뜨린 사본이 "잡히는지" 확인한다.
 --   누르기 제스처(길게 누름 경계·TalkStop·Heartbeat 정리) · PC 키(입력 거름·뗌) · 사망/단계 변경 시 송신 취소 · 낡은 진영 스냅샷 숨김 · 스냅샷 Seq·형식 검증 · 응답 대기 중 중복 요청 방지 ·
 --   Throttled 매핑 · +/- 방향 · 성공했을 때만 입력 칸 비움 · 인자 모양(채널 ID·대상·나가기 = 인자 없음) · 서버 안내 중복 방지·재시도 상한·패널 열림 시 메시지 줄 · 채팅 대상(무전 채널 없음·사라짐·기본값) ·
---   조회 재시도 조건 · 정리 시 송신 끝내기 · 버튼 자리의 HUD 회피(알려진 장애물 하나씩 빼 본다).
+--   조회 재시도 조건 · 정리 시 송신 끝내기 · 버튼 자리의 HUD 회피(알려진 장애물 하나씩 빼 본다 — 12단계부터 HudLayout.radioRect 소스에 적용).
 -- 방식: 컨트롤러 소스를 문자열로 읽어 한 줄을 바꾸고(tests/support/Mutate.source) ClientWorld.runSource 로 같은 가짜 세계에서 실행한다(bm_client_mutation.spec 과 같은 도우미).
 --   (runSource 의 script 는 형제 모듈을 찾지 못하므로 View require 줄만 모듈 경로 표로 바꿔 끼운다. 변이와 무관한 시험 장치.)
 -- 검사(check)는 변이한 컨트롤러가 든 세계를 만드는 함수를 받아 사양 규칙 하나를 확인한다. 원본은 모든 검사를 통과하고, 변이체는 자기 검사에서 실패해야 한다(검사가 오류를 던져도 실패로 센다).
 -- 순수 규칙(RadioUiState 등)의 변이는 radio_logic_mutation.spec 이 맡는다.
 local fs = require("@lune/fs")
+local luau = require("@lune/luau")
 local ClientWorld = require("../../support/ClientWorld")
 local Mutate = require("../../support/Mutate")
+local HudCtx = require("../hud/hudctx")
 
 return function(t)
 	local expect = t.expect
@@ -18,11 +20,6 @@ return function(t)
 	local Ui = t.load("shared/Config/Ui")
 	local Platform = t.load("shared/Config/Platform")
 	local Names = t.load("shared/Names")
-	local Factions = t.load("shared/Data/Factions")
-	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local BuildUiState = t.load("shared/Logic/BuildUiState")
-	local CombatUiState = t.load("shared/Logic/CombatUiState")
 
 	local FILE = "src/client/Controllers/RadioController.luau"
 	local VIEWS = { "RadioButtonView", "RadioPanelView" }
@@ -114,35 +111,36 @@ return function(t)
 		return width * height
 	end
 
-	-- 화면 하나에서 무전 버튼이 다른 HUD 전부와 겹치는 면적 합(레이아웃 스펙과 같은 장애물 목록을 순수 모듈로 따로 계산한다)
-	local function hudOverlap(mutations, screen, touch)
-		local world = build(mutations, { screen = screen, touch = touch })
+	-- 12단계: 무전 버튼 자리는 HudLayout.radioRect 가 정한다(컨트롤러는 그 함수를 부를 뿐 — 컨트롤러 배선은 client_radio_layout_sim.spec 이 본다).
+	-- 그래서 HUD 회피 변이는 순수 배치 모듈(HudLayout·MapLoadingState) 소스를 망가뜨린 사본에 적용한다. 화면 하나에서 무전 버튼이 다른 HUD 전부와 겹치는 면적 합
+	-- (다른 HUD 목록은 원본 모듈로 따로 모은다 — HudCtx.standingRects).
+	local FILES = {
+		HudLayout = "src/shared/Logic/HudLayout.luau",
+		MapLoadingState = "src/shared/Logic/MapLoadingState.luau",
+	}
+	local originalCtx, originalLayout = HudCtx.new(t)
+	local function mutatedModule(mutation)
+		local source = Mutate.source(fs.readFile(FILES[mutation[2]]), mutation[3], mutation[4])
+		return luau.load(source, { debugName = "@mutant:" .. mutation[2] })()
+	end
+	local function hudOverlap(mutation, screen, touch)
+		local options = {}
+		local layout = originalLayout
+		if mutation ~= nil then
+			local module = mutatedModule(mutation)
+			if mutation[2] == "HudLayout" then
+				layout = module
+				options.HudLayout = module
+			else
+				options.Mods = { [mutation[2]] = module }
+			end
+		end
+		local ctx = HudCtx.new(t, options)
 		local scale = if touch then Platform.Mobile.UiScale else Platform.Pc.UiScale
 		local view = { w = screen[1] / scale, h = screen[2] / scale }
-		local garage = VehicleUiState.openButtonRect(Ui, view)
-		local others = MapLoadingState.otherHudRects(Ui, view, #Factions.List)
-		local list = {
-			garage,
-			BuildUiState.openButtonRect(Ui.BuildMenu, garage),
-			others.ChangeButton,
-			others.Countdown,
-			others.Points,
-			others.ShopButton,
-			others.ClanButton,
-		}
-		if touch then
-			local buttons = CombatUiState.touchLayout(Ui.Combat, view, table.clone(list))
-			table.insert(list, buttons.Fire)
-			table.insert(list, buttons.Reload)
-			table.insert(list, buttons.Switch)
-		end
-		local reserved = CombatUiState.reservedRects(Ui.Combat, view)
-		table.insert(list, reserved.Jump)
-		table.insert(list, reserved.Thumbstick)
-		local b = button(world)
-		local rect = { x = b.Position.XOffset, y = b.Position.YOffset, w = b.Size.XOffset, h = b.Size.YOffset }
+		local rect = layout.radioRect(ctx, view, touch, scale)
 		local total = 0
-		for _, other in list do
+		for _, other in HudCtx.standingRects(originalCtx, originalLayout, view, touch, scale) do
 			total += areaOf(rect, other)
 		end
 		return total
@@ -483,12 +481,11 @@ return function(t)
 		{ "정리 시 송신 끝내기 삭제", "\tif s.talkSent then\n\t\ts.talkSent = false", "\tif false then\n\t\ts.talkSent = false", "teardownEndsTalk" },
 		{ "터치 판정 삭제(PC 크기)", "s.mobile = isMobile()", "s.mobile = false", "touchSize" },
 	}
+	-- { 설명, 파일 키, 찾을 문자열, 바꿀 문자열 }. 터치 무전 버튼은 왼쪽 아래 열의 설정 버튼 옆 고정 칸(otherHudRects.RadioSlot)이고,
+	-- PC 는 오른쪽 가운데에 가까운 빈자리(다른 HUD 와 멀다 — 그래서 PC 쪽 회피 목록은 변이로 구별되지 않고 원본 겹침 0 만 고정한다).
 	local HUD_MUTANTS = {
-		{ "카운트다운 회피 삭제", "\t\tothers.Countdown,\n", "" },
-		{ "진영 변경 버튼 회피 삭제", "\t\tothers.ChangeButton,\n", "" },
-		{ "건설 열기 버튼 회피 삭제", "\t\tBuildUiState.openButtonRect(uiAll.BuildMenu, garage),\n", "" },
-		{ "전투 발사 버튼 회피 삭제", "\t\ttable.insert(avoid, buttons.Fire)\n", "" },
-		{ "점프 예약 영역 삭제", "{ Jump = reserved.Jump, Thumbstick = reserved.Thumbstick }", "{ Jump = { x = 0, y = 0, w = 0, h = 0 }, Thumbstick = reserved.Thumbstick }" },
+		{ "무전 칸이 설정 버튼 위에 놓임", "MapLoadingState", "x = stack.Margin + settingsW + requireNumber(uiAll.Settings, \"OpenButtonGap\"),", "x = stack.Margin," },
+		{ "무전 칸이 클랜 버튼 높이에 놓임", "MapLoadingState", "y = top + stack.Settings + (settingsH - radioH) / 2,", "y = top + stack.Clan," },
 	}
 	-- stylua: ignore end
 
@@ -533,7 +530,7 @@ return function(t)
 				controllerSource({ { mutant[2], mutant[3] } })
 			end
 			for _, mutant in HUD_MUTANTS do
-				controllerSource({ { mutant[2], mutant[3] } })
+				mutatedModule(mutant) -- 소스에 없거나 둘 이상이면 오류
 			end
 			expect(true).toBe(true)
 		end
@@ -546,12 +543,12 @@ return function(t)
 	end
 
 	t.test("원본 버튼 자리는 네 화면 모두 다른 HUD 와 겹침 0", function()
-		expect(hudCheck({})).toBe(true)
+		expect(hudCheck(nil)).toBe(true)
 	end)
 
 	for _, mutant in HUD_MUTANTS do
 		t.test("변이: " .. mutant[1] .. " → 겹침이 생긴다", function()
-			expect(hudCheck({ { mutant[2], mutant[3] } })).toBe(false)
+			expect(hudCheck(mutant)).toBe(false)
 		end)
 	end
 end

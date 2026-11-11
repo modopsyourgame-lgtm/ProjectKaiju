@@ -23,6 +23,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
+local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local MonsterHudState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterHudState"))
 local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
@@ -43,6 +49,7 @@ type ViewFields = {
 	_janitor: Janitor.Janitor,
 	_ui: any, -- Config.Ui.MonsterHud
 	_uiAll: any, -- Config.Ui 전체(점프 영역·다른 HUD 자리를 구한다)
+	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표)
 	_platform: any, -- Config.Platform
 	_gui: ScreenGui,
 	_uiScale: UIScale,
@@ -120,51 +127,6 @@ local function jumpReserve(uiAll: any): { number }
 	return { 0, 0 }
 end
 
--- 공격 버튼이 가리면 안 되는 다른 단계 HUD 의 자리(위쪽 가운데 진영 변경·카운트다운, 왼쪽 가운데 포인트·상점·클랜 버튼). 전투 HUD 와 같은 방식.
--- Config.Ui 에 해당 구역이 없으면(시험용 가짜 설정 등) nil = 피할 곳 없음. UIScale 적용 전 px 기준.
-local function otherHudRects(uiAll: any, screen: ScreenSize): { Rect }?
-	if
-		type(uiAll) ~= "table"
-		or type(uiAll.FactionSelect) ~= "table"
-		or type(uiAll.PointsHud) ~= "table"
-		or type(uiAll.Shop) ~= "table"
-		or type(uiAll.Clan) ~= "table"
-	then
-		return nil
-	end
-	local rects = MapLoadingState.otherHudRects(uiAll, screen, 1) -- 진영 수는 FactionPanel(안 쓴다)에만 영향
-	local list: { Rect } = {}
-	for name, rect in rects do
-		if name ~= "FactionPanel" then
-			table.insert(list, rect)
-		end
-	end
-	return list
-end
-
--- 경고 알약이 피해야 하는 위쪽 가운데 HUD 의 자리: '진영 변경' 버튼·카운트다운(1단계)과 그 아래 '괴수 선택' 버튼(5a). 안전 영역 기준 좌표(경고 알약도 같은 안전 영역 ScreenGui).
--- 해당 구역이 Config.Ui 에 없으면(시험용 가짜 설정 등) 그만큼만 돌려준다. UIScale 적용 전 px 기준.
-local function topCenterRects(uiAll: any, screen: ScreenSize): { Rect }
-	local list: { Rect } = {}
-	if type(uiAll) ~= "table" then
-		return list
-	end
-	if
-		type(uiAll.FactionSelect) == "table"
-		and type(uiAll.PointsHud) == "table"
-		and type(uiAll.Shop) == "table"
-		and type(uiAll.Clan) == "table"
-	then
-		local rects = MapLoadingState.otherHudRects(uiAll, screen, 1)
-		table.insert(list, rects.ChangeButton)
-		table.insert(list, rects.Countdown)
-	end
-	if type(uiAll.FactionSelect) == "table" and type(uiAll.MonsterSelect) == "table" then
-		table.insert(list, MonsterSelectState.openButtonRect(uiAll, screen))
-	end
-	return list
-end
-
 ----------------------------------------------------------------------
 -- Instance 도우미 (바뀐 값만 대입해서 불필요한 재배치를 피한다)
 ----------------------------------------------------------------------
@@ -240,7 +202,9 @@ local function relayout(self: View)
 
 	-- 물 밖 경고 알약: 가로 가운데, 세로 = 화면 높이 × WarningAnchorY 이되 위쪽 가운데 HUD('진영 변경'·카운트다운·'괴수 선택') 아래로 민다(MonsterHudState.warningRect).
 	-- 안전 영역 ScreenGui 안이라 가로는 AnchorPoint 0.5 / Position 0.5 로 가운데에 둔다.
-	local warnRect = MonsterHudState.warningRect(ui, screen, topCenterRects(self._uiAll, screen))
+	-- 12단계: 괴수 HUD 영역은 HudLayout.monsterRects(장면 점검과 같은 계산). 경고 알약은 안전 영역 ScreenGui 라 그 함수가 화면 높이에서 위쪽 inset 을 뺀 화면으로 계산해 돌려준다.
+	local monsterRects = HudLayout.monsterRects(self._hudCtx, screen, self._isTouch, scale)
+	local warnRect = monsterRects.Warning
 	self._warnHud.Size = UDim2.fromScale(1 / self._warnScale.Scale, 1 / self._warnScale.Scale)
 	local warnPosition = UDim2.new(0.5, 0, 0, warnRect.y)
 	local warnSize = UDim2.fromOffset(warnRect.w, warnRect.h)
@@ -254,10 +218,11 @@ local function relayout(self: View)
 	-- 터치 공격 버튼(모바일만 보인다. 보임 여부는 Render 가 정한다): 점프 영역 왼쪽, 다른 HUD 와 겹치지 않는 자리
 	if self._isTouch then
 		local avoid = self._avoid
-		if avoid == nil then
-			avoid = otherHudRects(self._uiAll, screen)
+		if avoid ~= nil then
+			setRect(self._button, MonsterHudState.attackButtonRect(ui, screen, jumpReserve(self._uiAll), avoid))
+		elseif monsterRects.Attack ~= nil then
+			setRect(self._button, monsterRects.Attack) -- 12단계: 고정 HUD + 쿨다운 막대를 피한 자리(HudLayout.monsterRects)
 		end
-		setRect(self._button, MonsterHudState.attackButtonRect(ui, screen, jumpReserve(self._uiAll), avoid))
 	end
 end
 
@@ -421,6 +386,16 @@ function MonsterHudView.new(options: Options): View
 		_janitor = janitor,
 		_ui = ui,
 		_uiAll = uiAll,
+		_hudCtx = HudLayout.contextFor(config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterHudState = MonsterHudState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+		}),
 		_platform = platform,
 		_gui = gui,
 		_uiScale = uiScale,

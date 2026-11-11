@@ -7,12 +7,15 @@ return {
 		DisplayOrder = 50, -- 임시값: ScreenGui.DisplayOrder
 		PanelWidth = 560, -- 임시값 (px): 진영 선택 패널 너비
 		ButtonHeight = 110, -- 임시값 (px): 진영 버튼 높이(터치 친화적으로 크게)
-		ButtonSpacing = 14, -- 임시값 (px): 버튼 사이·패널 안쪽 여백, '진영 변경' 버튼과 그 아래 카운트다운 사이 간격
+		ButtonSpacing = 8, -- 임시값 (px): 버튼 사이·패널 안쪽 여백, 카운트다운과 위쪽 가운데 열기 버튼 줄 사이 간격(12단계: 14 → 8)
+		ChangeButtonGap = 4, -- 임시값 (px): 왼쪽 아래 열에서 '진영 변경' 버튼과 그 아래 포인트 알약 사이 간격(12단계)
 		TitleHeight = 56, -- 임시값 (px)
 		MessageHeight = 36, -- 임시값 (px): 선택 결과 메시지 줄 높이
-		ChangeButtonSize = { 170, 56 }, -- 임시값 (px): 위쪽 가운데 '진영 변경' 버튼(우상단은 Roblox 기본 플레이어 목록이 가린다)
-		ChangeButtonMargin = 14, -- 임시값 (px): 화면 가장자리와의 간격. 카운트다운 알약의 최대 폭 = 화면 너비 - 2 × 이 값
-		CountdownTextSize = 34, -- 임시값: 부활/전환 카운트다운 글자 크기
+		ChangeButtonSize = { 112, 44 }, -- 임시값 (px): 위쪽 가운데 '진영 변경' 버튼(우상단은 Roblox 기본 플레이어 목록이 가린다). 12단계: 작은 화면(휴대폰)에 다 들어가게 줄임(터치 최소 크기 Config.Hud.MinButtonPx 는 배율 곱해 충족)
+		ChangeButtonMargin = 8, -- 임시값 (px): 화면 가장자리와의 간격(안전 영역 안쪽 기준). 카운트다운 알약의 폭은 화면 너비 - 2 × 이 값 을 넘지 못한다
+		CountdownTextSize = 26, -- 임시값: 부활/전환 카운트다운 글자 크기
+		CountdownMaxWidth = 192, -- 임시값 (px): 카운트다운 알약의 최대 폭(넘치는 문구는 줄바꿈). 좁게 둔 이유: 가로 휴대폰에서 왼쪽 아래 버튼 열과 가로 범위가 겹치지 않게
+		CountdownLines = 2, -- 임시값 (줄): 카운트다운 알약의 높이를 잡는 줄 수(CountdownMaxWidth 때문에 긴 문구는 두 줄이 된다). 위쪽 가운데 열기 버튼 줄 아래에 놓인다(MapLoadingState.otherHudRects)
 		MessageClearSeconds = 3, -- 임시값 (초): 선택 결과 메시지를 지우는 시간
 		PanelColor = { 24, 26, 32 }, -- 임시값
 		ButtonColor = { 52, 58, 72 }, -- 임시값
@@ -49,10 +52,10 @@ return {
 	-- 위아래로 쌓고, 상점 패널은 화면 가운데에 연다. 모든 ScreenGui 는 ResetOnSpawn=false, ScreenInsets=CoreUISafeInsets, UIScale(Config.Platform) 적용.
 	PointsHud = {
 		DisplayOrder = 40, -- 임시값: ScreenGui.DisplayOrder
-		Size = { 190, 48 }, -- 임시값 (px): 포인트 알약 크기
-		Margin = 12, -- 임시값 (px): 화면 왼쪽 가장자리 여백
-		AnchorY = 0.42, -- 임시값 (화면 높이 비율): 포인트 알약의 세로 위치(좌상단 채팅보다 아래, 좌하단 이동 스틱보다 위)
-		TextSize = 24, -- 임시값
+		Size = { 112, 32 }, -- 임시값 (px): 포인트 알약 크기(글자가 길면 오른쪽으로 자란다 — 자란 부분은 겹침 검사 밖)
+		Margin = 8, -- 임시값 (px): 화면 왼쪽 가장자리 여백
+		AnchorY = 1, -- 임시값 (0~1): 왼쪽 열(포인트·상점·클랜·설정)의 세로 위치 = AnchorY × (화면 높이 - 열 높이 - 아래 여백). 12단계: 1 = 아래 가장자리에 붙인다(좁은 세로 휴대폰에서 위쪽 가운데 열기 버튼 열과 세로로 갈라야 하고, 낮은 가로 휴대폰에서는 화면 안에 다 들어가야 해서). MapLoadingState.coreStack
+		TextSize = 16, -- 임시값
 		BackgroundTransparency = 0.35, -- 임시값 (0~1)
 		CornerRadius = 10, -- 임시값 (px)
 		BackgroundColor = { 24, 26, 32 }, -- 임시값
@@ -61,8 +64,8 @@ return {
 
 	Shop = {
 		DisplayOrder = 45, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 보다 위, 진영 선택 화면 50 보다 아래: 모달 뒤로 가서 진영 패널·막 위로 열기 버튼이 뚫고 나오지 않는다)
-		OpenButtonSize = { 190, 64 }, -- 임시값 (px): '상점' 열기 버튼(포인트 알약 바로 아래, 터치로 누르기 충분한 크기)
-		OpenButtonGap = 10, -- 임시값 (px): 포인트 알약과 열기 버튼 사이 간격
+		OpenButtonSize = { 112, 44 }, -- 임시값 (px): '상점' 열기 버튼(포인트 알약 바로 아래, 12단계: 작은 화면에 들어가게 줄임)
+		OpenButtonGap = 4, -- 임시값 (px): 포인트 알약과 열기 버튼 사이 간격
 		PanelWidth = 620, -- 임시값 (px): 상점 패널 너비(화면보다 크면 화면 너비에 맞춘다)
 		PanelMaxHeightScale = 0.85, -- 임시값 (화면 높이 비율): 패널 최대 높이. 넘으면 안쪽이 스크롤한다
 		Padding = 14, -- 임시값 (px): 패널 안쪽·행 사이 여백
@@ -93,14 +96,14 @@ return {
 	},
 
 	-- 2b단계: 클랜 열기 버튼 + 클랜 패널 (docs/stages/stage-2b.md §3.8).
-	-- 배치: '클랜' 열기 버튼은 2a 상점 버튼 바로 아래에 쌓는다(왼쪽 가운데). 세로 위치(px, UiScale 적용 전) =
-	--   화면높이 × PointsHud.AnchorY + PointsHud.Size[2] + Shop.OpenButtonGap + Shop.OpenButtonSize[2] + Clan.OpenButtonGap
+	-- 배치: '클랜' 열기 버튼은 2a 상점 버튼 바로 아래에 쌓는다(12단계: 왼쪽 아래 열 — 진영 변경 → 포인트 → 상점 → 클랜 → 설정). 세로 위치(px, UiScale 적용 전) =
+	--   PointsHud.AnchorY × (화면 높이 - 열 높이 - 아래 여백) + (열 맨 위에서 클랜 칸까지의 거리). MapLoadingState.coreStack
 	-- 가로는 PointsHud.Margin. 패널은 화면 가운데(막 포함, 바깥을 누르면 닫힘), 화면보다 크면 스크롤. 최종 점검은 12단계.
 	Clan = {
 		DisplayOrder = 46, -- 임시값: 패널·막 ScreenGui.DisplayOrder (상점 45 보다 위, 진영 선택 화면 50 보다 아래: 클랜 패널이 열리면 막이 상점 열기 버튼을 덮는다)
 		OpenButtonDisplayOrder = 44, -- 임시값: '클랜' 열기 버튼 전용 ScreenGui.DisplayOrder (포인트 HUD 40 보다 위, 상점 45 보다 아래: 상점 모달이 열리면 그 막 뒤로 가서 열기 버튼이 뚫고 나오지 않는다)
-		OpenButtonSize = { 190, 64 }, -- 임시값 (px): '클랜' 열기 버튼(터치 친화적)
-		OpenButtonGap = 10, -- 임시값 (px): 상점 버튼과 이 버튼 사이 간격
+		OpenButtonSize = { 112, 44 }, -- 임시값 (px): '클랜' 열기 버튼(12단계: 작은 화면에 들어가게 줄임)
+		OpenButtonGap = 4, -- 임시값 (px): 상점 버튼과 이 버튼 사이 간격
 		PanelWidth = 640, -- 임시값 (px): 패널 너비(화면보다 크면 화면 너비에 맞춘다)
 		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 패널 최대 높이. 넘으면 안쪽이 스크롤한다
 		Padding = 14, -- 임시값 (px): 패널 안쪽·행 사이 여백
@@ -138,6 +141,14 @@ return {
 		StateRetrySeconds = 2, -- 임시값 (초): 클랜 상태 조회 실패(서버 미로드) 뒤 재시도 간격(서버 호출 제한 1/초보다 길게)
 	},
 
+	-- 12단계: '설정'(그래픽 품질) 열기 버튼. Core 묶음(왼쪽 아래 열: 진영 변경·포인트·상점·클랜 버튼)의 마지막 칸 — 자리는 MapLoadingState.otherHudRects 의 SettingsButton 이 정한다.
+	-- 규칙(D-306 의 hud-layout 구현 기록): 왼쪽 아래 열은 클랜 버튼 아래 OpenButtonGap 간격에 설정 버튼을 쌓는다(열 전체가 아래 가장자리에 붙는다 — MapLoadingState.coreStack). 터치 무전 버튼은 그 오른쪽 같은 줄(RadioSlot).
+	-- 패널·버튼 ScreenGui 수치는 Config.Quality.
+	Settings = {
+		OpenButtonSize = { 64, 44 }, -- 임시값 (px): 설정 열기 버튼(터치·PC 공통, 높이 44 이상)
+		OpenButtonGap = 4, -- 임시값 (px): 클랜 버튼과 이 버튼 사이 간격
+	},
+
 	-- 3b단계: 맵 생성 중 문구('맵 생성 중… n%'). docs/stages/stage-3b.md §3.9. 배치(겹침 방지): 아래 가운데, 핫바 위. 모바일 좌하단 이동 스틱·우하단 점프 영역(TouchSideFraction)은 비운다.
 	-- 위쪽 가운데는 1단계 '진영 변경'+카운트다운, 왼쪽 가운데는 포인트·상점·클랜 버튼, 우상단·좌상단은 Roblox 기본 UI 가 쓴다.
 	-- DisplayOrder 가 진영 선택 패널(50)보다 커서 패널이 열려 있어도 보인다(패널은 가운데, 이 문구는 아래라 거의 겹치지 않는다).
@@ -145,7 +156,7 @@ return {
 		DisplayOrder = 51, -- 임시값: ScreenGui.DisplayOrder (진영 선택 50 위)
 		PillSize = { 300, 40 }, -- 임시값 (px): 문구 알약 기본 크기(좁은 화면에서는 폭이 줄고 글자는 TextScaled). 낮게 둔 이유: 휴대폰 가로(667x375)에서 상점·클랜 버튼 아래에 들어가야 한다
 		AnchorY = 0.89, -- 임시값 (화면 높이 비율): 알약 세로 중심(화면 아래쪽. 0.84 에서는 휴대폰 가로에서 상점·클랜 버튼과 겹쳐 올렸다. 데스크톱 핫바와의 간격은 사용자가 확인)
-		TouchSideFraction = 0.2, -- 임시값 (화면 너비 비율): 양쪽 가장자리에서 비우는 폭(모바일 이동 스틱·점프 버튼 영역). 알약 최대 폭 = 화면 너비 × (1 - 2 × 이 값)
+		TouchSideFraction = 0.26, -- 임시값 (화면 너비 비율): 양쪽 가장자리에서 비우는 폭(모바일 이동 스틱·점프 버튼 영역. 12단계: 0.2 → 0.26 — 왼쪽 아래 열의 설정 버튼과 세로 폰에서 안 겹치게). 알약 최대 폭 = 화면 너비 × (1 - 2 × 이 값)
 		TextSize = 26, -- 임시값
 		BackgroundTransparency = 0.35, -- 임시값 (0~1)
 		CornerRadius = 10, -- 임시값 (px)
@@ -178,23 +189,23 @@ return {
 		HeadMarkerColor = { 255, 200, 60 }, -- 임시값
 		KillMarkerColor = { 255, 70, 60 }, -- 임시값
 		-- 탄약·무기 이름 패널
-		AmmoPanelSize = { 200, 76 }, -- 임시값 (px)
+		AmmoPanelSize = { 130, 44 }, -- 임시값 (px). 12단계: 작은 화면에 들어가게 줄임
 		AmmoPanelMargin = 20, -- 임시값 (px): PC 에서 오른쪽·아래쪽 가장자리 여백
-		SlotButtonSize = { 64, 52 }, -- 임시값 (px): 슬롯 바 한 칸(탭하면 그 슬롯 장착)
-		SlotGap = 8, -- 임시값 (px)
+		SlotButtonSize = { 44, 44 }, -- 임시값 (px): 슬롯 바 한 칸(탭하면 그 슬롯 장착). 12단계: 줄임(터치 최소 44px 를 배율 곱해 충족)
+		SlotGap = 4, -- 임시값 (px)
 		SlotBarBottomMargin = 24, -- 임시값 (px): PC 에서 슬롯 바(아래 가운데)의 아래쪽 여백
 		ReloadBarSize = { 160, 8 }, -- 임시값 (px): 조준선 아래 재장전 진행 막대
-		ReloadBarOffsetY = 48, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리
+		ReloadBarOffsetY = 24, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리(12단계: 48 → 24, 조준선 바로 아래)
 		LowAmmoFraction = 0.25, -- 임시값 (비율): 탄창이 이 비율 이하이면 탄약 글자를 경고 색으로
 		-- 모바일 터치 버튼(발사는 누르고 있으면 연사). 높이 100px 이상(터치 친화적).
-		TouchFireSize = { 130, 130 }, -- 임시값 (px)
-		TouchReloadSize = { 100, 100 }, -- 임시값 (px)
-		TouchSwitchSize = { 100, 100 }, -- 임시값 (px)
-		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
-		TouchGap = 16, -- 임시값 (px): 버튼 사이 간격
+		TouchFireSize = { 72, 72 }, -- 임시값 (px). 12단계: 작은 화면에 들어가게 줄임(터치 전용 — 화면에서 짧은 변 × 배율 ≥ Config.Hud.MinButtonPx)
+		TouchReloadSize = { 48, 48 }, -- 임시값 (px)
+		TouchSwitchSize = { 48, 48 }, -- 임시값 (px)
+		TouchMargin = 12, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 8, -- 임시값 (px): 버튼 사이 간격
 		-- Roblox 기본 UI 가 쓰는 영역의 추정치(겹침 시험용, 실제 화면 크기는 사용자가 확인)
-		JumpReserve = { 130, 130 }, -- 임시값 (px): 우하단 점프 버튼 영역
-		ThumbstickReserve = { 230, 230 }, -- 임시값 (px): 좌하단 이동 스틱 영역
+		JumpReserve = { 120, 120 }, -- 임시값 (px): 우하단 점프 버튼 영역(12단계: 130 → 120)
+		ThumbstickReserve = { 140, 140 }, -- 임시값 (px): 좌하단 이동 스틱 영역(12단계: 230 → 140. DynamicThumbstick 은 터치한 곳에 나타나므로 배치 엔진의 회피용 추정치일 뿐 겹침 검사 대상이 아니다)
 		PlayerListReserve = { 200, 140 }, -- 임시값 (px): 우상단 플레이어 목록 영역
 		ChatReserve = { 330, 190 }, -- 임시값 (px): 좌상단 메뉴·채팅 영역
 		-- 시각
@@ -223,10 +234,8 @@ return {
 	MonsterSelect = {
 		DisplayOrder = 47, -- 임시값: 선택 창·막 ScreenGui.DisplayOrder (클랜 46 위, 진영 선택 50 아래)
 		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (전투 HUD 42 위, 상점 열기 45 아래: 상점 모달 뒤로 간다)
-		OpenButtonSize = { 190, 56 }, -- 임시값 (px): 위쪽 가운데 '괴수 선택' 버튼
-		OpenButtonGap = 14, -- 임시값 (px): 카운트다운 알약과 이 버튼 사이 간격(위치 = 진영 선택 Ui 의 카운트다운 아래)
-		OpenButtonCountdownLines = 2, -- 임시값 (줄): 카운트다운 알약이 줄바꿈으로 자랄 수 있는 좁은 화면에서 열기 버튼이 비켜 갈 줄 수(그 밖의 화면은 한 줄)
-		OpenButtonWrapMaxWidth = 480, -- 임시값 (px): 화면 너비가 이보다 좁으면(세로 폰) 카운트다운이 두 줄이 될 수 있다고 본다. 가로 폰·PC 는 한 줄이라 공간을 아낀다
+		OpenButtonSize = { 170, 44 }, -- 임시값 (px): 위쪽 가운데 '괴수 선택' 버튼(12단계: 줄임)
+		OpenButtonGap = 8, -- 임시값 (px): (12단계: 위치 계산에 쓰이지 않는다 — 열기 버튼은 위쪽 가운데 맨 윗줄에 놓인다. 키는 호환용)
 		PanelWidth = 640, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
 		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
 		Padding = 14, -- 임시값 (px)
@@ -261,12 +270,12 @@ return {
 
 	MonsterHud = {
 		DisplayOrder = 41, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 위, 전투 HUD 42 아래)
-		AttackButtonSize = { 140, 140 }, -- 임시값 (px): 모바일 공격 버튼(높이 100px 이상)
-		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
-		TouchGap = 16, -- 임시값 (px): 점프 영역과 버튼 사이 간격
+		AttackButtonSize = { 72, 72 }, -- 임시값 (px): 모바일 공격 버튼(12단계: 140 → 96)
+		TouchMargin = 12, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 8, -- 임시값 (px): 점프 영역과 버튼 사이 간격
 		CooldownBarSize = { 160, 8 }, -- 임시값 (px): 조준선 없이 화면 가운데 아래에 놓는 쿨다운 막대
-		CooldownBarOffsetY = 80, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리
-		WarningSize = { 360, 44 }, -- 임시값 (px): 물 밖 경고 알약
+		CooldownBarOffsetY = 24, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리(12단계: 80 → 24)
+		WarningSize = { 240, 36 }, -- 임시값 (px): 물 밖 경고 알약(12단계: 360x44 → 240x36)
 		WarningAnchorY = 0.2, -- 임시값 (화면 높이 비율): 경고 알약 세로 위치의 최소 기준(알약 중심). 위쪽 가운데 '진영 변경'·카운트다운·'괴수 선택' 버튼과 겹치면 그 아래로 밀린다
 		WarningGap = 8, -- 임시값 (px): 경고 알약을 위쪽 가운데 버튼 아래로 밀 때 두는 간격
 		WarningTextSize = 22, -- 임시값
@@ -294,12 +303,12 @@ return {
 	-- 격자 탐색으로 자리를 찾는다(Logic/FlightHudState.layout). 상태 알약은 화면 가운데 아래(5a 쿨다운 막대 바로 아래)다. 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용.
 	FlightHud = {
 		DisplayOrder = 41, -- 임시값: ScreenGui.DisplayOrder (5a 괴수 HUD 와 같은 층: 포인트 HUD 40 위, 전투 HUD 42 아래. 두 HUD 의 버튼 자리는 겹치지 않게 배치한다)
-		ToggleButtonSize = { 120, 120 }, -- 임시값 (px): 비행/착륙 전환 버튼(터치, 높이 100px 이상)
-		UpDownButtonSize = { 110, 110 }, -- 임시값 (px): 상승·하강 버튼(터치, 누르는 동안, 높이 100px 이상)
-		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
-		TouchGap = 16, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
-		StatusSize = { 300, 44 }, -- 임시값 (px): '비행 중 · 고도' 알약·PC 키 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다)
-		StatusOffsetY = 112, -- 임시값 (px): 화면 가운데에서 알약 중심까지 아래쪽 거리(5a 쿨다운 막대 CooldownBarOffsetY 80 보다 아래)
+		ToggleButtonSize = { 56, 56 }, -- 임시값 (px): 비행/착륙 전환 버튼(터치 전용. 12단계: 120 → 56)
+		UpDownButtonSize = { 48, 48 }, -- 임시값 (px): 상승·하강 버튼(터치, 누르는 동안. 12단계: 110 → 72)
+		TouchMargin = 12, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 8, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
+		StatusSize = { 220, 36 }, -- 임시값 (px): '비행 중 · 고도' 알약·PC 키 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다. 12단계: 300x44 → 220x36)
+		StatusOffsetY = -60, -- 임시값 (px): 화면 가운데에서 알약 중심까지 세로 거리(음수 = 위쪽. 12단계: +112 → -60 — 아래쪽 왼쪽 열을 피해 가운데 위쪽에 둔다)
 		StatusTextSize = 22, -- 임시값
 		HintTextSize = 18, -- 임시값
 		PanelColor = { 24, 26, 32 }, -- 임시값
@@ -321,8 +330,8 @@ return {
 	VehicleSummon = {
 		DisplayOrder = 47, -- 임시값: 소환 창·막 ScreenGui.DisplayOrder (클랜 46 위, 진영 선택 50 아래)
 		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (전투 HUD 42 위, 상점 열기 45 아래)
-		OpenButtonSize = { 190, 56 }, -- 임시값 (px): 위쪽 가운데 '차량 소환' 버튼(터치 친화적)
-		OpenButtonGap = 14, -- 임시값 (px): 카운트다운 알약과 이 버튼 사이 간격(괴수 선택 버튼 MonsterSelect.OpenButtonGap 과 같은 자리 계산을 쓴다)
+		OpenButtonSize = { 170, 44 }, -- 임시값 (px): 위쪽 가운데 '차량 소환' 버튼(12단계: 줄임)
+		OpenButtonGap = 8, -- 임시값 (px): (12단계: 위치 계산에 쓰이지 않는다 — 열기 버튼은 위쪽 가운데 맨 윗줄에 놓인다. 키는 호환용)
 		PanelWidth = 560, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
 		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
 		Padding = 14, -- 임시값 (px)
@@ -351,12 +360,12 @@ return {
 	},
 	VehicleHud = {
 		DisplayOrder = 41, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 위, 전투 HUD 42 아래. 탑승 중에는 전투 HUD 가 숨는다)
-		StatusSize = { 320, 76 }, -- 임시값 (px): 상태 알약(역할·속도·내구도 막대). 좁은 화면에서는 너비를 화면에 맞춘다
-		StatusBottomMargin = 150, -- 임시값 (px): 화면 아래 가장자리에서 알약 아랫면까지(PC 핫바·모바일 아래쪽 컨트롤 위)
+		StatusSize = { 150, 40 }, -- 임시값 (px): 상태 알약(역할·속도·내구도 막대). 좁은 화면에서는 너비를 화면에 맞춘다(12단계: 320x76 → 150x40)
+		StatusBottomMargin = 24, -- 임시값 (px): 화면 아래 가장자리에서 알약 아랫면까지(PC 핫바·모바일 아래쪽 컨트롤 위. 12단계: 150 → 24)
 		HealthBarSize = { 280, 8 }, -- 임시값 (px): 알약 안 내구도 막대(너비는 알약에 맞춘다)
-		ExitButtonSize = { 110, 110 }, -- 임시값 (px): 터치 하차 버튼(높이 100px 이상)
-		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
-		TouchGap = 16, -- 임시값 (px): 하차 버튼과 점프 영역 사이 간격
+		ExitButtonSize = { 52, 52 }, -- 임시값 (px): 터치 하차 버튼(터치 전용. 12단계: 110 → 48)
+		TouchMargin = 12, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 8, -- 임시값 (px): 하차 버튼과 점프 영역 사이 간격
 		HintTextSize = 18, -- 임시값: PC 하차 안내('[Space] 하차')
 		StatusTextSize = 22, -- 임시값
 		RoleTextSize = 18, -- 임시값
@@ -386,19 +395,19 @@ return {
 		CrosshairMaxGap = 60, -- 임시값 (px): 벌어짐 상한
 		CrosshairColor = { 255, 255, 255 }, -- 임시값
 		CrosshairLimitColor = { 255, 120, 90 }, -- 임시값: 조준 방향이 포탑 한계에 걸려 잘렸을 때 색
-		AmmoPanelSize = { 220, 84 }, -- 임시값 (px): 무기 이름 + 탄약 + 재장전 문구 패널
+		AmmoPanelSize = { 100, 40 }, -- 임시값 (px): 무기 이름 + 탄약 + 재장전 문구 패널(12단계: 220x84 → 120x40)
 		AmmoPanelMargin = 20, -- 임시값 (px): PC 에서 오른쪽·아래쪽 가장자리 여백
 		ReloadBarSize = { 160, 8 }, -- 임시값 (px): 조준선 아래 재장전 진행 막대
-		ReloadBarOffsetY = 48, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리
-		LimitLabelOffset = { 24, 20 }, -- 임시값 (px): 조준선 중심에서 '포탑 한계' 문구까지 { 오른쪽, 아래쪽 } 거리
-		LimitLabelSize = { 120, 24 }, -- 임시값 (px)
+		ReloadBarOffsetY = 24, -- 임시값 (px): 화면 가운데에서 막대 중심까지 아래쪽 거리(12단계: 48 → 24, 조준선 바로 아래)
+		LimitLabelOffset = { 24, -11 }, -- 임시값 (px): 조준선 중심에서 '포탑 한계' 문구까지 { 오른쪽, 아래쪽 } 거리
+		LimitLabelSize = { 100, 22 }, -- 임시값 (px)
 		LowAmmoFraction = 0.25, -- 임시값 (비율): 탄창이 이 비율 이하이면 탄약 글자를 경고 색으로
 		HintSize = { 300, 28 }, -- 임시값 (px): PC 안내 알약 크기(탄약 패널 바로 위)
 		HintGap = 6, -- 임시값 (px): 탄약 패널과 안내 알약 사이 간격
-		TouchFireSize = { 130, 130 }, -- 임시값 (px): 터치 발사 버튼(높이 100px 이상)
-		TouchReloadSize = { 100, 100 }, -- 임시값 (px): 터치 재장전 버튼(높이 100px 이상)
-		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
-		TouchGap = 16, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
+		TouchFireSize = { 56, 56 }, -- 임시값 (px): 터치 발사 버튼(터치 전용. 12단계: 130 → 64)
+		TouchReloadSize = { 52, 52 }, -- 임시값 (px): 터치 재장전 버튼(터치 전용. 12단계: 100 → 48)
+		TouchMargin = 16, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 12, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
 		PanelColor = { 24, 26, 32 }, -- 임시값
 		PanelTransparency = 0.35, -- 임시값 (0~1)
 		TouchButtonColor = { 52, 58, 72 }, -- 임시값
@@ -422,16 +431,17 @@ return {
 	-- 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용. 터치 버튼은 100px 이상(Active = true).
 	AircraftHud = {
 		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (6a 운전 HUD 41 이상, 열기 버튼 43 미만 — 6b 무기 HUD 와 같은 층, 탑승 중에는 4단계 전투 HUD 가 숨는다)
-		StatusSize = { 300, 44 }, -- 임시값 (px): 고도·속도 알약(좁은 화면에서는 너비를 화면에 맞춘다)
+		StatusSize = { 130, 28 }, -- 임시값 (px): 고도·속도 알약(좁은 화면에서는 너비를 화면에 맞춘다. 12단계: 300x44 → 150x28)
 		StatusOffsetY = -150, -- 임시값 (px): 화면 가운데에서 알약 중심까지 세로 거리(음수 = 위쪽. 6b 조준선·재장전 막대 위)
-		StateSize = { 120, 30 }, -- 임시값 (px): '지상/비행 중'·'고도 한계' 상태 알약(상태 알약 아래)
+		StateSize = { 90, 22 }, -- 임시값 (px): '지상/비행 중'·'고도 한계' 상태 알약(상태 알약 아래)
 		HintSize = { 460, 28 }, -- 임시값 (px): PC 조종 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다)
 		HintOffsetY = 24, -- 임시값 (px): 화면 위쪽 가장자리에서 PC 안내 알약 윗면까지
-		UpDownButtonSize = { 110, 110 }, -- 임시값 (px): 터치 상승·하강(기수 올림·내림) 버튼(누르는 동안, 높이 100px 이상)
-		SwitchButtonSize = { 110, 110 }, -- 임시값 (px): 터치 무기 전환 버튼(높이 100px 이상)
-		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
-		TouchGap = 16, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
+		UpDownButtonSize = { 44, 44 }, -- 임시값 (px): 터치 상승·하강(기수 올림·내림) 버튼(누르는 동안, 터치 전용. 12단계: 110 → 44)
+		SwitchButtonSize = { 44, 44 }, -- 임시값 (px): 터치 무기 전환 버튼(터치 전용. 12단계: 110 → 44)
+		TouchMargin = 12, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 6, -- 임시값 (px): 버튼 사이·점프 영역과의 간격
 		MenuReserve = { 150, 56 }, -- 임시값 (px, 너비·높이): 화면 왼쪽 위 모서리 Roblox 메뉴·채팅 아이콘 자리(CoreGui 가 위에 그려 눌리지 않는다 — 터치 버튼은 이 영역을 반드시 피한다)
+		MenuReserveRight = { 150, 36 }, -- 임시값 (px, 너비·높이): 화면 오른쪽 위 모서리 Roblox 플레이어 목록 아이콘 줄(12단계. Config.Hud.TopCornerWidthPx 와 같은 폭, 안전 영역 inset 이상의 높이)
 		StatusTextSize = 22, -- 임시값
 		StateTextSize = 18, -- 임시값
 		HintTextSize = 16, -- 임시값
@@ -450,11 +460,11 @@ return {
 	-- 7a단계 함선 HUD(Logic/ShipHudState·Ui/ShipHudView). 무기 전환 터치 버튼 하나와 PC 조종 안내 알약 하나뿐이다(속도·내구도·하차·항행 불가 경고는 6a 운전 HUD).
 	ShipHud = {
 		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (6a 운전 HUD 41 이상, 열기 버튼 43 미만 — 6b 무기 HUD·6c 항공 HUD 와 같은 층. 항공 HUD 와 함선 HUD 는 동시에 보이지 않는다)
-		SwitchButtonSize = { 110, 110 }, -- 임시값 (px): 터치 무기 전환 버튼(높이 100px 이상)
+		SwitchButtonSize = { 44, 44 }, -- 임시값 (px): 터치 무기 전환 버튼(터치 전용. 12단계: 110 → 44)
 		HintSize = { 520, 28 }, -- 임시값 (px): PC 조종 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다)
 		HintOffsetY = 24, -- 임시값 (px): 화면 위쪽 가장자리에서 PC 안내 알약 윗면까지
-		TouchMargin = 24, -- 임시값 (px): 화면 가장자리 여백
-		TouchGap = 16, -- 임시값 (px): 버튼과 점프 영역 사이 간격
+		TouchMargin = 12, -- 임시값 (px): 화면 가장자리 여백
+		TouchGap = 8, -- 임시값 (px): 버튼과 점프 영역 사이 간격
 		MenuReserve = { 150, 56 }, -- 임시값 (px, 너비·높이): 화면 왼쪽 위 모서리 Roblox 메뉴·채팅 아이콘 자리(터치 버튼은 이 영역을 반드시 피한다)
 		HintTextSize = 16, -- 임시값
 		TouchTextSize = 22, -- 임시값
@@ -472,7 +482,7 @@ return {
 	SpawnChoice = {
 		DisplayOrder = 48, -- 임시값: 선택 창·막 ScreenGui.DisplayOrder (차량 소환 창 47 위, 진영 선택 50 아래)
 		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼 전용 ScreenGui.DisplayOrder (차량 소환 열기 버튼과 같은 층. 위치가 달라 겹치지 않는다)
-		OpenButtonSize = { 220, 48 }, -- 임시값 (px): 위쪽 가운데 '스폰 위치: …' 버튼(터치 친화적, 높이 44 이상)
+		OpenButtonSize = { 190, 44 }, -- 임시값 (px): 위쪽 가운데 '스폰 위치: …' 버튼(높이 44 이상. 12단계: 줄임)
 		OpenButtonGap = 8, -- 임시값 (px): 차량 소환 열기 버튼 아랫면과 이 버튼 사이 간격
 		PanelWidth = 520, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
 		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
@@ -505,11 +515,11 @@ return {
 	-- 위치는 SpawnChoiceUiState.buttonRect 결과 영역 아래(AnchorGap)가 기본이고, 거기에 줄이 모자라거나 다른 HUD 와 겹치면(모바일 가로·좁은 화면) 빈자리로 옮긴다(BaseUiState.toastRects 의 Avoid·MinWidth). 화면이 좁으면 너비를 화면에 맞춘다.
 	BaseToast = {
 		DisplayOrder = 49, -- 임시값: ScreenGui.DisplayOrder (스폰 선택 창 48 위, 진영 선택 50 아래: 토스트는 모달 막 위에 보이되 진영 선택 화면은 가리지 않는다)
-		Size = { 420, 52 }, -- 임시값 (px): 토스트 한 줄(너비는 화면 너비 - 2 × ScreenMargin 으로 줄어든다)
+		Size = { 420, 44 }, -- 임시값 (px): 토스트 한 줄(12단계: 52 → 44)(너비는 화면 너비 - 2 × ScreenMargin 으로 줄어든다)
 		AnchorGap = 10, -- 임시값 (px): 스폰 위치 열기 버튼 아랫면과 첫 토스트 사이 간격
 		Gap = 6, -- 임시값 (px): 토스트 줄 사이 간격
 		ScreenMargin = 8, -- 임시값 (px): 화면 가장자리 여백(좁은 화면에서 너비를 줄이는 기준)
-		MinWidth = 170, -- 임시값 (px): 기본 자리(스폰 위치 버튼 아래)에 줄이 모자랄 때 다른 HUD 를 피해 빈자리로 옮기며 너비를 줄이는 하한(글자는 두 줄로 접힌다)
+		MinWidth = 100, -- 임시값 (px): 기본 자리(스폰 위치 버튼 아래)에 줄이 모자랄 때 다른 HUD 를 피해 빈자리로 옮기며 너비를 줄이는 하한(글자는 두 줄로 접힌다)
 		TextSize = 20, -- 임시값
 		HalfDestroyedColor = { 150, 60, 50 }, -- 임시값: 반파 알림 배경
 		RebuiltColor = { 46, 110, 70 }, -- 임시값: 재건 알림 배경
@@ -556,11 +566,11 @@ return {
 	-- 10a단계 파밍 토스트(Logic/FarmUiState·Ui/FarmToastView). 위치 규칙은 BaseUiState.toastRects 를 그대로 쓴다(키 Size·AnchorGap·Gap·ScreenMargin·MinWidth 가 BaseToast 와 같아야 한다): 앵커 = 차고 열기 버튼 영역(= VehicleUiState.openButtonRect), 그 아래부터 쌓인다.
 	FarmToast = {
 		DisplayOrder = 49, -- 임시값: ScreenGui.DisplayOrder (BaseToast 와 같은 층 — 군인용·민간인용이라 동시에 보이지 않는다)
-		Size = { 420, 52 }, -- 임시값 (px): 토스트 한 줄(너비는 화면 너비 - 2 x ScreenMargin 으로 줄어든다)
+		Size = { 420, 44 }, -- 임시값 (px): 토스트 한 줄(12단계: 52 → 44)(너비는 화면 너비 - 2 x ScreenMargin 으로 줄어든다)
 		AnchorGap = 10, -- 임시값 (px): 차고 열기 버튼 아랫면과 첫 토스트 사이 간격
 		Gap = 6, -- 임시값 (px): 토스트 줄 사이 간격
 		ScreenMargin = 8, -- 임시값 (px)
-		MinWidth = 170, -- 임시값 (px): 빈자리 폴백에서 너비를 줄이는 하한
+		MinWidth = 100, -- 임시값 (px): 빈자리 폴백에서 너비를 줄이는 하한
 		TextSize = 20, -- 임시값
 		GotColor = { 46, 110, 70 }, -- 임시값: 획득(무기·차량·부품) 배경
 		EmptyColor = { 80, 80, 88 }, -- 임시값: 이미 비어 있음 배경
@@ -576,7 +586,7 @@ return {
 	BuildMenu = {
 		DisplayOrder = 47, -- 임시값: 메뉴 창·막 ScreenGui.DisplayOrder (차고 창 47 과 같은 층 — 한 번에 하나만 연다)
 		OpenButtonDisplayOrder = 43, -- 임시값: 열기 버튼·건설 모드 막대 전용 ScreenGui.DisplayOrder
-		OpenButtonSize = { 190, 48 }, -- 임시값 (px): 열기 버튼(터치 친화적, 높이 44 이상. SpawnChoice.OpenButtonSize 폭 220 이하)
+		OpenButtonSize = { 170, 44 }, -- 임시값 (px): 열기 버튼(높이 44 이상. 12단계: 줄임)
 		OpenButtonGap = 8, -- 임시값 (px): 차고 열기 버튼 아랫면과 이 버튼 사이 간격(SpawnChoice.OpenButtonGap 과 같다)
 		PanelWidth = 520, -- 임시값 (px): 창 너비(화면보다 크면 화면 너비에 맞춘다)
 		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이
@@ -589,9 +599,12 @@ return {
 		CloseButtonSize = { 140, 56 }, -- 임시값 (px): 닫기 버튼
 		ScrollBarThickness = 8, -- 임시값 (px)
 		-- 건설 모드 막대(설치·회전·철거·취소 버튼. PC 도 같은 버튼을 보인다): 화면 아래 가운데 한 줄
-		ModeBarButtonSize = { 88, 56 }, -- 임시값 (px): 막대 버튼 하나(높이 44 이상)
-		ModeBarGap = 10, -- 임시값 (px): 막대 버튼 사이 간격
-		ModeBarBottomMargin = 150, -- 임시값 (px): 막대 아랫면과 화면 아래 사이(아래쪽 조작 HUD 를 피하는 값 — client_build_layout_sim 이 겹침 0 을 검사하고 필요하면 조정한다)
+		ModeBarButtonSize = { 60, 44 }, -- 임시값 (px): 막대 버튼 하나(높이 44 이상. 12단계: 88x56 → 60x44)
+		ModeBarGap = 6, -- 임시값 (px): 막대 버튼 사이 간격
+		ModeBarBottomMargin = 30, -- 임시값 (px): 막대 아랫면과 화면 아래 사이(낮은 화면용 — 위쪽 띠에 안 들어갈 때. 12단계: 150 → 30. 휴대폰 가로에서 조준선·재장전 막대 아래, 왼쪽 아래 버튼 열과 점프 영역 사이)
+		ModeBarBandTop = 164, -- 임시값 (px): 위쪽 띠 규칙(12단계): 막대 위 한 줄의 윗면 y. 위쪽 가운데 열기 버튼 두 줄 아래(PC 162·휴대폰 134)이고 조준선 위. 높은 화면(세로 휴대폰·PC)에서 쓴다
+		ModeTextMinWidth = 180, -- 임시값 (px): 막대 위 한 줄의 최소 너비(막대가 세로 한 줄로 놓여 좁을 때 왼쪽으로 넓힌다)
+		ModeBarCenterHalf = 20, -- 임시값 (px): 화면 가운데에서 위쪽으로 비워 둘 거리(조준선 팔 끝 17 + 여유). 막대 아랫면이 가운데 - 이 값 위에 들어가야 위쪽 띠를 쓴다
 		PanelColor = { 24, 26, 32 }, -- 임시값
 		RowColor = { 52, 58, 72 }, -- 임시값
 		RowSelectedColor = { 46, 96, 150 }, -- 임시값
@@ -616,11 +629,11 @@ return {
 	-- 10b단계 경보 토스트(Logic/BuildUiState). 위치 규칙은 BaseUiState.toastRects 를 그대로 쓴다(키 Size·AnchorGap·Gap·ScreenMargin·MinWidth 가 BaseToast 와 같아야 한다): 앵커 = 건설 열기 버튼 영역, Avoid = 파밍 토스트 줄.
 	BuildToast = {
 		DisplayOrder = 49, -- 임시값: ScreenGui.DisplayOrder (BaseToast·FarmToast 와 같은 층 — 군인용과는 진영이 달라 동시에 보이지 않고, 파밍 토스트와는 Avoid 로 겹치지 않는다)
-		Size = { 420, 52 }, -- 임시값 (px): 토스트 한 줄
+		Size = { 420, 44 }, -- 임시값 (px): 토스트 한 줄(12단계: 52 → 44)
 		AnchorGap = 10, -- 임시값 (px): 앵커 아랫면과 첫 토스트 사이 간격
 		Gap = 6, -- 임시값 (px): 토스트 줄 사이 간격
 		ScreenMargin = 8, -- 임시값 (px)
-		MinWidth = 170, -- 임시값 (px): 빈자리 폴백에서 너비를 줄이는 하한
+		MinWidth = 100, -- 임시값 (px): 빈자리 폴백에서 너비를 줄이는 하한
 		TextSize = 20, -- 임시값
 		AlarmColor = { 170, 60, 40 }, -- 임시값: 경보 배경
 		BackgroundTransparency = 0.2, -- 임시값 (0~1)
@@ -649,7 +662,7 @@ return {
 	Radio = {
 		DisplayOrder = 51, -- 임시값: 패널·막 ScreenGui.DisplayOrder (진영 선택 50 위 — 무전은 캐릭터가 있을 때만 쓰이므로 진영 선택 패널과 같이 뜨지 않는다. 다른 모달(상점 45·클랜 46·차고/건설 47) 위에 열린다)
 		ButtonDisplayOrder = 43, -- 임시값: 무전 버튼 ScreenGui.DisplayOrder (다른 열기 버튼과 같은 층)
-		TouchButtonSize = { 56, 56 }, -- 임시값 (px): 터치 화면 무전 버튼(터치 최소 44 이상. 360x640 에서 들어가는 가장 큰 정사각형에 가깝다)
+		TouchButtonSize = { 44, 44 }, -- 임시값 (px): 터치 화면 무전 버튼(12단계: 왼쪽 아래 열의 설정 버튼 오른쪽 고정 자리 — MapLoadingState.otherHudRects.RadioSlot. 짧은 변 × 배율 ≥ Config.Hud.MinButtonPx)
 		PcButtonSize = { 150, 48 }, -- 임시값 (px): PC 무전 버튼(주파수 글자가 들어간다)
 		ButtonMargin = 8, -- 임시값 (px): 화면 가장자리·다른 HUD 와의 최소 간격(격자 탐색의 부풀림)
 		ScanStep = 8, -- 임시값 (px): 빈자리 탐색 격자 간격

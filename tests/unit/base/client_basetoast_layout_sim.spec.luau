@@ -4,6 +4,7 @@
 --   같은 세계의 진짜 스폰 위치 열기 버튼·차량 소환 열기 버튼, 그리고 진영 변경·카운트다운·포인트·상점·클랜(MapLoadingState.otherHudRects)과 겹치는 면적이 0 임을 6개 화면에서 고정한다(PC·터치).
 -- 확인하지 못하는 것: 실제 렌더링·실제 기기의 안전 영역 → PROGRESS.md 의 사용자 직접 확인 목록.
 local ClientWorld = require("../../support/ClientWorld")
+local HudCtx = require("../hud/hudctx")
 
 return function(t)
 	local expect = t.expect
@@ -11,11 +12,8 @@ return function(t)
 	local BaseConfig = t.load("shared/Config/Base")
 	local Ui = t.load("shared/Config/Ui")
 	local Platform = t.load("shared/Config/Platform")
-	local Factions = t.load("shared/Data/Factions")
 	local SpawnChoiceUiState = t.load("shared/Logic/SpawnChoiceUiState")
 	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local BaseUiState = t.load("shared/Logic/BaseUiState")
 
 	local GUI, OPEN_GUI, VEHICLE_OPEN_GUI = "BaseToast", "SpawnChoiceOpen", "VehicleSummonOpen"
 	local SCREENS = {
@@ -104,30 +102,15 @@ return function(t)
 		expect(actual.h).toBeNear(expected.h, 1e-6)
 	end
 
-	-- 연결부(BaseController.refreshView)가 순수 규칙에 넘기는 것과 같은 장애물: 위쪽 가운데 두 열기 버튼·진영 변경·카운트다운·왼쪽 가운데 포인트·상점·클랜 버튼
-	local function hudRects(view)
+	-- 연결부(BaseController.refreshView)와 같은 계산(12단계): HudLayout.toastRows — 지금 상태(살아 있는 걷는 군인)에서 보이는 모든 HUD 를 피한다. avoid = HudLayout.toastAvoid(같은 상태, 안전 영역 좌표)
+	local hudCtx, HudLayout = HudCtx.new(t)
+	local function pureRects(view, count, touch)
+		local scale = if touch then Platform.Mobile.UiScale else Platform.Pc.UiScale
+		local state = { Alive = true, Seated = false, VehicleClass = nil, BuildMode = false }
 		local vehicleRect = VehicleUiState.openButtonRect(Ui, view)
 		local spawnRect = SpawnChoiceUiState.buttonRect(Ui.SpawnChoice, view, vehicleRect)
-		local others = MapLoadingState.otherHudRects(Ui, view, #Factions.List)
-		return vehicleRect,
-			spawnRect,
-			{
-				vehicleRect,
-				spawnRect,
-				others.ChangeButton,
-				others.Countdown,
-				others.Points,
-				others.ShopButton,
-				others.ClanButton,
-			}
-	end
-
-	local function pureRects(view, count)
-		local vehicleRect, spawnRect, avoid = hudRects(view)
-		return BaseUiState.toastRects(Ui.BaseToast, view, spawnRect, count, { Avoid = avoid, Slots = MAX_VISIBLE }),
-			spawnRect,
-			vehicleRect,
-			avoid
+		local rows = HudLayout.toastRows(hudCtx, "BaseToast", view, touch, scale, state, count, MAX_VISIBLE, nil)
+		return rows, spawnRect, vehicleRect, HudLayout.toastAvoid(hudCtx, view, touch, scale, state)
 	end
 
 	t.describe(
@@ -143,7 +126,7 @@ return function(t)
 							local world = buildWorld(screen, touch)
 							fireHalves(world, MAX_VISIBLE)
 							local view = logical(screen, touch)
-							local pure, spawnRect, vehicleRect = pureRects(view, MAX_VISIBLE)
+							local pure, spawnRect, vehicleRect = pureRects(view, MAX_VISIBLE, touch)
 							expect(#pure >= 1).toBe(true) -- 계약: 모든 화면에서 첫 줄이 보인다(가로 폰 포함)
 
 							local rows = world.toastRows()
@@ -178,10 +161,10 @@ return function(t)
 
 					t.test(
 						name
-							.. ": 다른 HUD(진영 변경·카운트다운·포인트·상점·클랜)와 겹친 면적 0(허용치 0)",
+							.. ": 지금 상태에서 보이는 모든 HUD(왼쪽 아래 열·열기 버튼 줄·무전·전투 HUD 등)와 겹친 면적 0(허용치 0)",
 						function()
 							local view = logical(screen, touch)
-							local pure, _, _, avoid = pureRects(view, MAX_VISIBLE)
+							local pure, _, _, avoid = pureRects(view, MAX_VISIBLE, touch)
 							local total = 0
 							for _, hud in avoid do
 								for _, rect in pure do
@@ -202,7 +185,7 @@ return function(t)
 			function()
 				local world = buildWorld({ 1280, 720 }, false)
 				local view = logical({ 1280, 720 }, false)
-				local pure = pureRects(view, MAX_VISIBLE)
+				local pure = pureRects(view, MAX_VISIBLE, false)
 				for count = 1, MAX_VISIBLE do
 					world.stepClient(BaseConfig.Client.ToastSeconds + 1)
 					expect(#world.toastRows()).toBe(0)
@@ -224,7 +207,7 @@ return function(t)
 				world.setViewport(360, 640)
 				world.flush()
 				local view = logical({ 360, 640 }, false)
-				local pure = pureRects(view, 2)
+				local pure = pureRects(view, 2, false)
 				local rows = world.toastRows()
 				expect(#rows).toBe(#pure)
 				for index, row in rows do
@@ -236,9 +219,9 @@ return function(t)
 		t.test(
 			"화면이 너무 낮아 자리가 모자라면 아랫줄은 그리지 않는다(자리 수 = 순수 규칙)",
 			function()
-				local world = buildWorld({ 1280, 300 }, false)
+				local world = buildWorld({ 1280, 180 }, false)
 				fireHalves(world, MAX_VISIBLE)
-				local pure = pureRects(logical({ 1280, 300 }, false), MAX_VISIBLE)
+				local pure = pureRects(logical({ 1280, 180 }, false), MAX_VISIBLE, false)
 				expect(#pure).toBeLessThan(MAX_VISIBLE)
 				expect(#world.toastRows()).toBe(#pure)
 			end

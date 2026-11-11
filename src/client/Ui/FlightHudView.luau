@@ -22,7 +22,13 @@ local UserInputService = game:GetService("UserInputService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FlightHudState = require(Shared:WaitForChild("Logic"):WaitForChild("FlightHudState"))
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
 local MonsterHudState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterHudState"))
+local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
+local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
+local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -48,6 +54,7 @@ type ViewFields = {
 	_janitor: Janitor.Janitor,
 	_ui: any, -- Config.Ui.FlightHud
 	_uiAll: any, -- Config.Ui 전체(점프·스틱 영역·다른 HUD 자리를 구한다)
+	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표)
 	_platform: any, -- Config.Platform
 	_gui: ScreenGui,
 	_uiScale: UIScale,
@@ -118,84 +125,10 @@ local function reservesOf(uiAll: any): FlightHudState.Reserves
 	return { Jump = pairValue("JumpReserve"), Thumbstick = pairValue("ThumbstickReserve") }
 end
 
-local function hasHudSections(uiAll: any): boolean
-	return type(uiAll) == "table"
-		and type(uiAll.FactionSelect) == "table"
-		and type(uiAll.PointsHud) == "table"
-		and type(uiAll.Shop) == "table"
-		and type(uiAll.Clan) == "table"
-end
-
--- 다른 단계 HUD 의 자리(왼쪽 가운데 포인트·상점·클랜 버튼, 위쪽 가운데 진영 변경·카운트다운). 5a MonsterHudView 가 공격 버튼을 놓을 때 피하는 것과 같은 값.
-local function otherHudRects(uiAll: any, screen: ScreenSize): { Rect }
-	local list: { Rect } = {}
-	if not hasHudSections(uiAll) then
-		return list
-	end
-	for name, rect in MapLoadingState.otherHudRects(uiAll, screen, 1) do -- 진영 수는 FactionPanel(안 쓴다)에만 영향
-		if name ~= "FactionPanel" then
-			table.insert(list, rect)
-		end
-	end
-	return list
-end
-
--- 위쪽 가운데 HUD('진영 변경'·카운트다운·'괴수 선택' 버튼)의 자리. 5a 경고 알약이 이 아래로 밀리므로 경고 알약 자리를 구할 때 쓴다.
-local function topCenterRects(uiAll: any, screen: ScreenSize): { Rect }
-	local list: { Rect } = {}
-	if type(uiAll) ~= "table" then
-		return list
-	end
-	if hasHudSections(uiAll) then
-		local rects = MapLoadingState.otherHudRects(uiAll, screen, 1)
-		table.insert(list, rects.ChangeButton)
-		table.insert(list, rects.Countdown)
-	end
-	if type(uiAll.FactionSelect) == "table" and type(uiAll.MonsterSelect) == "table" then
-		table.insert(list, MonsterSelectState.openButtonRect(uiAll, screen))
-	end
-	return list
-end
-
--- 비행 HUD 가 가급적 피해야 하는 다른 HUD 의 자리를 모은다(UIScale 적용 전 px):
--- 5a 공격 버튼(터치일 때만) · 5a 쿨다운 막대 · 왼쪽 가운데·위쪽 가운데 HUD(FactionPanel 제외) · '괴수 선택' 버튼 · 5a 경고 알약.
--- Config.Ui 에 해당 구역이 없으면(시험용 가짜 설정 등) 그만큼만 모은다. 5a 파일은 수정하지 않고 같은 규칙(MonsterHudState·MonsterSelectState)을 불러서 같은 값을 만든다.
-local function collectAvoid(uiAll: any, screen: ScreenSize, isTouch: boolean): { Rect }
-	local list: { Rect } = {}
-	if type(uiAll) ~= "table" then
-		return list
-	end
-	local others = otherHudRects(uiAll, screen)
-	for _, rect in others do
-		table.insert(list, rect)
-	end
-	if type(uiAll.FactionSelect) == "table" and type(uiAll.MonsterSelect) == "table" then
-		table.insert(list, MonsterSelectState.openButtonRect(uiAll, screen))
-	end
-	local monsterUi = uiAll.MonsterHud
-	if type(monsterUi) == "table" then
-		local reserves = reservesOf(uiAll)
-		if isTouch then
-			table.insert(list, MonsterHudState.attackButtonRect(monsterUi, screen, reserves.Jump, others))
-		end
-		local barSize = monsterUi.CooldownBarSize
-		local barOffsetY = monsterUi.CooldownBarOffsetY
-		if
-			type(barSize) == "table"
-			and type(barSize[1]) == "number"
-			and type(barSize[2]) == "number"
-			and type(barOffsetY) == "number"
-		then
-			table.insert(list, {
-				x = (screen.w - barSize[1]) / 2,
-				y = screen.h / 2 + barOffsetY - barSize[2] / 2,
-				w = barSize[1],
-				h = barSize[2],
-			})
-		end
-		table.insert(list, MonsterHudState.warningRect(monsterUi, screen, topCenterRects(uiAll, screen)))
-	end
-	return list
+-- 비행 HUD 가 가급적 피해야 하는 다른 HUD 의 자리(화면 원점 좌표, UIScale 적용 전 px) = HudLayout.flightAvoid: 고정 HUD(진영 변경·포인트·상점·클랜·설정·무전·열기 버튼들·위쪽 모서리 아이콘 줄) ·
+-- 5a 공격 버튼(터치일 때만) · 5a 쿨다운 막대 · 5a 경고 알약. HudLayout.collect 의 FlightHud 와 같은 계산이다(장면 점검).
+local function collectAvoid(self: View, screen: ScreenSize, isTouch: boolean, scale: number): { Rect }
+	return HudLayout.flightAvoid(self._hudCtx, screen, isTouch, scale)
 end
 
 ----------------------------------------------------------------------
@@ -273,7 +206,7 @@ local function relayout(self: View)
 
 	local avoid = self._avoid
 	if avoid == nil then
-		avoid = collectAvoid(self._uiAll, screen, self._isTouch)
+		avoid = collectAvoid(self, screen, self._isTouch, scale)
 	end
 	local layout = FlightHudState.layout(self._ui, screen, reservesOf(self._uiAll), avoid)
 	self._layout = layout
@@ -420,6 +353,16 @@ function FlightHudView.new(options: Options): View
 		_janitor = janitor,
 		_ui = ui,
 		_uiAll = uiAll,
+		_hudCtx = HudLayout.contextFor(config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterHudState = MonsterHudState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+		}),
 		_platform = platform,
 		_gui = gui,
 		_uiScale = uiScale,

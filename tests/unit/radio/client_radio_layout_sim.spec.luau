@@ -11,12 +11,9 @@ return function(t)
 	local Radio = t.load("shared/Config/Radio")
 	local Ui = t.load("shared/Config/Ui")
 	local Platform = t.load("shared/Config/Platform")
-	local Factions = t.load("shared/Data/Factions")
-	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
-	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local BuildUiState = t.load("shared/Logic/BuildUiState")
-	local CombatUiState = t.load("shared/Logic/CombatUiState")
 	local RadioUiState = t.load("shared/Logic/RadioUiState")
+	local HudCtx = require("../hud/hudctx")
+	local hudCtx, HudLayout = HudCtx.new(t)
 
 	local BUTTON_GUI, PANEL_GUI = "RadioButton", "RadioPanel"
 	local SCREENS = {
@@ -72,30 +69,18 @@ return function(t)
 		return width * height
 	end
 
-	-- 서 있을 때 화면에 있는 다른 HUD 전부(컨트롤러와 따로, 순수 모듈로 직접 계산한다). 진영 선택 패널은 캐릭터가 없을 때만 떠서 제외.
+	local function scaleOf(touch)
+		return if touch then Platform.Mobile.UiScale else Platform.Pc.UiScale
+	end
+
+	-- 12단계: 무전 버튼 자리는 HudLayout.radioRect(안전 영역 좌표 — 터치는 설정 버튼 옆 고정 칸, PC 는 빈자리 탐색)가 정한다.
+	-- 서 있을 때 다른 HUD 전부는 순수 모듈로 따로 모은다(HudCtx.standingRects — HudLayout 의 목록 함수와 독립).
+	local function expectedRect(view, touch)
+		return HudLayout.radioRect(hudCtx, view, touch, scaleOf(touch))
+	end
+
 	local function hudRects(view, touch)
-		local garage = VehicleUiState.openButtonRect(Ui, view)
-		local others = MapLoadingState.otherHudRects(Ui, view, #Factions.List)
-		local list = {
-			garage,
-			BuildUiState.openButtonRect(Ui.BuildMenu, garage),
-			others.ChangeButton,
-			others.Countdown,
-			others.Points,
-			others.ShopButton,
-			others.ClanButton,
-		}
-		if touch then
-			-- 전투 터치 버튼 3개: 컨트롤러와 같게 다른 HUD 만 피하도록 계산한다(점프·이동 스틱 예약 영역은 buttonRect 의 reserves 로 따로 간다)
-			local buttons = CombatUiState.touchLayout(Ui.Combat, view, table.clone(list))
-			table.insert(list, buttons.Fire)
-			table.insert(list, buttons.Reload)
-			table.insert(list, buttons.Switch)
-		end
-		local reserved = CombatUiState.reservedRects(Ui.Combat, view)
-		table.insert(list, reserved.Jump)
-		table.insert(list, reserved.Thumbstick)
-		return list
+		return HudCtx.standingRects(hudCtx, HudLayout, view, touch, scaleOf(touch))
 	end
 
 	for _, case in SCREENS do
@@ -110,17 +95,14 @@ return function(t)
 					local view = logical(screen, touch)
 					local rect = rectOf(world.get(BUTTON_GUI, "Button"))
 					local list = hudRects(view, touch)
-					local reserved = CombatUiState.reservedRects(Ui.Combat, view)
-					local expected, free = RadioUiState.buttonRect(Ui.Radio, view, touch, list, {
-						Jump = reserved.Jump,
-						Thumbstick = reserved.Thumbstick,
-					})
+					local expected, free = expectedRect(view, touch)
 					expect(free).toBe(true)
 					expect(rect.x).toBeNear(expected.x, 1e-6)
 					expect(rect.y).toBeNear(expected.y, 1e-6)
 					expect(rect.w).toBeNear(expected.w, 1e-6)
 					expect(rect.h).toBeNear(expected.h, 1e-6)
-					expect(inside(rect, view)).toBe(true)
+					local inset = HudLayout.topInset(hudCtx.Hud, touch, scaleOf(touch))
+					expect(inside(rect, { w = view.w, h = view.h - inset })).toBe(true) -- 안전 영역 안
 					expect(rect.w >= 44 and rect.h >= 44).toBe(true)
 					for index, other in list do
 						expect(areaOf(rect, other)).toBe(0)
@@ -172,15 +154,7 @@ return function(t)
 				world.setViewport(360, 640)
 				world.flush()
 				local view = logical(SCREENS[2], false)
-				local list = hudRects(view, false)
-				local reserved = CombatUiState.reservedRects(Ui.Combat, view)
-				local expected = RadioUiState.buttonRect(
-					Ui.Radio,
-					view,
-					false,
-					list,
-					{ Jump = reserved.Jump, Thumbstick = reserved.Thumbstick }
-				)
+				local expected = expectedRect(view, false)
 				local rect = rectOf(world.get(BUTTON_GUI, "Button"))
 				expect(rect.x).toBeNear(expected.x, 1e-6)
 				expect(rect.y).toBeNear(expected.y, 1e-6)

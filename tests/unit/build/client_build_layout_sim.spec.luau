@@ -2,10 +2,10 @@
 -- 10b단계 건설 열기 버튼·건설 모드 막대·경보 토스트 배치 시뮬레이션 스펙. 계약: docs/stages/stage-10b.md §3.9·§8(12단계: 겹침 허용치 0)·§9, 결정 D-277·D-278.
 -- 사양: "PC·모바일 모두 지원(건설 버튼 포함)". 진짜 BuildController·View 가 가짜 GUI 에 놓은 열기 버튼·막대·토스트 줄의 위치·크기가 순수 규칙(BuildUiState.openButtonRect·modeBarRects, BaseUiState.toastRects)과 같고,
 --   진영 변경·카운트다운·포인트·상점·클랜(MapLoadingState.otherHudRects, 가운데 진영 선택 패널은 캐릭터가 없을 때만 떠서 제외)·차고 열기 버튼과 겹치는 면적을 PC 1280x720 · 360x640 · 667x375 · 844x390(터치)에서 고정한다.
---   겹침 허용 목록은 늘리지 않는다: 열기 버튼 자리는 군인 '스폰 위치' 버튼과 같아서(민간인에게는 비어 있다) 그 버튼의 허용치(7b client_spawnchoice_layout_sim)를 그대로 쓰고, 경보 토스트는 허용치 없이 0 이다.
---   건설 모드 막대는 새 요소라 PC 에서는 모든 것과 면적 0 이고, 낮고 좁은 터치 화면에서는 위쪽 HUD 가 이미 빽빽해 피할 빈자리가 없어(막대 높이 44px 이상) 지금 값을 알려진 한계로 고정한다 — 12단계가 0 으로 만든다(PROGRESS.md 사용자 확인 목록).
+--   12단계: 겹침 허용 표는 없다 — 열기 버튼·경보 토스트는 모든 화면에서 0 이고, 건설 모드 막대는 전투 HUD·고정 HUD 를 피한 자리(HudLayout.buildBarRects)에 놓이며 장면 점검(hud_scenes)이 0 을 고정한다.
 -- 확인하지 못하는 것: 실제 렌더링·실제 기기의 안전 영역·Roblox 기본 점프·이동 스틱의 실제 위치 → PROGRESS.md 의 사용자 직접 확인 목록.
 local ClientWorld = require("../../support/ClientWorld")
+local HudCtx = require("../hud/hudctx")
 
 return function(t)
 	local expect = t.expect
@@ -15,20 +15,16 @@ return function(t)
 	local Factions = t.load("shared/Data/Factions")
 	local VehicleUiState = t.load("shared/Logic/VehicleUiState")
 	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
-	local BaseUiState = t.load("shared/Logic/BaseUiState")
 	local BuildUiState = t.load("shared/Logic/BuildUiState")
 
 	local GUI, OPEN_GUI, TOAST_GUI = "BuildMenu", "BuildMenuOpen", "BuildToast"
-	-- { 너비, 높이, 터치인가, 열기 버튼이 다른 HUD 와 겹치는 알려진 면적 상한(px², 배율 적용 전 기준) }
-	-- 열기 버튼 자리 = 군인 '스폰 위치' 버튼 자리(7b). 그 버튼의 허용치(PC 360x640 제외·터치 표)와 같은 값이라 목록이 늘지 않는다. 12단계 목표 0.
+	-- { 너비, 높이, 터치인가 }
 	local SCREENS = {
-		{ 1280, 720, false, 0 },
-		{ 360, 640, true, 6156 },
-		{ 667, 375, true, 6143 },
-		{ 844, 390, true, 5532 },
+		{ 1280, 720, false },
+		{ 360, 640, true },
+		{ 667, 375, true },
+		{ 844, 390, true },
 	}
-	-- 건설 모드 막대가 (진영 변경·카운트다운·포인트·상점·클랜)·차고 열기 버튼과 겹치는 알려진 면적 상한(px²). 새 요소의 한계 — 12단계 목표 0.
-	local KNOWN_BAR_OVERLAP = { 0, 7800, 17700, 13800 } -- 실제 7728 / 17628 / 13736 를 올림. ModeBarBottomMargin 0 이면 0 이지만 PC 슬롯 바·터치 점프·이동 스틱을 가린다(그 값은 12단계가 정한다)
 	local MAX_VISIBLE = Build.Client.MaxVisible
 
 	local function buildWorld(screen, touch)
@@ -77,10 +73,10 @@ return function(t)
 		expect(actual.h).toBeNear(expected.h, 1e-6)
 	end
 
-	-- 다른 HUD 장애물: 연결부(BuildController.refreshToasts)와 같은 목록(진영 선택 패널 제외)
+	-- 다른 HUD(안전 영역 좌표): 왼쪽 아래 열(진영 변경·포인트·상점·클랜·설정). 카운트다운은 사망 중에만 보여 살아 있는 건설 장면에는 없다.
 	local function otherRects(view)
 		local others = MapLoadingState.otherHudRects(Ui, view, #Factions.List)
-		return { others.ChangeButton, others.Countdown, others.Points, others.ShopButton, others.ClanButton }
+		return { others.ChangeButton, others.Points, others.ShopButton, others.ClanButton, others.SettingsButton }
 	end
 
 	local function sumOverlap(rect, list)
@@ -91,13 +87,14 @@ return function(t)
 		return total
 	end
 
-	local function pureToasts(view, count)
+	-- 연결부(BuildController.refreshToasts)와 같은 계산: HudLayout.toastRows(걷는 살아 있는 민간인, 건설 모드 막대 보임 여부 = barVisible)
+	local hudCtx, HudLayout = HudCtx.new(t)
+	local function pureToasts(view, count, touch, barVisible)
+		local scale = if touch then Platform.Mobile.UiScale else Platform.Pc.UiScale
+		local state = { Alive = true, Seated = false, VehicleClass = nil, BuildMode = barVisible == true }
 		local garage = VehicleUiState.openButtonRect(Ui, view)
 		local anchor = BuildUiState.openButtonRect(Ui.BuildMenu, garage)
-		local avoid = otherRects(view)
-		table.insert(avoid, garage)
-		return BaseUiState.toastRects(Ui.BuildToast, view, anchor, count, { Avoid = avoid, Slots = MAX_VISIBLE }),
-			anchor
+		return HudLayout.toastRows(hudCtx, "BuildToast", view, touch, scale, state, count, MAX_VISIBLE, nil), anchor
 	end
 
 	local function fireAlarms(world, count)
@@ -139,11 +136,10 @@ return function(t)
 	for _, case in SCREENS do
 		local screen, touch = { case[1], case[2] }, case[3]
 		local name = case[1] .. "x" .. case[2] .. (if touch then " 터치" else " PC")
-		local index = table.find(SCREENS, case)
 
 		t.describe(name, function()
 			t.test(
-				"열기 버튼: 순수 규칙(openButtonRect)과 같은 자리·화면 안·차고 열기 버튼과 겹침 0·다른 HUD 와 겹침은 알려진 상한 이내",
+				"열기 버튼: 순수 규칙(openButtonRect)과 같은 자리·화면 안·차고 열기 버튼과 겹침 0·다른 HUD 와 겹침 0(12단계: 허용 표 삭제)",
 				function()
 					local world = buildWorld(screen, touch)
 					local view = logical(screen, touch)
@@ -154,20 +150,19 @@ return function(t)
 					expect(inside(rect, view)).toBe(true)
 					expect(rect.h >= 44).toBe(true)
 					expect(areaOf(rect, garage)).toBe(0)
-					expect(sumOverlap(rect, otherRects(view))).toBeLessThanOrEqual(case[4])
+					expect(sumOverlap(rect, otherRects(view))).toBe(0)
 				end
 			)
 
 			t.test(
-				"건설 모드 막대: 순수 규칙(modeBarRects)과 같은 자리·화면 안·버튼 높이 44px 이상·서로 겹침 0·다른 HUD 와 겹침은 알려진 상한 이내",
+				"건설 모드 막대: 순수 규칙(HudLayout.buildBarRects)과 같은 자리·화면 안·버튼 높이 44px 이상·서로 겹침 0·막대 위 한 줄도 화면 안",
 				function()
 					local world = buildWorld(screen, touch)
 					enterMode(world)
 					local view = logical(screen, touch)
-					local expected = BuildUiState.modeBarRects(Ui.BuildMenu, view, BuildUiState.ModeButtons)
+					local scale = if touch then Platform.Mobile.UiScale else Platform.Pc.UiScale
+					local expected = HudLayout.buildBarRects(hudCtx, view, touch, scale)
 					local actual = barButtons(world)
-					local total = 0
-					local garage = VehicleUiState.openButtonRect(Ui, view)
 					for _, buttonName in BuildUiState.ModeButtons do
 						expectRect(actual[buttonName], expected[buttonName])
 						expect(inside(actual[buttonName], view)).toBe(true)
@@ -177,10 +172,8 @@ return function(t)
 								expect(areaOf(actual[buttonName], actual[other])).toBe(0)
 							end
 						end
-						total += sumOverlap(actual[buttonName], otherRects(view)) + areaOf(actual[buttonName], garage)
 					end
-					expect(total).toBeLessThanOrEqual(KNOWN_BAR_OVERLAP[index])
-					-- 막대 위 한 줄도 화면 안이다
+					expectRect(rectOf(world.get(OPEN_GUI, "ModeText")), expected.Text)
 					expect(inside(rectOf(world.get(OPEN_GUI, "ModeText")), view)).toBe(true)
 				end
 			)
@@ -191,7 +184,7 @@ return function(t)
 					local world = buildWorld(screen, touch)
 					fireAlarms(world, MAX_VISIBLE)
 					local view = logical(screen, touch)
-					local pure, anchor = pureToasts(view, MAX_VISIBLE)
+					local pure, anchor = pureToasts(view, MAX_VISIBLE, touch, false)
 					expect(#pure >= 1).toBe(true) -- 모든 화면에서 첫 줄이 보인다(가로 폰 포함)
 					local frames = toastFrames(world)
 					expect(#frames).toBe(#pure) -- 자리가 모자라면 아랫줄은 그리지 않는다
@@ -221,9 +214,14 @@ return function(t)
 					fireAlarms(world, MAX_VISIBLE)
 					local frames = toastFrames(world)
 					local bars = world.controllers.BuildController.getMenuView():GetBarRects()
+					-- 토스트는 안전 영역 ScreenGui, 막대는 None ScreenGui 라 원점이 다르다 — 토스트에 위쪽 inset 을 더해 같은 좌표계로 비교한다
+					local scale = if touch then Platform.Mobile.UiScale else Platform.Pc.UiScale
+					local inset = HudLayout.topInset(hudCtx.Hud, touch, scale)
 					for _, frame in frames do
+						local toast = rectOf(frame)
+						toast.y += inset
 						for _, rect in bars do
-							expect(areaOf(rectOf(frame), rect)).toBe(0)
+							expect(areaOf(toast, rect)).toBe(0)
 						end
 					end
 				end
@@ -261,7 +259,7 @@ return function(t)
 			function()
 				local world = buildWorld(SCREENS[1], false)
 				local view = logical(SCREENS[1], false)
-				local pure = pureToasts(view, MAX_VISIBLE)
+				local pure = pureToasts(view, MAX_VISIBLE, false, false)
 				for count = 1, MAX_VISIBLE do
 					world.step(Build.Client.ToastSeconds + 1)
 					expect(#toastFrames(world)).toBe(0)
@@ -283,7 +281,7 @@ return function(t)
 				world.setViewport(360, 640)
 				world.flush()
 				local view = logical(SCREENS[2], false)
-				local pure = pureToasts(view, 2)
+				local pure = pureToasts(view, 2, false, false)
 				local frames = toastFrames(world)
 				expect(#frames).toBe(#pure)
 				for position, frame in frames do
@@ -299,9 +297,9 @@ return function(t)
 		t.test(
 			"화면이 너무 낮아 자리가 모자라면 아랫줄은 그리지 않는다(자리 수 = 순수 규칙)",
 			function()
-				local world = buildWorld({ 1280, 300 }, false)
+				local world = buildWorld({ 1280, 180 }, false)
 				fireAlarms(world, MAX_VISIBLE)
-				local pure = pureToasts(logical({ 1280, 300 }, false), MAX_VISIBLE)
+				local pure = pureToasts(logical({ 1280, 180 }, false), MAX_VISIBLE, false, false)
 				expect(#pure).toBeLessThan(MAX_VISIBLE)
 				expect(#toastFrames(world)).toBe(#pure)
 			end

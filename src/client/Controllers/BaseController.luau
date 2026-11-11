@@ -20,12 +20,21 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
+local HudLayout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
+local AircraftHudState = require(Shared:WaitForChild("Logic"):WaitForChild("AircraftHudState"))
+local ShipHudState = require(Shared:WaitForChild("Logic"):WaitForChild("ShipHudState"))
+local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiState"))
+local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
+local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
+local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
 local Net = require(Shared:WaitForChild("Net"))
 local BaseUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BaseUiState"))
 local SpawnChoiceUiState = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnChoiceUiState"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
-local Factions = require(Shared:WaitForChild("Data"):WaitForChild("Factions"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
@@ -39,6 +48,7 @@ type Context = {
 
 type State = {
 	player: Player,
+	hudCtx: any?, -- HudLayout 문맥(처음 쓸 때 만든다)
 	janitor: Janitor.Janitor, -- 이 컨트롤러가 만든 모든 연결·View 를 모은다
 	config: any, -- 집계 Config
 	clientCfg: any, -- Config.Base.Client
@@ -85,6 +95,61 @@ end
 -- 터치 UI 를 켤지 판정: 터치가 되고, 키보드와 마우스를 "둘 다" 갖춘 PC 형태가 아닐 때(SpawnChoiceController 와 같은 규칙)
 local function isMobile(): boolean
 	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+end
+
+-- 12단계: 토스트가 피할 HUD 를 정하려고 내 상태(살아 있음·좌석에 앉음·항공기/함선·건설 모드)를 읽는다. HudLayout.toastRows 가 이 상태에서 보이는 HUD 를 모두 피한다.
+local function liveHudState(player: Player, buildMode: boolean): any
+	local character = player.Character
+	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
+	local seat: any = if humanoid ~= nil then humanoid.SeatPart else nil
+	local vehicleClass: string? = nil
+	if seat ~= nil then
+		vehicleClass = "Ground"
+		local node: any = seat.Parent
+		while node ~= nil and node:GetAttribute(Names.Attr.VehicleId) == nil do
+			node = node.Parent
+		end
+		local vehicleId: any = if node ~= nil then node:GetAttribute(Names.Attr.VehicleId) else nil
+		local info: any = if type(vehicleId) == "string" then (VehiclesData.Info :: any)[vehicleId] else nil
+		if type(info) == "table" and type(info.Class) == "string" then
+			vehicleClass = info.Class
+		end
+	end
+	return {
+		Alive = player:GetAttribute(Names.Attr.SpawnPhase) == SpawnFlow.Phase.Alive,
+		Seated = seat ~= nil,
+		VehicleClass = vehicleClass,
+		BuildMode = buildMode,
+	}
+end
+
+-- HudLayout 문맥(처음 쓸 때 만든다)
+local function hudContext(s: State): any
+	local ctx = s.hudCtx
+	if ctx == nil then
+		ctx = HudLayout.contextFor(s.config, {
+			MapLoadingState = MapLoadingState,
+			CombatUiState = CombatUiState,
+			MonsterSelectState = MonsterSelectState,
+			VehicleUiState = VehicleUiState,
+			VehicleWeaponHudState = VehicleWeaponHudState,
+			AircraftHudState = AircraftHudState,
+			ShipHudState = ShipHudState,
+			SpawnChoiceUiState = SpawnChoiceUiState,
+			BuildUiState = BuildUiState,
+			RadioUiState = RadioUiState,
+			BaseUiState = BaseUiState,
+		})
+		s.hudCtx = ctx
+	end
+	return ctx
+end
+
+-- 토스트 ScreenGui 가 쓰는 UIScale(터치 판정에 따른 Platform 배율)
+local function uiScaleOf(s: State, mobile: boolean): number
+	local platform: any = s.config.Platform
+	local entry: any = if mobile then platform.Mobile else platform.Pc
+	return entry.UiScale
 end
 
 local function readFaction(player: Player): string?
@@ -152,29 +217,19 @@ refreshView = function(s: State)
 		local rects: { BaseUiState.Rect } = {}
 		local screen = view:LogicalScreen()
 		if screen ~= nil then
-			-- 스폰 위치 열기 버튼(차량 소환 열기 버튼 바로 아래) 아래부터 쌓는다
-			local anchor = SpawnChoiceUiState.buttonRect(
-				s.config.Ui.SpawnChoice,
+			-- 스폰 위치 열기 버튼(차량 소환 열기 버튼 바로 아래) 아래부터 쌓는다. 기본 자리에 줄이 모자라거나 다른 HUD 와 겹치면(모바일 가로·좁은 화면) 빈자리로 옮긴다:
+			-- 지금 상태(살아 있음·앉음·항공기/함선)에서 보이는 모든 HUD 를 피한다(HudLayout.toastRows — 장면 점검과 같은 계산)
+			local mobile = isMobile()
+			rects = HudLayout.toastRows(
+				hudContext(s),
+				"BaseToast",
 				screen,
-				VehicleUiState.openButtonRect(s.config.Ui, screen)
-			)
-			-- 기본 자리에 줄이 모자라거나 다른 HUD 와 겹치면(모바일 가로·좁은 화면) 빈자리로 옮긴다: 위쪽 가운데 두 열기 버튼·진영 변경 버튼·카운트다운·왼쪽 가운데 포인트·상점·클랜 버튼을 피한다
-			local others = MapLoadingState.otherHudRects(s.config.Ui, screen, #Factions.List)
-			local avoid: { BaseUiState.Rect } = {
-				VehicleUiState.openButtonRect(s.config.Ui, screen),
-				anchor,
-				others.ChangeButton,
-				others.Countdown,
-				others.Points,
-				others.ShopButton,
-				others.ClanButton,
-			}
-			rects = BaseUiState.toastRects(
-				s.uiCfg,
-				screen,
-				anchor,
+				mobile,
+				uiScaleOf(s, mobile),
+				liveHudState(s.player, false),
 				#viewModel.Rows,
-				{ Avoid = avoid, Slots = s.maxVisible }
+				s.maxVisible,
+				nil
 			)
 		end
 		view:Render(viewModel.Rows, rects)
@@ -408,6 +463,7 @@ function BaseController.Init(ctx: Context)
 
 	local s: State = {
 		player = player,
+		hudCtx = nil,
 		janitor = Janitor.new(),
 		config = config,
 		clientCfg = baseCfg.Client,

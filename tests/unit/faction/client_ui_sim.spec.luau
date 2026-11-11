@@ -20,6 +20,7 @@ return function(t)
 
 	local Names = t.load("shared/Names")
 	local Strings = t.load("shared/Config/Strings")
+	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
 	local SELECT = Names.Remote.FactionSelect
 	local GET_STATE = Names.Remote.FactionGetState
 	local COUNTS_CHANGED = Names.Remote.FactionCountsChanged
@@ -611,6 +612,7 @@ return function(t)
 		loadShared("Data/Factions", "src/shared/Data/Factions.luau")
 		loadShared("Logic/FactionRules", "src/shared/Logic/FactionRules.luau")
 		loadShared("Logic/FactionUiState", "src/shared/Logic/FactionUiState.luau")
+		loadShared("Logic/MapLoadingState", "src/shared/Logic/MapLoadingState.luau")
 		loadShared("Util/Janitor", "src/shared/Util/Janitor.luau")
 		loadShared("Util/Signal", "src/shared/Util/Signal.luau")
 		loadShared("Util/Validate", "src/shared/Util/Validate.luau")
@@ -1415,12 +1417,24 @@ return function(t)
 			end
 		)
 
-		t.test("터치와 키보드가 모두 있으면(노트북 등) PC 로 본다", function()
+		t.test("터치와 키보드·마우스가 모두 있으면(터치 노트북 등) PC 로 본다", function()
 			local world = buildWorld()
 			world.uis.TouchEnabled = true
+			world.uis.MouseEnabled = true
 			world.init()
 			expect(world.gui():FindFirstChild("UIScale").Scale).toBe(world.config.Platform.Pc.UiScale)
 		end)
+
+		t.test(
+			"터치 + 키보드만 있고 마우스가 없으면(키보드 태블릿) 모바일 배율이다(D-097, 다른 View·컨트롤러와 같은 식)",
+			function()
+				local world = buildWorld()
+				world.uis.TouchEnabled = true
+				world.uis.MouseEnabled = false
+				world.init()
+				expect(world.gui():FindFirstChild("UIScale").Scale).toBe(world.config.Platform.Mobile.UiScale)
+			end
+		)
 
 		t.test("블루투스 키보드를 연결하면 다음 갱신에서 배율이 바뀐다", function()
 			local world = buildWorld({ touchOnly = true })
@@ -1428,6 +1442,7 @@ return function(t)
 			local scale = world.gui():FindFirstChild("UIScale")
 			expect(scale.Scale).toBe(world.config.Platform.Mobile.UiScale)
 			world.uis.KeyboardEnabled = true
+			world.uis.MouseEnabled = true
 			world.setAttr(Names.Attr.SpawnPhase, "Alive") -- 아무 갱신
 			expect(scale.Scale).toBe(world.config.Platform.Pc.UiScale)
 		end)
@@ -1523,24 +1538,34 @@ return function(t)
 
 			-- 카운트다운의 세로 위치(버튼이 보일 때, Hud 틀 안 좌표): 버튼 위쪽 여백 + 버튼 높이 + 간격, 정수로 올림.
 			-- 틀 안에서는 버튼과 알약이 같은 배율로 함께 커지므로 위치 계산에 배율이 들어가지 않는다.
-			local function expectedTopBelowButton(ui)
-				return math.ceil(ui.ChangeButtonMargin + ui.ChangeButtonSize[2] + ui.ButtonSpacing)
+			-- 12단계: 카운트다운은 위쪽 가운데 열기 버튼 줄 바로 아래(MapLoadingState.countdownTop). 진영 변경 버튼은 왼쪽 아래 열로 옮겼다.
+			local function expectedTopBelowButton(uiAll)
+				return math.ceil(MapLoadingState.countdownTop(uiAll))
+			end
+			local function expectedMaxWidth(ui, screenWidth, scale)
+				return math.floor(
+					math.max(0, math.min(screenWidth / scale - 2 * ui.ChangeButtonMargin, ui.CountdownMaxWidth))
+				)
 			end
 
 			t.test(
-				"'진영 변경' 버튼은 우상단이 아니라 위쪽 가운데에 있다(우상단은 Roblox 기본 플레이어 목록이 가린다)",
+				"'진영 변경' 버튼은 왼쪽 아래 열의 첫 칸에 있다(우상단은 Roblox 기본 플레이어 목록이 가리고, 위쪽 가운데는 열기 버튼 줄이다)",
 				function()
 					local world = buildWorld()
 					world.boot()
 					joinAs(world, "Military")
 					local ui = world.config.Ui.FactionSelect
+					local stack = MapLoadingState.coreStack(world.config.Ui)
 					local button = world.get("ChangeButton")
 					expect(visible(button)).toBe(true)
-					expect(button.AnchorPoint.X).toBe(0.5)
-					expect(button.Position.XScale).toBe(0.5)
-					expect(button.Position.XOffset).toBe(0)
-					expect(button.Position.YScale).toBe(0)
-					expect(button.Position.YOffset).toBe(ui.ChangeButtonMargin)
+					expect(button.AnchorPoint.X).toBe(0)
+					expect(button.Position.XScale).toBe(0)
+					expect(button.Position.XOffset).toBe(stack.Margin)
+					expect(button.Position.YScale).toBe(stack.AnchorY)
+					expect(button.Position.YOffset).toBeNear(
+						stack.Change - stack.AnchorY * (stack.Height + stack.Margin),
+						1e-9
+					)
 					expect(button.Size.XOffset).toBe(ui.ChangeButtonSize[1])
 					expect(button.Size.YOffset).toBe(ui.ChangeButtonSize[2])
 					noProblems(world)
@@ -1564,12 +1589,11 @@ return function(t)
 			)
 
 			t.test(
-				"카운트다운은 '진영 변경' 버튼과 같은 줄이 아니라 그 아래 줄이라서 어느 화면 폭에서도 겹치지 않는다",
+				"카운트다운은 위쪽 가운데 열기 버튼 줄 아래 줄이고 진영 변경 버튼(왼쪽 아래 열)과 떨어져 있어 어느 화면 폭에서도 겹치지 않는다",
 				function()
 					for _, screen in SCREENS do
 						for _, phase in { "Dead", "Switching", "Joining" } do
 							local world = waitingWorld(screen, phase)
-							local ui = world.config.Ui.FactionSelect
 							local button = world.get("ChangeButton")
 							local countdown = world.get("Countdown")
 							local where = screen.name .. " / " .. phase
@@ -1579,22 +1603,21 @@ return function(t)
 							-- 같은 Hud 틀 안에 있어서 같은 배율로 함께 커지므로, 틀 안 좌표만 비교하면 된다
 							expect(button.Parent).toBe(countdown.Parent)
 							expect(button.Parent.Name).toBe("Hud")
-							-- 버튼의 아래쪽 끝(위쪽 여백 + 높이)보다 알약의 위쪽 끝이 간격만큼 아래에 있다 = 세로로 떨어져 있으므로
-							-- 알약이 아무리 넓어져도(글자 길이·화면 폭과 무관하게) 버튼과 겹칠 수 없다.
-							local buttonBottom = button.Position.YOffset + button.Size.YOffset
-							if countdown.Position.YOffset < buttonBottom + ui.ButtonSpacing then
+							-- 12단계: 카운트다운은 위쪽 가운데 열기 버튼 줄(괴수 선택·차량 소환·스폰 위치·건설) 바로 아래 줄이고, 진영 변경 버튼은 왼쪽 아래 열이라 서로 겹치지 않는다.
+							local others = MapLoadingState.otherHudRects(world.config.Ui, { w = 10000, h = 10000 }, 1)
+							if countdown.Position.YOffset < MapLoadingState.countdownTop(world.config.Ui) then
 								error(
 									string.format(
-										"%s: 카운트다운 위쪽 끝(%s)이 버튼 아래쪽 끝(%s) + 간격(%s) 보다 위에 있다",
+										"%s: 카운트다운 위쪽 끝(%s)이 열기 버튼 줄 아래(%s)보다 위에 있다",
 										where,
 										tostring(countdown.Position.YOffset),
-										tostring(buttonBottom),
-										tostring(ui.ButtonSpacing)
+										tostring(MapLoadingState.countdownTop(world.config.Ui))
 									),
 									0
 								)
 							end
-							expect(countdown.Position.YOffset).toBe(expectedTopBelowButton(ui))
+							expect(others.Countdown.y).toBe(MapLoadingState.countdownTop(world.config.Ui))
+							expect(countdown.Position.YOffset).toBe(expectedTopBelowButton(world.config.Ui))
 							noProblems(world)
 						end
 					end
@@ -1609,7 +1632,7 @@ return function(t)
 						local ui = world.config.Ui.FactionSelect
 						local scale = uiScaleOf(world)
 						local limit = world.get("Countdown"):FindFirstChild("UISizeConstraint")
-						local expected = math.floor(screen.size[1] / scale - 2 * ui.ChangeButtonMargin)
+						local expected = expectedMaxWidth(ui, screen.size[1], scale)
 						if limit.MaxSize.X ~= expected then
 							error(
 								string.format(
@@ -1623,7 +1646,9 @@ return function(t)
 						end
 						expect(limit.MaxSize.Y).toBe(math.huge) -- 높이는 제한하지 않는다(줄바꿈하면 늘어난다)
 						-- 배율을 곱한 화면상 폭도 화면 너비 안이다
-						expect(limit.MaxSize.X * scale).toBeLessThanOrEqual(screen.size[1] - 2 * ui.ChangeButtonMargin)
+						expect(limit.MaxSize.X * scale).toBeLessThanOrEqual(
+							screen.size[1] - 2 * ui.ChangeButtonMargin + 1e-6
+						)
 						-- '진영 변경' 버튼 자체도 화면 안에 들어간다
 						expect(ui.ChangeButtonSize[1] * scale).toBeLessThanOrEqual(screen.size[1])
 						noProblems(world)
@@ -1638,11 +1663,11 @@ return function(t)
 					local ui = world.config.Ui.FactionSelect
 					local scale = uiScaleOf(world)
 					local limit = world.get("Countdown"):FindFirstChild("UISizeConstraint")
-					expect(limit.MaxSize.X).toBe(math.floor(667 / scale - 2 * ui.ChangeButtonMargin))
+					expect(limit.MaxSize.X).toBe(expectedMaxWidth(ui, 667, scale))
 					world.gui().AbsoluteSize = world.Vector2.new(375, 667) -- 세로로 돌렸다
-					expect(limit.MaxSize.X).toBe(math.floor(375 / scale - 2 * ui.ChangeButtonMargin))
+					expect(limit.MaxSize.X).toBe(expectedMaxWidth(ui, 375, scale))
 					world.gui().AbsoluteSize = world.Vector2.new(667, 375) -- 다시 가로
-					expect(limit.MaxSize.X).toBe(math.floor(667 / scale - 2 * ui.ChangeButtonMargin))
+					expect(limit.MaxSize.X).toBe(expectedMaxWidth(ui, 667, scale))
 					noProblems(world)
 				end
 			)
@@ -1653,7 +1678,7 @@ return function(t)
 					local world = waitingWorld(PC_720, "Dead")
 					local ui = world.config.Ui.FactionSelect
 					local countdown = world.get("Countdown")
-					local below = expectedTopBelowButton(ui)
+					local below = expectedTopBelowButton(world.config.Ui)
 					expect(countdown.Position.YOffset).toBe(below)
 					expect(below).toBeGreaterThan(ui.ChangeButtonMargin)
 
@@ -1708,14 +1733,15 @@ return function(t)
 					expect(hud.Size.XScale * mobile).toBeNear(1, 1e-9)
 
 					world.uis.KeyboardEnabled = true
+					world.uis.MouseEnabled = true
 					world.setAttr(Names.Attr.SpawnPhase, "Switching") -- 갱신을 일으킨다
 					expect(uiScaleOf(world)).toBe(pc)
 					expect(hud.Size.XScale * pc).toBeNear(1, 1e-9)
 					expect(hud.Size.YScale * pc).toBeNear(1, 1e-9)
 					-- 위치·최대 폭은 틀 안 좌표(배율 적용 전 px)라서 배율이 바뀌어도 위치는 같고, 최대 폭만 새 배율에 맞게 다시 정해진다
-					expect(countdown.Position.YOffset).toBe(expectedTopBelowButton(ui))
+					expect(countdown.Position.YOffset).toBe(expectedTopBelowButton(world.config.Ui))
 					local limit = countdown:FindFirstChild("UISizeConstraint")
-					expect(limit.MaxSize.X).toBe(math.floor(390 / pc - 2 * ui.ChangeButtonMargin))
+					expect(limit.MaxSize.X).toBe(expectedMaxWidth(ui, 390, pc))
 					noProblems(world)
 				end
 			)

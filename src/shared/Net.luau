@@ -85,6 +85,30 @@ local function getLimiter(name: string): RateLimiter.RateLimiter
 	return limiter
 end
 
+-- 13단계 성능 측정용 호출 카운터(서버 전용). 리모트 이름별 { Calls = 받은 호출 수, Limited = 레이트 리밋으로 버린 수, Invalid = 검증 실패로 버린 수 }.
+-- 증가는 핸들러 안에서 표 필드 +1 뿐이다(해시 접근은 리모트를 등록할 때 한 번). Config.Debug.Perf 와 무관하게 항상 센다.
+type CallCount = { Calls: number, Limited: number, Invalid: number }
+local callCounts: { [string]: CallCount } = {}
+
+local function counterOf(name: string): CallCount
+	local counter = callCounts[name]
+	if counter == nil then
+		counter = { Calls = 0, Limited = 0, Invalid = 0 }
+		callCounts[name] = counter
+	end
+	return counter
+end
+
+-- 지금까지의 호출 카운터 복사본(읽어도 원본은 바뀌지 않는다). 서버 전용.
+function Net.getCallCounts(): { [string]: CallCount }
+	assert(IS_SERVER, "Net.getCallCounts 는 서버에서만 사용한다")
+	local copy: { [string]: CallCount } = {}
+	for name, counter in callCounts do
+		copy[name] = { Calls = counter.Calls, Limited = counter.Limited, Invalid = counter.Invalid }
+	end
+	return copy
+end
+
 -- 클라이언트→서버 이벤트 수신. validate 가 있으면 인자를 먼저 검사하고, false 면 호출을 버린다.
 -- limitExempt 가 있고 true 를 돌려주는 호출은 호출 제한을 받지 않는다(제한 버킷도 쓰지 않는다).
 -- '끝내기·해제' 같은 멱등·저비용 신호가 제한에 걸려 버려져 서버 상태가 남는 것을 막는 용도다.
@@ -98,13 +122,17 @@ function Net.onServerEvent(
 	assert(IS_SERVER, "Net.onServerEvent 는 서버에서만 사용한다")
 	local remote = Net.event(name)
 	local limiter = getLimiter(name)
+	local counter = counterOf(name)
 	return remote.OnServerEvent:Connect(function(player: Player, ...: any)
+		counter.Calls += 1
 		local exempt = limitExempt ~= nil and limitExempt(...) == true
 		if not exempt and not limiter:allow(player, workspace:GetServerTimeNow()) then
+			counter.Limited += 1
 			Log.debug("Net", "%s: 호출 제한 초과 (%s)", name, player.Name)
 			return
 		end
 		if validate ~= nil and not validate(...) then
+			counter.Invalid += 1
 			Log.warn("Net", "%s: 잘못된 인자 (%s)", name, player.Name)
 			return
 		end
@@ -120,8 +148,11 @@ function Net.onServerInvoke(name: string, handler: (player: Player, ...any) -> .
 	assert(IS_SERVER, "Net.onServerInvoke 는 서버에서만 사용한다")
 	local remote = Net.func(name)
 	local limiter = getLimiter(name)
+	local counter = counterOf(name)
 	remote.OnServerInvoke = function(player: Player, ...: any): ...any
+		counter.Calls += 1
 		if not limiter:allow(player, workspace:GetServerTimeNow()) then
+			counter.Limited += 1
 			return nil
 		end
 		local results = table.pack(pcall(handler, player, ...))

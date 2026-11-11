@@ -2,7 +2,7 @@
 -- [Roblox · 클라이언트] 상점 화면(View). ScreenGui 를 코드로 만들고(에셋 불필요) ShopUiState.ViewModel 대로 그린다.
 -- 판단은 하지 않는다: 무엇을 보여 줄지는 Logic/ShopUiState.compute 가, 서버에 요청을 보내는 일은 컨트롤러(ShopController)가 한다.
 -- 이 View 는 (1) 화면 구성 (2) 버튼 입력을 시그널로 알림 (3) PC/모바일 배율·좁은 화면 배치 적용만 맡는다.
--- 계약: docs/stages/stage-2a.md §3.12. 12단계(모바일)는 UI 배율 적용 방식(모바일 판정 = 터치 가능 + 키보드 없음)을 여기서 참고한다.
+-- 계약: docs/stages/stage-2a.md §3.12. 12단계(모바일)는 UI 배율 적용 방식(모바일 판정 = 터치 가능 + 키보드·마우스가 모두 있지는 않음, D-097)을 여기서 참고한다.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
 --   ScreenGui "Shop"  (ResetOnSpawn=false, 안전 영역 안쪽, DisplayOrder = Config.Ui.Shop.DisplayOrder)
@@ -29,6 +29,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ShopUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ShopUiState"))
+local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
@@ -171,9 +172,10 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드 없음)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 + 키보드·마우스가 모두 있지는 않음. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
-	local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local mobile = UserInputService.TouchEnabled
+		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -626,7 +628,7 @@ function ShopView.new(options: Options): View
 	-- 열기 버튼 위치: 포인트 알약(Ui/PointsHudView) 바로 아래. 알약과 같은 Config.Ui.PointsHud 값으로 계산한다.
 	local hudMargin = numberOf(hudUi, "Margin")
 	local hudAnchorY = numberOf(hudUi, "AnchorY")
-	local pillHeight = pairOf(hudUi, "Size")[2]
+	local stack = MapLoadingState.coreStack(config.Ui) -- 12단계: 왼쪽 열의 칸 위치(포인트 알약·상점·클랜·설정)
 
 	local janitor = Janitor.new()
 
@@ -745,7 +747,7 @@ function ShopView.new(options: Options): View
 	-- 왼쪽 가운데 '상점' 열기 버튼: 포인트 알약 바로 아래(알약과 같은 왼쪽 여백·세로 기준). 진영을 고른 뒤 패널이 닫혀 있을 때만 보인다.
 	local openButton = newTextButton("OpenButton", FONT_BOLD, buttonTextSize, palette.Button, palette.Text)
 	openButton.AnchorPoint = Vector2.new(0, 0)
-	openButton.Position = UDim2.new(0, hudMargin, hudAnchorY, pillHeight + numberOf(ui, "OpenButtonGap"))
+	openButton.Position = UDim2.new(0, hudMargin, hudAnchorY, stack.Shop - hudAnchorY * (stack.Height + stack.Margin))
 	openButton.Size = UDim2.fromOffset(openSize[1], openSize[2])
 	openButton.Visible = false
 	addCorner(openButton, cornerRadius)

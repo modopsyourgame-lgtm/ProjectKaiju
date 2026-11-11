@@ -11,6 +11,7 @@ return function(t)
 	local Config = t.load("shared/Config/Vehicle")
 	local Strings = t.load("shared/Config/Strings")
 	local Ui = t.load("shared/Config/Ui")
+	local Hud = t.load("shared/Config/Hud")
 	local TableUtil = t.load("shared/Util/TableUtil")
 
 	local V = Strings.Vehicle
@@ -409,14 +410,15 @@ return function(t)
 			local name = screen.w .. "x" .. screen.h
 			t.test(
 				name
-					.. ": 가운데 정렬·화면 안·괴수 선택 버튼과 같은 y(간격만 VehicleSummon 값)·진영 변경/카운트다운과 안 겹침",
+					.. ": 가운데 정렬·화면 안·괴수 선택 버튼과 같은 y(위쪽 가운데 맨 윗줄 = ChangeButtonMargin)·왼쪽 아래 열·카운트다운과 안 겹침",
 				function()
 					local rect = State.openButtonRect(Ui, screen)
 					local monster = MonsterSelectState.openButtonRect(Ui, screen)
 					expect(rect.w).toBe(SUMMON_UI.OpenButtonSize[1])
 					expect(rect.h).toBe(SUMMON_UI.OpenButtonSize[2])
 					expect(rect.x + rect.w / 2).toBeNear(screen.w / 2, 1e-9)
-					expect(rect.y - SUMMON_UI.OpenButtonGap).toBeNear(monster.y - Ui.MonsterSelect.OpenButtonGap, 1e-9)
+					expect(rect.y).toBe(Ui.FactionSelect.ChangeButtonMargin)
+					expect(rect.y).toBeNear(monster.y, 1e-9)
 					expect(rect.x + rect.w / 2).toBeNear(monster.x + monster.w / 2, 1e-9)
 					expect(inside(rect, screen)).toBe(true)
 					local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
@@ -426,12 +428,13 @@ return function(t)
 			)
 		end
 		t.test(
-			"좁은 세로 화면(너비 < OpenButtonWrapMaxWidth)은 카운트다운 줄 수만큼 더 아래",
+			"화면 크기와 상관없이 같은 y(위쪽 가운데 맨 윗줄). 카운트다운은 이 줄 아래",
 			function()
 				local narrow = State.openButtonRect(Ui, { w = 360, h = 640 })
 				local wide = State.openButtonRect(Ui, { w = 1280, h = 720 })
-				local extraLines = Ui.MonsterSelect.OpenButtonCountdownLines - 1
-				expect(narrow.y - wide.y).toBeNear(extraLines * Ui.FactionSelect.CountdownTextSize, 1e-9)
+				expect(narrow.y).toBe(wide.y)
+				local countdown = MapLoadingState.otherHudRects(Ui, { w = 360, h = 640 }, #Factions.List).Countdown
+				expect(countdown.y >= narrow.y + narrow.h).toBe(true)
 			end
 		)
 		t.test("Config 표가 없으면 설정 오류", function()
@@ -500,25 +503,18 @@ return function(t)
 
 	t.describe("운전 HUD 배치 hudLayout(상태 알약·터치 하차 버튼)", function()
 		local RESERVES = { Jump = Ui.Combat.JumpReserve, Thumbstick = Ui.Combat.ThumbstickReserve }
-		-- 알려진 겹침 허용치(px², 다른 HUD 와 겹친 면적 합의 상한). 좁은 폰 화면은 한 줄에 다 넣을 수 없다 — 12단계 목표 0.
-		local KNOWN_OVERLAP = {
-			["360x640"] = 5600,
-			["667x375"] = 4100,
-			["844x390"] = 0,
-			["932x430"] = 0,
-			["1280x720"] = 0,
-			["1920x1080"] = 0,
-		}
-		-- VehicleController 가 모으는 avoid 와 같은 구성: 왼쪽 가운데(포인트·상점·클랜)·위쪽 가운데(진영 변경·카운트다운)·'차량 소환' 열기 버튼
+		-- 운전 HUD View 가 모으는 avoid 와 같은 구성(12단계): 왼쪽 아래 열(진영 변경·포인트·상점·클랜·설정 — 카운트다운은 사망 중에만 보이니 뺀다)과 위쪽 가운데 열기 버튼 줄.
+		-- 12단계 목표 0: 겹침 허용 표는 없다 — 모든 화면에서 다른 HUD 와 겹침 면적이 0 이다.
 		local function avoidFor(screen)
 			local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
 			return {
 				others.Points,
 				others.ShopButton,
 				others.ClanButton,
+				others.SettingsButton,
 				others.ChangeButton,
-				others.Countdown,
 				State.openButtonRect(Ui, screen),
+				MonsterSelectState.openButtonRect(Ui, screen),
 			}
 		end
 		local function reserveRects(screen)
@@ -546,11 +542,11 @@ return function(t)
 
 			t.test(
 				name
-					.. ": 하차 버튼은 100px 이상, 크기는 Config 그대로(상태 알약만 너비를 화면에 맞춘다)",
+					.. ": 하차 버튼은 MinButtonPx(44) 이상, 크기는 Config 그대로(상태 알약만 너비를 화면에 맞춘다)",
 				function()
 					local layout = State.hudLayout(Ui, screen, RESERVES, avoidFor(screen))
-					expect(layout.Exit.w).toBeGreaterThanOrEqual(100)
-					expect(layout.Exit.h).toBeGreaterThanOrEqual(100)
+					expect(layout.Exit.w).toBeGreaterThanOrEqual(Hud.MinButtonPx)
+					expect(layout.Exit.h).toBeGreaterThanOrEqual(Hud.MinButtonPx)
 					expect(layout.Exit.w).toBe(HUD_UI.ExitButtonSize[1])
 					expect(layout.Exit.h).toBe(HUD_UI.ExitButtonSize[2])
 					expect(layout.Status.h).toBe(HUD_UI.StatusSize[2])
@@ -558,20 +554,17 @@ return function(t)
 				end
 			)
 
-			t.test(
-				name .. ": 다른 HUD 와의 겹침은 알려진 허용치 이하로 고정(12단계 목표 0)",
-				function()
-					local avoid = avoidFor(screen)
-					local layout = State.hudLayout(Ui, screen, RESERVES, avoid)
-					local total = 0
-					for _, rect in { layout.Status, layout.Exit } do
-						for _, other in avoid do
-							total += areaOf(rect, other)
-						end
+			t.test(name .. ": 다른 HUD 와의 겹침은 0(12단계: 허용 표 삭제)", function()
+				local avoid = avoidFor(screen)
+				local layout = State.hudLayout(Ui, screen, RESERVES, avoid)
+				local total = 0
+				for _, rect in { layout.Status, layout.Exit } do
+					for _, other in avoid do
+						total += areaOf(rect, other)
 					end
-					expect(total).toBeLessThanOrEqual(KNOWN_OVERLAP[name])
 				end
-			)
+				expect(total).toBe(0)
+			end)
 		end
 
 		t.test(
@@ -619,12 +612,12 @@ return function(t)
 			end
 		end)
 
-		t.test("하차 버튼 크기가 100 미만으로 설정돼도 100 이상으로 키운다", function()
+		t.test("하차 버튼 크기가 MinButtonPx(44) 미만으로 설정돼도 44 이상으로 키운다", function()
 			local small = TableUtil.deepCopy(Ui)
-			small.VehicleHud.ExitButtonSize = { 60, 70 }
+			small.VehicleHud.ExitButtonSize = { 20, 30 }
 			local layout = State.hudLayout(small, { w = 1280, h = 720 }, RESERVES, nil)
-			expect(layout.Exit.w).toBeGreaterThanOrEqual(100)
-			expect(layout.Exit.h).toBeGreaterThanOrEqual(100)
+			expect(layout.Exit.w).toBeGreaterThanOrEqual(Hud.MinButtonPx)
+			expect(layout.Exit.h).toBeGreaterThanOrEqual(Hud.MinButtonPx)
 		end)
 
 		t.test("결정적 · 입력 불변", function()

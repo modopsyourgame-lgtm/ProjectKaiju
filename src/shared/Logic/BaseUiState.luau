@@ -212,6 +212,8 @@ local function overlapsRect(a: Rect, b: Rect): boolean
 	return a.x < b.x + b.w - EPS and b.x < a.x + a.w - EPS and a.y < b.y + b.h - EPS and b.y < a.y + a.h - EPS
 end
 
+local TOAST_SCAN_STEP = 8 -- 격자 탐색 간격(px): 토스트 세로 자리를 찾는 배치 해상도(게임플레이 수치가 아니라 계산 정밀도)
+
 local function overlapsAny(rect: Rect, obstacles: { Rect }): boolean
 	for _, obstacle in obstacles do
 		if overlapsRect(rect, obstacle) then
@@ -318,6 +320,12 @@ function BaseUiState.toastRects(ui: any, screen: Screen, anchorRect: Rect, count
 			local ys = { top, bottom - span }
 			for _, blocker in blockers do
 				table.insert(ys, blocker.y + blocker.h + gap)
+			end
+			-- 12단계: 장애물 아랫면 말고도 격자(TOAST_SCAN_STEP)를 훑는다 — 작은 휴대폰 화면의 좁은 빈틈에도 들어가게
+			local scanY = top
+			while scanY + span <= bottom + EPS do
+				table.insert(ys, scanY)
+				scanY += TOAST_SCAN_STEP
 			end
 			table.sort(ys)
 			local bestY, bestX, bestWidth = 0, 0, 0

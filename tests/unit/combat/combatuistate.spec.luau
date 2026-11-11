@@ -8,6 +8,7 @@ return function(t)
 	local CombatUiState = t.load("shared/Logic/CombatUiState")
 	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
 	local Ui = t.load("shared/Config/Ui")
+	local HudCfg = t.load("shared/Config/Hud")
 	local Combat = t.load("shared/Config/Combat")
 	local Weapons = t.load("shared/Config/Weapons")
 	local Registry = t.load("shared/Data/Weapons")
@@ -445,15 +446,21 @@ return function(t)
 	t.describe("배치 값: 설정과 화면 가장자리", function()
 		local screen = { w = 800, h = 600 }
 
-		t.test("touchLayout: 버튼 크기는 설정 그대로, 높이 100px 이상(터치 친화)", function()
-			local layout = CombatUiState.touchLayout(ui, { w = 777, h = 358 })
-			expect({ layout.Fire.w, layout.Fire.h }).toEqual(ui.TouchFireSize)
-			expect({ layout.Reload.w, layout.Reload.h }).toEqual(ui.TouchReloadSize)
-			expect({ layout.Switch.w, layout.Switch.h }).toEqual(ui.TouchSwitchSize)
-			for name, rect in layout do
-				expect({ name, rect.h >= 100 and rect.w >= 100 }).toEqual({ name, true })
+		t.test(
+			"touchLayout: 버튼 크기는 설정 그대로, 높이 Hud.MinButtonPx 이상(터치 최소 크기)",
+			function()
+				local layout = CombatUiState.touchLayout(ui, { w = 777, h = 358 })
+				expect({ layout.Fire.w, layout.Fire.h }).toEqual(ui.TouchFireSize)
+				expect({ layout.Reload.w, layout.Reload.h }).toEqual(ui.TouchReloadSize)
+				expect({ layout.Switch.w, layout.Switch.h }).toEqual(ui.TouchSwitchSize)
+				for name, rect in layout do
+					expect({ name, rect.h >= HudCfg.MinButtonPx and rect.w >= HudCfg.MinButtonPx }).toEqual({
+						name,
+						true,
+					})
+				end
 			end
-		end)
+		)
 
 		t.test(
 			"reservedRects: 기본 UI 영역은 각자 모서리에 붙는다(점프 우하단·이동 스틱 좌하단·목록 우상단·채팅 좌상단)",
@@ -699,10 +706,13 @@ return function(t)
 					end
 				)
 
-				t.test(screenInfo.name .. ": 터치 버튼 세 개는 높이·너비 100px 이상", function()
+				t.test(screenInfo.name .. ": 터치 버튼 세 개는 높이·너비 Hud.MinButtonPx 이상", function()
 					local _, _, own = audit(screenInfo, 2)
 					for _, name in { "TouchFire", "TouchReload", "TouchSwitch" } do
-						expect({ name, own[name].w >= 100 and own[name].h >= 100 }).toEqual({ name, true })
+						expect({ name, own[name].w >= HudCfg.MinButtonPx and own[name].h >= HudCfg.MinButtonPx }).toEqual({
+							name,
+							true,
+						})
 					end
 				end)
 			end

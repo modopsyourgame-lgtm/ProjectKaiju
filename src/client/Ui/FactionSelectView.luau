@@ -2,7 +2,7 @@
 -- [Roblox · 클라이언트] 진영 선택 화면(View). ScreenGui 를 코드로 만들고(에셋 불필요) FactionUiState.ViewModel 대로 그린다.
 -- 판단은 하지 않는다: 무엇을 보여 줄지는 Logic/FactionUiState.compute 가, 서버에 요청을 보내는 일은 컨트롤러가 한다.
 -- 이 View 는 (1) 화면 구성 (2) 버튼 입력을 시그널로 알림 (3) PC/모바일 배율·여백 적용만 맡는다.
--- 계약: docs/stages/stage-1.md §3.10. 12단계(모바일)는 UI 배율 적용 방식(모바일 판정 = 터치 가능 + 키보드 없음)을 여기서 참고한다.
+-- 계약: docs/stages/stage-1.md §3.10. 12단계(모바일)는 UI 배율 적용 방식(모바일 판정 = 터치 가능 + 키보드·마우스가 모두 있지는 않음, D-097)을 여기서 참고한다.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
 --   ScreenGui "FactionSelect"  (ResetOnSpawn=false, 안전 영역 안쪽)
@@ -10,8 +10,8 @@
 --     Backdrop                 선택 패널이 열렸을 때만 보이는 어두운 막(뒤쪽 3D 화면으로 입력이 새지 않게 막고, 바깥을 누르면 닫는다)
 --       Panel > Scroll         제목 / 전환 경고 / 진영 버튼들 / 결과 메시지 / 닫기 (화면보다 길면 스크롤)
 --     Hud                      화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 아래 두 요소가 이 안에 들어 있다
---       ChangeButton           위쪽 가운데 '진영 변경'
---       Countdown              부활·전환 카운트다운: '진영 변경' 바로 아래 줄(버튼이 숨겨지는 패널 열림 중에는 맨 위), 가운데 정렬
+--       ChangeButton           왼쪽 아래 열(MapLoadingState.coreStack)의 첫 칸 '진영 변경'
+--       Countdown              부활·전환 카운트다운: 위쪽 가운데 열기 버튼 줄 아래(MapLoadingState.countdownTop; 선택 패널이 열려 있는 동안은 맨 위), 가운데 정렬
 --
 -- 위쪽 가운데에 두는 이유(둘 다 실제 결함이어서 고쳤다):
 --   (1) Roblox 기본 UI(CoreGui)는 PlayerGui 의 어떤 ScreenGui 보다 위에 그려지고 입력도 먼저 받는다. 우상단은 기본 플레이어 목록
@@ -32,6 +32,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FactionUiState = require(Shared:WaitForChild("Logic"):WaitForChild("FactionUiState"))
+local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
@@ -94,6 +95,8 @@ type ViewFields = {
 	_panelWidth: number, -- 패널 최대 너비(px, UiScale 적용 전)
 	_margin: number, -- 화면 가장자리 여백(px)
 	_padding: number, -- 패널 안쪽 여백(px). '진영 변경' 버튼과 그 아래 카운트다운 사이 간격으로도 쓴다
+	_countdownMaxWidth: number, -- 카운트다운 알약의 최대 폭(Config.Ui.FactionSelect.CountdownMaxWidth, 12단계: MapLoadingState.otherHudRects 의 Countdown 폭과 같다)
+	_countdownRestTop: number, -- 선택 패널이 닫혀 있을 때 카운트다운 윗면 y(MapLoadingState.countdownTop)
 	_changeHeight: number, -- '진영 변경' 버튼 높이(px, UiScale 적용 전)
 	_buttons: { [string]: ButtonView },
 	_busy: boolean,
@@ -156,9 +159,10 @@ local function lookupString(strings: any, section: string, key: string): string
 	return ""
 end
 
--- 모바일 판정(터치 가능 + 키보드 없음)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 + 키보드·마우스가 모두 있지는 않음. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
-	local mobile = UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+	local mobile = UserInputService.TouchEnabled
+		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -261,7 +265,8 @@ local function relayout(self: View)
 	-- 카운트다운 알약은 글자 폭만큼 자라되 화면 너비(양쪽 여백 제외)를 넘지 못한다. 넘치는 문구는 줄바꿈해서 높이가 늘어난다.
 	-- (좁은 세로 화면에서 알약이 양옆으로 잘리지 않게. 화면 크기·회전·배율이 바뀔 때마다 이 함수가 다시 정한다.)
 	-- 높이 쪽 한도는 없다(기본값과 같은 무한대).
-	self._countdownLimit.MaxSize = Vector2.new(math.floor(math.max(0, availableWidth)), math.huge)
+	self._countdownLimit.MaxSize =
+		Vector2.new(math.floor(math.max(0, math.min(availableWidth, self._countdownMaxWidth))), math.huge)
 
 	local padding = 2 * self._padding
 	local content = self._list.AbsoluteContentSize.Y / scale + padding
@@ -282,7 +287,7 @@ end
 local function placeCountdown(self: View)
 	local top = self._margin
 	if self._changeButton.Visible then
-		top += self._changeHeight + self._padding
+		top = self._countdownRestTop -- 12단계: 위쪽 가운데 열기 버튼 줄 아래(진영 변경 버튼은 왼쪽 아래 열로 옮겼다)
 	end
 	top = math.ceil(top)
 	if self._countdownTop ~= top then
@@ -558,8 +563,15 @@ function FactionSelectView.new(options: Options): View
 	-- 위쪽 가운데 '진영 변경'(작게). 진영이 있고 패널이 닫혀 있을 때만 보인다.
 	-- 우상단이 아닌 이유: 그 자리에는 Roblox 기본 플레이어 목록(CoreGui)이 그려져서 버튼이 가려지고 입력도 먼저 받는다(머리말 참고).
 	local changeButton = newTextButton("ChangeButton", FONT_BOLD, buttonTextSize, palette.Button, palette.Text)
-	changeButton.AnchorPoint = Vector2.new(0.5, 0)
-	changeButton.Position = UDim2.new(0.5, 0, 0, margin)
+	-- 12단계: 왼쪽 아래 열의 첫 칸(포인트·상점·클랜·설정 버튼 위). Position = UDim2.new(0, 열 왼쪽 여백, AnchorY, 오프셋 - AnchorY × (열 높이 + 아래 여백))
+	local stack = MapLoadingState.coreStack(config.Ui)
+	changeButton.AnchorPoint = Vector2.new(0, 0)
+	changeButton.Position = UDim2.new(
+		0,
+		stack.Margin,
+		stack.AnchorY,
+		(stack.Change :: number) - stack.AnchorY * (stack.Height + stack.Margin)
+	)
 	changeButton.Size = UDim2.fromOffset(changeSize[1], changeSize[2])
 	changeButton.Visible = false
 	addCorner(changeButton, cornerRadius)
@@ -614,6 +626,8 @@ function FactionSelectView.new(options: Options): View
 		_panelWidth = panelWidth,
 		_margin = margin,
 		_padding = spacing,
+		_countdownMaxWidth = numberOf(ui, "CountdownMaxWidth"),
+		_countdownRestTop = MapLoadingState.countdownTop(config.Ui),
 		_changeHeight = changeSize[2],
 		_buttons = {},
 		_busy = false,

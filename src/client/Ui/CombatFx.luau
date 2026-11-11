@@ -6,6 +6,8 @@
 -- 파트 규칙: Anchored=true, CanCollide=false, CanQuery=false(총알·카메라 레이를 막지 않는다), CanTouch=false, 폴더 Workspace/<Names.Folder.CombatFx>.
 -- 수명: 파트마다 task.delay 한 번(TracerLifetime / FlashLifetime). 동시에 살아 있는 파트는 MaxLiveParts 까지이고, 넘으면 가장 오래된 것을 거둬서 다시 쓴다
 --   (대기 중인 task.delay 는 task.cancel 로 취소). Heartbeat 연결은 만들지 않는다. Destroy 하면 파트·폴더·대기 중인 예약을 전부 정리한다.
+-- 12단계: 상한은 "쓸 때마다" 품질 프리셋 배율을 곱해 정한다(Options.EffectCap(기본 상한) → 상한, 없으면 QualityController 가 CombatFx.setEffectCapProvider 로 등록한 함수, 그것도 없으면 기본 상한 그대로).
+--   상한이 줄었으면(품질 레벨을 낮춤) 넘치는 오래된 파트부터 거둔다.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -14,6 +16,7 @@ local Names = require(Shared:WaitForChild("Names"))
 
 export type Options = {
 	Config: any, -- 집계 Config. Combat.Fx 를 읽는다
+	EffectCap: ((base: number) -> number)?, -- 12단계: 기본 상한 → 품질 배율을 곱한 상한(없으면 QualityController 를 찾는다)
 }
 
 type Entry = {
@@ -25,6 +28,7 @@ type FxFields = {
 	_folder: Folder,
 	_live: { Entry }, -- 오래된 것이 앞
 	_maxLive: number,
+	_effectCap: ((base: number) -> number)?,
 	_tracerLifetime: number,
 	_tracerWidth: number,
 	_tracerColor: Color3,
@@ -93,11 +97,36 @@ local function newPart(): BasePart
 	return part
 end
 
+-- QualityController 가 등록하는 상한 배율 함수(CombatFx 는 CombatController 가 만들므로 Options 로 받을 수 없다). 모듈 하나가 하나만 갖는다.
+local sharedEffectCap: ((base: number) -> number)? = nil
+
+-- 지금의 동시 상한: 기본 MaxLiveParts 에 품질 프리셋 배율을 곱한다(사용 시점마다 읽어 레벨 변경이 바로 반영된다). 항상 1 이상.
+local function currentCap(self: Fx): number
+	local cap = self._maxLive
+	local provider = self._effectCap or sharedEffectCap
+	if provider ~= nil then
+		local scaled = provider(cap)
+		if type(scaled) == "number" and scaled == scaled then
+			cap = scaled
+		end
+	end
+	return math.max(1, cap)
+end
+
 -- 파트 한 개를 확보한다(상한이면 가장 오래된 것을 거둬서 다시 쓴다). 반환한 Entry 는 live 목록의 맨 뒤에 있다.
 local function acquire(self: Fx): Entry
 	local live = self._live
+	local cap = currentCap(self)
+	while #live > cap do -- 상한이 줄었으면 넘치는 오래된 파트를 지운다
+		local extra = table.remove(live, 1) :: Entry
+		if extra.Thread ~= nil then
+			task.cancel(extra.Thread)
+			extra.Thread = nil
+		end
+		extra.Part:Destroy()
+	end
 	local entry: Entry
-	if #live >= self._maxLive then
+	if #live >= cap then
 		entry = table.remove(live, 1) :: Entry
 		local thread = entry.Thread
 		if thread ~= nil then
@@ -135,6 +164,11 @@ end
 -- 공개 API
 ----------------------------------------------------------------------
 
+-- 상한 배율 함수를 등록한다(nil = 해제). QualityController 만 부른다.
+function CombatFx.setEffectCapProvider(provider: ((base: number) -> number)?)
+	sharedEffectCap = provider
+end
+
 function CombatFx.new(options: Options): Fx
 	local config: any = options.Config
 	local fx: any = if type(config) == "table" and type(config.Combat) == "table" then config.Combat.Fx else nil
@@ -150,6 +184,7 @@ function CombatFx.new(options: Options): Fx
 		_folder = folder,
 		_live = {},
 		_maxLive = maxLive,
+		_effectCap = options.EffectCap,
 		_tracerLifetime = numberOf(fx, "TracerLifetime", 0),
 		_tracerWidth = numberOf(fx, "TracerWidth", 0),
 		_tracerColor = colorOf(fx, "TracerColor"),

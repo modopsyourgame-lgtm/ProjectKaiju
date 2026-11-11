@@ -125,4 +125,10 @@ return {
 		DisableVoice = false, -- 임시값(불리언, 라이브 false): true 면 음성 Wire 를 만들지 않는다(텍스트 무전만 확인할 때)
 		ForceVoiceEnabled = false, -- 임시값(불리언, 라이브 false): true 면 음성 자격 조회를 건너뛰고 모두 자격 있음(Yes)으로 본다(Studio 에서 송신·Wire 조정을 확인하는 용도. 실제 음성은 게시 후 계정 2개로만 확인된다)
 	},
+
+	-- 13단계 성능 측정(Config.Perf 가 간격·예산을 정한다). 켜면 [PERF] 한 줄 로그를 주기적으로 남긴다. 라이브 기본은 꺼짐이고, 측정할 때만 켠다.
+	Perf = {
+		ServerLog = false, -- 임시값(불리언, 라이브 false): true 면 서버 PerfService 가 [PERF] 로그를 남기기 시작한다(꺼져 있으면 Heartbeat 연결도 만들지 않는다)
+		ClientLog = false, -- 임시값(불리언, 라이브 false): true 면 클라이언트 PerfController 가 [PERF] 로그를 남기기 시작한다
+	},
 }

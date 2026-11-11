@@ -361,6 +361,18 @@ function CombatUiState.reservedRects(
 	}
 end
 
+-- 화면 가운데 "비워 둘 곳"(12단계): 평상시 조준선(가운데 ± (CrosshairGap + CrosshairArm))과 그 아래 재장전 막대. 다른 HUD 가 이 자리를 가리지 않게 배치 피하기 목록(avoid)에 더한다.
+-- ui 는 CrosshairGap·CrosshairArm·ReloadBarSize·ReloadBarOffsetY 가 있는 표(Config.Ui.Combat 또는 Config.Ui.VehicleWeaponHud). 벌어짐 상한(CrosshairMaxGap)까지는 잡지 않는다(반동 순간만 퍼진다).
+function CombatUiState.centerKeepOut(ui: any, screen: Screen): { Rect }
+	local half = numberOf(ui, "CrosshairGap") + numberOf(ui, "CrosshairArm")
+	local barW, barH = pairOf(ui, "ReloadBarSize")
+	local cx, cy = screen.w / 2, screen.h / 2
+	return {
+		rect(cx - half, cy - half, 2 * half, 2 * half),
+		rect(cx - barW / 2, cy + numberOf(ui, "ReloadBarOffsetY") - barH / 2, barW, barH),
+	}
+end
+
 local function reservedList(ui: any, screen: Screen): { Rect }
 	local reserved = CombatUiState.reservedRects(ui, screen)
 	return { reserved.Jump, reserved.Thumbstick, reserved.PlayerList, reserved.Chat }

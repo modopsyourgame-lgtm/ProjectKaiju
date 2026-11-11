@@ -52,12 +52,11 @@ return function(t)
 	end
 
 	t.describe("기본 레벨과 프리셋 적용", function()
-		t.test("모바일(터치만)은 Low 로 시작하고 Lighting·Terrain 에 Low 값을 쓴다", function()
+		t.test("모바일(터치만)은 Low 로 시작하고 Lighting 에 Low 값을 쓴다", function()
 			local world = newWorld({ touch = true })
 			expect(controller(world).getLevel()).toBe("Low")
 			expect(world.lighting.GlobalShadows).toBe(PRESETS.Low.ShadowsEnabled)
 			expect(world.lighting.FogEnd).toBe(PRESETS.Low.FogEnd)
-			expect(world.terrain.Decoration).toBe(PRESETS.Low.TerrainDecoration)
 			expect(controller(world).getDebrisScale()).toBe(PRESETS.Low.DebrisScale)
 			noProblems(world)
 		end)
@@ -69,10 +68,22 @@ return function(t)
 				expect(controller(world).getLevel()).toBe("High")
 				expect(world.lighting.GlobalShadows).toBe(true)
 				expect(world.lighting.FogEnd).toBe(ORIGINAL_FOG)
-				expect(world.terrain.Decoration).toBe(true)
 				for _, write in world.qualityWritesOf("FogEnd") do
 					expect(write.value).never.toBe(0) -- 0 을 그대로 쓰면 안개가 눈앞에 끼는 사고
 				end
+				noProblems(world)
+			end
+		)
+
+		t.test(
+			"기본 적용과 프리셋 전환에서 Studio의 지형 장식 설정을 건드리지 않는다",
+			function()
+				local world = newWorld({ touch = true })
+				controller(world).setLevel("Medium")
+				controller(world).setLevel("High")
+				world.step(world.config.Quality.ApplyRetrySeconds * (world.config.Quality.ApplyRetryAttempts + 1))
+				expect(#world.qualityWritesOf("Decoration")).toBe(0)
+				expect(world.terrain.Decoration).toBe(true)
 				noProblems(world)
 			end
 		)
@@ -129,7 +140,6 @@ return function(t)
 				expect(seen[1][2].EffectCapScale).toBe(PRESETS.High.EffectCapScale)
 				expect(world.lighting.GlobalShadows).toBe(true)
 				expect(world.lighting.FogEnd).toBe(ORIGINAL_FOG) -- High: 처음 값으로 복원
-				expect(world.terrain.Decoration).toBe(true)
 				expect(controller(world).getDebrisScale()).toBe(PRESETS.High.DebrisScale)
 				expect(controller(world).getLevel()).toBe("High")
 			end
@@ -148,18 +158,14 @@ return function(t)
 			expect(#world.qualityWrites).toBe(writes)
 		end)
 
-		t.test(
-			"바뀐 키만 쓴다: Low → Medium 은 그림자·안개만, 지형 장식(둘 다 꺼짐)은 다시 쓰지 않는다",
-			function()
-				local world = newWorld({ touch = true })
-				local decorationWrites = #world.qualityWritesOf("Decoration")
-				local shadowWrites = #world.qualityWritesOf("GlobalShadows")
-				controller(world).setLevel("Medium")
-				expect(#world.qualityWritesOf("Decoration")).toBe(decorationWrites)
-				expect(#world.qualityWritesOf("GlobalShadows")).toBe(shadowWrites + 1)
-				expect(world.lighting.FogEnd).toBe(PRESETS.Medium.FogEnd)
-			end
-		)
+		t.test("바뀐 키만 쓴다: Low → Medium 은 그림자와 안개만 쓴다", function()
+			local world = newWorld({ touch = true })
+			local writes = #world.qualityWrites
+			controller(world).setLevel("Medium")
+			expect(#world.qualityWrites).toBe(writes + 2)
+			expect(world.lighting.GlobalShadows).toBe(PRESETS.Medium.ShadowsEnabled)
+			expect(world.lighting.FogEnd).toBe(PRESETS.Medium.FogEnd)
+		end)
 
 		t.test("High → Low → High 를 거치면 안개는 처음 값으로 돌아온다", function()
 			local world = newWorld()
@@ -170,14 +176,14 @@ return function(t)
 		end)
 	end)
 
-	t.describe("Lighting·Terrain 쓰기 실패(클라이언트에서 막힐 수 있다)", function()
+	t.describe("Lighting 쓰기 실패(클라이언트에서 막힐 수 있다)", function()
 		t.test(
 			"쓰기가 오류를 내도 컨트롤러는 죽지 않고, ApplyRetrySeconds 뒤 다시 시도해 성공한다",
 			function()
 				local world = newWorld({ touch = true, fail = { GlobalShadows = 2 } })
 				local config = world.config.Quality
 				expect(world.lighting.GlobalShadows).toBe(true) -- 아직 못 썼다
-				expect(world.terrain.Decoration).toBe(PRESETS.Low.TerrainDecoration) -- 다른 키는 영향 없음
+				expect(world.lighting.FogEnd).toBe(PRESETS.Low.FogEnd) -- 다른 키는 영향 없음
 				expect(controller(world).getState().Pending).toBe(1)
 				world.step(config.ApplyRetrySeconds * 3 + 0.5)
 				expect(world.lighting.GlobalShadows).toBe(false)
@@ -195,11 +201,11 @@ return function(t)
 		t.test(
 			"계속 실패하면 ApplyRetryAttempts 번 시도한 뒤 경고를 한 번만 남기고 멈춘다",
 			function()
-				local world = newWorld({ touch = true, fail = { Decoration = math.huge } })
+				local world = newWorld({ touch = true, fail = { FogEnd = math.huge } })
 				local config = world.config.Quality
 				world.step(config.ApplyRetrySeconds * (config.ApplyRetryAttempts + 5))
-				expect(#world.qualityWritesOf("Decoration")).toBe(1 + config.ApplyRetryAttempts)
-				expect(world.logCount("Warn", "TerrainDecoration")).toBe(1)
+				expect(#world.qualityWritesOf("FogEnd")).toBe(1 + config.ApplyRetryAttempts)
+				expect(world.logCount("Warn", "FogEnd")).toBe(1)
 				expect(world.logCount("Warn", "")).toBe(1)
 				expect(world.pendingTimers()).toBe(0)
 				-- 다른 키(Debris·EffectCap 배율)는 항상 동작한다
@@ -209,12 +215,12 @@ return function(t)
 		)
 
 		t.test("포기한 뒤에도 레벨을 바꾸면 새로 시도한다", function()
-			local world = newWorld({ touch = true, fail = { Decoration = math.huge } })
+			local world = newWorld({ touch = true, fail = { FogEnd = math.huge } })
 			local config = world.config.Quality
 			world.step(config.ApplyRetrySeconds * (config.ApplyRetryAttempts + 2))
-			world.qualityFail.Decoration = 0
-			controller(world).setLevel("High")
-			expect(world.terrain.Decoration).toBe(true)
+			world.qualityFail.FogEnd = 0
+			controller(world).setLevel("Medium")
+			expect(world.lighting.FogEnd).toBe(PRESETS.Medium.FogEnd)
 		end)
 
 		t.test(

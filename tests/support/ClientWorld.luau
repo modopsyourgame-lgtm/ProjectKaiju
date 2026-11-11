@@ -131,7 +131,7 @@ end
 --   가짜 StarterGui:SetCore(world.chat.notifications/failSetCore)·world.radioSnapshot/setRadioSnapshot/fireRadioState(Radio.GetState·Radio.State)·setRadioResult(Radio.Tune·JoinClanChannel·SetTarget 가짜 응답)·
 --   radioTransmits(Radio.Transmit 기록)·setRadioFaction/setRadioPhase(내 Player Attribute).
 -- ■ 12단계 확장(opts.quality = true 일 때만. 계약: docs/stages/stage-12-13.md §3.4·§9. 사용: tests/unit/quality/client_quality_sim.spec.luau)
---   다른 부품을 따로 켜지 않는다. 더해지는 것: 가짜 game:GetService("Lighting")(world.lighting: GlobalShadows·FogEnd)·workspace.Terrain(world.terrain: Decoration),
+--   다른 부품을 따로 켜지 않는다. 더해지는 것: 가짜 Lighting과 지형 장식 쓰기 감시용 workspace.Terrain,
 --   쓰기 기록 world.qualityWrites / world.qualityWritesOf(키), 쓰기 실패 흉내 world.qualityFail[키] = 실패할 횟수(math.huge = 계속).
 function ClientWorld.new(opts)
 	opts = opts or {}
@@ -862,7 +862,7 @@ function ClientWorld.new(opts)
 		UserInputService = world.uis,
 		Workspace = fakeWorkspace,
 	}
-	-- 12단계(opts.quality = true): 가짜 Lighting 서비스·workspace.Terrain(품질 프리셋이 쓰는 값). 쓰기를 기록하고, 실패를 흉내 낼 수 있다.
+	-- 12단계(opts.quality = true): Lighting 쓰기를 기록한다. Terrain은 프리셋이 접근하지 않는지 확인한다.
 	if opts.quality ~= nil and opts.quality ~= false then
 		local function newGuarded(initial)
 			local store = table.clone(initial)
@@ -881,9 +881,10 @@ function ClientWorld.new(opts)
 			})
 		end
 		world.qualityWrites = {} -- { key, value, ok } 쓰기 시도 기록(성공·실패 모두)
-		world.qualityFail = {} -- 키(GlobalShadows·FogEnd·Decoration) → 앞으로 실패할 쓰기 횟수(math.huge = 계속)
+		world.qualityFail = {} -- 키 → 앞으로 실패할 쓰기 횟수(math.huge = 계속)
 		world.lighting = newGuarded({ GlobalShadows = true, FogEnd = 100000 })
-		world.terrain = newGuarded({ Decoration = true })
+		world.terrain = newGuarded({ Decoration = true }) -- Studio에서 수동으로 켠 장소를 재현
+		world.qualityFail.Decoration = math.huge -- Roblox에서 스크립트 쓰기가 차단된다
 		services.Lighting = world.lighting
 		fakeWorkspace.Terrain = world.terrain
 		function world.qualityWritesOf(key)

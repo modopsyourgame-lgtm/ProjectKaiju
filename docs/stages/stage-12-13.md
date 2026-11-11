@@ -52,6 +52,8 @@
 ### 3.3 `TouchParity` + `Data/TouchActions`
 `audit(actions, ctx) → { string }`(빈 배열 = 통과)·`waivers(actions)`·`collectConfigKeys(config)`·`missingKeys(actions, keys, ignore)`·`resolve(config, path)`. 표 형식은 `Data/TouchActions` 머리말. 새 PC 키를 Config 에 만들면 표에 없어 `missingKeys` 가 잡는다(역방향). `Touch.Kind = "None"` 은 목표 0(있으면 사유를 PROGRESS.md 에 보고). 터치에 빠진 조작이 나오면 **새 기능이 아니라 기존 동작을 부르는 버튼/제스처만** 보완한다.
 ### 3.4 품질 (`QualityRules`·`QualityUiState`·`QualityController`)
+> Studio 점검 후 D-323에서 지형 장식을 프리셋과 스크립트에서 제거했다. 아래 지형 장식 항목은 당시 계약이며, 현재 기본값과 수동 설정은 README를 따른다.
+
 - 프리셋은 `Config.Platform.Quality`(`Order`·`Default.{Mobile,Pc}`·`Presets.<레벨>.{ShadowsEnabled, TerrainDecoration, FogEnd, DebrisScale, EffectCapScale}`·`MinEffectCap`). **서버 권한 상태는 건드리지 않는다**(클라이언트 로컬 렌더 설정, 영속 저장 없음).
 - `QualityController`: `{ Name = "QualityController", Priority = 12 }`(DataController 10 다음, 다른 컨트롤러 Init 전). 공개: `getLevel() → string`·`getPreset() → Preset`·`setLevel(level) → boolean`(유효하지 않으면 false)·`getEffectCap(base:number) → number`(= `QualityRules.scaledCap`)·`getDebrisScale() → number`·`Changed: Signal(level, preset)`.
   - Init: 모바일 판정(`TouchEnabled and not (KeyboardEnabled and MouseEnabled)`, 다른 View 와 같은 식)으로 `defaultLevel` 결정, `QualityRules.validate(Config.Platform.Quality)` 가 문제면 `Log.warn` 후 High 로. Start: 프리셋 적용 = `Lighting.GlobalShadows`·`Lighting.FogEnd`(0 이면 원래 값 유지 — 처음 읽은 값을 저장했다가 High 에서 복원)·`workspace.Terrain.Decoration` 를 **각각 pcall 로 감싸** 쓴다(실패 시 `Config.Quality.ApplyRetrySeconds`·`ApplyRetryAttempts` 만큼 재시도 후 `Log.warn` 한 번). 적용은 `QualityRules.changedKeys` 로 바뀐 키만.

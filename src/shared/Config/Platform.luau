@@ -24,7 +24,6 @@ return {
 	-- 12-다 품질 프리셋(클라이언트 로컬 렌더 설정, 세션 한정·영속 저장 없음). 서버 권한 상태는 건드리지 않는다.
 	-- 프리셋 키 = 클라이언트가 실제로 바꿀 수 있는 것만:
 	--   ShadowsEnabled   → Lighting.GlobalShadows            (불리언)
-	--   TerrainDecoration → Terrain.Decoration                (불리언, 풀 장식)
 	--   FogEnd           → Lighting.FogEnd (studs, 0 = 원래 값 유지) — 표시 거리 대신 안개로 먼 곳을 가린다
 	--   DebrisScale      → 9a 잔해 연출 개수 배율(DebrisController 가 곱한다)
 	--   EffectCapScale   → 이펙트 동시 상한 배율(CombatFx.MaxLiveParts · Projectile.Client.MaxLiveProjectiles/MaxLiveExplosions 에 곱한다. 최소 1)
@@ -34,21 +33,18 @@ return {
 		Presets = {
 			Low = {
 				ShadowsEnabled = false, -- 임시값(불리언)
-				TerrainDecoration = false, -- 임시값(불리언)
 				FogEnd = 1500, -- 임시값 (studs)
 				DebrisScale = 0.5, -- 임시값
 				EffectCapScale = 0.5, -- 임시값
 			},
 			Medium = {
 				ShadowsEnabled = true, -- 임시값(불리언)
-				TerrainDecoration = false, -- 임시값(불리언)
 				FogEnd = 3000, -- 임시값 (studs)
 				DebrisScale = 0.75, -- 임시값
 				EffectCapScale = 0.75, -- 임시값
 			},
 			High = {
 				ShadowsEnabled = true, -- 임시값(불리언)
-				TerrainDecoration = true, -- 임시값(불리언)
 				FogEnd = 0, -- 임시값 (studs): 0 = 원래 값 유지
 				DebrisScale = 1.0, -- 임시값
 				EffectCapScale = 1.0, -- 임시값

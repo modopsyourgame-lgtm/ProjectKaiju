@@ -14,6 +14,10 @@ return function(t)
 			t.expect(workspaceProps.StreamingEnabled).toBe(true)
 		end)
 
+		t.test("Rojo로 빌드하는 장소의 지형 장식은 기본 꺼짐이다", function()
+			t.expect(project.tree.Workspace.Terrain["$properties"].Decoration).toBe(false)
+		end)
+
 		t.test("스트리밍 반경이 Config.Game.Streaming 과 같다", function()
 			t.expect(workspaceProps.StreamingMinRadius).toBe(Game.Streaming.MinRadius)
 			t.expect(workspaceProps.StreamingTargetRadius).toBe(Game.Streaming.TargetRadius)

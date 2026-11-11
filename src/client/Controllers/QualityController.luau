@@ -2,7 +2,7 @@
 -- [Roblox · 클라이언트] 그래픽 품질 컨트롤러 (Priority 12, DataController 10 다음·다른 컨트롤러 Init 전). 계약: docs/stages/stage-12-13.md §3.4·§7, 결정 D-306~D-308.
 -- 사양: "모바일은 그래픽 품질과 표시 거리를 낮추는 설정을 Config로 둔다." 기본은 모바일 Low·PC High(Config.Platform.Quality.Default), 설정 화면에서 Low/Medium/High 를 고른다.
 -- 이 컨트롤러는 클라이언트 로컬 렌더 설정만 다룬다(서버 상태·리모트·저장 없음: 게임을 나가면 기본값으로 돌아간다).
--- 프리셋 적용: Lighting.GlobalShadows · Lighting.FogEnd(0 = 처음 읽은 값으로 복원) · workspace.Terrain.Decoration 을 각각 pcall 로 쓴다(클라이언트 쓰기가 막혀 있을 수 있다 —
+-- 프리셋 적용: Lighting.GlobalShadows · Lighting.FogEnd(0 = 처음 읽은 값으로 복원)를 각각 pcall 로 쓴다(클라이언트 쓰기가 막혀 있을 수 있다 —
 --   실패하면 Config.Quality.ApplyRetrySeconds 간격으로 ApplyRetryAttempts 번 다시 시도하고, 그래도 안 되면 경고 로그를 한 번만 남긴다). 바뀐 키만 쓴다(QualityRules.changedKeys).
 -- 소비자(DebrisController·CombatFx·ProjectileFx·ProjectileController)는 getDebrisScale/getEffectCap 을 "쓸 때마다" 읽는다(레벨 변경이 바로 반영).
 -- 수명주기: Init 에서 기본 레벨을 정하고(대기·서버 통신 없음), Start 에서 View 를 만들고 프리셋을 적용한다. Heartbeat 연결은 만들지 않는다(재시도는 task.delay).
@@ -87,18 +87,8 @@ local function getLighting(): any?
 	return nil
 end
 
-local function getTerrain(): any?
-	local ok, terrain = pcall(function()
-		return (workspace :: any).Terrain
-	end)
-	if ok then
-		return terrain
-	end
-	return nil
-end
-
 ----------------------------------------------------------------------
--- 프리셋 적용 (Lighting·Terrain 은 클라이언트에서 안 먹을 수 있다 → 키마다 pcall)
+-- 프리셋 적용 (Lighting 쓰기는 클라이언트에서 실패할 수 있으므로 키마다 pcall)
 ----------------------------------------------------------------------
 
 -- 키 하나를 쓴다. 성공하면 true.
@@ -125,14 +115,6 @@ local function writeKey(s: State, key: string, value: any): boolean
 		end
 		return (pcall(function()
 			lighting.FogEnd = target
-		end))
-	elseif key == "TerrainDecoration" then
-		local terrain = getTerrain()
-		if terrain == nil then
-			return false
-		end
-		return (pcall(function()
-			terrain.Decoration = value
 		end))
 	end
 	return true -- DebrisScale·EffectCapScale 은 쓰는 쪽이 읽는다(엔진에 쓸 것이 없다)
@@ -368,7 +350,6 @@ function QualityController.Init(ctx: Context)
 		-- 설정 표가 심하게 망가져 High 도 없다: 아무것도 바꾸지 않는 기본 프리셋(상한 배율 1)으로 둔다
 		preset = {
 			ShadowsEnabled = true,
-			TerrainDecoration = true,
 			FogEnd = 0,
 			DebrisScale = 1,
 			EffectCapScale = 1,

@@ -67,9 +67,6 @@ return function(t)
 			["EffectCapScale 무한"] = function(cfg)
 				cfg.Presets.High.EffectCapScale = math.huge
 			end,
-			["키 누락(TerrainDecoration)"] = function(cfg)
-				cfg.Presets.Low.TerrainDecoration = nil
-			end,
 			["MinEffectCap 음수"] = function(cfg)
 				cfg.MinEffectCap = -1
 			end,
@@ -138,7 +135,7 @@ return function(t)
 				count += 1
 				expect(value).toBe(low[key])
 			end
-			expect(count).toBe(5)
+			expect(count).toBe(4)
 		end)
 
 		t.test("같은 프리셋이면 바뀐 키가 없다", function()
@@ -150,7 +147,6 @@ return function(t)
 			expect(changed.ShadowsEnabled).toBe(true) -- false → true
 			expect(changed.FogEnd).toBe(medium.FogEnd)
 			expect(changed.DebrisScale).toBe(medium.DebrisScale)
-			expect(changed.TerrainDecoration).toBeNil() -- 둘 다 false
 		end)
 
 		t.test("false 로 바뀐 불리언도 바뀐 키다(값이 거짓이어도 누락되지 않는다)", function()

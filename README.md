@@ -18,6 +18,8 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 
 > 새 터미널에서 `rojo` 명령을 찾지 못하면, 터미널을 완전히 닫았다가 다시 여세요(Rokit 이 PATH 를 추가했습니다).
 
+지형 장식은 프로젝트 빌드에서 기본 꺼짐이며, Studio 편집 모드의 **Explorer(탐색기) → Workspace → Terrain → Properties(속성) → Appearance(모양) → Decoration**에서 바꿉니다(빈 Baseplate를 Rojo에 연결한 경우 이곳에서 직접 체크를 해제합니다).
+
 ## 개발자용 명령 (Claude 가 사용)
 
 ```

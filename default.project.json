@@ -47,6 +47,13 @@
         "StreamingMinRadius": 128,
         "StreamingTargetRadius": 1024,
         "StreamingIntegrityMode": "PauseOutsideLoadedArea"
+      },
+      "Terrain": {
+        "$className": "Terrain",
+        "$ignoreUnknownInstances": true,
+        "$properties": {
+          "Decoration": false
+        }
       }
     },
 

@@ -36,11 +36,15 @@ return function(t)
 			end
 		)
 
-		t.test("Low 는 그림자·지형 장식을 끄고 High 는 켠다(모바일 부담 감소)", function()
+		t.test("Low 는 그림자를 끄고 High 는 켠다(모바일 부담 감소)", function()
 			expect(CFG.Presets.Low.ShadowsEnabled).toBe(false)
-			expect(CFG.Presets.Low.TerrainDecoration).toBe(false)
 			expect(CFG.Presets.High.ShadowsEnabled).toBe(true)
-			expect(CFG.Presets.High.TerrainDecoration).toBe(true)
+		end)
+
+		t.test("지형 장식은 모든 품질 프리셋에서 빠져 있다", function()
+			for _, level in CFG.Order do
+				expect(CFG.Presets[level].TerrainDecoration).toBeNil()
+			end
 		end)
 	end)
 

@@ -7,14 +7,12 @@ local QualityRules = {}
 
 export type Preset = {
 	ShadowsEnabled: boolean,
-	TerrainDecoration: boolean,
 	FogEnd: number, -- studs, 0 = 원래 값 유지
 	DebrisScale: number,
 	EffectCapScale: number,
 }
 
--- 프리셋 키와 타입(검사·복사에 쓰는 고정 목록: 타입 정의와 같은 다섯 개)
-local BOOLEAN_KEYS = { "ShadowsEnabled", "TerrainDecoration" }
+-- 숫자 키를 허용 범위별로 검사한다.
 local NON_NEGATIVE_KEYS = { "FogEnd" }
 local POSITIVE_KEYS = { "DebrisScale", "EffectCapScale" }
 
@@ -22,7 +20,7 @@ local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
--- 설정 오류 검사: Order 의 모든 레벨이 Presets 에 있고 모든 프리셋이 Preset 의 다섯 키를 올바른 타입으로 갖는다(DebrisScale·EffectCapScale 은 0 초과 유한수, FogEnd 는 0 이상). 문제 문구 목록(빈 배열 = 통과).
+-- 설정 오류 검사: Order 의 모든 레벨이 Presets 에 있고 프리셋 값이 올바른 타입과 범위를 갖는다. 문제 문구 목록(빈 배열 = 통과).
 function QualityRules.validate(cfg: any): { string }
 	local problems: { string } = {}
 	if type(cfg) ~= "table" then
@@ -56,10 +54,8 @@ function QualityRules.validate(cfg: any): { string }
 			if type(preset) ~= "table" then
 				table.insert(problems, "Presets 에 레벨이 없다: " .. level)
 			else
-				for _, key in BOOLEAN_KEYS do
-					if type(preset[key]) ~= "boolean" then
-						table.insert(problems, string.format("%s.%s 는 불리언이어야 한다", level, key))
-					end
+				if type(preset.ShadowsEnabled) ~= "boolean" then
+					table.insert(problems, string.format("%s.ShadowsEnabled 는 불리언이어야 한다", level))
 				end
 				for _, key in NON_NEGATIVE_KEYS do
 					if not isFinite(preset[key]) or preset[key] < 0 then

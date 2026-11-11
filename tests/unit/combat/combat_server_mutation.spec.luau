@@ -288,7 +288,7 @@ return function(t)
 			{
 				CombatService = {
 					{
-						"Ballistics.pelletDamage(cfg, Config.Combat, result.Distance,",
+						"Ballistics.pelletDamage(cfg, Config.Combat, distance,",
 						"Ballistics.pelletDamage(cfg, Config.Combat, 0,",
 					},
 				},

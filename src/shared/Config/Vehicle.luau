@@ -59,6 +59,25 @@ return {
 		Heavy = 0.2, -- 임시값: 소총 150발의 전차 피해를 최대 체력의 10%로 제한
 		Ship = 0.01, -- 임시값: 함선
 	},
+	Windows = {
+		Civilian = true,
+		Military = false,
+		-- 차체 기준 위치와 크기(studs). 앞·뒤·양옆의 보이지 않는 총기 판정 영역.
+		Placeholder = {
+			Civ_Vehicle_1 = {
+				{ Offset = { 0, 4, -7.125 }, Size = { 6, 2.5, 0.25 } }, -- 임시값
+				{ Offset = { 0, 4, 7.125 }, Size = { 6, 2.5, 0.25 } }, -- 임시값
+				{ Offset = { -3.625, 4, 0.5 }, Size = { 0.25, 2.5, 8 } }, -- 임시값
+				{ Offset = { 3.625, 4, 0.5 }, Size = { 0.25, 2.5, 8 } }, -- 임시값
+			},
+			Civ_Vehicle_2 = {
+				{ Offset = { 0, 4.5, -9.125 }, Size = { 7, 2.5, 0.25 } }, -- 임시값
+				{ Offset = { 0, 4.5, 9.125 }, Size = { 7, 2.5, 0.25 } }, -- 임시값
+				{ Offset = { -4.125, 4.5, 0 }, Size = { 0.25, 2.5, 13 } }, -- 임시값
+				{ Offset = { 4.125, 4.5, 0 }, Size = { 0.25, 2.5, 13 } }, -- 임시값
+			},
+		},
+	},
 	Destroy = {
 		OccupantFate = "Kill", -- 임시값: 파괴될 때 탑승자 처리. "Kill" = 탑승자를 죽인다(CombatService.applyDamage, 공격자가 있으면 킬 크레딧) | "Eject" = 안전한 곳에 내려놓는다
 		OccupantDamage = 1000, -- 임시값 (피해량): Kill 일 때 탑승자 한 명당 applyDamage 로 주는 피해. 인간 최대 체력(Config.Combat.HumanMaxHealth)보다 커야 한다

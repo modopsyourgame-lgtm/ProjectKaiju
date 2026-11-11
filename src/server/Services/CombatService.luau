@@ -678,6 +678,10 @@ local function firePellet(
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.IgnoreWater = Config.Combat.IgnoreWater
+	local vehicleService = services.VehicleService
+	if vehicleService ~= nil then
+		vehicleService.useBulletRaycast(params)
+	end
 	local filter: { Instance } = { character }
 	local passes = 0
 	while true do
@@ -686,25 +690,56 @@ local function firePellet(
 		if result == nil then
 			return origin + direction * range
 		end
-		local model = characterModelOf(result.Instance)
+		local windowVehicle = if vehicleService ~= nil then vehicleService.windowVehicleOf(result.Instance) else nil
+		local model: Model? = nil
 		local victim: (Player | Model)? = nil
 		local damageable = false
-		if model ~= nil then
-			victim, damageable = resolveVictim(shooter, model)
-		elseif services.VehicleService ~= nil then
-			-- 6a: 캐릭터가 아니면 차량 파트인지 본다(차량 Model 이 피해자 후보. 데미지 불가 차량은 아래 통과 규칙을 그대로 탄다)
-			local vehicle = services.VehicleService.getVehicleOf(result.Instance)
-			if vehicle ~= nil then
-				model, victim, damageable = vehicle, vehicle, vehicleDamageAllowed(shooter, vehicle)
+		local distance = result.Distance
+		if windowVehicle ~= nil then
+			local player, occupantHit = vehicleService.traceWindow(
+				windowVehicle,
+				result.Position,
+				direction * (range - result.Distance),
+				filter,
+				params.IgnoreWater
+			)
+			if
+				player == nil
+				or occupantHit == nil
+				or not CombatService.canDamage({
+					Attacker = shooter,
+					Victim = player,
+					Kind = Names.DamageKind.Bullet,
+				})
+			then
+				return result.Position
+			end
+			victim, damageable = player, true
+			distance += occupantHit.Distance
+			result = occupantHit
+		else
+			model = characterModelOf(result.Instance)
+			if model ~= nil then
+				if vehicleService ~= nil and vehicleService.seatedVehicleOf(model) ~= nil then
+					victim = model -- 창문을 먼저 통과한 탄만 탑승자를 직접 맞힐 수 있다
+				else
+					victim, damageable = resolveVictim(shooter, model)
+				end
+			elseif vehicleService ~= nil then
+				-- 6a: 캐릭터가 아니면 차량 파트인지 본다(차량 Model 이 피해자 후보. 데미지 불가 차량은 아래 통과 규칙을 그대로 탄다)
+				local vehicle = vehicleService.getVehicleOf(result.Instance)
+				if vehicle ~= nil then
+					model, victim, damageable = vehicle, vehicle, vehicleDamageAllowed(shooter, vehicle)
+				end
 			end
 		end
-		if model == nil or victim == nil then
+		if victim == nil then
 			-- 세계 파트·건물·지형·그 밖: 거기서 끝(데미지 없음)
 			CombatService.BulletBlocked:Fire(shooter, result.Instance, result.Position, result.Normal, weaponId)
 			return result.Position
 		end
 		if damageable then
-			local damage = Ballistics.pelletDamage(cfg, Config.Combat, result.Distance, result.Instance.Name)
+			local damage = Ballistics.pelletDamage(cfg, Config.Combat, distance, result.Instance.Name)
 			local tally = tallies[victim]
 			if tally == nil then
 				tally = { Victim = victim, Amount = 0, Head = false, HitPos = result.Position }
@@ -722,7 +757,7 @@ local function firePellet(
 			return result.Position
 		end
 		passes += 1
-		table.insert(filter, model)
+		table.insert(filter, model :: Model)
 	end
 end
 

@@ -6,6 +6,7 @@
 -- 모든 수치는 Config.Vehicle(Board·Service·Stats). 차량 위치 높이는 호출자(VehicleService·DefaultVehicles)가 정하고, 여기서는 바닥 오프셋만 잰다(bottomOffset).
 
 local CollectionService = game:GetService("CollectionService")
+local PhysicsService = game:GetService("PhysicsService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -17,6 +18,65 @@ local VehicleRules = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleR
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 
 local VehicleBody = {}
+VehicleBody.BulletGroup = "VehicleBullet"
+local WINDOW_GROUP = "VehicleWindow"
+
+-- 창문 판정 상자는 총기 레이에서만 보인다.
+function VehicleBody.initBulletGroups()
+	for _, group in { VehicleBody.BulletGroup, WINDOW_GROUP } do
+		if not PhysicsService:IsCollisionGroupRegistered(group) then
+			PhysicsService:RegisterCollisionGroup(group)
+		end
+	end
+	PhysicsService:CollisionGroupSetCollidable(WINDOW_GROUP, "Default", false)
+	PhysicsService:CollisionGroupSetCollidable(WINDOW_GROUP, VehicleBody.BulletGroup, true)
+end
+
+local function addWindowRegions(model: Model, body: BasePart, id: string)
+	local cfg = Config.Vehicle.Windows
+	local info = VehiclesData.Info[id]
+	local regions = cfg.Placeholder[id]
+	if not cfg[info.Faction] then
+		return
+	end
+	if not model:GetAttribute("IsPlaceholder") then
+		for _, part in model:GetDescendants() do
+			if
+				part:IsA("BasePart")
+				and not part.CanQuery
+				and not part.CanCollide
+				and (part.Name == Names.Tag.Window or CollectionService:HasTag(part, Names.Tag.Window))
+			then
+				part.CollisionGroup = WINDOW_GROUP
+				part.CanQuery = true
+			end
+		end
+		return
+	end
+	if regions == nil then
+		return
+	end
+	for _, region in regions do
+		local offset, size = region.Offset, region.Size
+		local part = Instance.new("Part")
+		part.Name = Names.Tag.Window
+		part.Size = Vector3.new(size[1], size[2], size[3])
+		part.CFrame = body.CFrame * CFrame.new(offset[1], offset[2], offset[3])
+		part.Transparency = 1
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = true
+		part.CastShadow = false
+		part.Massless = true
+		part.CollisionGroup = WINDOW_GROUP
+		CollectionService:AddTag(part, Names.Tag.Window)
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = body
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = model
+	end
+end
 
 -- env.Parent = 차량 Model 을 붙일 폴더(없으면 Workspace/Vehicles 를 만들어 쓴다). 시험·Studio 용으로 바꿀 수 있다.
 export type Env = { Parent: Instance? }
@@ -156,6 +216,7 @@ function VehicleBody.create(env: Env?, vehicleId: string, cframe: CFrame, opts: 
 		else
 			made:PivotTo(cframe)
 		end
+		addWindowRegions(made, primary, vehicleId)
 
 		-- 6) 부모는 마지막
 		local parent = if env ~= nil and env.Parent ~= nil then env.Parent else VehicleBody.ensureFolder()

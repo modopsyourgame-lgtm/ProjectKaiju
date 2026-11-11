@@ -1243,6 +1243,12 @@ function ServiceWorld.new(opts)
 	terrainInstance.Parent = world.workspace
 
 	local services = {
+		PhysicsService = {
+			IsCollisionGroupRegistered = function()
+				return true
+			end,
+			CollisionGroupSetCollidable = function() end,
+		},
 		Players = world.Players,
 		RunService = world.RunService,
 		ReplicatedStorage = world.ReplicatedStorage,

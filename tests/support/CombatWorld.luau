@@ -212,7 +212,11 @@ function CombatWorld.newRaycaster(cfg)
 		local length = direction.Magnitude
 		local best, bestT, bestAxis, bestSign = nil, INFINITY, nil, 0
 		for _, part in caster.targets do
-			if isUnder(part, rootWorkspace) and part.CanQuery ~= false then
+			if
+				isUnder(part, rootWorkspace)
+				and part.CanQuery ~= false
+				and (part.CollisionGroup ~= "VehicleWindow" or params.CollisionGroup == "VehicleBullet")
+			then
 				local listed = matchesFilter(part, list)
 				local pass
 				if filterType == cfg.includeValue then

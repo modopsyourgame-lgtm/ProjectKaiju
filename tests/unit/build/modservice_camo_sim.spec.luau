@@ -55,15 +55,17 @@ return function(t)
 		local lines = {}
 		for _, descendant in car:GetDescendants() do
 			if descendant:IsA("BasePart") then
-				local r, g, b = rgb(descendant.Color)
+				local color = "default"
+				if descendant.Color ~= nil then
+					local r, g, b = rgb(descendant.Color)
+					color = string.format("%d,%d,%d", r, g, b)
+				end
 				table.insert(
 					lines,
 					string.format(
-						"%s|%d,%d,%d|%s|%s|%s|%s",
+						"%s|%s|%s|%s|%s|%s",
 						descendant:GetFullName(),
-						r,
-						g,
-						b,
+						color,
 						tostring(descendant.Material),
 						tostring(descendant.CanCollide),
 						tostring(descendant.Anchored),

@@ -49,10 +49,12 @@ export type SpawnRequest = {
 	IgnoreInstances: { Instance }?,
 	FireSeq: number?,
 	OwnerKey: string?,
+	PelletVelocities: { Vector3 }?, -- 거치 산탄총의 차량 피격용 펠릿. 시각 효과는 대표 투사체 하나를 쓴다.
 	TargetFactions: { string }?, -- 8단계: 이 진영(Names.Faction 값)의 대상만 맞힌다(아군 오사 필터). nil 이면 필터 없음(6b 동작 그대로)
 }
 
-type Blast = { Position: Vector3, Hit: Instance? }
+type Blast = { Position: Vector3, Hit: Instance?, Contact: RaycastResult? }
+type PelletPath = { Spec: Projectile.Spec, State: Projectile.State, Passed: { Instance }, PassCount: number }
 
 type ProjectileRecord = {
 	Id: number,
@@ -64,6 +66,8 @@ type ProjectileRecord = {
 	Kind: string,
 	Ignore: { Instance },
 	HandheldWeapon: any?, -- 거치 무기에 대응하는 휴대 무기의 Config.Weapons 설정
+	Pellets: { PelletPath }?,
+	VisualEnded: boolean,
 	IgnoreSet: { [Instance]: boolean },
 	Passed: { Instance }, -- 데미지 불가라 통과한 모델(그 뒤 프레임에서도 계속 통과한다)
 	PassCount: number,
@@ -436,6 +440,30 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 		end
 		return reject(valid)
 	end
+	local handheld = handheldWeaponOf(req.Kind, req.WeaponId)
+	local pellets: { PelletPath }? = nil
+	local velocities = req.PelletVelocities
+	if velocities ~= nil then
+		if handheld == nil or type(velocities) ~= "table" or #velocities ~= handheld.Pellets then
+			return reject(CODE_INVALID)
+		end
+		local paths = {}
+		for _, velocity in velocities do
+			if not Validate.vector3(velocity) then
+				return reject(CODE_INVALID)
+			end
+			local pelletSpec = table.clone(spec)
+			pelletSpec.Velocity = toVec(velocity)
+			if Projectile.validate(Config.Projectile.Limits, pelletSpec) ~= CODE_OK then
+				return reject(CODE_INVALID)
+			end
+			table.insert(paths, { Spec = pelletSpec, State = Projectile.newState(), Passed = {}, PassCount = 0 })
+		end
+		if #paths ~= handheld.Pellets then
+			return reject(CODE_INVALID)
+		end
+		pellets = paths
+	end
 	-- 발사자가 있으면 진영은 서버가 다시 읽는다(호출자가 준 값을 믿지 않는다)
 	local attackerFaction: string? = req.AttackerFaction
 	local attacker: Player? = req.Attacker
@@ -465,7 +493,9 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 		AttackerFaction = attackerFaction,
 		WeaponId = req.WeaponId,
 		Kind = req.Kind,
-		HandheldWeapon = handheldWeaponOf(req.Kind, req.WeaponId),
+		HandheldWeapon = handheld,
+		Pellets = pellets,
+		VisualEnded = false,
 		Ignore = ignore,
 		IgnoreSet = ignoreSet,
 		Passed = {},
@@ -511,6 +541,68 @@ end
 -- 폭발
 ----------------------------------------------------------------------
 
+-- 거치탄의 차량 접촉은 직격 처리한다. 창문은 탑승자까지 같은 직선을 잇고 차체 피해를 소모하지 않는다.
+local function applyMountedVehicle(
+	record: ProjectileRecord,
+	hit: RaycastResult,
+	velocity: Vector3,
+	pellets: number
+): boolean
+	local vehicleService = services.VehicleService
+	local handheld = record.HandheldWeapon
+	if handheld == nil or vehicleService == nil then
+		return false
+	end
+	local vehicle = vehicleService.getVehicleOf(hit.Instance)
+	if vehicle == nil then
+		return false
+	end
+	local combat = services.CombatService
+	if combat == nil then
+		return true
+	end
+	local range = math.min(handheld.Range, Config.Combat.MaxRange, record.Spec.MaxRange)
+	local distance = (hit.Position - fromVec(record.Spec.Origin)).Magnitude
+	if distance > range then
+		return true
+	end
+	local victim: Player | Model = vehicle
+	local scale = Config.Mod.WeaponMount.VehicleDamageMultiplier
+	if vehicleService.windowVehicleOf(hit.Instance) ~= nil then
+		local occupant, occupantHit = vehicleService.traceWindow(
+			vehicle,
+			hit.Position,
+			velocity.Unit * (range - distance),
+			record.Ignore,
+			Config.Projectile.Collision.IgnoreWater
+		)
+		if occupant == nil or occupantHit == nil then
+			return true
+		end
+		victim, hit, scale = occupant, occupantHit, 1
+		distance += occupantHit.Distance
+	end
+	local targetModel = if victim:IsA("Player") then (victim :: Player).Character else vehicle
+	if targetModel == nil or not factionAllows(record, targetModel) then
+		return true
+	end
+	local amount = Ballistics.pelletDamage(handheld, Config.Combat, distance, hit.Instance.Name) * pellets * scale
+	if amount > 0 then
+		counters.Targets += 1
+		combat.applyDamage({
+			Attacker = record.Attacker,
+			AttackerFaction = record.AttackerFaction,
+			Victim = victim,
+			Amount = amount,
+			Kind = Names.DamageKind.Bullet,
+			HitPos = hit.Position,
+			Headshot = Ballistics.isHead(Config.Combat, hit.Instance.Name),
+			Source = record.WeaponId,
+		})
+	end
+	return true
+end
+
 -- 반경 안 대상에게 거리 감쇠 피해(CombatService.applyDamage 로만). 시험 세계처럼 CombatService 가 없으면 건너뛴다.
 local function applyBlastDamage(record: ProjectileRecord, blast: Blast)
 	local combatService = services.CombatService
@@ -520,22 +612,24 @@ local function applyBlastDamage(record: ProjectileRecord, blast: Blast)
 	local ecfg = record.Spec.Explosion
 	local cfg = Config.Projectile.Explosion
 	local position = blast.Position
-	local hit = blast.Hit
 	local handheld = record.HandheldWeapon
+	local contact = blast.Contact
+	if
+		handheld ~= nil
+		and contact ~= nil
+		and services.VehicleService ~= nil
+		and services.VehicleService.getVehicleOf(contact.Instance) ~= nil
+	then
+		if record.Pellets == nil then
+			applyMountedVehicle(record, contact, fromVec(record.Spec.Velocity), handheld.Pellets)
+		end
+		return
+	end
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = {}
 	params.MaxParts = cfg.MaxParts
 	local candidates: { Projectile.Candidate } = {}
-	-- 거치탄의 차량 피해는 충돌한 차량에만 적용한다. 차량 명중은 폭발 공간 질의 결과에 의존하지 않는다.
-	local directVehicle: Model? = nil
-	if handheld ~= nil and hit ~= nil then
-		local target = blastTargetOf(record, hit)
-		if target ~= nil and target:FindFirstChildOfClass("Humanoid") == nil then
-			directVehicle = target
-			table.insert(candidates, { Key = target, Distance = 0 })
-		end
-	end
 	for _, part in workspace:GetPartBoundsInRadius(position, ecfg.Radius, params) do
 		local target = blastTargetOf(record, part)
 		if target ~= nil and (handheld == nil or target:FindFirstChildOfClass("Humanoid") ~= nil) then
@@ -545,31 +639,15 @@ local function applyBlastDamage(record: ProjectileRecord, blast: Blast)
 		end
 	end
 	for _, target in Projectile.pickTargets(candidates, ecfg.Radius, cfg.MaxTargets) do
-		local kind = record.Kind
-		local amount: number
-		local minimum = cfg.MinDamage
-		if target.Key == directVehicle and hit ~= nil then
-			local distance = (position - fromVec(record.Spec.Origin)).Magnitude
-			local range = math.min(handheld.Range, Config.Combat.MaxRange)
-			kind = Names.DamageKind.Bullet
-			minimum = 0
-			-- 산탄총 거치탄 한 발은 펠릿 전부가 차량에 명중한 한 발에 해당한다.
-			amount = if distance <= range
-				then Ballistics.pelletDamage(handheld, Config.Combat, distance, hit.Name)
-					* handheld.Pellets
-					* Config.Mod.WeaponMount.VehicleDamageMultiplier
-				else 0
-		else
-			amount = Projectile.explosionDamage(ecfg, ecfg.Damage, target.Distance)
-		end
-		if amount > 0 and amount >= minimum then
+		local amount = Projectile.explosionDamage(ecfg, ecfg.Damage, target.Distance)
+		if amount > 0 and amount >= cfg.MinDamage then
 			counters.Targets += 1
 			combatService.applyDamage({
 				Attacker = record.Attacker,
 				AttackerFaction = record.AttackerFaction,
 				Victim = target.Key,
 				Amount = amount,
-				Kind = kind,
+				Kind = record.Kind,
 				HitPos = position,
 				Source = record.WeaponId,
 			})
@@ -625,7 +703,10 @@ local function sendEnded(record: ProjectileRecord, position: Vector3)
 end
 
 local function explode(record: ProjectileRecord, blast: Blast, endedBy: string?)
-	removeRecord(record)
+	record.VisualEnded = true
+	if record.Pellets == nil or #record.Pellets == 0 then
+		removeRecord(record)
+	end
 	local ok, err = pcall(applyBlastDamage, record, blast)
 	if not ok then
 		Log.error(LOG_TAG, "폭발 피해 처리 오류(%s): %s", record.WeaponId, tostring(err))
@@ -656,13 +737,18 @@ end
 
 -- 선분 [from, from + delta] 를 쏴서 폭발할 곳을 찾는다. 데미지 불가 대상(같은 진영·같은 클랜·죽은 대상)은 통과한다(4단계 firePellet 과 같은 규칙).
 -- 반환: 맞은 RaycastResult(세계·데미지 가능 대상·통과 상한 초과) 또는 nil(아무것도 안 맞음)
-local function castSegment(record: ProjectileRecord, from: Vector3, delta: Vector3): RaycastResult?
+local function castSegment(record: ProjectileRecord, from: Vector3, delta: Vector3, pellet: PelletPath?): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.IgnoreWater = Config.Projectile.Collision.IgnoreWater
+	local vehicleService = if record.HandheldWeapon ~= nil then services.VehicleService else nil
+	if vehicleService ~= nil then
+		vehicleService.useBulletRaycast(params)
+	end
+	local passState = if pellet ~= nil then pellet else record
 	while true do
 		local filter: { Instance } = table.clone(record.Ignore)
-		for _, model in record.Passed do
+		for _, model in passState.Passed do
 			table.insert(filter, model)
 		end
 		params.FilterDescendantsInstances = filter
@@ -670,23 +756,58 @@ local function castSegment(record: ProjectileRecord, from: Vector3, delta: Vecto
 		if result == nil then
 			return nil
 		end
+		if vehicleService ~= nil and vehicleService.windowVehicleOf(result.Instance) ~= nil then
+			return result
+		end
 		local victim, damageable = classifyHit(record, result.Instance)
+		if vehicleService ~= nil and victim ~= nil and vehicleService.seatedVehicleOf(victim) ~= nil then
+			damageable = false
+		end
 		if victim == nil or damageable then
 			return result
 		end
-		if record.PassCount >= Config.Projectile.Collision.MaxPassThrough then
+		if passState.PassCount >= Config.Projectile.Collision.MaxPassThrough then
 			return result -- 통과 상한 초과: 거기서 폭발
 		end
-		record.PassCount += 1
+		passState.PassCount += 1
 		counters.PassThrough += 1
-		table.insert(record.Passed, victim)
+		table.insert(passState.Passed, victim)
+	end
+end
+
+local function stepPellets(record: ProjectileRecord, dt: number)
+	local pellets = record.Pellets
+	if pellets == nil then
+		return
+	end
+	for index = #pellets, 1, -1 do
+		local pellet = pellets[index]
+		local state, from, to, ended =
+			Projectile.advance(pellet.Spec, pellet.State, dt, Config.Projectile.Step.MaxStepSeconds)
+		pellet.State = state
+		local fromV = fromVec(from)
+		local delta = fromVec(to) - fromV
+		local hit = if delta.Magnitude > 0 then castSegment(record, fromV, delta, pellet) else nil
+		if hit ~= nil then
+			applyMountedVehicle(record, hit, fromVec(pellet.Spec.Velocity), 1)
+		end
+		if hit ~= nil or ended ~= nil then
+			table.remove(pellets, index)
+		end
 	end
 end
 
 local function stepRecord(record: ProjectileRecord, explosionsLeft: number): number
+	local dt = record.Accum
+	record.Accum = 0
+	if record.VisualEnded then
+		stepPellets(record, dt)
+		if record.Pellets ~= nil and #record.Pellets == 0 then
+			removeRecord(record)
+		end
+		return explosionsLeft
+	end
 	if record.Blast == nil then
-		local dt = record.Accum
-		record.Accum = 0
 		local newState, from, to, ended =
 			Projectile.advance(record.Spec, record.State, dt, Config.Projectile.Step.MaxStepSeconds)
 		record.State = newState
@@ -697,12 +818,13 @@ local function stepRecord(record: ProjectileRecord, explosionsLeft: number): num
 			result = castSegment(record, fromV, delta)
 		end
 		if result ~= nil then
-			record.Blast = { Position = result.Position, Hit = result.Instance }
+			record.Blast = { Position = result.Position, Hit = result.Instance, Contact = result }
 		elseif ended ~= nil then
 			record.Blast = { Position = toV, Hit = nil }
 			record.EndedBy = ended
 		end
 	end
+	stepPellets(record, dt)
 	local blast = record.Blast
 	if blast ~= nil and explosionsLeft > 0 then
 		explode(record, blast, record.EndedBy)

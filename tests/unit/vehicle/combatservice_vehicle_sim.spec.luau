@@ -12,7 +12,7 @@ return function(t)
 	local FORWARD = Vector3.new(0, 0, -1)
 	local SHOOTER_AT = Vector3.new(0, 5, 0)
 
-	local function newWorld(services)
+	local function newWorld(services, militaryWindows)
 		local world = ServiceWorld.new({
 			services = services or {
 				"FactionService",
@@ -23,6 +23,11 @@ return function(t)
 			},
 			vehicle = true,
 			config = {
+				Vehicle = function(section)
+					if militaryWindows then
+						section.Windows.Military = true
+					end
+				end,
 				Weapons = function(section)
 					for _, cfg in section do
 						cfg.Spread, cfg.MovingSpreadAdd, cfg.SpreadPerShot, cfg.MaxSpread = 0, 0, 0, 0
@@ -58,8 +63,8 @@ return function(t)
 	end
 
 	-- 군대 사격자(원점 (0,5,0)). 장착 대기는 끝난 상태
-	local function newScene(services)
-		local world = newWorld(services)
+	local function newScene(services, militaryWindows)
+		local world = newWorld(services, militaryWindows)
 		local shooter, model = addPerson(world, "Shooter")
 		world.advance(1)
 		return world, shooter, model
@@ -388,6 +393,105 @@ return function(t)
 				shoot(world, shooter)
 				expect(world.Combat.getStats().Rejected.Seated).toBe(1)
 				expect(world.Combat.getStats().Shots).toBe(1)
+			end
+		)
+	end)
+
+	t.describe("탑승자 총기 피격", function()
+		local function driverIn(world, vehicle, faction)
+			local seat = seatOf(vehicle, "SeatDriver")
+			local driver, character, humanoid = addPerson(world, "Driver", faction, seat.Position)
+			world.triggerSeat(driver, seat)
+			expect(world.seatOf(driver)).toBe(seat)
+			return driver, character:FindFirstChild("HumanoidRootPart"), humanoid
+		end
+
+		local function aimAt(world, vehicle, surface, occupantPart)
+			world.setRaycastHandler(function(origin, direction, params)
+				if params.CollisionGroup == "VehicleBullet" then
+					return { Instance = surface, Position = origin + direction.Unit * 10 }
+				end
+				if table.find(params.FilterDescendantsInstances, vehicle) and occupantPart ~= nil then
+					return { Instance = occupantPart, Position = origin + direction.Unit * 3 }
+				end
+				return false
+			end)
+		end
+
+		t.test(
+			"민간 차량 앞·뒤·양옆의 창문은 총기용이며 창문 뒤 탑승자에게만 피해를 준다",
+			function()
+				local world, shooter = newScene()
+				local vehicle = civCarAhead(world)
+				local driver, torso, humanoid = driverIn(world, vehicle, "Civilian")
+				local windows = {}
+				for _, part in vehicle:GetChildren() do
+					if world.CollectionService:HasTag(part, "Window") then
+						table.insert(windows, part)
+						expect(part.Transparency).toBe(1)
+						expect(part.CanCollide).toBe(false)
+						expect(part.CollisionGroup).toBe("VehicleWindow")
+					end
+				end
+				expect(#windows).toBe(4)
+				aimAt(world, vehicle, windows[1], torso)
+				local hp, before = health(vehicle), humanoid.Health
+				shoot(world, shooter)
+				expect(health(vehicle)).toBe(hp)
+				expect(humanoid.Health).toBe(before - world.Config.Weapons.Wpn_Rifle_T1.Damage)
+				expect(world.damaged[1][2]).toBe(driver)
+			end
+		)
+
+		t.test("프레임은 차량만 맞고 빈 창문은 차량에도 피해를 주지 않는다", function()
+			local world, shooter = newScene()
+			local vehicle = civCarAhead(world)
+			local _, torso, humanoid = driverIn(world, vehicle, "Civilian")
+			local hp, before = health(vehicle), humanoid.Health
+			aimAt(world, vehicle, vehicle.PrimaryPart, torso)
+			shoot(world, shooter)
+			expect(health(vehicle)).toBeLessThan(hp)
+			expect(humanoid.Health).toBe(before)
+			world.leaveSeat(world.Vehicle.getOccupants(vehicle)[1].Player)
+			hp = health(vehicle)
+			aimAt(world, vehicle, vehicle:FindFirstChild("Window"), nil)
+			shoot(world, shooter)
+			expect(health(vehicle)).toBe(hp)
+		end)
+
+		t.test(
+			"군 차량 창문은 기본 차단하고 토글로 이름·태그를 허용하며 같은 클랜은 무효다",
+			function()
+				local function setup(enabled)
+					local world, shooter = newScene(nil, enabled)
+					local vehicle = world.Vehicle.summonForTest("Mil_Tank_T1", CFrame.new(0, 6, -30))
+					local _, torso, humanoid = driverIn(world, vehicle, "Military")
+					local glass = world.newInstance("Part", "Window")
+					glass.Parent = vehicle
+					aimAt(world, vehicle, glass, torso)
+					return world, shooter, vehicle, glass, humanoid
+				end
+				local disabled, attacker, tank, _, driver = setup(false)
+				local start = driver.Health
+				shoot(disabled, attacker)
+				expect(driver.Health).toBe(start)
+				expect(health(tank)).toBeLessThan(disabled.cfg.Stats.Mil_Tank_T1.MaxHealth)
+				local world, shooter, vehicle, glass, humanoid = setup(true)
+				local before = humanoid.Health
+				local hp = health(vehicle)
+				shoot(world, shooter)
+				expect(humanoid.Health).toBeLessThan(before)
+				expect(health(vehicle)).toBe(hp)
+				glass.Name = "Glass"
+				world.CollectionService:AddTag(glass, "Window")
+				world.Services.RelationService.setClanResolver(function()
+					return true
+				end)
+				expect(world.Vehicle.windowVehicleOf(glass)).toBe(vehicle)
+				before = humanoid.Health
+				shoot(world, shooter)
+				expect(humanoid.Health).toBe(before)
+				expect(health(vehicle)).toBe(hp)
 			end
 		)
 	end)

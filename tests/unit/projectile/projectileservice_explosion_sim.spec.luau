@@ -408,6 +408,53 @@ return function(t)
 			expect(event.hit).toBeNil()
 			expect(tank.lost()).toBe(0)
 		end)
+
+		t.test("거치 산탄총 펠릿마다 창문 뒤 탑승자와 차체 프레임을 따로 맞힌다", function()
+			local world = newWorld()
+			local driven = world.addDrivenVehicle({
+				VehicleId = "Civ_Vehicle_1",
+				Position = Vector3.new(0, 22, 0),
+				Faction = "Civilian",
+			})
+			expect(driven.Seated).toBe(true)
+			local car = driven.Vehicle
+			local glass = car:FindFirstChild("Window")
+			local torso = driven.Model:FindFirstChild("HumanoidRootPart")
+			world.setRaycastHandler(function(origin, delta, params)
+				if params.CollisionGroup == "VehicleBullet" then
+					local part = if delta.Y < 0 then car.PrimaryPart else glass
+					return { Instance = part, Position = origin + delta.Unit * 2 }
+				end
+				if table.find(params.FilterDescendantsInstances, car) then
+					return { Instance = torso, Position = origin + delta.Unit * 3 }
+				end
+				return false
+			end)
+			local cfg = world.Config.Weapons.Wpn_Shotgun_T1
+			local velocities = {}
+			for i = 1, cfg.Pellets do
+				velocities[i] = Vector3.new(0, if i <= cfg.Pellets / 2 then 0 else -10, 300)
+			end
+			local _, code = world.Projectile.spawn(request({
+				AttackerFaction = "Military",
+				Kind = "Explosion",
+				WeaponId = "VWpn_MountShotgun_T1",
+				Origin = Vector3.new(0, 26, -10),
+				Velocity = velocities[1],
+				Lifetime = 1,
+				PelletVelocities = velocities,
+			}))
+			expect(code).toBe("Ok")
+			local hp, rider = driven.vehicleHealth(), driven.Humanoid.Health
+			world.stepFrames(2, 0.05)
+			local halfDamage = cfg.Damage * cfg.Pellets / 2
+			expect(rider - driven.Humanoid.Health).toBeNear(halfDamage, 1e-6)
+			expect(hp - driven.vehicleHealth()).toBeNear(
+				halfDamage * world.Config.Vehicle.DamageMultiplier.Bullet,
+				1e-6
+			)
+			expect(#world.exploded).toBe(1)
+		end)
 	end)
 
 	t.describe("Exploded·킬 크레딧·Damaged 정보", function()

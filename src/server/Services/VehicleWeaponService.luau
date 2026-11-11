@@ -531,6 +531,15 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 		reject(player, REJECT_BAD_DIRECTION, now)
 		return
 	end
+	local pelletVelocities: { Vector3 }? = nil
+	if weaponId == Config.Mod.WeaponMount.Allowed.Wpn_Shotgun_T1 then
+		local pellets = { fromVec(spec.Velocity) }
+		for index = 2, Config.Weapons.Wpn_Shotgun_T1.Pellets do
+			local pelletDir = Ballistics.sampleCone(worldDir, spread, rng:NextNumber(), rng:NextNumber())
+			pellets[index] = fromVec(pelletDir) * pellets[1].Magnitude
+		end
+		pelletVelocities = pellets
+	end
 	local projectileId, spawnCode = projectileService.spawn({
 		Attacker = player,
 		WeaponId = weaponId,
@@ -543,6 +552,7 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 		Explosion = spec.Explosion,
 		IgnoreInstances = ignore,
 		FireSeq = seq,
+		PelletVelocities = pelletVelocities,
 	})
 	if projectileId == nil then
 		vehicleRecord.Slots[slot] = settledBefore

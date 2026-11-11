@@ -1682,6 +1682,62 @@ function VehicleService.getOccupants(vehicle: Instance?): { { Player: Player, Ro
 	return occupants
 end
 
+function VehicleService.useBulletRaycast(params: RaycastParams)
+	params.CollisionGroup = VehicleBody.BulletGroup
+end
+
+-- 실제 모델의 이름·태그와 플레이스홀더 태그를 같은 방식으로 판정한다.
+function VehicleService.windowVehicleOf(part: Instance): Model?
+	if
+		not part:IsA("BasePart")
+		or (part.Name ~= Names.Tag.Window and not CollectionService:HasTag(part, Names.Tag.Window))
+	then
+		return nil
+	end
+	local vehicle = VehicleService.getVehicleOf(part)
+	local record = recordOf(vehicle)
+	return if record ~= nil
+			and not record.Destroyed
+			and Config.Vehicle.Windows[record.Info.Faction]
+		then vehicle
+		else nil
+end
+
+function VehicleService.seatedVehicleOf(character: Model): Model?
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	return if humanoid ~= nil then VehicleService.getVehicleOf(humanoid.SeatPart) else nil
+end
+
+-- 차량 외피는 제외하고 같은 직선을 잇는다. 첫 피격 파트가 이 차량의 현재 탑승자일 때만 반환한다.
+function VehicleService.traceWindow(
+	vehicle: Model,
+	entry: Vector3,
+	ray: Vector3,
+	ignore: { Instance },
+	ignoreWater: boolean
+): (Player?, RaycastResult?)
+	local occupants = VehicleService.getOccupants(vehicle)
+	if #occupants == 0 or ray.Magnitude <= 0 then
+		return nil, nil
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = ignoreWater
+	local filter = table.clone(ignore)
+	table.insert(filter, vehicle)
+	params.FilterDescendantsInstances = filter
+	local hit = workspace:Raycast(entry, ray, params)
+	if hit ~= nil then
+		for _, occupant in occupants do
+			local character = occupant.Player.Character
+			if character ~= nil and hit.Instance:IsDescendantOf(character) then
+				return occupant.Player, hit
+			end
+		end
+	end
+	return nil, nil
+end
+
 function VehicleService.getOwnedVehicles(player: Player): { Model }
 	return table.clone(owned[player.UserId] or {})
 end
@@ -1888,6 +1944,7 @@ end
 ----------------------------------------------------------------------
 
 function VehicleService.Init(ctx: Context)
+	VehicleBody.initBulletGroups()
 	local services = ctx.Services
 	serviceTable = services
 	factionService = services.FactionService

@@ -408,7 +408,11 @@ function ProjectileWorld.installServer(world, projectileOpts, hooks)
 		collectQueryParts(world.workspace, candidates)
 		local best, bestT, bestNormal = nil, INFINITY, nil
 		for _, part in candidates do
-			if part.CanQuery ~= false and matchesFilter(part, list) == includeMode then
+			if
+				part.CanQuery ~= false
+				and matchesFilter(part, list) == includeMode
+				and (part.CollisionGroup ~= "VehicleWindow" or params.CollisionGroup == "VehicleBullet")
+			then
 				local t, normal = ProjectileWorld.segmentBox(origin, direction, part.CFrame, part.Size)
 				if t ~= nil and t < bestT then
 					best, bestT, bestNormal = part, t, normal
@@ -471,6 +475,7 @@ function ProjectileWorld.installServer(world, projectileOpts, hooks)
 		for _, part in candidates do
 			if
 				part.CanQuery ~= false
+				and part.CollisionGroup ~= "VehicleWindow"
 				and matchesFilter(part, list) == includeMode
 				and ProjectileWorld.sphereTouchesBox(position, radius, part.CFrame, part.Size)
 			then

@@ -70,6 +70,9 @@ return {
 		},
 		VelocityMaxForce = 100000000, -- 임시값: LinearVelocity.MaxForce(Vector 모드. 중력·관성을 이기고 목표 속도를 따라가게 크게)
 		AlignMaxTorque = 100000000, -- 임시값: AlignOrientation.MaxTorque
+		VelocityFeedbackLead = 3, -- 임시값 (studs/s): 대형 선체의 수중 저항을 보상하는 속도 추적 차이 상한
+		ForceGravityMargin = 1.35, -- 임시값: 대형 선체의 중력을 버티고 수면 높이를 회복할 힘
+		AlignAccelerationDegrees = 120, -- 임시값 (도/초²): 선체 관성을 이기고 조종 목표 각도를 따라가는 제약 한도
 		AlignResponsiveness = 12, -- 임시값: AlignOrientation.Responsiveness(목표 방위를 따라가는 빠르기. 큰 배라 항공보다 느리게)
 		InputDeadzone = 0.05, -- 임시값: 입력 절댓값이 이 값 미만이면 0(6a 와 같은 뜻)
 		HudRefreshInterval = 0.1, -- 임시값 (초): 함선 HUD(무기 전환 버튼 보임 등) 갱신 간격(Heartbeat 누적기)

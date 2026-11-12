@@ -49,6 +49,7 @@ type Rig = {
 	Align: AlignOrientation,
 	Input: string, -- "VehicleSeat" | "MoveDirection" (Config.Vehicle.Client.InputSource)
 	State: ShipDrive.State, -- 조종 상태(매 프레임 실제 속도로 Speed 를 다시 맞춘다)
+	VelocityLead: number,
 	BlockedHold: number, -- 막힘 문구를 더 유지할 시간(초)
 	Info: ShipInfo?, -- 마지막 계산값
 	Janitor: Janitor.Janitor, -- 이 차량에만 붙은 연결(체력 변화)
@@ -237,6 +238,12 @@ local function createDrive(
 	stats: any
 ): Rig
 	local client = s.client
+	local size = root.Size
+	-- The local rig can be created before the server's unanchor and weld updates arrive.
+	local properties = root.CurrentPhysicalProperties
+	local hullMass = if properties then size.X * size.Y * size.Z * properties.Density else root.AssemblyMass
+	local highForce, highTorque =
+		ShipDrive.largeHullConstraints(client, hullMass, { x = size.X, y = size.Y, z = size.Z }, workspace.Gravity)
 
 	local attachment = Instance.new("Attachment")
 	attachment.Name = ATTACHMENT_NAME
@@ -249,6 +256,7 @@ local function createDrive(
 	linear.RelativeTo = Enum.ActuatorRelativeTo.World
 	linear.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
 	linear.ForceLimitMode = Enum.ForceLimitMode.Magnitude
+	linear.ForceLimitsEnabled = not highForce
 	linear.MaxForce = client.VelocityMaxForce
 	linear.VectorVelocity = root.AssemblyLinearVelocity
 	linear.Parent = root
@@ -259,7 +267,7 @@ local function createDrive(
 	align.Name = ALIGN_NAME
 	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	align.Attachment0 = attachment
-	align.RigidityEnabled = false
+	align.RigidityEnabled = highTorque
 	align.MaxTorque = client.AlignMaxTorque
 	align.Responsiveness = client.AlignResponsiveness
 	align.CFrame = CFrame.Angles(0, yaw, 0)
@@ -280,6 +288,7 @@ local function createDrive(
 		Align = align,
 		Input = if s.vehicleClient.InputSource == INPUT_MOVE then INPUT_MOVE else INPUT_SEAT,
 		State = initial,
+		VelocityLead = if highForce then client.VelocityFeedbackLead else 0,
 		BlockedHold = 0,
 		Info = nil,
 		Janitor = Janitor.new(),
@@ -391,8 +400,9 @@ function onHeartbeat(s: State, dt: number)
 	-- 실제 속도로 상태를 다시 맞춘다(벽·해안에 막혀 멈추면 가속이 이어지지 않는다). 투영 방향은 직전 목표 방위다(ShipDrive.measuredSpeed).
 	local actual = root.AssemblyLinearVelocity
 	local previous = rig.State
+	local measuredSpeed = ShipDrive.measuredSpeed(previous, actual.X, actual.Z)
 	local measured: ShipDrive.State = {
-		Speed = ShipDrive.measuredSpeed(previous, actual.X, actual.Z),
+		Speed = ShipDrive.trackSpeed(previous.Speed, measuredSpeed, rig.VelocityLead),
 		Yaw = previous.Yaw,
 	}
 

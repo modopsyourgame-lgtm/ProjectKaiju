@@ -27,6 +27,12 @@ return function(t)
 			services = SERVICES,
 			projectile = true,
 			config = {
+				VehicleDynamics = function(section)
+					-- 각도 제한과 발사 검증은 포탑 가동 시간 없이 독립적으로 시험한다.
+					if not opts.mass then
+						section.BaseTurretDegrees = 0
+					end
+				end,
 				VehicleWeapons = function(section)
 					for _, cfg in section do
 						cfg.Spread, cfg.MovingSpreadAdd, cfg.SpreadPerShot, cfg.MaxSpread = 0, 0, 0, 0
@@ -114,6 +120,21 @@ return function(t)
 			expect(driven.Vehicle:GetAttribute(YAW)).toBe(0)
 			expect(world.Weapon.getCounters().AimUpdates).toBe(0)
 		end)
+	end)
+
+	t.test("서버가 질량에 따른 회전 속도로 연속 조준을 제한한다", function()
+		local world, driven = newScene({ mass = true })
+		local cfg = world.Config.VehicleDynamics
+		local rate = cfg.BaseTurretDegrees * cfg.Mass[cfg.ClassById.Mil_Tank_T1].Turret
+		aim(world, driven.Player, Vector3.new(1, 0, 0))
+		local first = driven.Vehicle:GetAttribute(YAW)
+		expect(first).toBeNear(rate * cfg.MaxTurretStep, 1e-6)
+		aim(world, driven.Player, Vector3.new(1, 0, 0))
+		expect(driven.Vehicle:GetAttribute(YAW)).toBeNear(first + rate * 0.1, 1e-6)
+		for _ = 1, 20 do
+			aim(world, driven.Player, Vector3.new(1, 0, 0))
+		end
+		expect(driven.Vehicle:GetAttribute(YAW)).toBeNear(90, world.Config.Projectile.Vehicle.TurretAttrEpsilon)
 	end)
 
 	t.describe("재쓰기 억제·요청 간격", function()

@@ -28,6 +28,9 @@ end
 local shared = script.Parent
 local data = shared:WaitForChild("Data")
 local equipment = require(shared:WaitForChild("Logic"):WaitForChild("Equipment"))
-equipment.extendConfig(Config, require(data:WaitForChild("EquipmentRoster")), require(data:WaitForChild("Vehicles")))
+local roster = require(data:WaitForChild("EquipmentRoster"))
+equipment.extendConfig(Config, roster, require(data:WaitForChild("Vehicles")))
+local dynamics = require(shared:WaitForChild("Logic"):WaitForChild("VehicleDynamics"))
+dynamics.apply(Config, roster)
 
 return deepFreeze(Config)

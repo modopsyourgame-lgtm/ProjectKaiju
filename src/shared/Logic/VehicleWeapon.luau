@@ -280,6 +280,22 @@ function VehicleWeapon.approachAngle(current: number, target: number, maxStep: n
 	return VehicleWeapon.normalizeYaw(current + (if diff > 0 then maxStep else -maxStep))
 end
 
+-- A limited turret traverses within its mechanical arc, including arcs that cross ±180°.
+function VehicleWeapon.approachAim(mount: Mount, yaw: number, pitch: number, target: Aim, step: number): Aim
+	local nextYaw = VehicleWeapon.approachAngle(yaw, target.Yaw, step)
+	local width = mount.YawMax - mount.YawMin
+	if width < 360 then
+		local offset = (yaw - mount.YawMin) % 360
+		if offset > width then
+			offset = if 360 - offset < offset - width then 0 else width
+		end
+		local targetOffset = math.min(width, (target.Yaw - mount.YawMin) % 360)
+		nextYaw = VehicleWeapon.normalizeYaw(mount.YawMin + offset + math.clamp(targetOffset - offset, -step, step))
+	end
+	local nextPitch = pitch + math.clamp(target.Pitch - pitch, -step, step)
+	return { Dir = VehicleWeapon.dirOf(nextYaw, nextPitch), Yaw = nextYaw, Pitch = nextPitch, Clamped = target.Clamped }
+end
+
 function VehicleWeapon.angleChanged(a: number, b: number, epsilon: number): boolean
 	if not isFinite(a) or not isFinite(b) then
 		return false

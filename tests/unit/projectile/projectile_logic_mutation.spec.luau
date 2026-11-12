@@ -390,8 +390,8 @@ return function(t)
 			"조준 자르기 삭제: 방위(clampAim)",
 			"VehicleWeapon",
 			WEAPON,
-			"if width < 360 then",
-			"if false then",
+			"if width < 360 then\n\t\t-- 범위 안인가",
+			"if false then\n\t\t-- 범위 안인가",
 			{ "aimYaw" },
 		},
 		{

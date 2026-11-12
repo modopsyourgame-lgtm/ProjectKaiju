@@ -465,6 +465,7 @@ function onHeartbeat(s: State, dt: number)
 		Roll = previous.Roll,
 		Vy = actual.Y,
 		Grounded = previous.Grounded,
+		Spool = previous.Spool,
 	}
 
 	local newState, output = AircraftDrive.step(

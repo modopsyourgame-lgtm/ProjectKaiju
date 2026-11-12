@@ -30,6 +30,12 @@ return function(t)
 			services = SERVICES,
 			ship = true,
 			config = {
+				VehicleDynamics = function(section)
+					-- 각도 제한과 발사 검증은 포탑 가동 시간 없이 독립적으로 시험한다.
+					if not opts.mass then
+						section.BaseTurretDegrees = 0
+					end
+				end,
 				VehicleWeapons = function(section)
 					for _, cfg in section do
 						cfg.Spread, cfg.MovingSpreadAdd, cfg.SpreadPerShot, cfg.MaxSpread = 0, 0, 0, 0

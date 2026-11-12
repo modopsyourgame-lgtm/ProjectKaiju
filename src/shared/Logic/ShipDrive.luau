@@ -135,6 +135,23 @@ function ShipDrive.maxSpeed(stats: any, scale: any): number
 	return numberOf(stats, "MaxSpeed", "stats", true) * scaleOf(scale)
 end
 
+-- Roblox caps actuator force and torque. Large hulls need the solver to track the drive targets directly.
+function ShipDrive.largeHullConstraints(cfg: any, mass: number?, size: Vec3, gravity: number): (boolean, boolean)
+	if not isFinite(mass) then
+		return false, false
+	end
+	local weight = (mass :: number) * gravity
+	-- The sum of the three squared dimensions bounds the moment about any principal axis.
+	local inertia = (mass :: number) * (size.x ^ 2 + size.y ^ 2 + size.z ^ 2) / 12
+	return weight * cfg.ForceGravityMargin > cfg.VelocityMaxForce,
+		inertia * math.rad(cfg.AlignAccelerationDegrees) > cfg.AlignMaxTorque
+end
+
+-- Allow a small gap between the drive target and the physical speed under water resistance.
+function ShipDrive.trackSpeed(commanded: number, measured: number, maxLead: number): number
+	return math.clamp(commanded, measured - maxLead, measured + maxLead)
+end
+
 -- 선체 중심 목표 높이 = waterY - stats.Draft + halfHeight
 function ShipDrive.hullCenterY(waterY: number, stats: any, halfHeight: number): number
 	return waterY - numberOf(stats, "Draft", "stats", false) + halfHeight

@@ -26,6 +26,12 @@ return function(t)
 	local function newScene(opts)
 		opts = opts or {}
 		local config = {
+			VehicleDynamics = function(section)
+				-- 각도 제한과 발사 검증은 포탑 가동 시간 없이 독립적으로 시험한다.
+				if not opts.mass then
+					section.BaseTurretDegrees = 0
+				end
+			end,
 			VehicleWeapons = function(section)
 				if opts.spread ~= true then
 					for _, cfg in section do
@@ -251,6 +257,15 @@ return function(t)
 			end)
 		end
 	)
+
+	t.test("회전 중 직접 사격은 서버의 현재 포신 방향을 쓴다", function()
+		local world, driven = newScene({ mass = true })
+		world.fireVehicle(driven.Player, 1, Vector3.new(1, 0, 0))
+		local angle = driven.Vehicle:GetAttribute("TurretYaw")
+		expect(angle > 0 and angle < 90).toBe(true)
+		local radians = math.rad(angle)
+		near(unit(world.spy.calls[1].Velocity), math.sin(radians), 0, -math.cos(radians))
+	end)
 
 	t.describe("포탑 가동 범위로 자른다", function()
 		t.test("전차: 방위는 전방위라 그대로, 고각은 위 한계(PitchMax)까지만", function()

@@ -27,6 +27,7 @@ local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
 local Logic = Shared:WaitForChild("Logic")
 local Ballistics = require(Logic:WaitForChild("Ballistics"))
 local VehicleWeapon = require(Logic:WaitForChild("VehicleWeapon"))
+local VehicleDynamics = require(Logic:WaitForChild("VehicleDynamics"))
 local WeaponRules = require(Logic:WaitForChild("WeaponRules"))
 local Util = Shared:WaitForChild("Util")
 local Janitor = require(Util:WaitForChild("Janitor"))
@@ -53,6 +54,7 @@ type VehicleRecord = {
 	Id: string, -- 차량 ID(Data/Vehicles 키)
 	Weapons: { VehicleWeapon.WeaponSlotInfo }, -- 기록을 만든 시점의 무기 슬롯 목록(정적 무기 또는 10b 거치 무기. 거치는 탑승자 없는 차량에만 설치돼 낡을 일이 없다)
 	Slots: { [number]: WeaponRules.Slot },
+	LastTurretAt: number?,
 	Dirty: boolean, -- 마지막 전송 뒤 슬롯 상태가 바뀌었다
 }
 
@@ -215,7 +217,7 @@ local function ensureVehicle(vehicle: Instance?): VehicleRecord?
 		local cfg = weaponCfg(entry.WeaponId)
 		slots[entry.Slot] = WeaponRules.onEquip(cfg, WeaponRules.newSlot(cfg, entry.WeaponId, now), now)
 	end
-	local record: VehicleRecord = { Id = info.Id, Weapons = weapons, Slots = slots, Dirty = false }
+	local record: VehicleRecord = { Id = info.Id, Weapons = weapons, Slots = slots, LastTurretAt = now, Dirty = false }
 	vehicles[vehicle :: Model] = record
 	-- 포탑이 있는 차량은 각도 Attribute 를 0/0 으로 시작한다(이미 값이 있으면 건드리지 않는다)
 	if hasTurret(weapons) then
@@ -397,6 +399,31 @@ local function writeTurret(vehicle: Model, yaw: number, pitch: number): boolean
 	return changed
 end
 
+local function turnTurret(
+	vehicle: Model,
+	record: VehicleRecord,
+	mount: VehicleWeapon.Mount,
+	goal: VehicleWeapon.Aim,
+	now: number
+): (VehicleWeapon.Aim, boolean)
+	local rate = VehicleDynamics.turretRate(Config.VehicleDynamics, record.Id)
+	local aim = goal
+	if rate then
+		local elapsed = math.clamp(now - (record.LastTurretAt or now), 0, Config.VehicleDynamics.MaxTurretStep)
+		record.LastTurretAt = now
+		local oldYaw = vehicle:GetAttribute(Names.Attr.TurretYaw)
+		local oldPitch = vehicle:GetAttribute(Names.Attr.TurretPitch)
+		aim = VehicleWeapon.approachAim(
+			mount,
+			if type(oldYaw) == "number" then oldYaw else 0,
+			if type(oldPitch) == "number" then oldPitch else 0,
+			goal,
+			rate * elapsed
+		)
+	end
+	return aim, writeTurret(vehicle, aim.Yaw, aim.Pitch)
+end
+
 local function isTurretWeapon(weaponId: string): boolean
 	local info = (VehicleWeaponsData.Info :: any)[weaponId]
 	return info ~= nil and info.Turret == true
@@ -563,11 +590,16 @@ local function onFire(
 			bodyFrame:VectorToObjectSpace((target - primary.Position).Unit)
 		)
 		else toVec(bodyFrame:VectorToObjectSpace(fromVec(unit)))
-	local aim = VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount, localDirection)
+	local turret = isTurretWeapon(weaponId)
+	local aim = VehicleWeapon.clamp(turret, wcfg.Mount, localDirection)
 	if aim == nil then
 		vehicleRecord.Slots[slot] = settledBefore
 		reject(player, REJECT_BAD_DIRECTION, now)
 		return
+	end
+
+	if turret then
+		aim = turnTurret(vehicle, vehicleRecord, wcfg.Mount, aim, now)
 	end
 
 	-- ⑧ 서버 원점(클라이언트 원점은 받지도 쓰지도 않는다)·퍼짐
@@ -670,10 +702,6 @@ local function onFire(
 	vehicleRecord.Dirty = true
 	counters.Shots += 1
 
-	-- ⑪ 포탑 Attribute(Vehicle.Aim 과 같은 규칙으로 갱신)
-	if isTurretWeapon(weaponId) then
-		writeTurret(vehicle, aim.Yaw, aim.Pitch)
-	end
 	VehicleWeaponService.Fired:Fire(player, vehicle, weaponId, projectileId)
 end
 
@@ -707,7 +735,12 @@ local function onAim(player: Player, direction: Vector3)
 	local vehicle = operator.Vehicle :: Model
 	local wcfg = weaponCfg(weaponId)
 	local aim = VehicleWeapon.clampAim(wcfg.Mount, toVec(primary.CFrame:VectorToObjectSpace(fromVec(unit))))
-	if aim ~= nil and writeTurret(vehicle, aim.Yaw, aim.Pitch) then
+	local record = ensureVehicle(vehicle)
+	if aim == nil or record == nil then
+		return
+	end
+	local _, changed = turnTurret(vehicle, record, wcfg.Mount, aim, now)
+	if changed then
 		counters.AimUpdates += 1
 	end
 end

@@ -856,6 +856,7 @@ function ClientWorld.new(opts)
 	local playersService = { LocalPlayer = world.player }
 	local runService = { Heartbeat = world.heartbeat }
 	local services = {
+		GuiService = { ReducedMotionEnabled = false },
 		Players = playersService,
 		ReplicatedStorage = node("RS"),
 		RunService = runService,

@@ -12,12 +12,14 @@
 -- ■ step(cfg, model, stats, scale, state, input, ctx, dt) → (State, Output). dt <= 0 이거나 비유한이면 상태 그대로(복사본)와 그 상태로 만든 Output. 입력은 sanitizeInput 으로 먼저 정리한다.
 --   ctx = { Clearance: number?(기체 바닥에서 아래 지면·구조물까지 거리, nil = 프로브 안에 없음), Altitude: number?(지면 GroundY 대비 기체 바닥 높이, nil = 모름 → 고도 제한 없음),
 --           X: number, Z: number(월드 수평 위치), Half: number?(맵 반변 = Config.Map.Size / 2, nil = 경계 없음) }.
+--   EngineSpoolSeconds 가 있으면 추력은 시동 입력을 받는 동안 선형으로 오르고, 지상에서 입력을 놓으면 내려간다.
+--   고정익은 프레임 평균 추력으로 가속한다. 회전익은 준비가 끝난 뒤에 상승할 수 있다.
 --   ■ FixedWing(전투기, 아케이드 고정익):
 --     지상 판정: Clearance ~= nil ∧ Clearance <= stats.GroundContactHeight ∧ ¬(Speed >= TakeoffSpeed·scale ∧ pitch > 0) (이륙 속도 이상에서 기수를 들면 뜬다).
---     · 지상(활주): 속도 = Throttle > 0 이면 + Acceleration·Throttle·dt(상한 MaxSpeed·scale), Throttle < 0 이면 - Brake·|Throttle|·dt(하한 0), Throttle == 0 이면 - GroundFriction·dt(하한 0).
+--     · 지상(활주): 속도 = Throttle > 0 이면 + Acceleration·Throttle·추력·dt(상한 MaxSpeed·scale), Throttle < 0 이면 - Brake·|Throttle|·dt(하한 0), Throttle == 0 이면 - GroundFriction·dt(하한 0).
 --       기수: Speed < TakeoffSpeed·scale 이면 pitch 를 0 으로(음수 불가), 이상이면 Lift > 0 일 때 PitchRate 로 TakeoffPitchLimit 까지만 올린다(내림·입력 없음은 0 쪽으로 AutoLevelRate). 방위: Steer·GroundTurnRate·min(1, Speed / (TakeoffSpeed·scale·GroundTurnFullSpeedRatio)) (정지 중엔 못 돈다). roll 은 0 쪽으로.
 --       Velocity = 수평 앞 × Speed + (0, pitch > 0 ? Speed·sin(pitch) : 0, 0)(지면에 박히지 않는다). Grounded = true.
---     · 공중: 속도 = Throttle > 0 이면 + Acceleration·Throttle·dt(상한 MaxSpeed·scale), < 0 이면 - Deceleration·|Throttle|·dt, 0 이면 유지. 하한 MinFlightSpeed·scale(공중에서는 이 아래로 안 내려간다 — 실속 없음).
+--     · 공중: 속도 = Throttle > 0 이면 + Acceleration·Throttle·추력·dt(상한 MaxSpeed·scale), < 0 이면 - Deceleration·|Throttle|·dt, 0 이면 유지. 하한 MinFlightSpeed·scale(공중에서는 이 아래로 안 내려간다 — 실속 없음).
 --       pitch: Lift ≠ 0 이면 pitch += Lift·PitchRate·dt(범위 -PitchDownLimit ~ +PitchUpLimit), Lift == 0 이면 0 쪽으로 AutoLevelRate·dt. 고도 한계: ctx.Altitude >= cfg.Altitude.MaxHeight 이면 pitch 는 0 을 넘어 오르지 못한다(상한 0).
 --       yaw -= Steer·TurnRate·dt. roll 은 목표 = Steer·BankAngle 로 RollRate 만큼씩. Velocity = forwardOf(yaw, pitch) × Speed. Grounded = false.
 --   ■ Rotary(헬리콥터, 아케이드 수직이착륙): Speed = 앞(방위 yaw) 방향 수평 속도(부호 있음, 후진 음수), Vy = 수직 속도. 정지·호버 가능.
@@ -42,7 +44,15 @@ export type Vec3 = { x: number, y: number, z: number }
 
 AircraftDrive.Model = { FixedWing = "FixedWing", Rotary = "Rotary" }
 
-export type State = { Speed: number, Yaw: number, Pitch: number, Roll: number, Vy: number, Grounded: boolean }
+export type State = {
+	Speed: number,
+	Yaw: number,
+	Pitch: number,
+	Roll: number,
+	Vy: number,
+	Grounded: boolean,
+	Spool: number?,
+}
 export type Input = { Throttle: number, Steer: number, Lift: number }
 export type Context = { Clearance: number?, Altitude: number?, X: number, Z: number, Half: number? }
 export type Output = {
@@ -198,6 +208,7 @@ local function copyState(state: State): State
 		Roll = finiteOr(state.Roll, 0),
 		Vy = finiteOr(state.Vy, 0),
 		Grounded = state.Grounded == true,
+		Spool = state.Spool,
 	}
 end
 
@@ -232,6 +243,21 @@ local function limitEdges(cfg: any, ctx: Context, velocity: Vec3): Vec3
 		end
 	end
 	return { x = vx, y = velocity.y, z = vz }
+end
+
+local function spoolOf(stats: any, state: State, running: boolean, dt: number): (number, number)
+	local seconds = stats.EngineSpoolSeconds
+	if not isFinite(seconds) or seconds <= 0 then
+		return 1, 1
+	end
+	local previous = math.clamp(finiteOr(state.Spool, 0), 0, 1)
+	local nextSpool = approach(previous, if running then 1 else 0, dt / seconds)
+	local average = (previous + nextSpool) * 0.5
+	-- If the ramp reached full speed within this frame, count the remainder at full thrust.
+	if running and nextSpool == 1 and dt > 0 then
+		average = 1 - (1 - previous) ^ 2 * seconds / (2 * dt)
+	end
+	return nextSpool, average
 end
 
 local function stepFixedWing(
@@ -270,11 +296,12 @@ local function stepFixedWing(
 	local clearance = ctx.Clearance
 	local grounded = isFinite(clearance) and (clearance :: number) <= contact and not (speed >= takeoff and pitch > 0)
 
+	local spool, thrust = spoolOf(stats, state, input.Throttle > 0 or not grounded, dt)
 	local velocity: Vec3
 	if grounded then
 		-- 지상 활주
 		if input.Throttle > 0 then
-			speed = speed + acceleration * input.Throttle * dt
+			speed = speed + acceleration * input.Throttle * thrust * dt
 		elseif input.Throttle < 0 then
 			speed = speed - brake * -input.Throttle * dt
 		else
@@ -298,7 +325,7 @@ local function stepFixedWing(
 	else
 		-- 공중
 		if input.Throttle > 0 then
-			speed = speed + acceleration * input.Throttle * dt
+			speed = speed + acceleration * input.Throttle * thrust * dt
 		elseif input.Throttle < 0 then
 			speed = speed - deceleration * -input.Throttle * dt
 		end
@@ -327,7 +354,8 @@ local function stepFixedWing(
 		velocity = { x = forward.x * speed, y = forward.y * speed, z = forward.z * speed }
 	end
 
-	local nextState: State = { Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = 0, Grounded = grounded }
+	local nextState: State =
+		{ Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = 0, Grounded = grounded, Spool = spool }
 	return nextState,
 		{
 			Velocity = limitEdges(cfg, ctx, velocity),
@@ -367,22 +395,24 @@ local function stepRotary(
 	local atCeiling = isFinite(ctx.Altitude)
 		and (ctx.Altitude :: number) >= numberOf(cfg.Altitude, "MaxHeight", "cfg.Altitude")
 
+	local spool, thrust = spoolOf(stats, state, not touching or input.Lift > 0 or input.Throttle ~= 0, dt)
+	local ready = not touching or spool >= 1
 	-- 수평(앞 방향 부호 있는 속도)
 	local speed = state.Speed
 	local targetSpeed = 0
 	if input.Throttle > 0 then
-		targetSpeed = maxSpeed * input.Throttle
+		targetSpeed = maxSpeed * input.Throttle * thrust
 	elseif input.Throttle < 0 then
-		targetSpeed = -maxSpeed * reverse * -input.Throttle
+		targetSpeed = -maxSpeed * reverse * -input.Throttle * thrust
 	end
 	local speeding = targetSpeed ~= 0
 		and (speed == 0 or (speed > 0) == (targetSpeed > 0))
 		and math.abs(targetSpeed) > math.abs(speed)
-	speed = approach(speed, targetSpeed, (if speeding then acceleration else deceleration) * dt)
+	speed = approach(speed, targetSpeed, (if speeding then acceleration * thrust else deceleration) * dt)
 
 	-- 수직
 	local targetVy = 0
-	if input.Lift > 0 then
+	if input.Lift > 0 and ready then
 		targetVy = climb * input.Lift
 	elseif input.Lift < 0 then
 		targetVy = -descend * -input.Lift
@@ -396,7 +426,7 @@ local function stepRotary(
 	end
 
 	local yaw = state.Yaw - input.Steer * turnRate * dt
-	local grounded = touching and input.Lift <= 0
+	local grounded = touching and (not ready or input.Lift <= 0)
 	local pitch, roll
 	if grounded then
 		pitch = approach(state.Pitch, 0, attitudeRate * dt)
@@ -407,7 +437,8 @@ local function stepRotary(
 	end
 
 	local velocity: Vec3 = { x = -math.sin(yaw) * speed, y = vy, z = -math.cos(yaw) * speed }
-	local nextState: State = { Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = vy, Grounded = grounded }
+	local nextState: State =
+		{ Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = vy, Grounded = grounded, Spool = spool }
 	return nextState,
 		{
 			Velocity = limitEdges(cfg, ctx, velocity),

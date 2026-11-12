@@ -263,8 +263,8 @@ return function(t)
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount,",
-							"(function(_turret, _mount, dir) local yaw, pitch = VehicleWeapon.anglesOf(dir) return { Dir = dir, Yaw = yaw, Pitch = pitch, Clamped = false } end)(isTurretWeapon(weaponId), wcfg.Mount,",
+							"VehicleWeapon.clamp(turret, wcfg.Mount,",
+							"(function(_turret, _mount, dir) local yaw, pitch = VehicleWeapon.anglesOf(dir) return { Dir = dir, Yaw = yaw, Pitch = pitch, Clamped = false } end)(turret, wcfg.Mount,",
 						},
 					},
 				},
@@ -279,7 +279,7 @@ return function(t)
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount,",
+							"VehicleWeapon.clamp(turret, wcfg.Mount,",
 							"VehicleWeapon.clamp(true, wcfg.Mount,",
 						},
 					},

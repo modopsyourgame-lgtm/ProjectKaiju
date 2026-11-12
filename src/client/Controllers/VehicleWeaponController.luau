@@ -6,7 +6,7 @@
 --          (3) 조준 = 화면 가운데 카메라 레이로 목표 지점을 찾고, 중력이 있는 무기는 Logic/Projectile.launchDirection 으로 고각을 보정하고, 포탑 가동 범위(Logic/VehicleWeapon.clampAim)로 자른다.
 --          (4) 탄약은 4단계처럼 WeaponRules 로 "예측"하고 서버 스냅샷(Vehicle.WeaponState)이 오면 서버 값으로 정정한다(표시 탄창 = 서버 탄창 - 서버가 아직 처리 확인하지 않은 내 발사 수).
 --          (5) 로컬 즉시 표시: 발사 순간 ProjectileController.spawnLocal(로컬 투사체)·포구 섬광·카메라 반동. (6) HUD(Ui/VehicleWeaponHudView, 순수 규칙 VehicleWeaponHudState).
---          (7) 포탑 시각: 포탑 파트가 있는 모든 차량(Tag.Vehicle)에 Ui/VehicleTurretRig 를 붙이고, 운전자 본인은 로컬 조준 결과로 즉시, 다른 차량은 Attribute TurretYaw/TurretPitch 를 목표로 부드럽게 돌린다.
+--          (7) 포탑 시각: 포탑 파트가 있는 모든 차량(Tag.Vehicle)에 Ui/VehicleTurretRig 를 붙이고, 서버의 포탑 각도를 목표로 질량 등급에 따라 부드럽게 돌린다.
 -- 하지 않는 일: 피해·명중·탄약 확정·원점·탄속·폭발 반경(전부 서버). 서버로 보내는 것은 슬롯 번호·방향·시각·번호뿐이고, 서버는 거절한 발사의 번호도 소비하므로 LastFireSeq 로 자연히 정정된다.
 --          4단계 CombatController 는 탑승 중 숨는다(6a) — 건드리지 않는다.
 --
@@ -25,6 +25,7 @@
 --   공개: setActiveSlot(slot) · cycleSlot(step) · getActiveSlot() — 항공 입력(AircraftController: 1/2/Q 키, 터치 전환 버튼)이 부른다.
 
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -45,6 +46,7 @@ local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
 
 local VehicleWeaponHudView = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("VehicleWeaponHudView"))
+local VehicleDynamics = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDynamics"))
 local VehicleTurretRig = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("VehicleTurretRig"))
 
 type Context = {
@@ -327,7 +329,11 @@ local function kickRecoil(s: State)
 	if s.client.RecoilEnabled ~= true or s.destroyed or s.client.RecoilPitch <= 0 then
 		return
 	end
-	s.recoil += s.client.RecoilPitch
+	local camera = s.config.VehicleDynamics and s.config.VehicleDynamics.Camera
+	if camera and (not camera.Enabled or GuiService.ReducedMotionEnabled) then
+		return
+	end
+	s.recoil += s.client.RecoilPitch * (if camera then camera.ShotMultiplier else 1)
 	bindRecoil(s)
 end
 
@@ -339,10 +345,11 @@ local function isOwnDrivenVehicle(s: State, vehicle: Model): boolean
 	return s.active and s.vehicle == vehicle and s.role == "Driver"
 end
 
--- Attribute 의 서버 각도를 Rig 목표로 준다(snap = true 면 바로 맞춘다). 내가 운전하는 차량은 로컬 조준이 정하므로 건드리지 않는다.
+-- Attribute 의 서버 각도를 Rig 목표로 준다(snap = true 면 바로 맞춘다).
 local function followAttributes(s: State, entry: VehicleEntry, snap: boolean)
 	local rig = entry.Rig
-	if rig == nil or isOwnDrivenVehicle(s, entry.Vehicle) then
+	local rate = VehicleDynamics.turretRate(s.config.VehicleDynamics, readString(entry.Vehicle, Names.Attr.VehicleId))
+	if rig == nil or (not rate and isOwnDrivenVehicle(s, entry.Vehicle)) then
 		return
 	end
 	rig:SetTarget(
@@ -743,7 +750,7 @@ local function computeAim(s: State): Aim?
 	return aim
 end
 
--- 조준 결과를 반영한다: 한계 표시·운전자 포탑 즉시 회전·Vehicle.Aim 전송(Client.AimSendInterval 마다, 방향이 바뀌었을 때만)
+-- 조준 결과를 반영한다. 포탑이 조준점에 닿을 때까지 Vehicle.Aim 을 정해진 간격으로 전송한다.
 local function applyAim(s: State, aim: Aim, now: number)
 	if aim.Clamped ~= s.aimLimited then
 		s.aimLimited = aim.Clamped
@@ -753,14 +760,19 @@ local function applyAim(s: State, aim: Aim, now: number)
 		return
 	end
 	local entry = s.entries[s.vehicle]
-	if entry ~= nil and entry.Rig ~= nil then
-		entry.Rig:SetTarget(aim.Yaw, aim.Pitch, true) -- 운전자 본인은 즉시
+	local rate = VehicleDynamics.turretRate(s.config.VehicleDynamics, s.vehicleId)
+	if not rate and entry ~= nil and entry.Rig ~= nil then
+		entry.Rig:SetTarget(aim.Yaw, aim.Pitch, true)
 	end
 	if now - s.aimSentAt < s.client.AimSendInterval then
 		return
 	end
 	local epsilon = s.vehicleCfg.TurretAttrEpsilon
 	local lastYaw, lastPitch = s.aimSentYaw, s.aimSentPitch
+	if rate then
+		lastYaw = readNumber(s.vehicle, Names.Attr.TurretYaw, 0)
+		lastPitch = readNumber(s.vehicle, Names.Attr.TurretPitch, 0)
+	end
 	if
 		lastYaw ~= nil
 		and lastPitch ~= nil
@@ -834,17 +846,29 @@ local function tryShoot(s: State, now: number): boolean
 		and type(projectileController.spawnLocal) == "function"
 	then
 		local p = cfg.Projectile
+		local direction, muzzle = aim.Dir, aim.Muzzle
+		local vehicle = s.vehicle
+		local body = if vehicle then vehicle.PrimaryPart else nil
+		if s.isTurret and vehicle and body and VehicleDynamics.turretRate(s.config.VehicleDynamics, s.vehicleId) then
+			local yaw = readNumber(vehicle, Names.Attr.TurretYaw, 0)
+			local pitch = readNumber(vehicle, Names.Attr.TurretPitch, 0)
+			local localDirection = VehicleWeapon.dirOf(yaw, pitch)
+			direction = body.CFrame:VectorToWorldSpace(fromVec(localDirection))
+			muzzle = body.CFrame:PointToWorldSpace(
+				VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(cfg.Mount, localDirection)))
+			)
+		end
 		projectileController.spawnLocal({
 			Seq = s.fireSeq,
 			WeaponId = s.weaponId,
-			Origin = aim.Muzzle,
-			Velocity = aim.Dir * p.Speed,
+			Origin = muzzle,
+			Velocity = direction * p.Speed,
 			Gravity = p.Gravity,
 			Lifetime = p.Lifetime,
 		})
 		local fx = if type(projectileController.getFx) == "function" then projectileController.getFx() else nil
 		if fx ~= nil then
-			fx:Flash(aim.Muzzle)
+			fx:Flash(muzzle)
 		end
 	end
 	kickRecoil(s)
@@ -1123,7 +1147,7 @@ function onHeartbeat(s: State, dt: number)
 			end
 		end
 
-		-- 매 프레임 조준한다(HUD 한계 표시. 포탑 무기는 포탑 즉시 회전·Vehicle.Aim 도 — applyAim 이 포탑 무기만 처리한다)
+		-- 매 프레임 조준한다(HUD 한계 표시. 포탑 무기는 Vehicle.Aim 도 — applyAim 이 포탑 무기만 처리한다)
 		if s.active then
 			local aim = computeAim(s)
 			if aim ~= nil then
@@ -1143,7 +1167,8 @@ function onHeartbeat(s: State, dt: number)
 	for model in table.clone(s.moving) do
 		local entry = s.entries[model]
 		local rig = if entry ~= nil then entry.Rig else nil
-		if rig == nil or not rig:Step(dt, s.client.TurretTurnRate) then
+		local rate = VehicleDynamics.turretRate(s.config.VehicleDynamics, readString(model, Names.Attr.VehicleId))
+		if rig == nil or not rig:Step(dt, rate or s.client.TurretTurnRate) then
 			s.moving[model] = nil
 		end
 	end

@@ -448,11 +448,16 @@ return function(t)
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount,",
+							"VehicleWeapon.clamp(turret, wcfg.Mount,",
 							"VehicleWeapon.clampAim({ PivotOffset = wcfg.Mount.PivotOffset, MuzzleLength = wcfg.Mount.MuzzleLength, YawMin = -180, YawMax = 180, PitchMin = -90, PitchMax = 90 },",
 						},
 					},
 				},
+			},
+			{
+				VehicleDynamics = function(section)
+					section.BaseTurretDegrees = 0
+				end,
 			},
 		},
 		{

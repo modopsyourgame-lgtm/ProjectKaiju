@@ -41,6 +41,7 @@ type State = {
 	shop: ShopView.View?,
 	open: boolean, -- 상점 패널이 열려 있다
 	busy: boolean, -- 요청이 서버 응답을 기다리는 중(중복 클릭 방지)
+	previewToken: number,
 	resultMessage: string, -- 마지막 구매·업그레이드 결과 메시지(일정 시간 뒤 비운다)
 	messageToken: number, -- 낡은 '메시지 지우기' 예약을 무시하기 위한 번호
 	refreshQueued: boolean, -- 같은 프레임의 여러 변경을 한 번의 갱신으로 합치는 표시
@@ -182,14 +183,23 @@ local function sendRequest(s: State, remote: string, ...: string)
 		return
 	end
 	shop:SetBusy(false)
-	setResultMessage(s, ShopUiState.messageFor(s.config.Strings, resultCode(called, accepted, code)))
+	if remote == Names.Remote.EquipmentRifle then
+		setResultMessage(
+			s,
+			if called and accepted == true
+				then s.config.Equipment.RifleEquipped
+				else s.config.Equipment.RifleUnavailable
+		)
+	else
+		setResultMessage(s, ShopUiState.messageFor(s.config.Strings, resultCode(called, accepted, code)))
+	end
 end
 
-local function onPurchaseRequested(s: State, itemId: any)
+local function onPurchaseRequested(s: State, itemId: any, equip: boolean?)
 	if type(itemId) ~= "string" then
 		return
 	end
-	sendRequest(s, Names.Remote.ShopPurchase, itemId)
+	sendRequest(s, if equip then Names.Remote.EquipmentRifle else Names.Remote.ShopPurchase, itemId)
 end
 
 local function onUpgradeRequested(s: State, monsterId: any, upgradeId: any)
@@ -230,8 +240,25 @@ local function setupViews(s: State, playerGui: Instance)
 	local shop = ShopView.new({ Parent = playerGui, Config = s.config })
 	s.shop = shop
 	s.janitor:Add(shop)
-	s.janitor:Add(shop.PurchaseRequested:Connect(function(itemId: any)
-		onPurchaseRequested(s, itemId)
+	s.janitor:Add(shop.PurchaseRequested:Connect(function(itemId: any, equip: boolean?)
+		onPurchaseRequested(s, itemId, equip)
+	end))
+	s.janitor:Add(shop.PreviewRequested:Connect(function(id: string)
+		s.previewToken += 1
+		local token = s.previewToken
+		local ok, accepted = pcall(Net.invokeServer, Names.Remote.EquipmentPreview, id)
+		if not ok or accepted ~= true then
+			return
+		end
+		local deadline = os.clock() + s.waitTimeout
+		while not s.destroyed and s.open and s.previewToken == token and os.clock() < deadline do
+			local model = playerGui:FindFirstChild("EquipmentPreviewModel")
+			if model and model:IsA("Model") and model:GetAttribute("AssetId") == id then
+				shop:SetPreview(id, model)
+				return
+			end
+			task.wait()
+		end
 	end))
 	s.janitor:Add(shop.UpgradeRequested:Connect(function(monsterId: any, upgradeId: any)
 		onUpgradeRequested(s, monsterId, upgradeId)
@@ -279,6 +306,7 @@ function ShopController.Init(ctx: Context)
 		shop = nil,
 		open = false,
 		busy = false,
+		previewToken = 0,
 		resultMessage = "",
 		messageToken = 0,
 		refreshQueued = false,

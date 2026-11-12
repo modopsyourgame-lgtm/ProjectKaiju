@@ -21,7 +21,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
-local WeaponData = require(Shared:WaitForChild("Data"):WaitForChild("Weapons"))
+local WeaponData = require(Shared:WaitForChild("EquipmentData")).Rifles
 local Loadout = require(Shared:WaitForChild("Logic"):WaitForChild("Loadout"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
@@ -64,6 +64,7 @@ export type ShotInfo = {
 
 type Record = {
 	State: Loadout.State,
+	MilitaryRifle: string?,
 	Alive: boolean,
 	Faction: string?,
 	Character: Model?,
@@ -499,12 +500,23 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 	record.Faction = faction
 	record.Alive = true
 	record.State = Loadout.rebuild(Config.Combat, WeaponData, faction, function(itemId: string): boolean
-		if shopService == nil then
+		if shopService == nil or faction == Names.Faction.Military then
 			return false
 		end
 		local ok, unlocked = pcall(shopService.isUnlocked, player, itemId)
 		return ok and unlocked == true
 	end, makeSlotFactory(now))
+	local selected = record.MilitaryRifle
+	if
+		faction == Names.Faction.Military
+		and selected ~= nil
+		and shopService ~= nil
+		and shopService.isUnlocked(player, selected)
+		and record.State.Entries[1] ~= nil
+	then
+		record.State.Entries[1].WeaponId = selected
+		record.State.Entries[1].Source = Names.WeaponSource.Unlocked
+	end
 	applyOnEquip(record, now)
 	refreshHeld(record)
 	record.Dirty = true
@@ -554,6 +566,41 @@ local function currentFactionOf(player: Player, record: Record): string?
 	return record.Faction
 end
 
+-- 군 소총은 같은 지급 슬롯의 탄약·발사 간격을 공유한다. 장착을 바꿔도 재장전되지 않는다.
+local function selectMilitaryRifle(player: Player, weaponId: any): boolean
+	local record = records[player]
+	local info = if type(weaponId) == "string" then WeaponData.Info[weaponId] else nil
+	if
+		record == nil
+		or not record.Alive
+		or player.Parent ~= Players
+		or currentFactionOf(player, record) ~= Names.Faction.Military
+		or info == nil
+		or info.Faction ~= Names.Faction.Military
+		or info.Class ~= "Rifle"
+		or shopService == nil
+		or not shopService.isUnlocked(player, weaponId)
+	then
+		return false
+	end
+	for index, entry in record.State.Entries do
+		if WeaponData.Info[entry.WeaponId].Class == "Rifle" then
+			record.MilitaryRifle = weaponId
+			if entry.WeaponId ~= weaponId or record.State.Equipped ~= index then
+				entry.WeaponId = weaponId
+				entry.Source = Names.WeaponSource.Unlocked
+				record.State.Equipped = index
+				applyOnEquip(record, serverNow())
+				refreshHeld(record)
+				record.Dirty = true
+				WeaponService.LoadoutChanged:Fire(player, REASON_EQUIP)
+			end
+			return true
+		end
+	end
+	return false
+end
+
 -- 구매 즉시 지급: 살아 있고 그 진영 상품이면 바로 소지품에 넣는다(Unlocked).
 local function onUnlockChanged(player: Player, itemId: any)
 	if not Config.Combat.Loadout.GiveOnUnlock then
@@ -567,6 +614,10 @@ local function onUnlockChanged(player: Player, itemId: any)
 	if weaponId == nil or WeaponData.Info[weaponId].Faction ~= currentFactionOf(player, record) then
 		return
 	end
+	if WeaponData.Info[weaponId].Faction == Names.Faction.Military then
+		selectMilitaryRifle(player, weaponId)
+		return
+	end
 	WeaponService.giveWeapon(player, weaponId, Names.WeaponSource.Unlocked)
 end
 
@@ -577,6 +628,12 @@ local function onProfileLoaded(player: Player, _info: any)
 		return
 	end
 	local faction = currentFactionOf(player, record)
+	if faction == Names.Faction.Military then
+		if record.MilitaryRifle ~= nil then
+			selectMilitaryRifle(player, record.MilitaryRifle)
+		end
+		return
+	end
 	for _, weaponId in WeaponData.List do
 		local info = WeaponData.Info[weaponId]
 		if info.ItemId ~= nil and info.Faction == faction then
@@ -701,6 +758,7 @@ function WeaponService.Init(ctx: Context)
 	Net.onServerEvent(Names.Remote.CombatEquip, handleEquip, validateSlot)
 	Net.onServerEvent(Names.Remote.CombatReload, handleReload, validateSlot)
 	Net.onServerInvoke(Names.Remote.CombatGetState, handleGetState)
+	Net.onServerInvoke(Names.Remote.EquipmentRifle, selectMilitaryRifle)
 
 	serviceJanitor:Cleanup()
 	for _, record in records do

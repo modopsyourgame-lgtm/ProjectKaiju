@@ -29,6 +29,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ShopUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ShopUiState"))
+local EquipmentCredits = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentCredits"))
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -71,6 +72,7 @@ type RowView = {
 
 type ViewFields = {
 	-- 공개 시그널(핸들러는 Signal 이 task.spawn 으로 실행하므로 핸들러에서 대기해도 된다)
+	PreviewRequested: Signal.Signal,
 	PurchaseRequested: Signal.Signal, -- (itemId: string) 활성 상품 버튼을 눌렀다
 	UpgradeRequested: Signal.Signal, -- (monsterId: string, upgradeId: string) 활성 강화 버튼을 눌렀다
 	OpenRequested: Signal.Signal, -- () '상점' 열기 버튼을 눌렀다
@@ -99,6 +101,11 @@ type ViewFields = {
 	_padding: number, -- 패널 안쪽·행 사이 여백(px)
 	_panelWidth: number, -- 패널 최대 너비(px, UIScale 적용 전)
 	_maxHeightScale: number, -- 패널 최대 높이(화면 높이 비율)
+	_equipment: any,
+	_tabs: ScrollingFrame?,
+	_tabButtons: { [string]: TextButton },
+	_group: string?,
+	_preview: ViewportFrame?,
 	_scrollTop: number, -- 스크롤 영역이 시작하는 세로 위치(패널 위쪽 여백 + 머리 + 메시지)
 	_rowHeight: number, -- 상품 행 최소 높이
 	_upgradeRowHeight: number, -- 업그레이드 행 최소 높이
@@ -326,7 +333,13 @@ local function relayout(self: View)
 	local content = self._list.AbsoluteContentSize.Y / scale
 	local height = maxHeight
 	if content > 0 then
-		height = math.min(self._scrollTop + content + padding, maxHeight)
+		height = math.min(
+			self._scrollTop
+				+ (if self._tabs and self._tabs.Visible then self._buttonHeight + padding else 0)
+				+ content
+				+ padding,
+			maxHeight
+		)
 	end
 	self._panel.Size = UDim2.fromOffset(width, math.ceil(math.max(0, height)))
 
@@ -467,12 +480,22 @@ local function setMeta(row: RowView, textA: string, textB: string)
 	setVisible(row.Meta, textA ~= "" or textB ~= "")
 end
 
+local function canEquip(item: ItemRow): boolean
+	return item.EquipmentGroup == "Rifle" and item.State == "Owned"
+end
+
 local function applyItemRow(self: View, row: RowView, item: ItemRow)
 	setText(row.NameText, item.Name)
 	setText(row.DescText, item.Desc)
 	setVisible(row.DescText, item.Desc ~= "")
 	setMeta(row, item.PriceText, item.HintText)
-	applyRowButton(self, row, item.ButtonText, item.ButtonEnabled)
+	local equip = canEquip(item)
+	applyRowButton(
+		self,
+		row,
+		if equip then self._equipment.EquipRifle else item.ButtonText,
+		equip or item.ButtonEnabled
+	)
 end
 
 local function applyUpgradeRow(self: View, row: RowView, upgrade: UpgradeRow)
@@ -505,7 +528,95 @@ end
 
 -- ViewModel 대로 목록(불러오는 중 문구·구역 제목·행들)을 맞춘다: 없으면 만들고, 순서·내용을 갱신하고, 사라진 것은 지운다.
 -- LayoutOrder 는 그리는 순서대로 1 부터 매긴다(상품 → 괴수 업그레이드). 키는 Instance 이름과 같다.
+local function syncTabs(self: View, model: ViewModel, changed: () -> ())
+	local equipment = self._equipment
+	if equipment == nil then
+		return
+	end
+	local order, seen = {}, {}
+	for _, item in model.Items do
+		local group = item.EquipmentGroup
+		if group ~= nil and not seen[group] then
+			table.insert(order, group)
+			seen[group] = true
+		end
+	end
+	if #order > 0 or #EquipmentCredits > 0 then
+		seen.Support = true
+		table.insert(order, "Support")
+	end
+	if #EquipmentCredits > 0 then
+		seen.Credits = true
+		table.insert(order, "Credits")
+	end
+	local visible = #order > 0
+	if visible then
+		if self._group == nil or not seen[self._group] then
+			self._group = order[1]
+		end
+	else
+		self._group = nil
+	end
+	if visible and self._tabs == nil then
+		local tabs = Instance.new("ScrollingFrame")
+		tabs.Name = "EquipmentTabs"
+		tabs.Position = UDim2.fromOffset(self._padding, self._scrollTop)
+		tabs.Size = UDim2.new(1, -2 * self._padding, 0, self._buttonHeight)
+		tabs.BackgroundTransparency = 1
+		tabs.BorderSizePixel = 0
+		tabs.CanvasSize = UDim2.fromOffset(0, 0)
+		tabs.AutomaticCanvasSize = Enum.AutomaticSize.X
+		tabs.ScrollingDirection = Enum.ScrollingDirection.X
+		tabs.ScrollBarThickness = self._scroll.ScrollBarThickness
+		tabs.Parent = self._panel
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.FillDirection = Enum.FillDirection.Horizontal
+		layout.Padding = UDim.new(0, self._padding)
+		layout.Parent = tabs
+		self._tabs = tabs
+	end
+	local tabs = self._tabs
+	if tabs == nil then
+		return
+	end
+	tabs.Visible = visible
+	local top = self._scrollTop + (if visible then self._buttonHeight + self._padding else 0)
+	self._scroll.Position = UDim2.fromOffset(self._padding, top)
+	self._scroll.Size = UDim2.new(1, -2 * self._padding, 1, -(top + self._padding))
+	for group, button in self._tabButtons do
+		button.Visible = seen[group] == true
+	end
+	for index, group in order do
+		local button = self._tabButtons[group]
+		if button == nil then
+			button = newTextButton(group, FONT_BOLD, self._descTextSize, self._palette.Button, self._palette.Text)
+			button.Text = if group == "Credits"
+				then equipment.CreditsLabel
+				else equipment.Labels[group] or equipment.SupportLabel
+			button.TextWrapped = true
+			button.Size = UDim2.fromOffset(equipment.TabWidth, self._buttonHeight)
+			addCorner(button, self._cornerRadius)
+			button.Parent = tabs
+			self._tabButtons[group] = button
+			button.Activated:Connect(function()
+				self._group = group
+				self._scroll.CanvasPosition = Vector2.zero
+				changed()
+			end)
+		end
+		button.LayoutOrder = index
+		button.BackgroundColor3 = if group == self._group then self._palette.Button else self._palette.Row
+	end
+end
+
 local function syncContent(self: View, model: ViewModel)
+	syncTabs(self, model, function()
+		if self._model then
+			syncContent(self, self._model)
+		end
+	end)
+	local tier: number? = nil
 	local seen: { [string]: boolean } = {}
 	local order = 0
 	-- 순서를 매기고 "이번에 그렸다" 표시를 한다
@@ -518,28 +629,63 @@ local function syncContent(self: View, model: ViewModel)
 	end
 
 	setText(self._loading, model.LoadingText)
-	setVisible(self._loading, model.Loading)
+	local credits = self._group == "Credits"
+	setVisible(self._loading, model.Loading and not credits)
+	if credits then
+		for index, credit in EquipmentCredits do
+			local label = ensureLabel(self, "EquipmentCredit_" .. index, true)
+			setText(label, credit)
+			place(label)
+		end
+	end
 
-	if #model.Items > 0 then
+	if not credits and #model.Items > 0 then
 		local header = ensureLabel(self, KEY_ITEMS_HEADER, false)
 		setText(header, model.ItemsHeader)
 		place(header)
 	end
 	for _, item in model.Items do
+		if self._group ~= nil and (item.EquipmentGroup or "Support") ~= self._group then
+			continue
+		end
+		if item.EquipmentTier ~= nil and tier ~= item.EquipmentTier then
+			tier = item.EquipmentTier
+			local heading = ensureLabel(self, "EquipmentStage_" .. tostring(tier), false)
+			setText(heading, string.format(self._equipment.StageLabel, tier))
+			place(heading)
+		end
 		local key = KEY_ITEM_ROW .. item.ItemId
 		local row = self._rows[key]
 		if row == nil then
 			local itemId = item.ItemId
 			row = createRow(self, key, true, function()
-				self.PurchaseRequested:Fire(itemId)
+				local selected = if self._model then self._model.Items else {}
+				for _, entry in selected do
+					if entry.ItemId == itemId then
+						self.PurchaseRequested:Fire(itemId, canEquip(entry))
+						return
+					end
+				end
 			end)
+			if item.EquipmentGroup ~= nil then
+				local preview =
+					newTextButton("Preview", FONT_BOLD, self._descTextSize, self._palette.Button, self._palette.Text)
+				preview.Text = self._equipment.Preview
+				preview.LayoutOrder = ORDER_THIRD + 1
+				preview.Size = UDim2.fromOffset(self._buttonWidth, self._buttonHeight)
+				addCorner(preview, self._cornerRadius)
+				preview.Parent = row.Info
+				preview.Activated:Connect(function()
+					self.PreviewRequested:Fire(itemId)
+				end)
+			end
 			self._rows[key] = row
 		end
 		applyItemRow(self, row, item)
 		place(row.Frame)
 	end
 
-	if model.ShowUpgrades and #model.UpgradeGroups > 0 then
+	if not credits and model.ShowUpgrades and #model.UpgradeGroups > 0 then
 		local header = ensureLabel(self, KEY_UPGRADES_HEADER, false)
 		setText(header, model.UpgradesHeader)
 		place(header)
@@ -754,6 +900,7 @@ function ShopView.new(options: Options): View
 	openButton.Parent = hud
 
 	local self: View = setmetatable({
+		PreviewRequested = Signal.new(),
 		PurchaseRequested = Signal.new(),
 		UpgradeRequested = Signal.new(),
 		OpenRequested = Signal.new(),
@@ -782,6 +929,8 @@ function ShopView.new(options: Options): View
 		_padding = padding,
 		_panelWidth = numberOf(ui, "PanelWidth"),
 		_maxHeightScale = numberOf(ui, "PanelMaxHeightScale"),
+		_equipment = config.Equipment,
+		_tabButtons = {},
 		_scrollTop = scrollTop,
 		_rowHeight = numberOf(ui, "RowHeight"),
 		_upgradeRowHeight = numberOf(ui, "UpgradeRowHeight"),
@@ -846,6 +995,37 @@ function ShopView.Render(self: View, viewModel: ViewModel)
 end
 
 -- 구매·업그레이드 결과 한 줄(패널 머리 아래). 빈 문자열이면 비운다. 언제 지울지는 호출한 쪽이 정한다.
+function ShopView.SetPreview(self: View, id: string, source: Model)
+	local row = self._rows[KEY_ITEM_ROW .. id]
+	if not self._open or row == nil then
+		return
+	end
+	if self._preview then
+		self._preview:Destroy()
+	end
+	local frame = Instance.new("ViewportFrame")
+	frame.Name = "EquipmentAppearance"
+	frame.Size = UDim2.new(1, 0, 0, self._equipment.PreviewHeight)
+	frame.LayoutOrder = ORDER_THIRD + 2
+	frame.BackgroundColor3 = self._palette.Panel
+	local model = source:Clone()
+	for _, item in model:GetDescendants() do
+		if item:IsA("BillboardGui") or item:IsA("ProximityPrompt") then
+			item:Destroy()
+		end
+	end
+	model.Parent = frame
+	local center, size = model:GetBoundingBox()
+	local camera = Instance.new("Camera")
+	local offset = Vector3.new(table.unpack(self._equipment.PreviewCamera)) * math.max(size.X, size.Y, size.Z)
+	camera.CFrame = CFrame.lookAt(center.Position + offset, center.Position)
+	camera.Parent = frame
+	frame.CurrentCamera = camera
+	frame.Parent = row.Info
+	self._preview = frame
+	self:SetMessage(if source:GetAttribute("IsPlaceholder") then self._equipment.PreviewUnavailable else "")
+end
+
 function ShopView.SetMessage(self: View, text: string)
 	if self._destroyed then
 		return
@@ -871,6 +1051,10 @@ function ShopView.SetOpen(self: View, open: boolean)
 		return
 	end
 	self._open = open
+	if not open and self._preview then
+		self._preview:Destroy()
+		self._preview = nil
+	end
 	setVisible(self._backdrop, open)
 	updateOpenButton(self)
 	local model = self._model
@@ -895,6 +1079,7 @@ function ShopView.Destroy(self: View)
 	end
 	self._destroyed = true
 	self._model = nil
+	self.PreviewRequested:DisconnectAll()
 	self.PurchaseRequested:DisconnectAll()
 	self.UpgradeRequested:DisconnectAll()
 	self.OpenRequested:DisconnectAll()

@@ -19,7 +19,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
-local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
+local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local ShipHudState = require(Shared:WaitForChild("Logic"):WaitForChild("ShipHudState"))
 local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))

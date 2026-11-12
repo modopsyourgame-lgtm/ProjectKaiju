@@ -46,6 +46,9 @@ export type Item = {
 	Family: string?,
 	Habitat: string?,
 	Tier: number?,
+	EquipmentLegacy: boolean?,
+	EquipmentGroup: string?,
+	EquipmentTier: number?,
 }
 
 export type Catalog = {

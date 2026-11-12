@@ -26,6 +26,8 @@ export type ItemRow = {
 	ButtonText: string, -- Available/Short: Strings.Shop.Buy, Owned: Strings.Shop.Owned, Locked: Strings.Shop.LockedHint
 	HintText: string, -- Short: Strings.Shop.NotEnoughHint, Locked: Strings.Shop.LockedHint, 그 외 ""
 	ButtonEnabled: boolean, -- State == "Available"
+	EquipmentGroup: string?,
+	EquipmentTier: number?,
 }
 
 export type UpgradeRow = {
@@ -311,6 +313,8 @@ local function buildItemRow(input: Input, item: any, profile: any, loading: bool
 		ButtonText = buttonText,
 		HintText = hintText,
 		ButtonEnabled = state == rowStates.Available,
+		EquipmentGroup = item.EquipmentGroup,
+		EquipmentTier = item.EquipmentTier,
 	}
 end
 
@@ -386,14 +390,14 @@ function ShopUiState.compute(input: Input): ViewModel
 	if type(myFaction) == "string" then
 		for _, id in catalog.Order do
 			local item = catalog.Items[id]
-			if item.Faction == myFaction then
+			if item.Faction == myFaction and (item.EquipmentLegacy ~= true or itemOwned(item, profile)) then
 				table.insert(items, buildItemRow(input, item, profile, loading))
 			end
 		end
 		if shopCfg.ShowOtherFactionRows == true then
 			for _, id in catalog.Order do
 				local item = catalog.Items[id]
-				if item.Faction ~= myFaction then
+				if item.Faction ~= myFaction and item.EquipmentLegacy ~= true then
 					table.insert(items, buildItemRow(input, item, profile, loading))
 				end
 			end

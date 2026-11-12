@@ -22,6 +22,8 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local UnlockCatalog = require(Shared:WaitForChild("UnlockCatalog"))
+local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
+local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local Catalog = require(Shared:WaitForChild("Logic"):WaitForChild("Catalog"))
 local ProfileSchema = require(Shared:WaitForChild("Logic"):WaitForChild("ProfileSchema"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
@@ -190,6 +192,27 @@ function ShopService.Init(ctx: Context)
 	-- 이름마다 핸들러는 하나라서 Init 을 다시 불러도 연결이 겹치지 않는다(마지막 등록이 이긴다)
 	Net.onServerInvoke(Names.Remote.ShopPurchase, handlePurchase)
 	Net.onServerInvoke(Names.Remote.ShopUpgrade, handleUpgrade)
+	Net.onServerInvoke(Names.Remote.EquipmentPreview, function(player: Player, id: any): boolean
+		if
+			not Validate.string(id, MAX_ID_LENGTH, 1)
+			or EquipmentData.ById[id] == nil
+			or factionService.getFaction(player) ~= Names.Faction.Military
+		then
+			return false
+		end
+		local gui = player:FindFirstChildOfClass("PlayerGui")
+		if gui == nil then
+			return false
+		end
+		local model = ModelFactory.create(id)
+		model.Name = "EquipmentPreviewModel"
+		local previous = gui:FindFirstChild(model.Name)
+		if previous then
+			previous:Destroy()
+		end
+		model.Parent = gui
+		return true
+	end)
 end
 
 return ShopService

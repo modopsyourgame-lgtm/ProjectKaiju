@@ -25,4 +25,9 @@ for _, child in script:GetChildren() do
 	end
 end
 
+local shared = script.Parent
+local data = shared:WaitForChild("Data")
+local equipment = require(shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+equipment.extendConfig(Config, require(data:WaitForChild("EquipmentRoster")), require(data:WaitForChild("Vehicles")))
+
 return deepFreeze(Config)

@@ -132,6 +132,25 @@ return function(t)
 		return profileOf(world, player).Points
 	end
 
+	t.test(
+		"군인은 낮은 단계 해금 없이 마지막 단계 전투기를 구매하고 민간인은 구매할 수 없다",
+		function()
+			local world = newWorld()
+			local soldier = join(world, "Soldier", "Military")
+			local civilian = join(world, "Civilian", "Civilian")
+			local id = "Eq_Fighter_17"
+			grant(world, soldier, 15000)
+			grant(world, civilian, 15000)
+			local shop = world.Services.ShopService
+			expect({ shop.purchase(civilian, id) }).toEqual({ false, "WrongFaction" })
+			expect({ shop.purchase(soldier, id) }).toEqual({ true, "Ok" })
+			expect(pointsOf(world, soldier)).toBe(0)
+			expect(pointsOf(world, civilian)).toBe(15000)
+			expect(shop.isUnlocked(soldier, id)).toBe(true)
+			expect(shop.isUnlocked(soldier, "Eq_Fighter_01")).toBe(false)
+		end
+	)
+
 	-- 시그널 발화 기록
 	local function record(signal)
 		local fired = {}

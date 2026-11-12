@@ -7,7 +7,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
-local Vehicles = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
+local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 
 type Source = { Player: Player, Vehicle: Model, Kind: string, Position: Vector3, Radius: number }
@@ -57,6 +57,9 @@ local function sources(): { Source }
 		local info: any = Vehicles.Info[vehicle:GetAttribute(Names.Attr.VehicleId) :: string]
 		local kind = if info then info.Radar else nil
 		local radius = if kind then (cfg.Radius :: any)[kind] else nil
+		if radius ~= nil and info.EquipmentTier ~= nil then
+			radius *= Config.Equipment.RadarRange[info.EquipmentTier]
+		end
 		local health = vehicle:GetAttribute(Names.Attr.VehicleHealth)
 		if radius == nil or type(health) ~= "number" or health <= 0 then
 			continue

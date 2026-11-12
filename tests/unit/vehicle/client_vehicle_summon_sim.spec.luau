@@ -286,7 +286,7 @@ return function(t)
 		)
 
 		t.test(
-			"줄 = 군대 차량 7종(Data/Vehicles 순서). 지상 둘·항공은 소환 가능, 해금 전 함선은 '상점에서 해금 필요'",
+			"기존 군 차량과 편성 차량이 표시되고 해금 여부에 따라 소환 상태가 달라진다",
 			function()
 				local world = buildWorld({ unlocked = { [TANK] = true, [LAUNCHER] = true, [FIGHTER] = true } })
 				open(world)
@@ -302,7 +302,8 @@ return function(t)
 						rows += 1
 					end
 				end
-				expect(rows).toBe(12)
+				expect(rows).toBe(138)
+				expect(statusOf(world, "Eq_Fighter_17")).toBe(Strings.StatusLocked)
 				expect(world.playerGui:FindFirstChild(GUI):FindFirstChild("Row_Civ_Vehicle_1", true)).toBeNil() -- 민간 차량 줄은 없다
 				expect(world.get(GUI, "Empty").Visible).toBe(false)
 			end

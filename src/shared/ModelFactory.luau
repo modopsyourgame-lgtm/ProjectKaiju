@@ -13,9 +13,64 @@ local ServerStorage = game:GetService("ServerStorage")
 local Shared = script.Parent
 local Assets = require(Shared:WaitForChild("Assets"))
 local Config = require(Shared:WaitForChild("Config"))
+local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local Roster = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRoster"))
 local Placeholder = require(Shared:WaitForChild("Util"):WaitForChild("Placeholder"))
 
 local ModelFactory = {}
+
+local coveredParts = { Body = true, Turret = true, Wing = true, Tail = true, Rotor = true, TailBoom = true }
+
+local function equipmentVisual(entry: Equipment.Entry): Model?
+	local folder = ServerStorage:FindFirstChild("EquipmentVisuals")
+	local group = if folder then folder:FindFirstChild(entry.Group) else nil
+	local found = if group then group:FindFirstChild(entry.Id) else nil
+	return if found and found:IsA("Model") then found else nil
+end
+
+local function attachEquipment(model: Model, entry: Equipment.Entry)
+	local source = Equipment.appearance(Roster, entry, function(candidate)
+		return equipmentVisual(candidate) ~= nil
+	end)
+	local stored = if source then equipmentVisual(source) else nil
+	local body = model.PrimaryPart
+	if source == nil or stored == nil or body == nil then
+		return
+	end
+	local hull, size = model:GetBoundingBox()
+	model:SetAttribute("EquipmentHullOffset", body.CFrame:ToObjectSpace(hull))
+	model:SetAttribute("EquipmentHullSize", size)
+	local skin = stored:Clone()
+	skin.Name = "EquipmentVisual"
+	skin:PivotTo(body.CFrame)
+	for _, descendant in skin:GetDescendants() do
+		if descendant:IsA("BasePart") then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0 = body
+			weld.Part1 = descendant
+			weld.Parent = descendant
+		end
+	end
+	skin.Parent = model
+	for _, part in model:GetChildren() do
+		if coveredParts[part.Name] and part:IsA("BasePart") then
+			part.Transparency = 1
+		end
+	end
+	model:SetAttribute("IsPlaceholder", false)
+	model:SetAttribute("EquipmentAppearance", source.Id)
+end
+
+function ModelFactory.getBounds(model: Model): (CFrame, Vector3)
+	local offset = model:GetAttribute("EquipmentHullOffset")
+	local size = model:GetAttribute("EquipmentHullSize")
+	local body = model.PrimaryPart
+	if typeof(offset) == "CFrame" and typeof(size) == "Vector3" and body then
+		return body.CFrame * offset, size
+	end
+	return model:GetBoundingBox()
+end
 
 local function findRealModel(id: string): Model?
 	local serverModels = ServerStorage:FindFirstChild("Models")
@@ -54,10 +109,15 @@ function ModelFactory.create(id: string): Model
 		return clone
 	end
 
-	return Placeholder.build(id, spec, {
+	local model = Placeholder.build(id, spec, {
 		Labels = Config.Debug.ShowPlaceholderLabels,
 		LabelMaxDistance = Config.Debug.PlaceholderLabelMaxDistance,
 	})
+	local entry = EquipmentData.ById[id]
+	if entry ~= nil then
+		attachEquipment(model, entry)
+	end
+	return model
 end
 
 return ModelFactory

@@ -518,7 +518,7 @@ function PerfBudget.renderMarkdown(estimate: Estimate): string
 		"> 이 문서의 1~4절은 `lune run tools/perf/budget` 이 **설정(Config)과 맵 계획에서 계산한 상한·예상**을 쓴 것이다(측정값이 아니다). 같은 설정이면 같은 문서가 나온다(날짜 없음)."
 	)
 	add(
-		"> 파트 예상치는 기본 플레이스홀더 모델 기준이다. 도구를 다시 돌려도 5절의 Studio 실측 내용은 보존된다."
+		"> 차량 파트 예상치는 기본 차체와 Rojo에 포함된 장비 외형의 합을 쓴다. 차량 상한까지 가장 무거운 외형이 배치된 경우를 계산한다. 도구를 다시 돌려도 5절의 Studio 실측 내용은 보존된다."
 	)
 	add("")
 

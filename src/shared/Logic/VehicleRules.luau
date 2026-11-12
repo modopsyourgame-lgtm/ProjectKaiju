@@ -75,6 +75,7 @@ export type VehicleInfo = {
 	Faction: string, -- "Military" | "Civilian"
 	SummonPadKind: string, -- "Ground" | "Air" | "Ship"
 	KeepOnResummon: boolean,
+	EquipmentBase: string?,
 	Seats: { Driver: string, Passengers: { string } },
 	Size: string?, -- 항공기만
 	Sort: number,
@@ -397,7 +398,8 @@ function VehicleRules.planResummon(registry: Registry, owned: { Owned }, vehicle
 		if info ~= nil then
 			local replaced
 			if newInfo.KeepOnResummon then
-				replaced = info.KeepOnResummon and entry.VehicleId == vehicleId
+				replaced = info.KeepOnResummon
+					and (info.EquipmentBase or entry.VehicleId) == (newInfo.EquipmentBase or vehicleId)
 			else
 				replaced = not info.KeepOnResummon
 			end

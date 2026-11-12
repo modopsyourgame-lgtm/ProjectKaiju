@@ -10,6 +10,7 @@ local Shared = script.Parent
 local Config = require(Shared:WaitForChild("Config"))
 local Factions = require(Shared:WaitForChild("Data"):WaitForChild("Factions"))
 local Catalog = require(Shared:WaitForChild("Logic"):WaitForChild("Catalog"))
+local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local TableUtil = require(Shared:WaitForChild("Util"):WaitForChild("TableUtil"))
 
 local unlocksFolder = Shared:WaitForChild("Data"):WaitForChild("Unlocks")
@@ -19,6 +20,17 @@ for _, child in unlocksFolder:GetChildren() do
 	if child:IsA("ModuleScript") then
 		sections[child.Name] = require(child) :: any
 	end
+end
+
+sections.Equipment = EquipmentData.Items
+if sections.Military then
+	local military = table.clone(sections.Military)
+	for id in EquipmentData.Legacy do
+		local item = table.clone(military[id])
+		item.EquipmentLegacy = true
+		military[id] = item
+	end
+	sections.Military = military
 end
 
 local built, reason = Catalog.build(sections, Factions, Config.Shop.Prices)

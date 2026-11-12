@@ -13,7 +13,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 local Names = require(Shared:WaitForChild("Names"))
-local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
+local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local VehicleRules = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleRules"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 
@@ -108,8 +108,12 @@ function VehicleBody.ensureFolder(): Instance
 end
 
 -- 차체 바닥이 모델 피벗보다 얼마나 아래인가(= 피벗 높이 - 경계 상자 아랫면). 회전 없이(요 회전만) 서 있는 모델을 가정한다. 배치 전에(부모 없는 상태로) 잰다.
+function VehicleBody.bounds(model: Model): (CFrame, Vector3)
+	return ModelFactory.getBounds(model)
+end
+
 function VehicleBody.bottomOffset(model: Model): number
-	local boxCFrame, boxSize = model:GetBoundingBox()
+	local boxCFrame, boxSize = VehicleBody.bounds(model)
 	return model:GetPivot().Position.Y - (boxCFrame.Position.Y - boxSize.Y / 2)
 end
 

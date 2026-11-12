@@ -21,6 +21,9 @@
       "$className": "ServerStorage",
       "Models": {
         "$path": "models"
+      },
+      "EquipmentVisuals": {
+        "$path": "assets/equipment"
       }
     },
 

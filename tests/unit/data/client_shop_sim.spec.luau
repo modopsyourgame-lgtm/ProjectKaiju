@@ -63,6 +63,13 @@ return function(t)
 					Military = TableUtil.deepCopy(MilitaryData),
 					Civilian = TableUtil.deepCopy(CivilianData),
 				}
+				if opts.equipment then
+					local registry = w.loadShared("EquipmentData")
+					local vehicles = w.loadShared("Data/Vehicles")
+					w.loadShared("Logic/Equipment")
+						.extendConfig(w.config, w.loadShared("Data/EquipmentRoster"), vehicles)
+					sections.Equipment = registry.Items
+				end
 				local built, reason = w.loadShared("Logic/Catalog")
 					.build(sections, w.loadShared("Data/Factions"), w.config.Shop.Prices)
 				assert(built ~= nil, tostring(reason))
@@ -135,6 +142,20 @@ return function(t)
 	local function uiScaleOf(world, guiName)
 		return world.gui(guiName):FindFirstChild("UIScale").Scale
 	end
+
+	t.test("모바일 군 상점에서 종류 탭과 단계 묶음을 전환한다", function()
+		local world = bootAs(buildWorld({ equipment = true, touchOnly = true, screen = { 667, 375 } }), "Military")
+		openShop(world)
+		local tabs = world.get(SHOP, "EquipmentTabs")
+		expect(tabs.ScrollingDirection).toBe("ScrollingDirection.X")
+		expect(world.get(SHOP, "EquipmentStage_1").Visible).toBe(true)
+		expect(row(world, "Eq_Rifle_01"):FindFirstChild("Preview", true) ~= nil).toBe(true)
+		world.click(tabs:FindFirstChild("Fighter"))
+		expect(world.get(SHOP, "EquipmentStage_6").Visible).toBe(true)
+		expect(row(world, "Eq_Fighter_17"):FindFirstChild("Preview", true) ~= nil).toBe(true)
+		expect(world.gui(SHOP):FindFirstChild("Row_Eq_Rifle_01", true)).toBeNil()
+		noProblems(world)
+	end)
 
 	local function sortedKeys(map)
 		local out = {}

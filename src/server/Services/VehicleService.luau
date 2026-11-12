@@ -28,7 +28,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local DataFolder = Shared:WaitForChild("Data")
-local VehiclesData = require(DataFolder:WaitForChild("Vehicles"))
+local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local MapKinds = require(DataFolder:WaitForChild("MapKinds"))
 local Logic = Shared:WaitForChild("Logic")
 local AircraftCheck = require(Logic:WaitForChild("AircraftCheck"))
@@ -366,7 +366,7 @@ end
 -- 지상·항공은 VehicleRules.exitCandidates(차체 둘레), 함선(7a, D-183)은 VehicleRules.deckExitCandidates(내리는 좌석 곁 갑판 위 — 물에 빠지지 않게)
 local function pickExitPosition(record: VehicleRecord, character: Model, seat: BasePart): Vector3
 	local cfg = Config.Vehicle
-	local boxCFrame, boxSize = record.Model:GetBoundingBox()
+	local boxCFrame, boxSize = VehicleBody.bounds(record.Model)
 	local look = record.Primary.CFrame.LookVector
 	local candidates: { VehicleRules.ExitCandidate }
 	if record.Ship ~= nil then

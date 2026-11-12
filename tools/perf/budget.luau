@@ -10,6 +10,7 @@
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
+local roblox = require("@lune/roblox")
 
 local MapPlan = require("../../src/shared/Logic/MapPlan")
 local BuildingManifest = require("../../src/shared/Logic/BuildingManifest")
@@ -21,6 +22,7 @@ for id, spec in require("../../src/shared/Config/MilitaryVehiclePlaceholders") d
 	AssetsVehicles[id] = spec
 end
 local AssetsBuild = require("../../src/shared/Assets/Build")
+local EquipmentRoster = require("../../src/shared/Data/EquipmentRoster")
 local Kit = require("../../tests/support/MapKit")
 local TestConfig = require("../../tests/support/MapTestConfig")
 local AssetParts = require("./lib/AssetParts")
@@ -28,6 +30,26 @@ local Preserve = require("./lib/Preserve")
 
 local DEFAULT_OUT = "docs/PERF_REPORT.md"
 local CONFIG_DIR = "src/shared/Config"
+
+local function vehicleMaxParts(): number
+	local best = AssetParts.maxParts(AssetsVehicles)
+	for _, entry in EquipmentRoster do
+		local path = `assets/equipment/{entry.Group}/{entry.Id}.rbxm`
+		local base = AssetsVehicles[entry.Base]
+		if base and fs.isFile(path) then
+			local count = AssetParts.partsOf(base)
+			for _, model in roblox.deserializeModel(fs.readFile(path)) do
+				for _, child in model:GetDescendants() do
+					if child:IsA("BasePart") then
+						count += 1
+					end
+				end
+			end
+			best = math.max(best, count)
+		end
+	end
+	return best
+end
 
 local function fatal(message: string)
 	print("budget: " .. message)
@@ -86,7 +108,7 @@ local estimate = PerfBudget.estimate({
 	Manifest = BuildingManifest,
 	Remotes = remotes,
 	PartFacts = {
-		VehicleMaxParts = AssetParts.maxParts(AssetsVehicles),
+		VehicleMaxParts = vehicleMaxParts(),
 		BuildKindParts = AssetParts.byBuildKind(BuildKinds.Info, AssetsBuild),
 	},
 })

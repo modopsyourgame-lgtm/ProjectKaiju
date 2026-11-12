@@ -24,6 +24,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local UnlockCatalog = require(Shared:WaitForChild("UnlockCatalog"))
@@ -898,7 +899,7 @@ local function gatherCandidates(
 				hitVehicles[vehicle] = true
 				if canHitVehicle(player, vehicle) then
 					-- 위치 = 차량 경계 상자 중심, 반경 = 수평 반대각선의 절반(차량은 사람보다 커서 중심 거리만으로는 가장자리를 못 때린다)
-					local boxCFrame, boxSize = vehicle:GetBoundingBox()
+					local boxCFrame, boxSize = ModelFactory.getBounds(vehicle)
 					local position = boxCFrame.Position
 					local id = vehicleKey(vehicle)
 					table.insert(candidates, {

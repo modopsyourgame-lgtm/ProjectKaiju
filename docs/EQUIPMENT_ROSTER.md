@@ -1,0 +1,505 @@
+ProjectKaiju 군 장비 후보와 전투기 해금가
+
+2026-11-12 Claude 인수인계
+
+군 장비 10종의 **장비 편성안 142개**를 정리했다. 현재 선별을 통과한 무료 Creator Store 후보는 **125개**이고, 대체 모델이나 추가 확인이 필요한 장비는 **17개**다. 레이더는 차량에 장착된 장비 5종, 미사일·로켓 발사차량은 10종, 전투기는 세계대전 복엽기부터 현대 스텔스기까지 20종이다.
+
+## 사용자 결정
+
+- 군 장비의 대략적인 진행 순서는 소총 ≤ 장갑차 ≤ 전차 = 자주포 ≤ 헬리콥터 ≤ 미사일 발사차량 = 차량 탑재 레이더 = 함선 ≤ 폭격기 ≤ 전투기다. 레이더는 화력 대신 탐지와 추적 역할을 기준으로 배치한다.
+- 각 종류 안에서는 기본 장비부터 상급 장비 순서로 배치한다. 1·2차 세계대전에 사용된 장비도 기본 후보에 포함한다.
+- 파트 수가 적은 모델을 우선하고, 다른 게임에서 추출한 모델과 로고가 붙은 모델은 피한다. 눈에 띄는 군 표식도 이번 선별에서 보류하거나 대체했다.
+- 미국과 러시아 기체의 해금가는 세대와 역할이 비슷하면 같은 가격대에 둔다. 최상위 스텔스기인 F-22, F-35A, J-20, Su-57은 네 기체 모두 동일한 해금가를 쓴다.
+
+## 전투기 해금가 초안
+
+현재 전투기 설정의 11,500P를 현대 기체의 기준으로 삼았다. 표의 포인트는 게임 내 기체별 해금가 초안이다. 다른 장비 종류의 가격은 이 편성안에서 정하지 않았다.
+
+| 단계 | 기체 | 기체당 해금가 |
+| --- | --- | ---: |
+| 1차대전 복엽기 | Sopwith Camel, Fokker Dr.I | 2,500P |
+| 2차대전 프로펠러기 | P-40, Bf 109, A6M Zero, P-51 | 4,500P |
+| 초기 제트기 | Me 262, MiG-15, F-86 | 6,500P |
+| 냉전기 제트기 | MiG-21, F-4, F-5E | 8,500P |
+| 현대 전투기 | F-14, F-16C, Rafale, Su-35 | 11,500P |
+| **최상위 스텔스기** | **F-22, F-35A, J-20, Su-57** | **15,000P** |
+
+## 모델 적용 전 확인
+
+Creator Store의 무료 등록 정보, 제작 설명과 공개 미리보기를 대조했다. 다른 게임에서 가져왔다고 명시된 모델은 후보 링크에서 제외했다. 이전 Yamato 링크는 동명의 검 모델이어서, 제작자가 직접 제작했다고 설명한 1,258 삼각형 전함 선체로 교체했다. [Roblox Creator Store 문서](https://create.roblox.com/docs/production/creator-store)
+
+표의 MeshPart 수와 삼각형 수는 공개 수치다. MeshPart가 0개여도 기본 Part나 Union이 들어 있을 수 있다. —는 공개 수치를 확인하지 못한 칸이다. 모델을 적용할 때는 Studio에서 전체 BasePart 수와 텍스처의 표식, 원제작 출처를 확인한다. 표에 기록된 스크립트 수는 후보에 들어 있는 스크립트의 개수다. 레이더 세트는 레이더가 실제로 달린 차량만 적용 대상으로 본다.
+
+ProjectKaiju의 모델 연결은 `src/shared/Assets/`에서 에셋 ID로 관리한다. 가격 조정은 `src/shared/Config/Shop.luau`의 기존 규약을 따른다. 아래 표는 외형 후보와 가격 초안을 전달한다. 실제 채택과 게임 내 조작·성능 검증은 Studio에서 모델을 확인한 뒤 진행한다.
+
+## 소총 (16종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | Mosin–Nagant | [5951587883](https://create.roblox.com/store/asset/5951587883) | 0 | 14,226 | 0 | — |
+| 2 | Lee–Enfield | [128601756336670](https://create.roblox.com/store/asset/128601756336670) | 0 | 6,394 | 0 | — |
+| 3 | Kar98k | [4863797343](https://create.roblox.com/store/asset/4863797343) | 5 | 12,988 | 0 | — |
+| 4 | M1 Garand | [117943394109472](https://create.roblox.com/store/asset/117943394109472) | 5 | 11,756 | 0 | — |
+| 5 | StG 44 | [4890139130](https://create.roblox.com/store/asset/4890139130) | 8 | 21,990 | 0 | — |
+| 6 | AK-47 | [8974619704](https://create.roblox.com/store/asset/8974619704) | 13 | 18,662 | 0 | — |
+| 7 | FN FAL | [113226037999918](https://create.roblox.com/store/asset/113226037999918) | 6 | 12,444 | 0 | — |
+| 8 | G3A3 | [128647278779203](https://create.roblox.com/store/asset/128647278779203) | 18 | 46,591 | 0 | — |
+| 9 | M16A1 | [72926362188653](https://create.roblox.com/store/asset/72926362188653) | 14 | 12,882 | 0 | — |
+| 10 | AK-74 | [18867845038](https://create.roblox.com/store/asset/18867845038) | 11 | 16,804 | 0 | — |
+| 11 | AUG | [119076628475186](https://create.roblox.com/store/asset/119076628475186) | 13 | 13,661 | 0 | — |
+| 12 | M4A1 | [4657043472](https://create.roblox.com/store/asset/4657043472) | 0 | 388 | 0 | 게시자 설명에 직접 제작 표기 |
+| 13 | G36 | [4611451825](https://create.roblox.com/store/asset/4611451825) | 0 | 928 | 0 | 게시자 설명에 직접 제작 표기 |
+| 14 | HK416A5 | [101573272074503](https://create.roblox.com/store/asset/101573272074503) | 23 | 47,642 | 0 | — |
+| 15 | AK-12 | [18768179641](https://create.roblox.com/store/asset/18768179641) | 14 | 25,257 | 0 | — |
+| 16 | XM7 | 보류 | — | — | — | 기존 모델을 리사이즈한 재게시본으로 원제작 출처 확인 필요 |
+
+## 장갑차와 보병전투차 (15종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | M3 Half-track | [62356854](https://create.roblox.com/store/asset/62356854) | 0 | 10,424 | 0 | — |
+| 2 | Sd.Kfz. 251 | [5349764833](https://create.roblox.com/store/asset/5349764833) | 7 | 10,286 | 0 | — |
+| 3 | BTR-152 | [7955949210](https://create.roblox.com/store/asset/7955949210) | 24 | 20,092 | 0 | — |
+| 4 | M113 | [1207363693](https://create.roblox.com/store/asset/1207363693) | 4 | 9,323 | 0 | — |
+| 5 | BTR-60 | [1409577176](https://create.roblox.com/store/asset/1409577176) | 0 | 9,304 | 0 | — |
+| 6 | MT-LB | [10167663194](https://create.roblox.com/store/asset/10167663194) | 20 | 5,798 | 0 | — |
+| 7 | BTR-70 | [2728620688](https://create.roblox.com/store/asset/2728620688) | 5 | 10,083 | 0 | — |
+| 8 | BMP-1 | [7931446025](https://create.roblox.com/store/asset/7931446025) | 40 | 143,277 | 0 | — |
+| 9 | BTR-80 | [18266314965](https://create.roblox.com/store/asset/18266314965) | 11 | 6,113 | 0 | — |
+| 10 | BMP-2 | [1656632077](https://create.roblox.com/store/asset/1656632077) | 7 | 9,204 | 0 | — |
+| 11 | LAV-25 | [10762493430](https://create.roblox.com/store/asset/10762493430) | 1 | 6,649 | 0 | — |
+| 12 | Stryker | 보류 | — | — | — | 차체의 색상 표식 확인 필요 |
+| 13 | BMP-3 | [15927640664](https://create.roblox.com/store/asset/15927640664) | 20 | 16,955 | 0 | — |
+| 14 | CV9030 | 보류 | — | — | — | MeshPart 101개, 삼각형 200,344개. 경량 대체 필요 |
+| 15 | Puma | 보류 | — | — | — | MeshPart 80개, 삼각형 180,745개. 경량 대체 필요 |
+
+## 전차 (15종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | Renault FT | [3430803335](https://create.roblox.com/store/asset/3430803335) | 15 | 22,948 | 0 | — |
+| 2 | Panzer II | [26745508](https://create.roblox.com/store/asset/26745508) | 0 | 14,882 | 0 | — |
+| 3 | M4 Sherman | [3878652124](https://create.roblox.com/store/asset/3878652124) | 0 | 1,350 | 0 | — |
+| 4 | T-34-85 | [13535342555](https://create.roblox.com/store/asset/13535342555) | 8 | 10,847 | 0 | — |
+| 5 | Tiger I | [2844484552](https://create.roblox.com/store/asset/2844484552) | 0 | 22,292 | 0 | — |
+| 6 | Centurion | [2527946899](https://create.roblox.com/store/asset/2527946899) | 8 | 22,843 | 0 | — |
+| 7 | T-55 | [1207362744](https://create.roblox.com/store/asset/1207362744) | 5 | 13,898 | 0 | — |
+| 8 | Leopard 1 | [9920086216](https://create.roblox.com/store/asset/9920086216) | 15 | 45,791 | 0 | — |
+| 9 | T-72 | [1207345431](https://create.roblox.com/store/asset/1207345431) | 5 | 7,821 | 0 | — |
+| 10 | T-80U | [1609722889](https://create.roblox.com/store/asset/1609722889) | 3 | 10,367 | 0 | — |
+| 11 | M1A2 Abrams | [17423668313](https://create.roblox.com/store/asset/17423668313) | 0 | 7,452 | 0 | — |
+| 12 | Challenger 2 | [127772561993668](https://create.roblox.com/store/asset/127772561993668) | — | — | 0 | — |
+| 13 | Type 10 | 보류 | — | — | — | 기존 후보는 표식이 있고 대체 후보도 MeshPart 99개. 경량 무표식 모델 필요 |
+| 14 | Leopard 2A7 | [72398694798990](https://create.roblox.com/store/asset/72398694798990) | — | — | 0 | 대체는 2A7V형. 공개 메시·삼각형 수 없음 |
+| 15 | T-90M | [14527708811](https://create.roblox.com/store/asset/14527708811) | 21 | 33,578 | 0 | — |
+
+## 자주포 (15종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | Grille Ausf. M | [5329464924](https://create.roblox.com/store/asset/5329464924) | 16 | 79,782 | 0 | — |
+| 2 | M7 Priest | [15942657176](https://create.roblox.com/store/asset/15942657176) | 15 | 27,644 | 0 | — |
+| 3 | SU-122 | [3339901538](https://create.roblox.com/store/asset/3339901538) | 0 | 6,762 | 0 | — |
+| 4 | ISU-152 | [2008065886](https://create.roblox.com/store/asset/2008065886) | 5 | 15,010 | 0 | — |
+| 5 | Bandkanon 1C | 보류 | — | — | — | MeshPart 41개, 삼각형 183,046개. 경량 대체 필요 |
+| 6 | 2S1 Gvozdika | 보류 | — | — | — | MeshPart 148개, 삼각형 317,848개. 동체 글자 표식도 보임 |
+| 7 | 2S3M Akatsiya | [9263788662](https://create.roblox.com/store/asset/9263788662) | 28 | 160,097 | 0 | — |
+| 8 | Type 75 | [9048643956](https://create.roblox.com/store/asset/9048643956) | 28 | 125,436 | 0 | — |
+| 9 | 2S7 Pion | [10937430516](https://create.roblox.com/store/asset/10937430516) | 26 | 14,798 | 0 | — |
+| 10 | 2S9 Nona | [10224107486](https://create.roblox.com/store/asset/10224107486) | 11 | 39,635 | 0 | — |
+| 11 | G6 Rhino | [15736780262](https://create.roblox.com/store/asset/15736780262) | 7 | 18,668 | 0 | — |
+| 12 | 2S19 Msta-S | [17803868627](https://create.roblox.com/store/asset/17803868627) | 50 | 49,448 | 0 | — |
+| 13 | M109 Paladin | [1435377587](https://create.roblox.com/store/asset/1435377587) | 0 | 21,988 | 2 | 스크립트가 있는 외형 후보 |
+| 14 | PzH 2000 | [12229373265](https://create.roblox.com/store/asset/12229373265) | 31 | 50,362 | 0 | — |
+| 15 | K9 Thunder | [15479866878](https://create.roblox.com/store/asset/15479866878) | 20 | 39,374 | 10 | — |
+
+## 헬리콥터 (15종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | Mi-4 | 보류 | — | — | — | MeshPart 45개, 삼각형 179,648개. 경량 대체 필요 |
+| 2 | OH-6 Cayuse | 보류 | — | — | — | 기존 게시자가 타인 모델이라고 명시. 대체 모델의 원제작 출처 확인 필요 |
+| 3 | UH-1 Huey | [324825467](https://create.roblox.com/store/asset/324825467) | 0 | 936 | 0 | 게시자 설명에 직접 제작 표기 |
+| 4 | Mi-8 | 보류 | — | — | — | 기존 게시자가 타인 모델을 가져왔다고 명시. 대체 후보에도 동체 표식이 보임 |
+| 5 | AH-1 Cobra | [12653578975](https://create.roblox.com/store/asset/12653578975) | 1 | 1,530 | 0 | — |
+| 6 | AH-6 Little Bird | [2009326788](https://create.roblox.com/store/asset/2009326788) | 0 | 31,296 | 4 | — |
+| 7 | Mi-24 Hind | [13098962856](https://create.roblox.com/store/asset/13098962856) | 1 | 4,237 | 0 | — |
+| 8 | Ka-29 | 보류 | — | — | — | 기존 설명에 War Thunder 출처가 표기됨. 외형이 같은 대체 모델은 출처 확인 필요 |
+| 9 | AH-64 Apache | [74372725305771](https://create.roblox.com/store/asset/74372725305771) | 23 | 26,286 | 0 | — |
+| 10 | Ka-50 | [9819763271](https://create.roblox.com/store/asset/9819763271) | 27 | 18,866 | 0 | — |
+| 11 | Mi-28 Havoc | 보류 | — | — | — | 동체에 별 표식이 보임 |
+| 12 | EC-665 Tiger | 보류 | — | — | — | 조종석 아래 표식 확인 필요 |
+| 13 | Mi-35 | [3453264304](https://create.roblox.com/store/asset/3453264304) | 16 | 23,658 | 0 | — |
+| 14 | AH-1Z Viper | [10167299242](https://create.roblox.com/store/asset/10167299242) | 35 | 40,302 | 0 | — |
+| 15 | Ka-52 | [118772569116700](https://create.roblox.com/store/asset/118772569116700) | 0 | 68,724 | 0 | 미리보기에 두 대가 포함됨 |
+
+## 미사일과 로켓 발사차량 (10종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | BM-13 Katyusha | [5408227111](https://create.roblox.com/store/asset/5408227111) | 14 | 42,842 | 0 | — |
+| 2 | BM-21 Grad | [11463416043](https://create.roblox.com/store/asset/11463416043) | — | — | 0 | 전체 차체가 보이는 대체 모델. 공개 메시·삼각형 수 없음 |
+| 3 | Scud | [3351272296](https://create.roblox.com/store/asset/3351272296) | 0 | 3,318 | 0 | — |
+| 4 | M113 TOW | [9319214063](https://create.roblox.com/store/asset/9319214063) | 26 | 93,979 | 0 | — |
+| 5 | M270 MLRS | [107651772217342](https://create.roblox.com/store/asset/107651772217342) | 0 | 3,006 | 0 | — |
+| 6 | BM-30 Smerch | [70896222847520](https://create.roblox.com/store/asset/70896222847520) | 2 | 6,986 | 0 | — |
+| 7 | Patriot | [72061466094062](https://create.roblox.com/store/asset/72061466094062) | 3 | 13,649 | 0 | 여러 차량이 포함된 세트. 발사차량을 기준으로 검토 |
+| 8 | HIMARS | [10898016284](https://create.roblox.com/store/asset/10898016284) | 0 | 6,700 | 0 | — |
+| 9 | Iskander | [12825783825](https://create.roblox.com/store/asset/12825783825) | 0 | 2,308 | 0 | — |
+| 10 | S-400 | [6693437196](https://create.roblox.com/store/asset/6693437196) | 8 | 30,135 | 0 | — |
+
+## 차량 탑재 레이더 (5종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | RMAR | [31538715](https://create.roblox.com/store/asset/31538715) | 0 | 2,256 | 0 | — |
+| 2 | P-18 | [4803627011](https://create.roblox.com/store/asset/4803627011) | 31 | 98,013 | 0 | 설명에 차체 제작자 크레딧이 있음 |
+| 3 | Parol-4 IFF | [4851570309](https://create.roblox.com/store/asset/4851570309) | 31 | 105,607 | 0 | 설명에 차체 제작자 크레딧과 무료 사용 표기가 있음 |
+| 4 | Type 03 레이더차 | [80595496084568](https://create.roblox.com/store/asset/80595496084568) | — | — | 0 | 여러 차량이 포함된 세트. 레이더차만 대상 |
+| 5 | S-300PMU1 레이더차 | [135774945331790](https://create.roblox.com/store/asset/135774945331790) | 0 | 19,402 | 0 | 레이더차와 발사차량이 함께 들어 있는 세트. 레이더차만 대상 |
+
+## 함선 (15종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | USS Fletcher | [341554556](https://create.roblox.com/store/asset/341554556) | 0 | 30,486 | 0 | — |
+| 2 | Akizuki | [8825130731](https://create.roblox.com/store/asset/8825130731) | 30 | 59,696 | 0 | — |
+| 3 | USS Allen M. Sumner | [341114660](https://create.roblox.com/store/asset/341114660) | 0 | 19,090 | 0 | — |
+| 4 | USS Gearing | [196209444](https://create.roblox.com/store/asset/196209444) | 0 | 9,026 | 0 | — |
+| 5 | Arleigh Burke급 | [5340643425](https://create.roblox.com/store/asset/5340643425) | 0 | 27,953 | 0 | — |
+| 6 | HMS Warspite | [13544062937](https://create.roblox.com/store/asset/13544062937) | 0 | 5,716 | 0 | — |
+| 7 | HMS King George V | [3995452202](https://create.roblox.com/store/asset/3995452202) | 0 | 29,742 | 0 | — |
+| 8 | Bismarck | [4791435853](https://create.roblox.com/store/asset/4791435853) | 5 | 4,369 | 0 | — |
+| 9 | Yamato | [665678427](https://create.roblox.com/store/asset/665678427) | 1 | 1,258 | 0 | 게시자가 직접 제작한 단순 선체. 주포·포탑은 별도 구성 |
+| 10 | USS Iowa | [236000755](https://create.roblox.com/store/asset/236000755) | 0 | 57,598 | 0 | — |
+| 11 | USS Enterprise CV-6 | [747338160](https://create.roblox.com/store/asset/747338160) | 3 | 6,161 | 0 | — |
+| 12 | USS Midway | [2614541105](https://create.roblox.com/store/asset/2614541105) | 34 | 106,681 | 0 | — |
+| 13 | USS Forrestal | 보류 | — | — | — | MeshPart 41개, 삼각형 224,943개. 경량 대체 필요 |
+| 14 | USS John F. Kennedy CV-67 | 보류 | — | — | — | MeshPart 103개, 삼각형 225,373개. 경량 대체 필요 |
+| 15 | USS Nimitz | [5258794649](https://create.roblox.com/store/asset/5258794649) | 5 | 22,898 | 0 | — |
+
+## 폭격기 (16종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | Handley Page O/400 | [4602111533](https://create.roblox.com/store/asset/4602111533) | 15 | 7,728 | 0 | — |
+| 2 | Gotha G.IV | [100330578390180](https://create.roblox.com/store/asset/100330578390180) | — | — | 0 | — |
+| 3 | He 111 | [5310104833](https://create.roblox.com/store/asset/5310104833) | 23 | 39,238 | 0 | — |
+| 4 | B-25 Mitchell | [31000697](https://create.roblox.com/store/asset/31000697) | 0 | 11,636 | 0 | — |
+| 5 | B-17 Flying Fortress | [37928620](https://create.roblox.com/store/asset/37928620) | — | — | 0 | 공개 메시·삼각형 수 없음 |
+| 6 | Avro Lancaster | [4293341](https://create.roblox.com/store/asset/4293341) | 0 | 18,748 | 0 | — |
+| 7 | B-29 Superfortress | [84650075](https://create.roblox.com/store/asset/84650075) | 0 | 37,466 | 0 | 게시 제목상 B-29/50 계열 외형 |
+| 8 | Ar 234 | [4964852117](https://create.roblox.com/store/asset/4964852117) | 24 | 36,403 | 0 | — |
+| 9 | Il-28 | [5982832731](https://create.roblox.com/store/asset/5982832731) | 6 | 9,286 | 0 | — |
+| 10 | B-52 Stratofortress | 보류 | — | — | — | 기존 설명에 Call of Duty Black Ops 출처가 표기됨. 경량 무표식 대체 필요 |
+| 11 | Tu-95 | [532705840](https://create.roblox.com/store/asset/532705840) | 1 | 4,886 | 0 | — |
+| 12 | Tu-22M3 | [12575845786](https://create.roblox.com/store/asset/12575845786) | 1 | 19,599 | 0 | — |
+| 13 | B-1 Lancer | 보류 | — | — | — | MeshPart 101개. 경량 대체 필요 |
+| 14 | Tu-160 | [4459543254](https://create.roblox.com/store/asset/4459543254) | 50 | 51,988 | 0 | — |
+| 15 | B-2 Spirit | [4735054708](https://create.roblox.com/store/asset/4735054708) | 0 | 4,812 | 0 | — |
+| 16 | B-21 Raider | [103561733758167](https://create.roblox.com/store/asset/103561733758167) | — | — | 0 | — |
+
+## 전투기 (20종)
+
+| 순서 | 장비 | Creator Store | MeshPart | 삼각형 | 스크립트 | 메모 |
+| ---: | --- | --- | ---: | ---: | ---: | --- |
+| 1 | Sopwith Camel | [568422215](https://create.roblox.com/store/asset/568422215) | 0 | 17,449 | 0 | — |
+| 2 | Fokker Dr.I | [26843128](https://create.roblox.com/store/asset/26843128) | 0 | 3,508 | 0 | — |
+| 3 | P-40 Warhawk | [4501387325](https://create.roblox.com/store/asset/4501387325) | 11 | 26,134 | 0 | — |
+| 4 | Bf 109 G-6 | [137471247395008](https://create.roblox.com/store/asset/137471247395008) | 0 | 5,810 | 0 | — |
+| 5 | A6M5 Zero | [9299481333](https://create.roblox.com/store/asset/9299481333) | 19 | 10,527 | 0 | A6M 계열의 무표식 외형 후보. 세부 형식 확인 필요 |
+| 6 | P-51 Mustang | [7170592033](https://create.roblox.com/store/asset/7170592033) | 0 | 17,684 | 0 | — |
+| 7 | Me 262 | [14574496135](https://create.roblox.com/store/asset/14574496135) | 0 | 558 | 0 | — |
+| 8 | MiG-15 | [743209963](https://create.roblox.com/store/asset/743209963) | 2 | 5,197 | 0 | — |
+| 9 | F-86 Sabre | [340386677](https://create.roblox.com/store/asset/340386677) | 0 | 19,162 | 0 | — |
+| 10 | MiG-21 | [5982830691](https://create.roblox.com/store/asset/5982830691) | 5 | 14,252 | 0 | — |
+| 11 | F-4 Phantom | [8261136239](https://create.roblox.com/store/asset/8261136239) | 1 | 4,852 | 0 | — |
+| 12 | F-5E Tiger II | [362980215](https://create.roblox.com/store/asset/362980215) | 0 | 16,358 | 0 | — |
+| 13 | F-14 Tomcat | [11924398983](https://create.roblox.com/store/asset/11924398983) | 1 | 8,452 | 0 | — |
+| 14 | F-16C Fighting Falcon | [8153730924](https://create.roblox.com/store/asset/8153730924) | 1 | 4,504 | 0 | — |
+| 15 | Rafale | [16520092532](https://create.roblox.com/store/asset/16520092532) | 21 | 11,161 | 12 | — |
+| 16 | Su-35 | [143358238](https://create.roblox.com/store/asset/143358238) | 0 | 101,280 | 0 | 게시자가 사용 시 크레딧을 요청 |
+| 17 | F-22 Raptor | [6438053256](https://create.roblox.com/store/asset/6438053256) | 11 | 1,840 | 0 | — |
+| 18 | F-35A Lightning II | [15406448099](https://create.roblox.com/store/asset/15406448099) | 19 | 130,241 | 0 | — |
+| 19 | J-20 | [15965360369](https://create.roblox.com/store/asset/15965360369) | 59 | 14,420 | 5 | 스크립트 포함. 공개 삼각형 수에 비해 MeshPart가 많음 |
+| 20 | Su-57 | [12000119343](https://create.roblox.com/store/asset/12000119343) | 30 | 5,190 | 0 | 단순 외형 모델. 상점 표시명은 s-57
+
+## 게임 적용 결과
+
+장비 142종의 구매·성능을 등록했다. 실제 외형 49종을 저장했으며, 나머지 93종은 아래 사유로 원본 외형을 보류했다.
+장비 외형을 보류한 경우 같은 종류·단계의 첫 번째 적용 모델을 사용한다. 해당 단계에 적용 모델이 없으면 기존 회색 차체를 사용한다.
+Studio에서 125종의 후보를 처리했다. 기존 원본 4개는 해당 로컬 파일을 사용했다. 아래 삼각형 수는 편성안 공개값을 우선하고, 공개값이 없을 때 Studio에서 확인 가능한 메시 면 수와 기본 파트의 보수적 추정치를 사용했다. 허용 한도는 소총 15,000, 차량·항공기 40,000, 함선 80,000이다.
+차체와 외형의 비율 차이는 좌석과 주요 기능 파트를 포함한 차체의 경계에서 균일 배율을 적용해 계산한다. 축 하나라도 30% 이상 차이가 나면 원본 외형을 보류했다.
+
+### 소총
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | Mosin–Nagant | 800P | 14,226 | 보류 · 차체 비율 오차 72.8% | Kar98k |
+| 1 | Lee–Enfield | 800P | 6,394 | 보류 · 차체 비율 오차 42.1% | Kar98k |
+| 1 | Kar98k | 800P | 12,988 | 적용 | Kar98k |
+| 1 | M1 Garand | 800P | 11,756 | 보류 · 차체 비율 오차 30.1% | Kar98k |
+| 2 | StG 44 | 1,500P | 21,990 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | FN FAL |
+| 2 | AK-47 | 1,500P | 18,662 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | FN FAL |
+| 2 | FN FAL | 1,500P | 12,444 | 적용 | FN FAL |
+| 2 | G3A3 | 1,500P | 46,591 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | FN FAL |
+| 3 | M16A1 | 2,700P | 12,882 | 적용 | M16A1 |
+| 3 | AK-74 | 2,700P | 16,804 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | M16A1 |
+| 3 | AUG | 2,700P | 13,661 | 보류 · 차체 비율 오차 36.2% | M16A1 |
+| 4 | M4A1 | 4,100P | 388 | 보류 · 차체 비율 오차 78.7% | 플레이스홀더 |
+| 4 | G36 | 4,100P | 928 | 보류 · 차체 비율 오차 40.1% | 플레이스홀더 |
+| 5 | HK416A5 | 6,500P | 47,642 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 5 | AK-12 | 6,500P | 25,257 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 5 | XM7 | 6,500P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+
+### 장갑차
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | M3 Half-track | 1,000P | 10,424 | 적용 | M3 Half-track |
+| 1 | Sd.Kfz. 251 | 1,000P | 10,286 | 적용 | Sd.Kfz. 251 |
+| 1 | BTR-152 | 1,000P | 20,092 | 보류 · 차체 비율 오차 43.4% | M3 Half-track |
+| 2 | M113 | 2,000P | 9,323 | 적용 | M113 |
+| 2 | BTR-60 | 2,000P | 9,304 | 적용 | BTR-60 |
+| 2 | MT-LB | 2,000P | 5,798 | 보류 · 메시 로딩 실패 | M113 |
+| 3 | BTR-70 | 3,400P | 10,083 | 적용 | BTR-70 |
+| 3 | BMP-1 | 3,400P | 143,277 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | BTR-70 |
+| 3 | BTR-80 | 3,400P | 6,113 | 적용 | BTR-80 |
+| 3 | BMP-2 | 3,400P | 9,204 | 보류 · 차체 비율 오차 41.4% | BTR-70 |
+| 4 | LAV-25 | 5,000P | 6,649 | 보류 · 차체 비율 오차 30.2% | 플레이스홀더 |
+| 4 | Stryker | 5,000P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 5 | BMP-3 | 7,300P | 16,955 | 적용 | BMP-3 |
+| 5 | CV9030 | 7,300P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | BMP-3 |
+| 5 | Puma | 7,300P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | BMP-3 |
+
+### 전차
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | Renault FT | 1,200P | 22,948 | 보류 · 차체 비율 오차 44.5% | 플레이스홀더 |
+| 2 | Panzer II | 2,500P | 14,882 | 보류 · 차체 비율 오차 47.6% | Tiger I |
+| 2 | M4 Sherman | 2,500P | 1,350 | 보류 · 차체 비율 오차 33.5% · 기존 tank.rbxm | Tiger I |
+| 2 | T-34-85 | 2,500P | 10,847 | 보류 · 차체 비율 오차 34.6% | Tiger I |
+| 2 | Tiger I | 2,500P | 22,292 | 적용 | Tiger I |
+| 3 | Centurion | 4,200P | 22,843 | 보류 · 차체 비율 오차 30.1% | 플레이스홀더 |
+| 3 | T-55 | 4,200P | 13,898 | 보류 · 차체 비율 오차 45.3% | 플레이스홀더 |
+| 3 | Leopard 1 | 4,200P | 45,791 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 4 | T-72 | 6,200P | 7,821 | 보류 · 차체 비율 오차 48.9% | T-80U |
+| 4 | T-80U | 6,200P | 10,367 | 적용 | T-80U |
+| 4 | M1A2 Abrams | 6,200P | 7,452 | 적용 | M1A2 Abrams |
+| 4 | Challenger 2 | 6,200P | — | 보류 · 삼각형 확인 실패, 경량 대체 필요 | T-80U |
+| 5 | Type 10 | 9,000P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | T-90M |
+| 5 | Leopard 2A7 | 9,000P | — | 보류 · 삼각형 확인 실패, 경량 대체 필요 | T-90M |
+| 5 | T-90M | 9,000P | 33,578 | 적용 | T-90M |
+
+### 자주포
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | Grille Ausf. M | 1,200P | 79,782 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | M7 Priest |
+| 1 | M7 Priest | 1,200P | 27,644 | 적용 | M7 Priest |
+| 1 | SU-122 | 1,200P | 6,762 | 적용 | SU-122 |
+| 1 | ISU-152 | 1,200P | 15,010 | 적용 | ISU-152 |
+| 2 | Bandkanon 1C | 2,500P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 2 | 2S1 Gvozdika | 2,500P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 2 | 2S3M Akatsiya | 2,500P | 160,097 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 2 | Type 75 | 2,500P | 125,436 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 3 | 2S7 Pion | 4,200P | 14,798 | 적용 | 2S7 Pion |
+| 3 | 2S9 Nona | 4,200P | 39,635 | 적용 | 2S9 Nona |
+| 4 | G6 Rhino | 6,200P | 18,668 | 보류 · 차체 비율 오차 31.5% | M109 Paladin |
+| 4 | 2S19 Msta-S | 6,200P | 49,448 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | M109 Paladin |
+| 4 | M109 Paladin | 6,200P | 21,988 | 적용 | M109 Paladin |
+| 5 | PzH 2000 | 9,000P | 50,362 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 5 | K9 Thunder | 9,000P | 39,374 | 보류 · 차체 비율 오차 45.0% | 플레이스홀더 |
+
+### 헬리콥터
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | Mi-4 | 1,400P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 1 | OH-6 Cayuse | 1,400P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 1 | UH-1 Huey | 1,400P | 936 | 보류 · 차체 비율 오차 58.5% | 플레이스홀더 |
+| 1 | Mi-8 | 1,400P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 2 | AH-1 Cobra | 2,800P | 1,530 | 보류 · 차체 비율 오차 40.7% | Mi-24 Hind |
+| 2 | AH-6 Little Bird | 2,800P | 31,296 | 보류 · 차체 비율 오차 73.6% | Mi-24 Hind |
+| 2 | Mi-24 Hind | 2,800P | 4,237 | 적용 | Mi-24 Hind |
+| 2 | Ka-29 | 2,800P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | Mi-24 Hind |
+| 3 | AH-64 Apache | 4,800P | 26,286 | 적용 | AH-64 Apache |
+| 3 | Ka-50 | 4,800P | 18,866 | 적용 | Ka-50 |
+| 3 | Mi-28 Havoc | 4,800P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | AH-64 Apache |
+| 4 | EC-665 Tiger | 6,800P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | Mi-35 |
+| 4 | Mi-35 | 6,800P | 23,658 | 적용 | Mi-35 |
+| 5 | AH-1Z Viper | 9,800P | 40,302 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 5 | Ka-52 | 9,800P | 68,724 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+
+### 미사일·로켓 발사차량
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | BM-13 Katyusha | 1,600P | 42,842 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 2 | BM-21 Grad | 3,800P | — | 보류 · 삼각형 확인 실패, 경량 대체 필요 | 플레이스홀더 |
+| 2 | Scud | 3,800P | 3,318 | 보류 · 차체 비율 오차 40.3% | 플레이스홀더 |
+| 2 | M113 TOW | 3,800P | 93,979 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 3 | M270 MLRS | 6,500P | 3,006 | 적용 | M270 MLRS |
+| 3 | BM-30 Smerch | 6,500P | 6,986 | 적용 | BM-30 Smerch |
+| 3 | Patriot | 6,500P | 13,649 | 보류 · 단일 차체 미확인 | M270 MLRS |
+| 4 | HIMARS | 9,500P | 6,700 | 보류 · 차체 비율 오차 50.8% | 플레이스홀더 |
+| 4 | Iskander | 9,500P | 2,308 | 보류 · 차체 비율 오차 30.7% | 플레이스홀더 |
+| 4 | S-400 | 9,500P | 30,135 | 보류 · 차체 비율 오차 45.2% · 기존 missile_carrier.rbxm | 플레이스홀더 |
+
+### 레이더 차량
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | RMAR | 1,600P | 2,256 | 보류 · 차체 비율 오차 38.1% · 로고 데칼 제거 | 플레이스홀더 |
+| 2 | P-18 | 3,700P | 98,013 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 3 | Parol-4 IFF | 6,100P | 105,607 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 4 | Type 03 레이더차 | 9,000P | — | 보류 · 삼각형 확인 실패, 경량 대체 필요 | 플레이스홀더 |
+| 4 | S-300PMU1 레이더차 | 9,000P | 19,402 | 보류 · 차체 비율 오차 57.8% · 기존 radar_truck.rbxm | 플레이스홀더 |
+
+### 함선
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | USS Fletcher | 1,600P | 30,486 | 보류 · 차체 비율 오차 38.1% | 플레이스홀더 |
+| 1 | Akizuki | 1,600P | 59,696 | 보류 · 차체 비율 오차 49.2% | 플레이스홀더 |
+| 1 | USS Allen M. Sumner | 1,600P | 19,090 | 보류 · 차체 비율 오차 36.8% | 플레이스홀더 |
+| 1 | USS Gearing | 1,600P | 9,026 | 보류 · 차체 비율 오차 39.8% | 플레이스홀더 |
+| 2 | Arleigh Burke급 | 3,500P | 27,953 | 보류 · 차체 비율 오차 55.8% | 플레이스홀더 |
+| 3 | HMS Warspite | 5,500P | 5,716 | 적용 | HMS Warspite |
+| 3 | HMS King George V | 5,500P | 29,742 | 보류 · 차체 비율 오차 49.2% | HMS Warspite |
+| 3 | Bismarck | 5,500P | 4,369 | 보류 · 차체 비율 오차 47.8% | HMS Warspite |
+| 3 | Yamato | 5,500P | 1,258 | 보류 · 차체 비율 오차 40.3% | HMS Warspite |
+| 4 | USS Iowa | 7,500P | 57,598 | 적용 | USS Iowa |
+| 5 | USS Enterprise CV-6 | 9,500P | 6,161 | 보류 · 차체 비율 오차 51.6% | 플레이스홀더 |
+| 5 | USS Midway | 9,500P | 106,681 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 6 | USS Forrestal | 12,500P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 6 | USS John F. Kennedy CV-67 | 12,500P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | 플레이스홀더 |
+| 6 | USS Nimitz | 12,500P | 22,898 | 보류 · 차체 비율 오차 48.2% | 플레이스홀더 |
+
+### 폭격기
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | Handley Page O/400 | 2,000P | 7,728 | 적용 | Handley Page O/400 |
+| 1 | Gotha G.IV | 2,000P | — | 보류 · 삼각형 확인 실패, 경량 대체 필요 | Handley Page O/400 |
+| 2 | He 111 | 3,800P | 39,238 | 적용 | He 111 |
+| 2 | B-25 Mitchell | 3,800P | 11,636 | 적용 | B-25 Mitchell |
+| 2 | B-17 Flying Fortress | 3,800P | 15,872 | 적용 | B-17 Flying Fortress |
+| 2 | Avro Lancaster | 3,800P | 18,748 | 보류 · 차체 비율 오차 93.8% | He 111 |
+| 2 | B-29 Superfortress | 3,800P | 37,466 | 적용 | B-29 Superfortress |
+| 3 | Ar 234 | 5,900P | 36,403 | 적용 | Ar 234 |
+| 3 | Il-28 | 5,900P | 9,286 | 적용 | Il-28 |
+| 4 | B-52 Stratofortress | 8,600P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | Tu-95 |
+| 4 | Tu-95 | 8,600P | 4,886 | 적용 | Tu-95 |
+| 4 | Tu-22M3 | 8,600P | 19,599 | 적용 | Tu-22M3 |
+| 4 | B-1 Lancer | 8,600P | — | 보류 · 편성안 후보 없음, 경량 대체 필요 | Tu-95 |
+| 5 | Tu-160 | 12,000P | 51,988 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | 플레이스홀더 |
+| 5 | B-2 Spirit | 12,000P | 4,812 | 보류 · 차체 비율 오차 35.7% | 플레이스홀더 |
+| 5 | B-21 Raider | 12,000P | — | 보류 · 삼각형 확인 실패, 경량 대체 필요 | 플레이스홀더 |
+
+### 전투기
+
+| 단계 | 장비 | 해금가 | 삼각형 | 외형 원본 처리 | 게임 외형 |
+|---:|---|---:|---:|---|---|
+| 1 | Sopwith Camel | 2,500P | 17,449 | 보류 · 차체 비율 오차 66.7% | Fokker Dr.I |
+| 1 | Fokker Dr.I | 2,500P | 3,508 | 적용 | Fokker Dr.I |
+| 2 | P-40 Warhawk | 4,500P | 26,134 | 적용 | P-40 Warhawk |
+| 2 | Bf 109 G-6 | 4,500P | 5,810 | 적용 | Bf 109 G-6 |
+| 2 | A6M5 Zero | 4,500P | 10,527 | 적용 | A6M5 Zero |
+| 2 | P-51 Mustang | 4,500P | 17,684 | 보류 · 차체 비율 오차 83.2% | P-40 Warhawk |
+| 3 | Me 262 | 6,500P | 558 | 적용 | Me 262 |
+| 3 | MiG-15 | 6,500P | 5,197 | 적용 | MiG-15 |
+| 3 | F-86 Sabre | 6,500P | 19,162 | 보류 · 차체 비율 오차 77.1% | Me 262 |
+| 4 | MiG-21 | 8,500P | 14,252 | 보류 · 차체 비율 오차 72.1% | 플레이스홀더 |
+| 4 | F-4 Phantom | 8,500P | 4,852 | 보류 · 차체 비율 오차 87.4% | 플레이스홀더 |
+| 4 | F-5E Tiger II | 8,500P | 16,358 | 보류 · 차체 비율 오차 78.4% | 플레이스홀더 |
+| 5 | F-14 Tomcat | 11,500P | 8,452 | 적용 | F-14 Tomcat |
+| 5 | F-16C Fighting Falcon | 11,500P | 4,504 | 적용 | F-16C Fighting Falcon |
+| 5 | Rafale | 11,500P | 11,161 | 적용 | Rafale |
+| 5 | Su-35 | 11,500P | 101,280 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | F-14 Tomcat |
+| 6 | F-22 Raptor | 15,000P | 1,840 | 적용 · 기존 fighter.rbxm | F-22 Raptor |
+| 6 | F-35A Lightning II | 15,000P | 130,241 | 보류 · 삼각형 상한 초과, 경량 대체 필요 | F-22 Raptor |
+| 6 | J-20 | 15,000P | 14,420 | 적용 | J-20 |
+| 6 | s-57 | 15,000P | 5,190 | 적용 | s-57 |
+
+### 표면 표식과 스크립트 제거 기록
+
+Decal, Texture, SurfaceGui 및 BillboardGui는 가져온 후보 전체에서 제거했다. 출처나 표시 내용을 바로 확인할 수 없는 표면 이미지도 함께 제거했다. 표면 이미지가 포함될 수 있는 SurfaceAppearance와 메시 텍스처 참조도 제거했다. 스크립트에서 발견한 직접 require 호출은 아래에 표시했다.
+
+| 장비 | 제거된 표면 요소 | 제거된 메시 텍스처 | 제거된 스크립트 |
+|---|---|---:|---|
+| Kar98k | — | — | ModuleScript 1 |
+| StG 44 | — | 8 | — |
+| AK-47 | SurfaceAppearance 13 | — | — |
+| FN FAL | — | 6 | — |
+| G3A3 | SurfaceAppearance 18 | — | — |
+| M16A1 | SurfaceAppearance 14 | — | — |
+| AK-74 | SurfaceAppearance 11 | — | — |
+| AUG | SurfaceAppearance 13 | — | — |
+| HK416A5 | SurfaceAppearance 23 | — | — |
+| AK-12 | SurfaceAppearance 14 | — | — |
+| Sd.Kfz. 251 | — | 7 | — |
+| M113 | — | 4 | — |
+| MT-LB | — | 20 | — |
+| BTR-70 | — | 5 | — |
+| BMP-1 | — | 40 | — |
+| BTR-80 | — | 11 | — |
+| BMP-2 | — | 5 | — |
+| BMP-3 | — | 18 | — |
+| Panzer II | Decal 1 | — | — |
+| T-55 | — | 5 | — |
+| T-72 | — | 5 | — |
+| T-80U | — | 3 | — |
+| Challenger 2 | SurfaceAppearance 10 | 4 | — |
+| Leopard 2A7 | — | 477 | — |
+| T-90M | Texture 21 | — | — |
+| Grille Ausf. M | Decal 1 | 16 | — |
+| M7 Priest | — | 15 | — |
+| SU-122 | Decal 4 | — | — |
+| 2S3M Akatsiya | — | 28 | — |
+| Type 75 | — | 28 | — |
+| 2S7 Pion | — | 26 | — |
+| 2S9 Nona | — | 11 | — |
+| G6 Rhino | — | 6 | — |
+| 2S19 Msta-S | SurfaceAppearance 2 | 43 | — |
+| M109 Paladin | Decal 5 | — | Script 2 |
+| PzH 2000 | — | 29 | — |
+| K9 Thunder | BillboardGui 1, Decal 65 | — | LocalScript (require) 2, Script 6, Script (require) 2 |
+| AH-1 Cobra | — | 1 | — |
+| AH-6 Little Bird | Decal 4, SurfaceGui 2 | — | Script 4 |
+| Ka-50 | Decal 1 | 25 | — |
+| Ka-52 | Decal 4 | — | — |
+| BM-13 Katyusha | Decal 13 | — | — |
+| BM-21 Grad | BillboardGui 1, Decal 1 | 53 | LocalScript 6, LocalScript (require) 4, ModuleScript 6, Script 10, Script (require) 4 |
+| M113 TOW | — | 26 | — |
+| BM-30 Smerch | — | 2 | — |
+| Patriot | — | 3 | — |
+| Iskander | — | 2 | — |
+| S-400 | Part 1, SurfaceGui 1 | 8 | — |
+| RMAR | Decal 1 | — | — |
+| P-18 | — | 1 | — |
+| Parol-4 IFF | — | 1 | — |
+| Type 03 레이더차 | — | 291 | — |
+| Akizuki | Decal 11 | 4 | — |
+| USS Gearing | Decal 1 | — | — |
+| Bismarck | Decal 4 | — | — |
+| Yamato | — | 1 | — |
+| USS Enterprise CV-6 | Decal 1 | 3 | — |
+| USS Midway | — | 34 | — |
+| B-17 Flying Fortress | Decal 2 | — | Script 14 |
+| Ar 234 | — | 23 | — |
+| Tu-95 | — | 1 | — |
+| B-21 Raider | — | 268 | ModuleScript 1, Script (require) 1 |
+| Fokker Dr.I | Decal 8 | — | — |
+| P-51 Mustang | Decal 2 | — | — |
+| MiG-15 | — | 2 | — |
+| MiG-21 | SurfaceAppearance 1 | — | — |
+| F-14 Tomcat | — | 1 | — |
+| F-16C Fighting Falcon | — | 1 | — |
+| Rafale | — | 24 | LocalScript 2, Script 10 |
+| F-35A Lightning II | SurfaceAppearance 17 | — | — |
+| J-20 | Decal 1 | 3 | ModuleScript 1, Script 2, Script (require) 3 |
+
+RMAR의 `Model.Brick.Decal` 로고를 제거했다. S-400의 표지판 SurfaceGui와 뒤판도 제거했다.
+MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 보류했다. 보류된 에셋 ID는 위 원본 목록의 같은 장비 행에서 확인할 수 있다.

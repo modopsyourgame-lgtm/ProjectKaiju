@@ -1,0 +1,152 @@
+--!nonstrict
+local fs = require("@lune/fs")
+local roblox = require("@lune/roblox")
+
+return function(t)
+	local rules = t.load("shared/Logic/Equipment")
+	local roster = t.load("shared/Data/EquipmentRoster")
+	local vehicles = t.load("shared/Data/Vehicles")
+	local weapons = t.load("shared/Data/VehicleWeapons")
+	local rifles = t.load("shared/Data/Weapons")
+	local vehicleRules = t.load("shared/Logic/VehicleRules")
+	local util = t.load("shared/Util/TableUtil")
+	local registry = rules.registries(roster, vehicles, rifles, weapons)
+	local config = {}
+	for _, name in { "Equipment", "Shop", "Strings", "Weapons", "Vehicle", "Aircraft", "Ship", "VehicleWeapons" } do
+		config[name] = util.deepCopy(t.load("shared/Config/" .. name))
+	end
+	rules.extendConfig(config, roster, vehicles)
+	local expect = t.expect
+	local first = config.Equipment.Price
+
+	t.test("편성 142종은 고유 ID이며 각 종류에 4~6개의 가격 단계가 있다", function()
+		expect(#roster).toBe(142)
+		expect(#registry.Vehicles.List - #vehicles.List).toBe(126)
+		expect(#registry.Rifles.List - #rifles.List).toBe(16)
+		local seen = {}
+		for _, entry in roster do
+			expect(seen[entry.Id]).toBeNil()
+			seen[entry.Id] = true
+			expect(registry.Items[entry.Id].Faction).toBe("Military")
+			expect(config.Shop.Prices[entry.Id]).toBe(first[entry.Group][entry.Tier])
+		end
+		for _, prices in first do
+			expect(#prices >= 4 and #prices <= 6).toBe(true)
+			for i = 2, #prices do
+				expect(prices[i]).toBeGreaterThan(prices[i - 1])
+			end
+		end
+	end)
+
+	t.test(
+		"첫 단계 가격 순서와 같은 가격대, 전투기 여섯 가격, 망원경 가격을 지킨다",
+		function()
+			local last = 0
+			for _, group in
+				{ "Rifle", "Apc", "Tank", "Artillery", "Helicopter", "Launcher", "Radar", "Ship", "Bomber", "Fighter" }
+			do
+				expect(first[group][1] >= last).toBe(true)
+				last = first[group][1]
+			end
+			expect(first.Tank[1]).toBe(first.Artillery[1])
+			expect(first.Launcher[1]).toBe(first.Radar[1])
+			expect(first.Radar[1]).toBe(first.Ship[1])
+			expect(first.Fighter).toEqual({ 2500, 4500, 6500, 8500, 11500, 15000 })
+			expect(config.Shop.Prices.Mil_Binoculars_T1).toBe(first.Rifle[1])
+		end
+	)
+
+	t.test("동급은 동일 설정을 쓰며 같은 종류의 상위 단계가 더 강하다", function()
+		local seen = {}
+		for _, entry in roster do
+			local id = entry.Id
+			local vehicle = registry.Vehicles.Info[id]
+			local movement = vehicle
+				and (config.Aircraft.Stats[id] or config.Ship.Stats[id] or config.Vehicle.Stats[id].Drive)
+			local stat = if vehicle
+				then {
+					Health = config.Vehicle.Stats[id].MaxHealth,
+					Speed = movement.MaxSpeed,
+					Weapons = vehicle.Weapons,
+				}
+				else { Damage = config.Weapons[id].Damage }
+			local group = seen[entry.Group] or {}
+			seen[entry.Group] = group
+			if group[entry.Tier] then
+				expect(stat).toEqual(group[entry.Tier])
+			end
+			local previous = group[entry.Tier - 1]
+			if previous then
+				if vehicle then
+					expect(stat.Health).toBeGreaterThan(previous.Health)
+					expect(stat.Speed).toBeGreaterThan(previous.Speed)
+				else
+					expect(stat.Damage).toBeGreaterThan(previous.Damage)
+				end
+			end
+			group[entry.Tier] = stat
+		end
+	end)
+
+	t.test(
+		"항모 별칭은 한 척으로 교체하고 미사일·레이더 동작은 기본 장비에서 이어받는다",
+		function()
+			local v = registry.Vehicles
+			local owned = {
+				{ Key = "carrier", VehicleId = "Mil_Carrier_T1" },
+				{ Key = "tank", VehicleId = "Eq_Tank_01" },
+			}
+			expect(vehicleRules.planResummon(v, owned, "Eq_Ship_15")).toEqual({ "carrier" })
+			expect(v.Info.Eq_Ship_15.Deck).toEqual(vehicles.Info.Mil_Carrier_T1.Deck)
+			expect(v.Info.Eq_Radar_05.Radar).toBe("Ground")
+			expect(config.VehicleWeapons[v.Info.Eq_Launcher_01.Weapons[1].WeaponId].Targeting.TurnRate).toBeGreaterThan(
+				0
+			)
+			expect(config.Weapons.Wpn_Rifle_T1).toEqual(
+				rifles.Info.Wpn_Rifle_T1 and t.load("shared/Config/Weapons").Wpn_Rifle_T1
+			)
+		end
+	)
+
+	t.test(
+		"외형이 없으면 같은 단계에서만 찾고 균일 배율의 30% 이상 오차를 거부한다",
+		function()
+			local target = registry.ById.Eq_Fighter_17
+			expect(rules.appearance(roster, target, function(e)
+				return e.Id == "Eq_Fighter_20"
+			end).Id).toBe("Eq_Fighter_20")
+			expect(rules.appearance(roster, target, function(e)
+				return e.Id == "Eq_Fighter_16"
+			end)).toBeNil()
+			expect(rules.fit({ 10, 4, 20 }, { 5, 2, 10 }, 0.3)).toBe(0.5)
+			expect(rules.fit({ 10, 10, 1 }, { 10, 10, 10 }, 0.3)).toBeNil()
+		end
+	)
+
+	t.test("Rojo에 실리는 장비 외형은 비충돌 기하만 포함한다", function()
+		local checked = 0
+		for _, entry in roster do
+			local path = `assets/equipment/{entry.Group}/{entry.Id}.rbxm`
+			if not fs.isFile(path) then
+				continue
+			end
+			local models = roblox.deserializeModel(fs.readFile(path))
+			expect(#models).toBe(1)
+			expect(models[1].Name).toBe(entry.Id)
+			for _, part in models[1]:GetChildren() do
+				expect(part:IsA("BasePart") and not part:IsA("Seat") and not part:IsA("VehicleSeat")).toBe(true)
+				expect(part.Anchored or part.CanCollide or part.CanTouch or part.CanQuery or not part.Massless).toBe(
+					false
+				)
+				if part:IsA("MeshPart") then
+					expect(part.RenderFidelity).toBe(roblox.Enum.RenderFidelity.Automatic)
+				end
+				for _, child in part:GetChildren() do
+					expect(child:IsA("SpecialMesh") and #child:GetChildren() == 0).toBe(true)
+				end
+			end
+			checked += 1
+		end
+		expect(checked).toBeGreaterThan(0)
+	end)
+end

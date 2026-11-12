@@ -24,6 +24,13 @@ for _, child in script:GetChildren() do
 	end
 end
 
+local data = script.Parent:WaitForChild("Data")
+for _, entry in require(data:WaitForChild("EquipmentRoster")) do
+	local spec = table.clone(models[entry.Base])
+	spec.Label = entry.Name
+	models[entry.Id] = spec
+end
+
 table.freeze(models)
 
 function Assets.has(id: string): boolean

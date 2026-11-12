@@ -20,7 +20,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
-local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
+local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local AircraftDrive = require(Shared:WaitForChild("Logic"):WaitForChild("AircraftDrive"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local VehicleDrive = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDrive"))

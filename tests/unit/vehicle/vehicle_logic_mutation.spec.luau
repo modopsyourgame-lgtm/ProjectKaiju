@@ -547,7 +547,7 @@ return function(t)
 	local MUTATIONS = [==[
 VehicleRules ||| 플레이어당 1대 규칙 삭제(이전 일반 차량이 남는다) ||| replaced = not info.KeepOnResummon ||| replaced = false ||| 새 일반 차량을 소환하면 이전 일반 차량이 디스폰 대상이다(플레이어당 1대)
 VehicleRules ||| 항공모함 예외 삭제(항모도 사라진다) ||| replaced = not info.KeepOnResummon ||| replaced = true ||| 항공모함은 일반 차량 소환으로 사라지지 않는다
-VehicleRules ||| 새 항모가 다른 ID 항모까지 교체 ||| replaced = info.KeepOnResummon and entry.VehicleId == vehicleId ||| replaced = info.KeepOnResummon ||| 새 항모는 같은 ID 의 이전 항모만 교체한다(다른 항모·일반 차량은 그대로)
+VehicleRules ||| 새 항모가 다른 기본 ID 항모까지 교체 ||| and (info.EquipmentBase or entry.VehicleId) == (newInfo.EquipmentBase or vehicleId) ||| <empty> ||| 새 항모는 같은 ID 의 이전 항모만 교체한다(다른 항모·일반 차량은 그대로)
 VehicleRules ||| 가장 가까운 패드 → 가장 먼 패드 ||| distance < bestDistance or ||| distance > bestDistance or ||| 가장 가까운 자유 패드를 고른다
 VehicleRules ||| 동률 Id 순서 반전 ||| pad.Id < best.Id ||| pad.Id > best.Id ||| 거리가 같은 패드는 Id 사전순
 VehicleRules ||| 패드 거리 검사 삭제 ||| if distance <= range then ||| if true then ||| 패드는 범위 안(경계 포함)에서만 쓴다

@@ -123,6 +123,8 @@ return {
 		VehicleExit = "Vehicle.Exit", -- RemoteEvent, 클라이언트→서버: 하차 요청(인자 없음, 터치 하차 버튼). 응답 없음(결과 = Humanoid.SeatPart 가 nil 이 됨). 6a
 		VehicleGetState = "Vehicle.GetState", -- RemoteFunction, 클라이언트→서버: 소환 창용 상태 스냅샷(패드 상태·쿨다운·현재 소환 차량) 조회 → Snapshot?. 6a
 		-- 6b단계 차량 무기·투사체(docs/stages/stage-6b.md §6)
+		EquipmentRifle = "Equipment.SelectRifle", -- RemoteFunction: 해금한 군 소총 장착
+		EquipmentPreview = "Equipment.Preview", -- RemoteFunction: 현재 플레이어에게 외형 복제 한 개 제공
 		VehicleFire = "Vehicle.Fire", -- RemoteEvent, 클라이언트→서버: 차량 무기 발사 의도 (slot: integer, direction: Vector3 단위벡터, clientTime: number, seq: integer). 응답 없음
 		VehicleReload = "Vehicle.Reload", -- RemoteEvent, 클라이언트→서버: 차량 무기 재장전 요청 (slot: integer)
 		VehicleAim = "Vehicle.Aim", -- RemoteEvent, 클라이언트→서버: 포탑 조준 방향(시각용) (direction: Vector3 단위벡터). 서버가 한계 안으로 잘라 Attr TurretYaw/TurretPitch 에 쓴다

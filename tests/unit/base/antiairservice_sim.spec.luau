@@ -74,6 +74,43 @@ return function(t)
 		return math.sqrt(vector.X ^ 2 + vector.Y ^ 2 + vector.Z ^ 2)
 	end
 
+	t.test(
+		"아군 피해는 무효, 적 공격으로 파괴되며 타이머와 기지 재건으로 복구한다",
+		function()
+			local world = newWorld()
+			local service, combat = world.AntiAir, world.Services.CombatService
+			local base = world.Services.BaseService
+			local turret = service.getTurrets()[1]
+			local full = AntiAirCfg.Turret.Health
+			local hp = Names.Attr.AntiAirHealth
+			local position = turret.Model:GetPivot().Position
+			expect(turret.Model:GetAttribute(hp)).toBe(full)
+			local function hit(model, faction, kind, amount)
+				return combat.applyDamage({ Victim = model, AttackerFaction = faction, Kind = kind, Amount = amount })
+			end
+			expect(hit(turret.Model, "Military", "Explosion", full).Applied).toBe(false)
+			expect(hit(turret.Model, "Civilian", "Bullet", 100).Effective).toBe(100)
+			expect(hit(turret.Model, "Monster", "Melee", full).Killed).toBe(true)
+			expect(turret.Model.Parent).toBeNil()
+			expect(service.getCounters().Turrets).toBe(0)
+			expect(service.getTurretOf(turret.Model)).toBeNil()
+			world.serverTime += AntiAirCfg.Turret.RespawnSeconds - 1
+			world.advance(AntiAirCfg.TickInterval)
+			expect(service.getTurrets()[1].Model).toBe(turret.Model)
+			world.advance(1)
+			local revived = service.getTurrets()[1].Model
+			expect(revived).never.toBe(turret.Model)
+			expect(revived:GetPivot().Position).toEqual(position)
+			expect(revived:GetAttribute(hp)).toBe(full)
+			expect(hit(revived, "Monster", "Melee", full).Killed).toBe(true)
+			base.BaseRebuilt:Fire(turret.BaseId)
+			local rebuilt = service.getTurrets()[1].Model
+			expect(rebuilt).never.toBe(revived)
+			expect(rebuilt:GetAttribute(hp)).toBe(full)
+			expect(service.getCounters().Turrets).toBe(1)
+		end
+	)
+
 	t.describe("포탑 생성", function()
 		t.test(
 			"방공 자리마다 포탑 Model 하나: 이름 = 슬롯 Id·Tag.AntiAirTurret·BaseId/PadId·부모 폴더",
@@ -107,7 +144,7 @@ return function(t)
 		)
 
 		t.test(
-			"포탑은 HP 가 없고 구조물이 아니다(Tag.BaseStructure 아님·구조물 장부에 안 들어감)",
+			"포탑은 독립 HP를 가지며 기지 구조물이 아니다(Tag.BaseStructure 아님·구조물 장부에 안 들어감)",
 			function()
 				local world = newWorld({ bases = BaseWorld.defaultBases() })
 				expect(#world.CollectionService:GetTagged(Names.Tag.BaseStructure)).toBe(16) -- 포탑을 더해도 그대로

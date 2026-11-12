@@ -854,6 +854,7 @@ local function gatherCandidates(
 	local relationService = services.RelationService
 	local combatService = services.CombatService
 	local vehicleService = services.VehicleService
+	local antiAirService = services.AntiAirService
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { character }
@@ -892,12 +893,14 @@ local function gatherCandidates(
 					byId[id] = { Model = model, Position = position }
 				end
 			end
-		elseif model == nil and vehicleService ~= nil then
-			-- Humanoid 모델이 아닌 파트: 차량의 일부일 수 있다
-			local vehicle = vehicleService.getVehicleOf(part)
+		elseif model == nil then
+			local turret: Model? = if antiAirService then antiAirService.getTurretOf(part) else nil
+			local vehicle: Model? = turret or (if vehicleService then vehicleService.getVehicleOf(part) else nil)
 			if vehicle ~= nil and not hitVehicles[vehicle] then
 				hitVehicles[vehicle] = true
-				if canHitVehicle(player, vehicle) then
+				if
+					if turret then antiAirService.canDamage(turret, FACTION_MONSTER) else canHitVehicle(player, vehicle)
+				then
 					-- 위치 = 차량 경계 상자 중심, 반경 = 수평 반대각선의 절반(차량은 사람보다 커서 중심 거리만으로는 가장자리를 못 때린다)
 					local boxCFrame, boxSize = ModelFactory.getBounds(vehicle)
 					local position = boxCFrame.Position

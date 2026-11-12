@@ -8,7 +8,7 @@
 -- [핵심 불변식]
 --   - 표적은 살아 있는 괴수뿐이다(인간·차량·더미는 표적이 아니다 — Tag.Monster + MonsterService.isMonster + Humanoid.Health > 0). 발사는 ProjectileService.spawn 으로만, 항상 TargetFactions(= 괴수 진영)를 담는다.
 --     그래서 포탑 폭발이 인간·차량 한가운데서 터져도 피해가 없고 포탄은 인간을 통과한다(아군 오사 금지, D-211).
---   - 포탑은 HP 가 없고 Tag.BaseStructure 가 아니다(구조물 HP 합계·괴수 근접 표적이 아니다). 반파된 기지(BaseService.getBaseStatus 의 State)의 포탑은 쏘지 않는다.
+--   - 포탑은 독립 내구도를 가지며 기지의 구조물 HP 합계에는 들어가지 않는다. 반파된 기지(BaseService.getBaseStatus 의 State)의 포탑은 쏘지 않는다.
 --   - 서비스끼리 require 하지 않는다(ctx.Services). 없는 서비스는 그 기능만 건너뛴다. Heartbeat 연결은 하나, 연결은 Janitor 로 모아 Init 재호출에도 겹치지 않는다. 대기 금지.
 
 local CollectionService = game:GetService("CollectionService")
@@ -46,6 +46,11 @@ type Counters = {
 }
 
 type Turret = {
+	Base: any,
+	Slot: any,
+	Pad: PVInstance,
+	Health: number,
+	RespawnAt: number?,
 	Id: string,
 	BaseId: string,
 	Model: Model,
@@ -71,6 +76,7 @@ local janitor = Janitor.new()
 local services: { [string]: any } = {}
 
 local turrets: { Turret } = {} -- 만든 순서(계획 기지·슬롯 순)
+local byModel: { [Instance]: Turret } = {}
 local builtPlan: any = nil -- 포탑을 만든 계획(Start 의 중복 rebuild 를 건너뛰는 데 쓴다)
 local accumulator = 0
 local counters: Counters = {
@@ -151,6 +157,7 @@ local function clearTurrets()
 		folder:ClearAllChildren()
 	end
 	turrets = {}
+	table.clear(byModel)
 	builtPlan = nil
 	counters.Turrets = 0
 end
@@ -211,9 +218,14 @@ local function buildTurret(base: any, slot: any, pad: PVInstance, folder: Instan
 		end
 	end
 	CollectionService:AddTag(model, Names.Tag.AntiAirTurret)
-	model.Parent = folder
-
-	return {
+	model:SetAttribute(Names.Attr.AntiAirHealth, cfg.Turret.Health)
+	model:SetAttribute(Names.Attr.AntiAirMaxHealth, cfg.Turret.Health)
+	model:SetAttribute(Names.Attr.Faction, FACTION_MILITARY)
+	local turret: Turret = {
+		Base = base,
+		Slot = slot,
+		Pad = pad,
+		Health = cfg.Turret.Health,
 		Id = slot.Id,
 		BaseId = base.Id,
 		Model = model,
@@ -225,6 +237,69 @@ local function buildTurret(base: any, slot: any, pad: PVInstance, folder: Instan
 		BarrelState = nil,
 		Enabled = true,
 	}
+	byModel[model] = turret
+	model.Parent = folder
+	return turret
+end
+
+function AntiAirService.getTurretOf(instance: Instance): Model?
+	local current: Instance? = instance
+	while current and current ~= workspace do
+		local turret = byModel[current]
+		if turret then
+			return turret.Model
+		end
+		current = current.Parent
+	end
+	return nil
+end
+
+function AntiAirService.canDamage(model: Instance, faction: string?): boolean
+	local turret = byModel[model]
+	return turret ~= nil and turret.Health > 0 and faction ~= nil and faction ~= FACTION_MILITARY
+end
+
+function AntiAirService.damage(model: Instance, faction: string?, amount: number): (number, boolean)
+	local turret = byModel[model]
+	if turret == nil or not AntiAirService.canDamage(model, faction) or not (amount > 0 and amount < math.huge) then
+		return 0, false
+	end
+	local effective = math.min(amount, turret.Health)
+	turret.Health -= effective
+	turret.Model:SetAttribute(Names.Attr.AntiAirHealth, turret.Health)
+	if turret.Health == 0 then
+		byModel[model] = nil
+		turret.Enabled = false
+		turret.RespawnAt = serverNow() + Config.AntiAir.Turret.RespawnSeconds
+		turret.Model:Destroy()
+		counters.Turrets -= 1
+		return effective, true
+	end
+	return effective, false
+end
+
+local function respawn(index: number, turret: Turret)
+	if turret.Pad.Parent == nil then
+		return
+	end
+	local rebuilt = buildTurret(turret.Base, turret.Slot, turret.Pad, turretFolder())
+	if rebuilt then
+		turrets[index] = rebuilt
+		counters.Turrets += 1
+	end
+end
+
+local function onBaseRebuilt(baseId: string)
+	for index, turret in turrets do
+		if turret.BaseId == baseId then
+			if turret.RespawnAt then
+				respawn(index, turret)
+			else
+				turret.Health = Config.AntiAir.Turret.Health
+				turret.Model:SetAttribute(Names.Attr.AntiAirHealth, turret.Health)
+			end
+		end
+	end
 end
 
 -- 계획의 방공 자리마다 포탑을 만든다(이전 포탑은 지운다). force = false(Start)면 같은 계획으로 이미 만들었을 때 건너뛴다(멱등).
@@ -488,8 +563,15 @@ local function tick()
 	local candidates, modelOf = collectCandidates()
 	local projectileService = services.ProjectileService
 	local liveTotal = if projectileService ~= nil then totalLive(projectileService) else 0
-	for _, turret in turrets do
-		liveTotal = tickTurret(turret, now, candidates, modelOf, liveTotal)
+	for index, turret in turrets do
+		local at = turret.RespawnAt
+		if at ~= nil then
+			if now >= at then
+				respawn(index, turret)
+			end
+		else
+			liveTotal = tickTurret(turret, now, candidates, modelOf, liveTotal)
+		end
 	end
 end
 
@@ -520,6 +602,10 @@ function AntiAirService.Init(ctx: Context)
 				clearTurrets()
 			end
 		end))
+	end
+	local base = services.BaseService
+	if base ~= nil and base.BaseRebuilt ~= nil then
+		janitor:Add(base.BaseRebuilt:Connect(onBaseRebuilt))
 	end
 	janitor:Add(RunService.Heartbeat:Connect(onHeartbeat))
 end

@@ -28,6 +28,8 @@ return {
 		PadId = "PadId", -- 기지 패드 인스턴스: 계획의 패드 Id(string)(3b 가 설정)
 		MapProgress = "MapProgress", -- Workspace: 맵 생성 진행률(number 0~1). 서버가 Config.MapBuild.Run.ProgressPublishInterval 이상 간격으로 갱신, 클라이언트는 읽기만(3b)
 		MapFailed = "MapFailed", -- Workspace: 맵 생성이 실패한 단계 이름(string: "Plan"|"Terrain"|"Instances"|"Timeout"|"Finish"). 성공이면 설정되지 않는다(nil). 이때 임시 패드가 유지된다(3b)
+		AntiAirHealth = "AntiAirHealth",
+		AntiAirMaxHealth = "AntiAirMaxHealth",
 		StructureId = "StructureId", -- 기지 구조물 인스턴스: 계획의 Structure.Id("<BaseId>/<이름>", string). 8단계가 구조물 HP 를 이 키로 묶는다(3b 가 설정)
 		EquippedWeapon = "EquippedWeapon", -- Character: 지금 손에 든 무기 ID(string, 4단계 WeaponService 가 설정). 들고 있지 않으면 설정되지 않는다(nil). 모든 클라이언트가 읽을 수 있다
 		-- 5a단계 괴수(MonsterService 가 괴수 캐릭터에 설정, 모든 클라이언트가 읽을 수 있다. 인간 캐릭터에는 없다). 5b 감지·9단계 건물 파괴가 의존한다.

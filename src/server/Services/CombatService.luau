@@ -364,6 +364,15 @@ local function applyVehicleDamage(req: any, vehicle: Model): DamageResult
 	return { Applied = true, Code = CODE_OK, Effective = result.Effective, Killed = result.Destroyed }
 end
 
+local function turretOf(instance: Instance): Model?
+	local service = services.AntiAirService
+	return if service then service.getTurretOf(instance) else nil
+end
+
+local function attackFaction(attacker: Player?, fallback: string?): string?
+	return if attacker then factionService.getFaction(attacker) else fallback
+end
+
 -- 5·6·7·8·9단계 공용 데미지 창구. 동기(yield 없음).
 --   req = { Attacker: Player?, AttackerFaction: string?, Victim: Player | Model, Amount: number, Kind: string, HitPos: Vector3?, Source: string?, Headshot: boolean? }
 function CombatService.applyDamage(req: any): DamageResult
@@ -385,6 +394,28 @@ function CombatService.applyDamage(req: any): DamageResult
 		or not isInstance(victim)
 	then
 		return failure(CODE_INVALID)
+	end
+
+	local turret = turretOf(victim)
+	if turret ~= nil then
+		local faction = attackFaction(attacker, attackerFactionArg)
+		local effective, destroyed =
+			services.AntiAirService.damage(turret, faction, DamageRules.sanitizeAmount(Config.Combat, req.Amount))
+		if effective <= 0 then
+			return failure(CODE_NO_EFFECT)
+		end
+		CombatService.Damaged:Fire(
+			attacker,
+			turret,
+			req.Amount,
+			effective,
+			kind,
+			{ Source = req.Source, HitPos = req.HitPos }
+		)
+		if destroyed then
+			CombatService.Killed:Fire(attacker, turret, kind)
+		end
+		return { Applied = true, Code = CODE_OK, Effective = effective, Killed = destroyed }
 	end
 
 	-- 6a: Humanoid 없는 차량 Model 은 차량 분기로(VehicleService 가 있을 때만, 기존 동작 불변)
@@ -524,6 +555,11 @@ function CombatService.canDamage(req: any): boolean
 		or not isInstance(victim)
 	then
 		return false
+	end
+
+	local turret = turretOf(victim)
+	if turret ~= nil then
+		return services.AntiAirService.canDamage(turret, attackFaction(attacker, attackerFactionArg))
 	end
 
 	-- 차량 분기
@@ -725,11 +761,17 @@ local function firePellet(
 				else
 					victim, damageable = resolveVictim(shooter, model)
 				end
-			elseif vehicleService ~= nil then
-				-- 6a: 캐릭터가 아니면 차량 파트인지 본다(차량 Model 이 피해자 후보. 데미지 불가 차량은 아래 통과 규칙을 그대로 탄다)
-				local vehicle = vehicleService.getVehicleOf(result.Instance)
-				if vehicle ~= nil then
-					model, victim, damageable = vehicle, vehicle, vehicleDamageAllowed(shooter, vehicle)
+			else
+				local turret = turretOf(result.Instance)
+				if turret ~= nil then
+					model, victim = turret, turret
+					damageable = services.AntiAirService.canDamage(turret, attackFaction(shooter, nil))
+				elseif vehicleService ~= nil then
+					-- 6a: 캐릭터가 아니면 차량 파트인지 본다(차량 Model 이 피해자 후보. 데미지 불가 차량은 아래 통과 규칙을 그대로 탄다)
+					local vehicle = vehicleService.getVehicleOf(result.Instance)
+					if vehicle ~= nil then
+						model, victim, damageable = vehicle, vehicle, vehicleDamageAllowed(shooter, vehicle)
+					end
 				end
 			end
 		end

@@ -51,6 +51,8 @@ return {
 	-- 포탑 몸체(회색 원기둥 받침 + 회색 박스 포신, 모양은 Assets/AntiAir). 포탑은 HP 가 없고 괴수 근접 표적이 아니다.
 	----------------------------------------------------------------------
 	Turret = {
+		Health = 900, -- 임시값
+		RespawnSeconds = 30 * 60, -- 고정값(사양): 30분
 		AssetId = "AntiAir_Turret_T1", -- 고정값: Assets/AntiAir 의 에셋 ID(ModelFactory.create 가 만든다)
 		PivotOffset = { 0, 2.5, 0 }, -- 임시값 (studs): 포신 회전 중심의 받침 몸체 중심 기준 오프셋(Assets 의 Barrel 파트 Offset 과 y·x 가 같아야 한다)
 	},

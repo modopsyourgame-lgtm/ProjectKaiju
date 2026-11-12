@@ -217,7 +217,15 @@ end
 
 -- 8단계 아군 오사 필터용: 피해 후보 Model(캐릭터 | 차량)의 진영. 플레이어 캐릭터 = FactionService, 그 밖의 Humanoid Model = Attr.Faction(문자열),
 -- 차량 = VehicleService.getDamageContext().Faction. 모르면 nil(Projectile.victimAllowed 가 nil 을 거절한다 — 진영을 모르는 대상은 맞히지 않는다).
+local function turretOf(instance: Instance): Model?
+	local service = services.AntiAirService
+	return if service then service.getTurretOf(instance) else nil
+end
+
 local function victimFactionOf(victim: Model): string?
+	if turretOf(victim) ~= nil then
+		return Names.Faction.Military
+	end
 	if victim:FindFirstChildOfClass("Humanoid") ~= nil then
 		local player = Players:GetPlayerFromCharacter(victim)
 		if player ~= nil then
@@ -251,7 +259,7 @@ end
 
 -- 선분이 맞은 파트의 피해 후보 Model(캐릭터 또는 차량)과 데미지를 줄 수 있는가. 둘 다 아니면 (nil, false) = 세계.
 local function classifyHit(record: ProjectileRecord, instance: Instance): (Model?, boolean)
-	local victim: Model? = characterModelOf(instance)
+	local victim: Model? = characterModelOf(instance) or turretOf(instance)
 	local isVehicleHit = victim == nil and services.VehicleService ~= nil
 	if isVehicleHit then
 		victim = services.VehicleService.getVehicleOf(instance)
@@ -294,6 +302,11 @@ local function blastTargetOf(record: ProjectileRecord, part: Instance): Model?
 		end
 		return character
 	end
+	local turret = turretOf(part)
+	if turret ~= nil and not record.IgnoreSet[turret] and factionAllows(record, turret) then
+		return turret
+	end
+
 	local vehicleService = services.VehicleService
 	if vehicleService ~= nil then
 		local vehicle: Model? = vehicleService.getVehicleOf(part)
@@ -665,7 +678,10 @@ local function applyBlastDamage(record: ProjectileRecord, blast: Blast)
 	local candidates: { Projectile.Candidate } = {}
 	for _, part in workspace:GetPartBoundsInRadius(position, ecfg.Radius, params) do
 		local target = blastTargetOf(record, part)
-		if target ~= nil and (handheld == nil or target:FindFirstChildOfClass("Humanoid") ~= nil) then
+		if
+			target ~= nil
+			and (handheld == nil or target:FindFirstChildOfClass("Humanoid") ~= nil or turretOf(target) ~= nil)
+		then
 			local distance =
 				Projectile.boxDistance(toVec(part.CFrame:PointToObjectSpace(position)), toVec(part.Size / 2))
 			table.insert(candidates, { Key = target, Distance = distance })

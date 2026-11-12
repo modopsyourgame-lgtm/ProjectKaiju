@@ -1250,9 +1250,17 @@ local function destroyVehicle(record: VehicleRecord, info: DamageInfo)
 	end
 
 	-- 잔해 제거 예약(그 사이 다른 이유로 사라졌으면 아무 일도 없다)
-	task.delay(destroy.WreckSeconds, function()
+	local wreckTimer: thread? = nil
+	wreckTimer = task.delay(destroy.WreckSeconds, function()
+		wreckTimer = nil
 		if vehicles[model] == record then
 			despawnVehicle(model, REASON_WRECK)
+		end
+	end)
+	record.Janitor:Add(function()
+		if wreckTimer then
+			task.cancel(wreckTimer)
+			wreckTimer = nil
 		end
 	end)
 end

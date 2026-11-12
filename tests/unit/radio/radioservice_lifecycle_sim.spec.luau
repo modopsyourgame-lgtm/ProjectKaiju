@@ -256,13 +256,7 @@ return function(t)
 				local removing = world.Players.PlayerRemoving:Count()
 				local added = world.Players.PlayerAdded:Count()
 				local function connectedCount()
-					local connected = 0
-					for _, entry in world.Services.FactionService.FactionChanged._entries do
-						if entry.connected then
-							connected += 1
-						end
-					end
-					return connected
+					return #world.Services.FactionService.FactionChanged._entries
 				end
 				local factionChanged = connectedCount()
 				expect(world.init()).toBeNil()

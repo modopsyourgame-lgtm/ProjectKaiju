@@ -8,6 +8,25 @@
 
 local Janitor = {}
 Janitor.__index = Janitor
+local trackedConnections: { [any]: boolean }? = nil
+
+function Janitor.trackConnections()
+	trackedConnections = setmetatable({}, { __mode = "k" })
+end
+
+function Janitor.getTrackedConnectionCount(): number?
+	local tracked = trackedConnections
+	if tracked == nil then
+		return nil
+	end
+	local count = 0
+	for connection in tracked do
+		if connection.Connected then
+			count += 1
+		end
+	end
+	return count
+end
 
 export type Janitor = typeof(setmetatable({} :: { _items: { any } }, Janitor))
 
@@ -42,6 +61,20 @@ end
 -- 정리할 대상을 등록하고 그대로 돌려준다.
 function Janitor.Add<T>(self: Janitor, item: T): T
 	table.insert(self._items, item)
+	local tracked = trackedConnections
+	if tracked then
+		local candidate = item :: any
+		if
+			typeof(candidate) == "RBXScriptConnection"
+			or (
+				type(candidate) == "table"
+				and type(candidate.Disconnect) == "function"
+				and type(candidate.Connected) == "boolean"
+			)
+		then
+			tracked[candidate] = true
+		end
+	end
 	return item
 end
 
@@ -51,6 +84,9 @@ function Janitor.Cleanup(self: Janitor)
 	self._items = {}
 	for i = #items, 1, -1 do
 		local ok, err = pcall(dispose, items[i])
+		if trackedConnections and ok then
+			trackedConnections[items[i]] = nil
+		end
 		if not ok then
 			Janitor.onError("Janitor: 정리 중 오류: " .. tostring(err))
 		end

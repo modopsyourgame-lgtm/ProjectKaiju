@@ -70,5 +70,22 @@ return function(t)
 			local item = {}
 			t.expect(janitor:Add(item)).toBe(item)
 		end)
+
+		t.test("활성 연결 계측은 수동 해제와 일괄 정리를 반영한다", function()
+			local Signal = t.load("shared/Util/Signal")
+			local signal = Signal.new()
+			local janitor = Janitor.new()
+			t.expect(Janitor.getTrackedConnectionCount()).toBeNil()
+			Janitor.trackConnections()
+			local function handler() end
+			local first = janitor:Add(signal:Connect(handler))
+			janitor:Add(signal:Connect(handler))
+			janitor:Add(function() end)
+			t.expect(Janitor.getTrackedConnectionCount()).toBe(2)
+			first:Disconnect()
+			t.expect(Janitor.getTrackedConnectionCount()).toBe(1)
+			janitor:Cleanup()
+			t.expect(Janitor.getTrackedConnectionCount()).toBe(0)
+		end)
 	end)
 end

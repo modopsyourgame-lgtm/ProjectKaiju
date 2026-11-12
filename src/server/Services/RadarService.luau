@@ -130,6 +130,11 @@ function RadarService.onDamageAward(attacker: Player, victim: Player, paid: numb
 end
 
 local function scan(dt: number)
+	for player in sent do
+		if player.Parent ~= Players then
+			sent[player] = nil
+		end
+	end
 	local active = sources()
 	local contacts = {}
 	local catching: { [Player]: boolean } = {}
@@ -200,6 +205,17 @@ local function scan(dt: number)
 	end
 end
 
+function RadarService.getStateCounts(): { Locks: number, Recipients: number }
+	local lockCount, recipientCount = 0, 0
+	for _ in locks do
+		lockCount += 1
+	end
+	for _ in sent do
+		recipientCount += 1
+	end
+	return { Locks = lockCount, Recipients = recipientCount }
+end
+
 local function onLock(player: Player, id: number)
 	local target = Players:GetPlayerByUserId(id)
 	local character = if target then target.Character else nil
@@ -238,7 +254,11 @@ function RadarService.Init(ctx: { Services: { [string]: any } })
 		scan(0)
 	end))
 	janitor:Add(Players.PlayerRemoving:Connect(function(player: Player)
-		locks[player] = nil
+		for operator, lock in locks do
+			if operator == player or lock.Target == player then
+				locks[operator] = nil
+			end
+		end
 		sent[player] = nil
 	end))
 end

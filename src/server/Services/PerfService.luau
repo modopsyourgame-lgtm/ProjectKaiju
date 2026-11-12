@@ -1,7 +1,7 @@
 --!strict
 -- [서버 서비스 · Priority 200] PerfService: 서버 성능 측정(13-가). 계약: docs/stages/stage-12-13.md §3.5·§6·§7, 결정 D-303~D-312.
 -- 사양: "13. 성능 점검: 파트 수와 스크립트 부하를 로그로 측정하고 상위 병목을 보고" / "서버 권한"(이 서비스는 서버 상태를 바꾸지 않고 읽기만 한다).
--- Config.Debug.Perf.ServerLog 가 false(라이브 기본)면 Init 도 Start 도 연결을 하나도 만들지 않고 끝난다(Enabled = false). 켜지면 Heartbeat 연결 하나만 쓴다:
+-- Config.Debug.Perf.ServerLog 가 켜지면 Heartbeat 연결 하나로 [PERF]를 집계한다. [UPTIME]은 별도 토글과 연결을 쓰며 둘 다 기본은 꺼짐이다.
 --   dt(고정 길이 배열에 기록) → LogIntervalSeconds 마다 한 번 집계해서 [PERF] 한 줄(PerfReport.formatLine)과, 예산을 넘은 항목의 Log.warn 줄(PerfReport.warnings)을 남긴다.
 -- 측정 자체의 부하를 줄이려고: 파트 수는 정적 범주(맵·건물)를 맵 준비 때 한 번만 세고, 동적 범주(조각·차량·건설물)는 CollectionService:GetTagged 로 PartCountIntervalSeconds 마다 센다.
 --   workspace 전체 GetDescendants 는 쓰지 않는다(차량·건설물 모델 하나의 후손만 센다). Heartbeat 시간은 자체 dt 로 잰다(Stats.HeartbeatTimeMs 는 deprecated).
@@ -56,6 +56,8 @@ local MS_PER_SECOND = 1000 -- 단위 변환(고정값)
 local janitor = Janitor.new()
 local services: { [string]: any } = {}
 local enabled = false
+local uptimeElapsed = 0
+local uptimeLastSample = 0
 local statsService: any = nil
 local statsResolved = false
 
@@ -101,6 +103,31 @@ local function readStats(): (number, number, number)
 		return 0
 	end
 	return number(primitives), number(instances), number(memory)
+end
+
+function PerfService.getUptimeSample(): { Parts: number, Instances: number, MemoryMb: number, Connections: number? }
+	local parts, instances, memory = readStats()
+	return { Parts = parts, Instances = instances, MemoryMb = memory, Connections = Janitor.getTrackedConnectionCount() }
+end
+
+local function recordUptime(dt: number)
+	uptimeElapsed += dt
+	if uptimeElapsed - uptimeLastSample < Config.Debug.Uptime.IntervalSeconds then
+		return
+	end
+	uptimeLastSample = uptimeElapsed
+	local sample = PerfService.getUptimeSample()
+	local line = string.format(
+		"[UPTIME] seconds=%.0f memoryMb=%.2f instances=%d parts=%d",
+		uptimeElapsed,
+		sample.MemoryMb,
+		sample.Instances,
+		sample.Parts
+	)
+	if sample.Connections ~= nil then
+		line ..= " connections=" .. tostring(sample.Connections)
+	end
+	print(line)
 end
 
 local function collectCounters(): { [string]: number }
@@ -350,8 +377,12 @@ function PerfService.Init(ctx: Context)
 	baselineRemote = nil
 	statsResolved = false
 	statsService = nil
+	uptimeElapsed, uptimeLastSample = 0, 0
+	if Config.Debug.Uptime.Enabled then
+		janitor:Add(RunService.Heartbeat:Connect(recordUptime))
+	end
 	if not enabled then
-		return -- 연결을 하나도 만들지 않는다
+		return -- [PERF] 연결 생략
 	end
 
 	local perfServer: any = Config.Perf.Server

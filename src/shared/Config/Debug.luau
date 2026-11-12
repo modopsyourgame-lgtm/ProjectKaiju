@@ -126,7 +126,13 @@ return {
 
 	-- 13단계 성능 측정(Config.Perf 가 간격·예산을 정한다). 켜면 [PERF] 한 줄 로그를 주기적으로 남긴다. 라이브 기본은 꺼짐이고, 측정할 때만 켠다.
 	Perf = {
-		ServerLog = false, -- 임시값(불리언, 라이브 false): true 면 서버 PerfService 가 [PERF] 로그를 남기기 시작한다(꺼져 있으면 Heartbeat 연결도 만들지 않는다)
+		ServerLog = false, -- 임시값(불리언, 라이브 false): true 면 서버 PerfService 가 [PERF] 로그를 남긴다
 		ClientLog = false, -- 임시값(불리언, 라이브 false): true 면 클라이언트 PerfController 가 [PERF] 로그를 남기기 시작한다
+	},
+	Uptime = {
+		Enabled = false, -- 임시값: 운영 로그 [UPTIME] 켜기
+		IntervalSeconds = 300, -- 임시값 (초): 서버 상태 기록 간격
+		TrackConnections = false, -- 임시값: Janitor에 등록된 연결의 진단용 집계
+		SoakTimeScale = 1, -- 임시값: Studio 장기 테스트가 환산에 쓰는 배율
 	},
 }

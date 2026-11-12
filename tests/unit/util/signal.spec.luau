@@ -77,15 +77,25 @@ return function(t)
 		t.test("DisconnectAll", function()
 			local signal = Signal.new()
 			local count = 0
-			signal:Connect(function()
+			local first = signal:Connect(function()
 				count += 1
 			end)
 			signal:Connect(function()
 				count += 1
 			end)
 			signal:DisconnectAll()
+			t.expect(first.Connected).toBe(false)
 			signal:Fire()
 			t.expect(count).toBe(0)
+		end)
+
+		t.test("조용한 이벤트에서 연결을 끊으면 즉시 핸들러를 버린다", function()
+			local signal = Signal.new()
+			for _ = 1, 500 do
+				local connection = signal:Connect(function() end)
+				connection:Disconnect()
+			end
+			t.expect(#signal._entries).toBe(0)
 		end)
 	end)
 end

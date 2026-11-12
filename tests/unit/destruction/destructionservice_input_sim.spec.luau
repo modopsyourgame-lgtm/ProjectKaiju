@@ -393,6 +393,18 @@ return function(t)
 			end
 		)
 
+		t.test("사라진 괴수의 접촉 캐시는 다른 건물이 복구되기 전에도 정리된다", function()
+			local world = newWorld()
+			for _ = 1, 10 do
+				local monster = spawnMonster(world, Vector3.new(-300, 50, 200))
+				contactTick(world)
+				expect(world.D.getPendingCounts().ContactCache).toBe(1)
+				monster:Destroy()
+				contactTick(world)
+				expect(world.D.getPendingCounts().ContactCache).toBe(0)
+			end
+		end)
+
 		t.test(
 			"한 틱 합계가 MaxPiecesPerTick 에 닿으면 다음 틱에 서 있어도 이어서 본다",
 			function()

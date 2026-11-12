@@ -141,13 +141,7 @@ return function(t)
 	end
 
 	local function connectedCount(signal)
-		local count = 0
-		for _, entry in signal._entries do
-			if entry.connected then
-				count += 1
-			end
-		end
-		return count
+		return #signal._entries
 	end
 
 	local half = 0.5 / RATE -- 0.5 포인트가 되는 유효 데미지

@@ -19,6 +19,11 @@ local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 
 Log.setLevel(Config.Debug.LogLevel)
 
+if Config.Debug.Uptime.TrackConnections then
+	local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
+	Janitor.trackConnections()
+end
+
 type Context = {
 	Config: any,
 	Services: { [string]: any },

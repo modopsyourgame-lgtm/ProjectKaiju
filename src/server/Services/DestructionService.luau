@@ -121,7 +121,7 @@ local debrisSeq = 0
 local activeSites: { [Site]: boolean } = {} -- 분할 중·분할된 사이트
 local pendingBase: { [Site]: boolean } = {} -- 기지 구조물: 이어서 HP 비율에 맞춰 떼어낼 사이트(TargetRatio)
 local pendingImpact: { [string]: Vector3 } = {} -- 구조물 Id → 지금 처리 중인 폭발 위치(StructureDamaged 가 읽는다)
-local contactMemory: { [Instance]: ContactMemory } = setmetatable({}, { __mode = "k" }) :: any
+local contactMemory: { [Instance]: ContactMemory } = {}
 local jobs: { Job } = {}
 local workerToken = 0 -- Init 마다 올라간다(낡은 작업 스레드가 스스로 끝나게 한다)
 local workerRunning = false
@@ -703,6 +703,11 @@ local function isLiveMonster(model: Instance): boolean
 end
 
 local function contactTick()
+	for model in contactMemory do
+		if not CollectionService:HasTag(model, Names.Tag.Monster) or not isLiveMonster(model) then
+			contactMemory[model] = nil
+		end
+	end
 	local siteGrid = grid
 	if not built or siteGrid == nil or not Config.Destruction.Contact.Enabled or isDisabled() then
 		return
@@ -1062,6 +1067,18 @@ function DestructionService.getFracturedCount(): number
 		end
 	end
 	return total
+end
+
+function DestructionService.getPendingCounts(): { ContactCache: number, Jobs: number, Debris: number }
+	local contacts = 0
+	for _ in contactMemory do
+		contacts += 1
+	end
+	return {
+		ContactCache = contacts,
+		Jobs = #jobs + (if workerRunning then 1 else 0),
+		Debris = debrisQueue.PendingPieces,
+	}
 end
 
 -- 즉시 복구(시험·진단용). 복구할 것이 있었으면 true.

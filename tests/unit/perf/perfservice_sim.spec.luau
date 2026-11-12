@@ -59,6 +59,35 @@ return function(t)
 			local Debug = t.load("shared/Config/Debug")
 			expect(Debug.Perf.ServerLog).toBe(false)
 			expect(Debug.Perf.ClientLog).toBe(false)
+			expect(Debug.Uptime.Enabled).toBe(false)
+		end)
+
+		t.test("UPTIME은 PERF와 독립적으로 켜고 설정한 간격에 기록한다", function()
+			local world = PerfWorld.newServer({
+				config = {
+					Debug = function(section)
+						section.Uptime.Enabled = true
+						section.Uptime.IntervalSeconds = 1
+					end,
+				},
+				stats = { PrimitivesCount = 17, InstanceCount = 23, MemoryMb = 54.5 },
+			})
+			world.boot()
+			expect(world.heartbeatConnections()).toBe(1)
+			expect(world.perf.getUptimeSample()).toEqual({ Parts = 17, Instances = 23, MemoryMb = 54.5 })
+			world.advance(0.5)
+			local function count()
+				local lines = 0
+				for _, line in world.logs do
+					if string.find(line, "[UPTIME]", 1, true) then
+						lines += 1
+					end
+				end
+				return lines
+			end
+			expect(count()).toBe(0)
+			world.advance(1)
+			expect(count()).toBe(1)
 		end)
 
 		t.test(

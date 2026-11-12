@@ -252,12 +252,14 @@ return function(t)
 		end)
 
 		t.test(
-			"그 사이 다른 이유로 사라진 차량의 잔해 제거 예약은 아무 일도 하지 않는다",
+			"그 사이 다른 이유로 차량이 사라지면 잔해 제거 예약을 즉시 취소한다",
 			function()
 				local world = newWorld()
 				local vehicle = newTank(world)
 				world.Vehicle.damage(vehicle, 1e9, { Kind = "Heavy", AttackerFaction = "Monster" })
+				local pending = world.waiting()
 				expect(world.Vehicle.despawn(vehicle, "Server")).toBe(true)
+				expect(world.waiting()).toBe(pending - 1)
 				local despawned = record(world.Vehicle.Despawned)
 				world.step(world.cfg.Destroy.WreckSeconds + 1)
 				expect(#despawned).toBe(0)

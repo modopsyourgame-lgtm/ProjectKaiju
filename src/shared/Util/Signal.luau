@@ -8,12 +8,20 @@ Signal.__index = Signal
 
 type Handler = (...any) -> ()
 
-type Entry = { fn: Handler, connected: boolean }
-
 export type Connection = {
 	Connected: boolean,
 	Disconnect: (self: Connection) -> (),
 }
+
+type Entry = { fn: Handler?, connection: Connection }
+
+local function disconnected(_connection: Connection) end
+
+local function detach(entry: Entry)
+	entry.fn = nil
+	entry.connection.Connected = false
+	entry.connection.Disconnect = disconnected
+end
 
 export type Signal = typeof(setmetatable({} :: { _entries: { Entry } }, Signal))
 
@@ -39,16 +47,16 @@ function Signal.new(): Signal
 end
 
 function Signal.Connect(self: Signal, fn: Handler): Connection
-	local entry: Entry = { fn = fn, connected = true }
+	local connection: Connection = { Connected = true, Disconnect = disconnected }
+	local entry: Entry = { fn = fn, connection = connection }
+	connection.Disconnect = function()
+		local index = table.find(self._entries, entry)
+		if index then
+			table.remove(self._entries, index)
+		end
+		detach(entry)
+	end
 	table.insert(self._entries, entry)
-	local connection: Connection
-	connection = {
-		Connected = true,
-		Disconnect = function(conn: Connection)
-			conn.Connected = false
-			entry.connected = false
-		end,
-	}
 	return connection
 end
 
@@ -68,23 +76,16 @@ function Signal.Fire(self: Signal, ...: any)
 	-- 순회 중 Connect/Disconnect 가 일어나도 안전하도록 복사본으로 순회한다.
 	local snapshot = table.clone(self._entries)
 	for _, entry in snapshot do
-		if entry.connected then
-			dispatch(entry.fn, ...)
+		local fn = entry.fn
+		if fn then
+			dispatch(fn, ...)
 		end
 	end
-	-- 끊어진 항목 정리
-	local alive = {}
-	for _, entry in self._entries do
-		if entry.connected then
-			table.insert(alive, entry)
-		end
-	end
-	self._entries = alive
 end
 
 function Signal.DisconnectAll(self: Signal)
 	for _, entry in self._entries do
-		entry.connected = false
+		detach(entry)
 	end
 	self._entries = {}
 end

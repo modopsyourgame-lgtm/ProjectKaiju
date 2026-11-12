@@ -285,6 +285,10 @@ function FarmUiState.resultMessage(strings: any, code: string): (string, boolean
 	if type(text) == "string" then
 		return text, true
 	end
+	local vehicleResults = if type(strings.Vehicle) == "table" then strings.Vehicle.Results else nil
+	if type(vehicleResults) == "table" and type(vehicleResults[code]) == "string" then
+		return vehicleResults[code], true
+	end
 	return stringOf(results, "Error", "Strings.Farm.Garage.Results"), true
 end
 

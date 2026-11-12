@@ -503,14 +503,15 @@ return function(t)
 		end
 
 		t.test(
-			"준비된 줄의 꺼내기 버튼 → Vehicle.Summon(차량 ID 문자열 하나)·결과 메시지·곧바로 스냅샷 다시 조회",
+			"준비된 줄의 꺼내기 버튼 → 차량 ID와 현장 소환 요청·결과 메시지·곧바로 스냅샷 다시 조회",
 			function()
 				local world = ownedWorld()
 				local before = getStateCount(world)
 				world.click(summonButton(world, CAR1))
 				local requests = world.requestsTo(SUMMON)
 				expect(#requests).toBe(1)
-				expect(requests[1].args.n).toBe(1)
+				expect(requests[1].args.n).toBe(2)
+				expect(requests[1].args[2]).toBe("Nearby")
 				expect(requests[1].args[1]).toBe(CAR1)
 				expect(world.get(GUI, "Message").Text).toBe(GARAGE.OkMessage)
 				expect(getStateCount(world)).toBe(before + 1)

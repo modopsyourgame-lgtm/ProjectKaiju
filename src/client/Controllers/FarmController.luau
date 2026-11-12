@@ -477,7 +477,7 @@ local function onSummonPressed(s: State, vehicleId: any)
 	s.busy = true
 
 	-- 응답: (ok: boolean, code: string). 호출 제한에 걸리면 서버가 응답하지 않아 첫 반환값이 nil 이다.
-	local called, accepted, code = pcall(Net.invokeServer, Names.Remote.VehicleSummon, vehicleId)
+	local called, accepted, code = pcall(Net.invokeServer, Names.Remote.VehicleSummon, vehicleId, "Nearby")
 	if not called then
 		Log.warn(LOG_TAG, "차량 꺼내기 요청 실패: %s", tostring(accepted))
 	end

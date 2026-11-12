@@ -54,6 +54,7 @@ local Signal = require(Util:WaitForChild("Signal"))
 -- 도우미 모듈은 서버 폴더의 Vehicle 아래(서비스 폴더 밖)에 있다. 서비스끼리가 아니라 서비스 ↔ 자기 도우미라서 require 해도 된다(MonsterService 와 같은 규약).
 local VehicleFolder = script.Parent.Parent:WaitForChild("Vehicle")
 local VehicleBody = require(VehicleFolder:WaitForChild("VehicleBody"))
+local FieldPlacement = require(VehicleFolder:WaitForChild("FieldPlacement"))
 local DefaultVehicles = require(VehicleFolder:WaitForChild("DefaultVehicles"))
 -- 10a: 민간 소환 자리 점검 도우미(src/server/Farm). 같은 규약(서비스 폴더 밖 도우미 모듈).
 local FarmFolder = script.Parent.Parent:WaitForChild("Farm")
@@ -892,7 +893,7 @@ end
 
 -- (10a) 민간인의 소환(D-251·D-252). 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 자리 점검 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
 -- 소환 가능 = 포인트 해금(ShopService) 또는 파밍 권리(FarmService 장부). 해금이 있으면 항상 해금을 쓴다(파밍 권리를 아낀다) — 파밍 권리로 소환했을 때만 차량에 장부 세대를 단다.
-local function summonCivilian(player: Player, itemId: any): (boolean, string)
+local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (boolean, string)
 	local state = players[player]
 	if state == nil or player.Parent ~= Players then
 		return rejectSummon(CODE.Invalid)
@@ -940,16 +941,32 @@ local function summonCivilian(player: Player, itemId: any): (boolean, string)
 	end
 
 	-- ② 자리 점검(플레이어 앞 지면의 첫 빈 후보). 시선은 서버가 아는 루트의 수평 시선이다
-	local placement = FarmPlacement.find({
-		Farm = Config.Farm.Summon,
-		Origin = root.Position,
-		Look = root.CFrame.LookVector,
-		BodySize = Assets.get(carId).Size,
-		Character = character,
-		Replaced = replaced, -- 성공 직후 디스폰될 이전 소환 차량(키 = 모델)은 점검 상자에서 뺀다
-	})
-	if placement == nil then
-		return rejectSummon(FarmSummon.Code.NoSpace)
+	local bottom: CFrame
+	if nearby then
+		local field, fieldCode = FieldPlacement.find({
+			Character = character,
+			Root = root,
+			Size = Assets.get(carId).Size,
+			Replaced = replaced,
+			Plan = plan,
+		})
+		if field == nil then
+			return rejectSummon(fieldCode)
+		end
+		bottom = field
+	else
+		local placement = FarmPlacement.find({
+			Farm = Config.Farm.Summon,
+			Origin = root.Position,
+			Look = root.CFrame.LookVector,
+			BodySize = Assets.get(carId).Size,
+			Character = character,
+			Replaced = replaced,
+		})
+		if placement == nil then
+			return rejectSummon(FarmSummon.Code.NoSpace)
+		end
+		bottom = CFrame.new(placement.X, placement.GroundY, placement.Z) * CFrame.Angles(0, math.rad(placement.Yaw), 0)
 	end
 
 	-- ③ 모델 만들기(지면 접점 + 여유, 방향 = 소환자 시선). 파밍 권리로 소환한 차량만 장부 세대를 단다
@@ -957,8 +974,6 @@ local function summonCivilian(player: Player, itemId: any): (boolean, string)
 	if source == FarmSummon.SourceKind.Farmed and farmService ~= nil then
 		farmed = farmService.getEpoch(player)
 	end
-	local bottom = CFrame.new(placement.X, placement.GroundY, placement.Z)
-		* CFrame.Angles(0, math.rad(placement.Yaw), 0)
 	local model =
 		createVehicle(carId, bottom, { Owner = player, Lift = Config.Vehicle.Summon.SpawnClearance, Farmed = farmed })
 	if model == nil then
@@ -977,16 +992,16 @@ local function summonCivilian(player: Player, itemId: any): (boolean, string)
 	local startedAt = now -- 쿨다운은 입력을 모은 시각부터 센다
 	state.LastSummonAt = startedAt
 	counters.Summons += 1
-	verbose("%s 민간 소환 %s (%s, 후보 %d)", player.Name, carId, tostring(source), placement.Index)
+	verbose("%s 민간 소환 %s (%s)", player.Name, carId, tostring(source))
 	VehicleService.Summoned:Fire(player, model, carId)
 	return true, CODE.Ok
 end
 
 -- Vehicle.Summon 핸들러가 부른다. 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
-function VehicleService.summon(player: Player, itemId: any): (boolean, string)
+function VehicleService.summon(player: Player, itemId: any, nearby: boolean?): (boolean, string)
 	-- (10a) 민간인은 기지 패드가 없다: 플레이어 앞 지면에 소환하는 별도 경로. 그 밖의 진영은 아래 6a 경로 그대로
 	if factionService.getFaction(player) == FACTION_CIVILIAN then
-		return summonCivilian(player, itemId)
+		return summonCivilian(player, itemId, nearby)
 	end
 	local state = players[player]
 	if state == nil or player.Parent ~= Players then
@@ -1004,6 +1019,15 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	end
 	local plan = if mapService ~= nil then mapService.getPlan() else nil
 	local unlocked = vehicleId ~= nil and shopService ~= nil and shopService.isUnlocked(player, vehicleId) == true
+	local info = if vehicleId ~= nil then VehiclesData.Info[vehicleId] else nil
+	local root = if character ~= nil then rootOf(character) else nil
+	local runwayDirection = if nearby
+			and plan ~= nil
+			and root ~= nil
+			and info ~= nil
+			and info.FlightModel == "FixedWing"
+		then FieldPlacement.runwayDirection(plan, root)
+		else nil
 	local code, pad = VehicleRules.checkSummon(Config.Vehicle, VehiclesData, {
 		VehicleId = itemId,
 		Faction = factionService.getFaction(player),
@@ -1017,10 +1041,12 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 		Vehicles = collectVehiclePoints(),
 		LiveCount = liveCount(),
 		ReplacedCount = #replaced,
+		AllowField = nearby,
+		PreferField = runwayDirection ~= nil,
 	})
 
 	-- ② 거절
-	if code ~= CODE.Ok or pad == nil or vehicleId == nil then
+	if code ~= CODE.Ok or vehicleId == nil or info == nil then
 		return rejectSummon(if code == CODE.Ok then CODE.Failed else code)
 	end
 	if categoryFull(vehicleId, replaced) then
@@ -1036,15 +1062,38 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	local summon = Config.Vehicle.Summon
 	local lift = summon.SpawnClearance
 	local bottom: CFrame
-	if pad.Deck == true then
+	local shipStats = if info.Class == "Ship" then Config.Ship.Stats[vehicleId] else nil
+	if pad == nil then
+		if not nearby or character == nil or root == nil then
+			return rejectSummon(CODE.NoPad)
+		end
+		local airStats = if info.FlightModel == "FixedWing" then Config.Aircraft.Stats[vehicleId] else nil
+		local field, fieldCode = FieldPlacement.find({
+			Character = character,
+			Root = root,
+			Size = Assets.get(vehicleId).Size,
+			Replaced = replaced,
+			Plan = plan,
+			RunwayDirection = runwayDirection,
+			TakeoffDistance = if airStats ~= nil then airStats.MinTakeoffDistance else nil,
+			Helicopter = info.FlightModel == "Rotary",
+			Draft = if shipStats ~= nil then shipStats.Draft else nil,
+		})
+		if field == nil then
+			return rejectSummon(fieldCode)
+		end
+		bottom = field
+		if shipStats ~= nil then
+			lift = 0
+		end
+	elseif pad.Deck == true then
 		-- 항모 갑판 패드(7b, D-190): 바닥 = 패드의 월드 높이(갑판 윗면 + 패드 두께), 방향 = 항모 방위 + 패드 Yaw(둘 다 패드 계산이 담았다). 지면 식은 쓰지 않는다
 		bottom = CFrame.new(pad.x, pad.Y :: number, pad.z) * CFrame.Angles(0, math.rad(pad.Yaw), 0)
 	else
 		bottom = CFrame.new(pad.x, mapService.getGroundY() + summon.PadTopThickness, pad.z)
 			* CFrame.Angles(0, math.rad(pad.Yaw), 0)
 	end
-	local shipStats = if VehiclesData.Info[vehicleId].Class == "Ship" then Config.Ship.Stats[vehicleId] else nil
-	if shipStats ~= nil then
+	if shipStats ~= nil and pad ~= nil then
 		-- 함선(D-172·D-177): 바닥 = 수면 - 흘수, 띄우지 않는다(Lift 0) → 선체 중심 높이 = ShipDrive.hullCenterY
 		bottom = CFrame.new(pad.x, mapService.getWaterY() - shipStats.Draft, pad.z)
 			* CFrame.Angles(0, math.rad(pad.Yaw), 0)
@@ -1068,7 +1117,7 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	-- ⑤ 쿨다운 시작 ⑥ 시그널 ⑦ 성공
 	state.LastSummonAt = now
 	counters.Summons += 1
-	if pad.Deck == true then
+	if pad ~= nil and pad.Deck == true then
 		counters.DeckSummons += 1
 		if Config.Debug.Carrier.VerboseLog then
 			Log.debug(
@@ -1081,7 +1130,7 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 			)
 		end
 	end
-	verbose("%s 소환 %s (패드 %s)", player.Name, vehicleId, pad.Id)
+	verbose("%s 소환 %s (%s)", player.Name, vehicleId, if pad then pad.Id else "현장")
 	VehicleService.Summoned:Fire(player, model, vehicleId)
 	return true, CODE.Ok
 end
@@ -1149,6 +1198,7 @@ local function getSnapshot(player: Player): any?
 		Seq = snapshotSeq,
 		Pads = padStates,
 		BasePads = basePadStates,
+		Field = true,
 		Deck = VehicleRules.deckStatus(Config.Vehicle, pads, position),
 		CooldownEndsAt = cooldownEndsAt,
 		CurrentVehicleId = currentId,
@@ -2050,8 +2100,11 @@ function VehicleService.Init(ctx: Context)
 	getDefaults()
 
 	-- 클라이언트 요청은 이름마다 핸들러가 하나라 Init 을 다시 불러도 겹치지 않는다
-	Net.onServerInvoke(Names.Remote.VehicleSummon, function(player: Player, itemId: any): (boolean, string)
-		return VehicleService.summon(player, itemId)
+	Net.onServerInvoke(Names.Remote.VehicleSummon, function(player: Player, itemId: any, mode: any): (boolean, string)
+		if mode ~= nil and mode ~= "Nearby" then
+			return rejectSummon(CODE.Invalid)
+		end
+		return VehicleService.summon(player, itemId, mode == "Nearby")
 	end)
 	Net.onServerInvoke(Names.Remote.VehicleGetState, function(player: Player): any?
 		return getSnapshot(player)

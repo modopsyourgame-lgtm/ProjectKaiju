@@ -439,6 +439,22 @@ return function(t)
 
 	t.describe("소환 요청(서버가 확정한다)", function()
 		t.test(
+			"패드가 없어도 현장 소환 요청을 보내고 서버의 거절 사유를 표시한다",
+			function()
+				local world = buildWorld()
+				local snapshot = world.vehicleSnapshot({ Pads = { Ground = "NoPad" } })
+				snapshot.Field = true
+				world.setSnapshot(snapshot)
+				world.setSummonResult(false, "Steep")
+				open(world)
+				expect(statusOf(world, TANK)).toBe(Strings.StatusField)
+				world.click(summonButton(world, TANK))
+				expect(world.requestsTo(SUMMON)[1].args[2]).toBe("Nearby")
+				expect(world.get(GUI, "Message").Text).toBe(Strings.Results.Steep)
+			end
+		)
+
+		t.test(
 			"준비된 줄의 소환 버튼 → Vehicle.Summon(차량 ID 문자열 하나)·결과 메시지·곧바로 스냅샷 다시 조회",
 			function()
 				local world = buildWorld()

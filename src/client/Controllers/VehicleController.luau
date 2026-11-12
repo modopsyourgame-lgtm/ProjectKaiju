@@ -199,6 +199,7 @@ local function cleanSnapshot(raw: any): Snapshot?
 		CurrentVehicleId = fields.CurrentVehicleId,
 		BasePads = cleanBasePads(fields.BasePads),
 		Deck = cleanDeck(fields.Deck),
+		Field = fields.Field == true,
 	}
 end
 
@@ -361,7 +362,12 @@ local function onSummonPressed(s: State, vehicleId: any)
 	s.busy = true
 
 	-- 응답: (ok: boolean, code: string). 호출 제한에 걸리면 서버가 응답하지 않아 첫 반환값이 nil 이다.
-	local called, accepted, code = pcall(Net.invokeServer, Names.Remote.VehicleSummon, vehicleId)
+	local called, accepted, code
+	if s.snapshot ~= nil and s.snapshot.Field then
+		called, accepted, code = pcall(Net.invokeServer, Names.Remote.VehicleSummon, vehicleId, "Nearby")
+	else
+		called, accepted, code = pcall(Net.invokeServer, Names.Remote.VehicleSummon, vehicleId)
+	end
 	if not called then
 		Log.warn(LOG_TAG, "차량 소환 요청 실패: %s", tostring(accepted))
 	end

@@ -284,6 +284,7 @@ return {
 		Hint = "새 차량을 소환하면 이전에 소환한 차량은 사라집니다. 항공모함은 예외입니다.",
 		-- 줄 상태 문구(소환 버튼이 꺼지는 이유). %s = 패드 종류 이름(PadKinds), %d = 남은 초
 		StatusReady = "소환 가능",
+		StatusField = "현재 위치에서 소환 시도",
 		StatusLocked = "상점에서 해금 필요",
 		StatusDisabled = "아직 소환할 수 없음",
 		StatusNoPad = "가까운 %s 가 없음",
@@ -307,6 +308,13 @@ return {
 			Cooldown = "잠시 뒤에 다시 소환하세요",
 			NoPad = "가까운 소환 패드가 없습니다",
 			PadBusy = "패드 위에 다른 차량이 있습니다",
+			NoSpace = "앞에 차량을 놓을 빈 공간이 없습니다",
+			NoGround = "가까운 지면을 찾을 수 없습니다",
+			Water = "물 위에는 이 차량을 놓을 수 없습니다",
+			Steep = "지면이 너무 가파르거나 고르지 않습니다",
+			NoAirClearance = "헬기 위쪽 또는 주변에 장애물이 있습니다",
+			ShortRunway = "이륙 거리 부족",
+			NoNavigableWater = "가까운 곳에 함선이 들어갈 항행 가능 수역이 없습니다",
 			Oversized = "대형 기체는 항모 갑판에서 소환할 수 없습니다", -- 7b: VehicleRules.Code.Oversized
 			LimitReached = "서버에 차량이 너무 많습니다",
 			CategoryLimit = "이 종류의 차량이 서버 소환 한도에 도달했습니다",

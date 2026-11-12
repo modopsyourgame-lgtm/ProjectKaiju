@@ -83,6 +83,7 @@ export type Snapshot = {
 	CurrentVehicleId: string?,
 	BasePads: { [string]: string }?,
 	Deck: string?,
+	Field: boolean?,
 }
 
 export type SummonInput = {
@@ -200,6 +201,8 @@ function VehicleUiState.summonCompute(input: SummonInput): SummonViewModel
 				elseif effectivePad == "NoPad" and deckMoving and info.SummonPadKind == "Air" then
 					status, statusText =
 						"DeckMoving", requireStrings(input.Strings, DECK_MOVING_STRING_KEYS).StatusDeckMoving
+				elseif snapshot ~= nil and snapshot.Field and effectivePad ~= "Ready" then
+					status, statusText = "Field", strings.StatusField
 				elseif effectivePad == "NoPad" then
 					status, statusText = "NoPad", string.format(strings.StatusNoPad, padKindName)
 				elseif effectivePad == "Busy" then
@@ -215,7 +218,7 @@ function VehicleUiState.summonCompute(input: SummonInput): SummonViewModel
 					Desc = itemText(input.Strings, vehicleId, "Desc", ""),
 					Status = status,
 					StatusText = statusText,
-					CanSummon = status == "Ready",
+					CanSummon = status == "Ready" or status == "Field",
 					IsCurrent = snapshot ~= nil and snapshot.CurrentVehicleId == vehicleId,
 				})
 			end

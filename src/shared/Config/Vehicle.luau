@@ -20,6 +20,25 @@ return {
 		MaxByCategory = { Ground = 100, Air = 32, Bomber = 2, Ship = 8 }, -- 임시값 (대): 폭격기는 대형 항공기 별도 슬롯
 		EnabledClasses = { Ground = true, Air = true, Ship = true }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air 를 켰고(Air 패드에서만) 7a 가 Ship 을 켰다(항모 포함 세 척, 해군기지 ShipSpawns 에서만 — 항모 갑판 기능은 7b)
 		SummonFactions = { Monster = false, Military = true, Civilian = true }, -- 임시값(불리언): 소환할 수 있는 진영. 10a 가 민간인을 켰다(민간 차량은 기지 패드가 아니라 플레이어 앞 지면에 소환 — Logic/FarmSummon, 계약 docs/stages/stage-10a.md §3.4)
+		Field = {
+			Candidates = {
+				{ Forward = 7, Right = 0 }, -- 임시값 (studs): 차체 뒤쪽과 플레이어 사이의 거리
+				{ Forward = 7, Right = 8 }, -- 임시값
+				{ Forward = 7, Right = -8 }, -- 임시값
+				{ Forward = 15, Right = 0 }, -- 임시값
+			},
+			MaxSlopeDegrees = 9, -- 임시값 (도): 현장 소환 지면의 최대 경사
+			MaxHeightVariation = 1.25, -- 임시값 (studs): 차체 바닥·이륙로 표본의 최대 높이 편차
+			SurfaceSampleStep = 8, -- 임시값 (studs): 바닥·이륙로 표본 간격 상한
+			RayStartHeight = 6, -- 임시값 (studs): 지면 탐색을 시작하는 위쪽 거리
+			RayLength = 56, -- 임시값 (studs): 아래쪽 지면 탐색 길이
+			RootToFoot = 3, -- 임시값 (studs): 사람 루트에서 발밑까지
+			MaxStepUp = 5, -- 임시값 (studs): 플레이어 발보다 높은 지면의 허용 높이
+			MaxStepDown = 7, -- 임시값 (studs): 플레이어 발보다 낮은 지면의 허용 높이
+			SideClearance = 1, -- 임시값 (studs): 차체 양옆 공간
+			HelicopterClearance = 28, -- 임시값 (studs): 헬기 차체 위 수직 이륙 공간
+			ShipSearchRadius = 360, -- 임시값 (studs): 가까운 항행 가능 물 탐색 반경
+		},
 	},
 
 	----------------------------------------------------------------------

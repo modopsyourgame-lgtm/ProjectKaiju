@@ -142,6 +142,8 @@ export type SummonInput = {
 	Vehicles: { Point }, -- 지금 살아 있는 모든 차량의 PrimaryPart 수평 위치(패드 점유 판정). 함선은 선체 상자 Hull 을 함께 넘긴다(occupiesPad)
 	LiveCount: number, -- 지금 살아 있는 차량 수(소환 + 기본)
 	ReplacedCount: number, -- 이번 소환으로 대체(디스폰)될 이 플레이어의 이전 차량 수(planResummon 결과 길이)
+	AllowField: boolean?, -- 패드가 없거나 차 있으면 서버가 현장 배치를 추가 검사한다
+	PreferField: boolean?, -- 고정익이 활주로 위에 있으면 활주로 방향으로 현장 배치한다
 }
 
 -- 소환 가능 여부. 순서는 머리말. 반환 (코드, 패드). 패드는 Ok 일 때만 있다.
@@ -201,15 +203,19 @@ function VehicleRules.checkSummon(cfg: any, registry: Registry, input: SummonInp
 				return code.Oversized, nil
 			end
 		end
-		return code.NoPad, nil
+		if not input.AllowField then
+			return code.NoPad, nil
+		end
 	elseif status == VehicleRules.PadStatus.Busy then
-		return code.PadBusy, nil
+		if not input.AllowField then
+			return code.PadBusy, nil
+		end
 	end
 	-- 9) LimitReached
 	if input.LiveCount - input.ReplacedCount >= numberOf(summon, "MaxTotalVehicles", "Summon") then
 		return code.LimitReached, nil
 	end
-	return code.Ok, pad
+	return code.Ok, if input.PreferField then nil else pad
 end
 
 -- (7b) 갑판 패드의 소환 범위: pad.Range 가 유한하면 그 값, 아니면 defaultRange(갑판 패드가 아니면 항상 defaultRange)

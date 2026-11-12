@@ -89,6 +89,7 @@ return {
 	----------------------------------------------------------------------
 	Stats = {
 		Mil_Fighter_T1 = {
+			MinTakeoffDistance = 180, -- 임시값 (studs): 현장 소환 시 차체 앞의 평평한 직선 거리
 			MaxSpeed = 220, -- 임시값
 			MinFlightSpeed = 70, -- 임시값
 			TakeoffSpeed = 85, -- 임시값
@@ -109,6 +110,7 @@ return {
 			GroundContactHeight = 3, -- 임시값
 		},
 		Mil_PatrolPlane_T1 = {
+			MinTakeoffDistance = 140, -- 임시값 (studs): 현장 소환 시 차체 앞의 평평한 직선 거리
 			MaxSpeed = 165, -- 임시값
 			MinFlightSpeed = 52, -- 임시값
 			TakeoffSpeed = 66, -- 임시값
@@ -129,6 +131,7 @@ return {
 			GroundContactHeight = 3, -- 임시값
 		},
 		Mil_Bomber_T1 = {
+			MinTakeoffDistance = 230, -- 임시값 (studs): 현장 소환 시 차체 앞의 평평한 직선 거리
 			MaxSpeed = 155, -- 임시값
 			MinFlightSpeed = 62, -- 임시값
 			TakeoffSpeed = 78, -- 임시값

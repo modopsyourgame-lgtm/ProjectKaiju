@@ -11,6 +11,7 @@ local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local cfg = Config.Debug.DevTools
 local player = Players.LocalPlayer
 
+local Calibration = require(script.Parent:WaitForChild("Ui"):WaitForChild("Calibration"))
 local Nameplates = require(script.Parent:WaitForChild("Ui"):WaitForChild("Nameplates"))
 
 local Panel = {}
@@ -37,6 +38,7 @@ local function button(parent, title, callback, props)
 end
 
 local function openPanel()
+	local calibration = Calibration.new(player)
 	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 		Name = "DevTools",
 		ResetOnSpawn = false,
@@ -54,6 +56,9 @@ local function openPanel()
 	make("UISizeConstraint", panel, { MaxSize = Vector2.new(cfg.MaxPanelWidth, cfg.MaxPanelHeight) })
 	local function toggle()
 		panel.Visible = not panel.Visible
+		if not panel.Visible then
+			calibration.stop()
+		end
 	end
 	button(gui, "테스트", toggle, {
 		Name = "TouchOpen",
@@ -182,6 +187,19 @@ local function openPanel()
 		end
 	end
 
+	local function showCalibration(message)
+		status.TextColor3 = Color3.new(1, 1, 1)
+		status.Text = message
+	end
+	Input.InputBegan:Connect(function(input)
+		if panel.Visible and Input:GetFocusedTextBox() == nil then
+			local moved, text = calibration.move(input.KeyCode.Name)
+			if moved then
+				showCalibration(text)
+			end
+		end
+	end)
+
 	local peopleRow = row()
 	local chosenPlayer = picker(peopleRow, "플레이어 목록", function()
 		local options = {}
@@ -286,6 +304,27 @@ local function openPanel()
 	action(time, "주변 정리", 3, 3, function()
 		command("Cleanup")
 	end)
+	local fit = row()
+	action(fit, "장비 보정 시작/종료", 1, 3, function()
+		showCalibration(calibration.toggle())
+	end)
+	action(fit, "외형 90° 회전", 2, 3, function()
+		showCalibration(calibration.rotate())
+	end)
+	action(fit, "다음 좌석", 3, 3, function()
+		showCalibration(calibration.seat())
+	end)
+	local fitSize = row()
+	action(fitSize, "크기 줄이기", 1, 3, function()
+		showCalibration(calibration.scale(-1))
+	end)
+	action(fitSize, "크기 키우기", 2, 3, function()
+		showCalibration(calibration.scale(1))
+	end)
+	action(fitSize, "보정값 저장", 3, 3, function()
+		showCalibration(calibration.save())
+	end)
+
 	local info = make("TextLabel", gui, {
 		Name = "Info",
 		Visible = false,

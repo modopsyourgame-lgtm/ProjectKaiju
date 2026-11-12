@@ -109,7 +109,7 @@ return function(t)
 		end
 	)
 
-	t.test("외형이 없으면 같은 단계에서만 찾고 축별 크기 범위를 지킨다", function()
+	t.test("외형이 없으면 같은 단계에서만 찾는다", function()
 		local target = registry.ById.Eq_Fighter_17
 		expect(rules.appearance(roster, target, function(e)
 			return e.Id == "Eq_Fighter_20"
@@ -117,9 +117,6 @@ return function(t)
 		expect(rules.appearance(roster, target, function(e)
 			return e.Id == "Eq_Fighter_16"
 		end)).toBeNil()
-		expect(rules.scaleToRange({ 10, 4, 20 }, { 5, 2, 10 }, 0.6, 1.5)).toBe(0.5)
-		expect(rules.scaleToRange({ 10, 10, 1 }, { 10, 10, 10 }, 0.6, 1.5)).toBeNil()
-		expect(rules.scaleToRange({ 9, 9, 18 }, { 10, 5, 16 }, 0.6, 1.5)).never.toBeNil()
 	end)
 
 	t.test(
@@ -140,6 +137,38 @@ return function(t)
 			expect(t.load("shared/Config/Vehicle").Windows.Military).toBe(false)
 			local jet = fitted.Vehicles.Info.Eq_Fighter_17.Geometry
 			expect(jet.Windows[1].Offset[2]).toBeNear(jet.Size[2] / 2)
+		end
+	)
+
+	t.test(
+		"142종의 길이 기준과 예외가 명시되고 장비별 차체·좌석·창문이 같은 배율을 따른다",
+		function()
+			local cfg = t.load("shared/Config/EquipmentDimensions")
+			local hulls = t.load("shared/Config/EquipmentHulls")
+			local entries = 0
+			for _ in cfg.Length do
+				entries += 1
+			end
+			expect(entries).toBe(#roster)
+			for _, item in roster do
+				expect(cfg.Length[item.Id] ~= nil).toBe(true)
+			end
+			expect(rules.lengthStuds(cfg, registry.ById.Eq_Fighter_17)).toBeNear(18.9 / 0.28)
+			expect(rules.lengthStuds(cfg, registry.ById.Eq_Ship_15)).toBeNear(332.8 / 0.28 * 0.4)
+			expect(rules.lengthStuds(cfg, registry.ById.Eq_Bomber_16)).toBeNil()
+			local before = hulls.Shapes.Eq_Fighter_17
+			local fitted = rules.scaleHull(before, before.Size, 18.9 / 0.28)
+			local factor = fitted.Size[3] / before.Size[3]
+			expect(fitted.Seats.SeatDriver[3]).toBeNear(before.Seats.SeatDriver[3] * factor)
+			expect(fitted.Windows[1].Size[2]).toBeNear(before.Windows[1].Size[2] * factor)
+			local corrected = rules.scaleHull(
+				before,
+				before.Size,
+				18.9 / 0.28,
+				{ Scale = 1.05, Seats = { SeatDriver = { 1, 2, 3 } } }
+			)
+			expect(corrected.Size[3]).toBeNear(18.9 / 0.28 * 1.05)
+			expect(corrected.Seats.SeatDriver).toEqual({ 1, 2, 3 })
 		end
 	)
 

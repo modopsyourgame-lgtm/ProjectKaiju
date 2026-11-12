@@ -11,7 +11,7 @@ local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("Equipm
 local Names = require(Shared:WaitForChild("Names"))
 
 type Visual = { Template: Model, Parts: number }
-type Detail = { Holder: Model, Anchor: Part, Body: BasePart, Hidden: { [BasePart]: number } }
+type Detail = { Holder: Model, Anchor: Part, Body: BasePart, Hidden: { [BasePart]: number }, Length: any, Yaw: any }
 
 local Controller = { Name = "EquipmentDetailController" }
 
@@ -47,7 +47,15 @@ function Controller.Start(ctx: { Config: any })
 		anchor.Anchored = true
 		anchor.CFrame = body.CFrame
 		anchor.Parent = holder
-		EquipmentVisual.attach(visual.Template, holder, anchor)
+		local length = vehicle:GetAttribute("EquipmentVisualLength")
+		local yaw = vehicle:GetAttribute("EquipmentVisualYaw")
+		EquipmentVisual.attach(
+			visual.Template,
+			holder,
+			anchor,
+			if type(length) == "number" then length else nil,
+			if type(yaw) == "number" then yaw else nil
+		)
 		local hidden: { [BasePart]: number } = {}
 		for _, part in vehicle:GetChildren() do
 			if part:IsA("BasePart") and EquipmentVisual.isCovered(part) then
@@ -55,7 +63,7 @@ function Controller.Start(ctx: { Config: any })
 				part.LocalTransparencyModifier = 1
 			end
 		end
-		active[vehicle] = { Holder = holder, Anchor = anchor, Body = body, Hidden = hidden }
+		active[vehicle] = { Holder = holder, Anchor = anchor, Body = body, Hidden = hidden, Length = length, Yaw = yaw }
 		holder.Parent = folder
 	end
 
@@ -95,8 +103,12 @@ function Controller.Start(ctx: { Config: any })
 			end
 		end
 		local selected = Equipment.selectDetail(candidates, config)
-		for vehicle in active do
-			if not selected[vehicle] then
+		for vehicle, detail in active do
+			if
+				not selected[vehicle]
+				or vehicle:GetAttribute("EquipmentVisualLength") ~= detail.Length
+				or vehicle:GetAttribute("EquipmentVisualYaw") ~= detail.Yaw
+			then
 				remove(vehicle)
 			end
 		end

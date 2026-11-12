@@ -7,8 +7,50 @@ export type Hull = {
 	Center: { number },
 	Scale: { number },
 	Seats: { [string]: { number } }?,
+	SeatYaw: { [string]: number }?,
 	Windows: { { Offset: { number }, Size: { number } } }?,
 }
+
+local function multiply(values: { number }, factor: number): { number }
+	return { values[1] * factor, values[2] * factor, values[3] * factor }
+end
+
+function Equipment.lengthStuds(settings: any, entry: Entry): number?
+	local length = settings.Length[entry.Id]
+	if type(length) ~= "number" or length <= 0 then
+		return nil
+	end
+	return length / settings.MetersPerStud * (if entry.Group == "Ship" then settings.ShipScale else 1)
+end
+
+function Equipment.scaleHull(hull: Hull?, baseSize: { number }, targetLength: number?, correction: any?): Hull?
+	if targetLength == nil and correction == nil then
+		return hull
+	end
+	local source: Hull = hull or { Size = baseSize, Center = { 0, 0, 0 }, Scale = { 1, 1, 1 } }
+	local factor = (targetLength or source.Size[3]) / source.Size[3] * (if correction then correction.Scale or 1 else 1)
+	local seats: { [string]: { number } } = {}
+	for name, position in source.Seats or {} do
+		seats[name] = multiply(position, factor)
+	end
+	if correction and correction.Seats then
+		for name, position in correction.Seats do
+			seats[name] = position
+		end
+	end
+	local windows = {}
+	for _, window in source.Windows or {} do
+		table.insert(windows, { Offset = multiply(window.Offset, factor), Size = multiply(window.Size, factor) })
+	end
+	return {
+		Size = multiply(source.Size, factor),
+		Center = source.Center,
+		Scale = multiply(source.Scale, factor),
+		Seats = seats,
+		Windows = windows,
+		SeatYaw = source.SeatYaw,
+	}
+end
 
 function Equipment.hullPoint(hull: Hull?, point: { number }): { number }
 	if hull == nil then
@@ -33,6 +75,9 @@ function Equipment.resizeSpec(spec: any, hull: Hull?): any
 		local part = table.clone(item)
 		local seat = if hull.Seats then hull.Seats[part.Name] else nil
 		part.Offset = seat or Equipment.hullPoint(hull, item.Offset)
+		if seat and hull.SeatYaw then
+			part.Yaw = hull.SeatYaw[part.Name]
+		end
 		if item.Kind == "Part" then
 			part.Size = { item.Size[1] * hull.Scale[1], item.Size[2] * hull.Scale[2], item.Size[3] * hull.Scale[3] }
 		end
@@ -133,10 +178,12 @@ function Equipment.registries(
 	baseVehicles: any,
 	baseRifles: any,
 	baseWeapons: any,
-	hulls: any?
+	hulls: any?,
+	dimensions: any?,
+	specs: any?
 ): { [string]: any }
 	local vehicles, rifles, weapons = copyRegistry(baseVehicles), copyRegistry(baseRifles), copyRegistry(baseWeapons)
-	local items, byId, legacy = {}, {}, {}
+	local items, byId, legacy, geometry = {}, {}, {}, {}
 	for index, entry in roster do
 		local id = entry.Id
 		local rifle = entry.Group == "Rifle"
@@ -144,6 +191,16 @@ function Equipment.registries(
 		local info = table.clone(base)
 		info.Sort = index
 		info.EquipmentBase = entry.Base
+		local hull = if hulls then hulls.Shapes[hulls.Sources[id] or id] else nil
+		if dimensions and specs then
+			hull = Equipment.scaleHull(
+				hull,
+				specs[entry.Base].Size,
+				Equipment.lengthStuds(dimensions, entry),
+				dimensions.Corrections[id]
+			)
+		end
+		geometry[id] = hull
 		local kind
 		if rifle then
 			kind = "Weapon"
@@ -153,7 +210,6 @@ function Equipment.registries(
 		else
 			legacy[entry.Base] = true
 			info.EquipmentTier = entry.Tier
-			local hull = if hulls then hulls.Shapes[hulls.Sources[id] or id] else nil
 			info.Geometry = hull
 			if hull and info.Deck then
 				local deck = info.Deck
@@ -191,7 +247,15 @@ function Equipment.registries(
 			EquipmentTier = entry.Tier,
 		}
 	end
-	return { Vehicles = vehicles, Rifles = rifles, Weapons = weapons, Items = items, ById = byId, Legacy = legacy }
+	return {
+		Vehicles = vehicles,
+		Rifles = rifles,
+		Weapons = weapons,
+		Items = items,
+		ById = byId,
+		Legacy = legacy,
+		Geometry = geometry,
+	}
 end
 
 function Equipment.appearance(roster: { Entry }, entry: Entry, hasModel: (Entry) -> boolean): Entry?
@@ -229,29 +293,6 @@ function Equipment.selectDetail(candidates: { DetailCandidate }, config: any): {
 		end
 	end
 	return selected
-end
-
--- 세 축을 같은 배율로 조정한다. 각 축이 허용 범위에 들어오는 배율들의 교집합에서 차이를 최소화한다.
-function Equipment.scaleToRange(
-	source: { number },
-	target: { number },
-	minRatio: number,
-	maxRatio: number
-): (number?, number)
-	local smallest, largest = math.huge, 0
-	for axis, dimension in target do
-		if dimension <= 0 or source[axis] <= 0 then
-			return nil, math.huge
-		end
-		local ratio = source[axis] / dimension
-		smallest, largest = math.min(smallest, ratio), math.max(largest, ratio)
-	end
-	local lower, upper = minRatio / smallest, maxRatio / largest
-	if lower > upper then
-		return nil, lower / upper - 1
-	end
-	local scale = math.clamp(2 / (smallest + largest), lower, upper)
-	return scale, math.max(1 - smallest * scale, largest * scale - 1)
 end
 
 return Equipment

@@ -21,6 +21,13 @@ return {
 		Enabled = true, -- 임시값: 출시 전에 false로 바꾸고 DevTools 폴더를 제거한다.
 		AllowedUserIds = { 11966953940, 2392673440 }, -- 임시값: modops_yourgame, Dark_Dragon2024
 		PanelKey = "F8",
+		Calibration = {
+			MarkerSize = 0.55, -- 임시값 (studs)
+			SeatStep = 0.15, -- 임시값 (studs)
+			ScaleStep = 0.025, -- 임시값
+			MinScale = 0.75, -- 임시값
+			MaxScale = 1.25, -- 임시값
+		},
 		NearbyOffset = 18, -- 임시값 (studs)
 		CleanupRadius = 150, -- 임시값 (studs)
 		TargetSize = { 12, 20, 12 }, -- 임시값 (studs)

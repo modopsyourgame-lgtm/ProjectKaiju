@@ -26,10 +26,9 @@ end
 
 local data = script.Parent:WaitForChild("Data")
 local equipment = require(script.Parent:WaitForChild("Logic"):WaitForChild("Equipment"))
-local equipmentVehicles = require(script.Parent:WaitForChild("EquipmentData")).Vehicles
+local geometry = require(script.Parent:WaitForChild("EquipmentData")).Geometry
 for _, entry in require(data:WaitForChild("EquipmentRoster")) do
-	local vehicle = equipmentVehicles.Info[entry.Id]
-	local spec = equipment.resizeSpec(models[entry.Base], if vehicle then vehicle.Geometry else nil)
+	local spec = equipment.resizeSpec(models[entry.Base], geometry[entry.Id])
 	spec.Label = entry.Name
 	models[entry.Id] = spec
 end

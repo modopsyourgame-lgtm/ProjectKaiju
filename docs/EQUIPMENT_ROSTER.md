@@ -599,3 +599,157 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 | MiG-21 | 보류 · 균일 배율로 축별 범위 충족 불가 | — | — | 플레이스홀더 |
 | F-4 Phantom | 보류 · 균일 배율로 축별 범위 충족 불가 | — | — | 플레이스홀더 |
 | F-5E Tiger II | 보류 · 균일 배율로 축별 범위 충족 불가 | — | — | 플레이스홀더 |
+
+## Studio 외형·크기·좌석 점검 (142종)
+
+- Studio 서버와 클라이언트 2명에서 142종을 하나씩 생성했다. 가까운 화면과 먼 화면에서 모두 표시 가능한 파트가 1개 이상이었다(142/142). 자체 모델 70종, 같은 단계 모델 44종, 회색 차체 또는 회색 무기 28종이다.
+- 소총 16종은 손에 드는 모델로 확인했다. 차량은 약 55/460 studs에서 확인했다. 파트 표시 여부를 검사했으며 모델의 방향, 텍스처와 탑승 위치는 눈으로 확인할 항목이다.
+- 길이는 대표 형식의 임시값이다. 1 stud = 0.28 m, 함선은 추가로 0.4배를 적용한다. 정확한 형식별 길이를 확인하지 못한 8종은 기존 기준 크기를 사용한다. 대표 출처는 [미 공군 F-22](https://www.jble.af.mil/Portals/46/F-22%20Fact%20Sheet.pdf), [미 공군 F-35A](https://www.eielson.af.mil/About-Us/Fact-Sheets/Display/Article/3591523/f-35-lightning-ii/), [미 해군 Fletcher](https://www.history.navy.mil/research/histories/ship-histories/danfs/f/fletcher.html), [Boeing AH-64](https://www.boeing.com/defense/military-rotorcraft/ah-64-apache)다.
+- 저장소 원본 4종과 기존 Studio 가져오기 보관본에서 Seat/VehicleSeat를 찾지 못했다. 차량 126종은 기준 차체의 좌석 위치를 크기에 맞춰 쓰며 모두 보정 대상이다. 새로 가져오는 모델은 정리하기 전에 원본 좌석 위치·방향을 기록할 수 있다.
+- 보정 모드에서 M4 Sherman의 회전·크기·좌석 미리보기 및 Output의 Config 형식 출력을 확인했다.
+- 예산 재계산 결과는 차량 2,876/3,000(96%), 전체 20,559/40,000(51%)이다.
+
+| 장비 ID | 장비 | 기준 길이(m) | 가까운 외형 출처 | 근거리 파트 | 원거리 파트 | 좌석 |
+|---|---|---:|---|---:|---:|---|
+| `Eq_Rifle_01` | Mosin–Nagant | 1.232 | Lee–Enfield | 15 | 15 | 해당 없음 |
+| `Eq_Rifle_02` | Lee–Enfield | 1.13 | 자체 모델 | 15 | 15 | 해당 없음 |
+| `Eq_Rifle_03` | Kar98k | 1.11 | 자체 모델 | 6 | 6 | 해당 없음 |
+| `Eq_Rifle_04` | M1 Garand | 1.107 | 자체 모델 | 5 | 5 | 해당 없음 |
+| `Eq_Rifle_05` | StG 44 | 0.94 | FN FAL | 6 | 6 | 해당 없음 |
+| `Eq_Rifle_06` | AK-47 | 0.87 | FN FAL | 6 | 6 | 해당 없음 |
+| `Eq_Rifle_07` | FN FAL | 1.09 | 자체 모델 | 6 | 6 | 해당 없음 |
+| `Eq_Rifle_08` | G3A3 | 1.025 | FN FAL | 6 | 6 | 해당 없음 |
+| `Eq_Rifle_09` | M16A1 | 0.986 | 자체 모델 | 12 | 12 | 해당 없음 |
+| `Eq_Rifle_10` | AK-74 | 0.94 | M16A1 | 12 | 12 | 해당 없음 |
+| `Eq_Rifle_11` | AUG | 0.79 | 자체 모델 | 13 | 13 | 해당 없음 |
+| `Eq_Rifle_12` | M4A1 | 0.838 | G36 | 15 | 8 | 해당 없음 |
+| `Eq_Rifle_13` | G36 | 0.999 | 자체 모델 | 21 | 9 | 해당 없음 |
+| `Eq_Rifle_14` | HK416A5 | 0.893 | 회색 무기 | 1 | 1 | 해당 없음 |
+| `Eq_Rifle_15` | AK-12 | 0.94 | 회색 무기 | 1 | 1 | 해당 없음 |
+| `Eq_Rifle_16` | XM7 | 0.914 | 회색 무기 | 1 | 1 | 해당 없음 |
+| `Eq_Apc_01` | M3 Half-track | 6.18 | 자체 모델 | 150 | 7 | 보정 필요 |
+| `Eq_Apc_02` | Sd.Kfz. 251 | 5.8 | 자체 모델 | 7 | 7 | 보정 필요 |
+| `Eq_Apc_03` | BTR-152 | 6.55 | M3 Half-track | 150 | 7 | 보정 필요 |
+| `Eq_Apc_04` | M113 | 4.86 | 자체 모델 | 4 | 7 | 보정 필요 |
+| `Eq_Apc_05` | BTR-60 | 7.56 | 자체 모델 | 142 | 7 | 보정 필요 |
+| `Eq_Apc_06` | MT-LB | 6.45 | M113 | 4 | 7 | 보정 필요 |
+| `Eq_Apc_07` | BTR-70 | 7.535 | 자체 모델 | 5 | 7 | 보정 필요 |
+| `Eq_Apc_08` | BMP-1 | 6.735 | BTR-70 | 5 | 7 | 보정 필요 |
+| `Eq_Apc_09` | BTR-80 | 7.65 | 자체 모델 | 11 | 7 | 보정 필요 |
+| `Eq_Apc_10` | BMP-2 | 6.735 | 자체 모델 | 7 | 7 | 보정 필요 |
+| `Eq_Apc_11` | LAV-25 | 6.39 | 자체 모델 | 1 | 7 | 보정 필요 |
+| `Eq_Apc_12` | Stryker | 6.95 | LAV-25 | 1 | 7 | 보정 필요 |
+| `Eq_Apc_13` | BMP-3 | 7.14 | 자체 모델 | 20 | 7 | 보정 필요 |
+| `Eq_Apc_14` | CV9030 | 6.55 | BMP-3 | 20 | 7 | 보정 필요 |
+| `Eq_Apc_15` | Puma | 7.6 | BMP-3 | 20 | 7 | 보정 필요 |
+| `Eq_Tank_01` | Renault FT | 5.0 | 회색 차체 | 4 | 4 | 보정 필요 |
+| `Eq_Tank_02` | Panzer II | 4.81 | M4 Sherman | 22 | 4 | 보정 필요 |
+| `Eq_Tank_03` | M4 Sherman | 5.84 | 자체 모델 | 22 | 4 | 보정 필요 |
+| `Eq_Tank_04` | T-34-85 | 6.1 | 자체 모델 | 19 | 4 | 보정 필요 |
+| `Eq_Tank_05` | Tiger I | 6.316 | 자체 모델 | 150 | 4 | 보정 필요 |
+| `Eq_Tank_06` | Centurion | 7.6 | 자체 모델 | 8 | 4 | 보정 필요 |
+| `Eq_Tank_07` | T-55 | 6.2 | Centurion | 8 | 4 | 보정 필요 |
+| `Eq_Tank_08` | Leopard 1 | 7.09 | Centurion | 8 | 4 | 보정 필요 |
+| `Eq_Tank_09` | T-72 | 6.95 | T-80U | 3 | 4 | 보정 필요 |
+| `Eq_Tank_10` | T-80U | 7.01 | 자체 모델 | 3 | 4 | 보정 필요 |
+| `Eq_Tank_11` | M1A2 Abrams | 7.93 | 자체 모델 | 150 | 4 | 보정 필요 |
+| `Eq_Tank_12` | Challenger 2 | 8.3 | T-80U | 3 | 4 | 보정 필요 |
+| `Eq_Tank_13` | Type 10 | 9.42 | T-90M | 150 | 4 | 보정 필요 |
+| `Eq_Tank_14` | Leopard 2A7 | 10.97 | T-90M | 150 | 4 | 보정 필요 |
+| `Eq_Tank_15` | T-90M | 9.53 | 자체 모델 | 150 | 4 | 보정 필요 |
+| `Eq_Artillery_01` | Grille Ausf. M | 4.95 | M7 Priest | 15 | 3 | 보정 필요 |
+| `Eq_Artillery_02` | M7 Priest | 6.02 | 자체 모델 | 15 | 3 | 보정 필요 |
+| `Eq_Artillery_03` | SU-122 | 6.95 | 자체 모델 | 110 | 3 | 보정 필요 |
+| `Eq_Artillery_04` | ISU-152 | 9.18 | 자체 모델 | 5 | 3 | 보정 필요 |
+| `Eq_Artillery_05` | Bandkanon 1C | 11.0 | 회색 차체 | 3 | 3 | 보정 필요 |
+| `Eq_Artillery_06` | 2S1 Gvozdika | 7.26 | 회색 차체 | 3 | 3 | 보정 필요 |
+| `Eq_Artillery_07` | 2S3M Akatsiya | 7.76 | 회색 차체 | 3 | 3 | 보정 필요 |
+| `Eq_Artillery_08` | Type 75 | 7.79 | 회색 차체 | 3 | 3 | 보정 필요 |
+| `Eq_Artillery_09` | 2S7 Pion | 13.1 | 자체 모델 | 26 | 3 | 보정 필요 |
+| `Eq_Artillery_10` | 2S9 Nona | 6.02 | 자체 모델 | 11 | 3 | 보정 필요 |
+| `Eq_Artillery_11` | G6 Rhino | 10.4 | 자체 모델 | 7 | 3 | 보정 필요 |
+| `Eq_Artillery_12` | 2S19 Msta-S | 11.92 | G6 Rhino | 7 | 3 | 보정 필요 |
+| `Eq_Artillery_13` | M109 Paladin | 9.12 | 자체 모델 | 150 | 3 | 보정 필요 |
+| `Eq_Artillery_14` | PzH 2000 | 11.67 | 회색 차체 | 3 | 3 | 보정 필요 |
+| `Eq_Artillery_15` | K9 Thunder | 12.0 | 회색 차체 | 3 | 3 | 보정 필요 |
+| `Eq_Helicopter_01` | Mi-4 | 16.79 | 회색 차체 | 6 | 6 | 보정 필요 |
+| `Eq_Helicopter_02` | OH-6 Cayuse | 7.49 | 회색 차체 | 6 | 6 | 보정 필요 |
+| `Eq_Helicopter_03` | UH-1 Huey | 12.69 | 회색 차체 | 6 | 6 | 보정 필요 |
+| `Eq_Helicopter_04` | Mi-8 | 18.17 | 회색 차체 | 6 | 6 | 보정 필요 |
+| `Eq_Helicopter_05` | AH-1 Cobra | 13.59 | 자체 모델 | 1 | 6 | 보정 필요 |
+| `Eq_Helicopter_06` | AH-6 Little Bird | 7.62 | AH-1 Cobra | 1 | 6 | 보정 필요 |
+| `Eq_Helicopter_07` | Mi-24 Hind | 17.51 | 자체 모델 | 1 | 6 | 보정 필요 |
+| `Eq_Helicopter_08` | Ka-29 | 11.3 | AH-1 Cobra | 1 | 6 | 보정 필요 |
+| `Eq_Helicopter_09` | AH-64 Apache | 14.7 | 자체 모델 | 22 | 6 | 보정 필요 |
+| `Eq_Helicopter_10` | Ka-50 | 13.53 | 자체 모델 | 38 | 6 | 보정 필요 |
+| `Eq_Helicopter_11` | Mi-28 Havoc | 17.01 | AH-64 Apache | 22 | 6 | 보정 필요 |
+| `Eq_Helicopter_12` | EC-665 Tiger | 13.85 | Mi-35 | 16 | 6 | 보정 필요 |
+| `Eq_Helicopter_13` | Mi-35 | 17.49 | 자체 모델 | 16 | 6 | 보정 필요 |
+| `Eq_Helicopter_14` | AH-1Z Viper | 13.87 | 회색 차체 | 6 | 6 | 보정 필요 |
+| `Eq_Helicopter_15` | Ka-52 | 13.53 | 회색 차체 | 6 | 6 | 보정 필요 |
+| `Eq_Launcher_01` | BM-13 Katyusha | 6.1 | 회색 차체 | 4 | 4 | 보정 필요 |
+| `Eq_Launcher_02` | BM-21 Grad | 7.35 | Scud | 124 | 4 | 보정 필요 |
+| `Eq_Launcher_03` | Scud | 13.36 | 자체 모델 | 124 | 4 | 보정 필요 |
+| `Eq_Launcher_04` | M113 TOW | 4.86 | Scud | 124 | 4 | 보정 필요 |
+| `Eq_Launcher_05` | M270 MLRS | 6.97 | 자체 모델 | 77 | 4 | 보정 필요 |
+| `Eq_Launcher_06` | BM-30 Smerch | 12.37 | 자체 모델 | 2 | 4 | 보정 필요 |
+| `Eq_Launcher_07` | Patriot | 미확인 | M270 MLRS | 77 | 4 | 보정 필요 |
+| `Eq_Launcher_08` | HIMARS | 7.0 | Iskander | 47 | 4 | 보정 필요 |
+| `Eq_Launcher_09` | Iskander | 13.07 | 자체 모델 | 47 | 4 | 보정 필요 |
+| `Eq_Launcher_10` | S-400 | 12.0 | 자체 모델 | 8 | 4 | 보정 필요 |
+| `Eq_Radar_01` | RMAR | 미확인 | 자체 모델 | 93 | 2 | 보정 필요 |
+| `Eq_Radar_02` | P-18 | 미확인 | 회색 차체 | 2 | 2 | 보정 필요 |
+| `Eq_Radar_03` | Parol-4 IFF | 미확인 | 회색 차체 | 2 | 2 | 보정 필요 |
+| `Eq_Radar_04` | Type 03 레이더차 | 미확인 | S-300PMU1 레이더차 | 62 | 2 | 보정 필요 |
+| `Eq_Radar_05` | S-300PMU1 레이더차 | 미확인 | 자체 모델 | 62 | 2 | 보정 필요 |
+| `Eq_Ship_01` | USS Fletcher | 114.681 | 자체 모델 | 294 | 6 | 보정 필요 |
+| `Eq_Ship_02` | Akizuki | 134.2 | USS Fletcher | 294 | 6 | 보정 필요 |
+| `Eq_Ship_03` | USS Allen M. Sumner | 114.76 | 자체 모델 | 264 | 6 | 보정 필요 |
+| `Eq_Ship_04` | USS Gearing | 119.02 | 자체 모델 | 300 | 6 | 보정 필요 |
+| `Eq_Ship_05` | Arleigh Burke급 | 155.3 | 회색 차체 | 6 | 6 | 보정 필요 |
+| `Eq_Ship_06` | HMS Warspite | 196.8 | 자체 모델 | 300 | 6 | 보정 필요 |
+| `Eq_Ship_07` | HMS King George V | 227.1 | HMS Warspite | 300 | 6 | 보정 필요 |
+| `Eq_Ship_08` | Bismarck | 251 | HMS Warspite | 300 | 6 | 보정 필요 |
+| `Eq_Ship_09` | Yamato | 263 | 자체 모델 | 1 | 6 | 보정 필요 |
+| `Eq_Ship_10` | USS Iowa | 270.4 | 자체 모델 | 300 | 6 | 보정 필요 |
+| `Eq_Ship_11` | USS Enterprise CV-6 | 251.4 | 회색 차체 | 13 | 13 | 보정 필요 |
+| `Eq_Ship_12` | USS Midway | 295.1 | 회색 차체 | 13 | 13 | 보정 필요 |
+| `Eq_Ship_13` | USS Forrestal | 325 | 회색 차체 | 13 | 13 | 보정 필요 |
+| `Eq_Ship_14` | USS John F. Kennedy CV-67 | 320.6 | 회색 차체 | 13 | 13 | 보정 필요 |
+| `Eq_Ship_15` | USS Nimitz | 332.8 | 회색 차체 | 13 | 13 | 보정 필요 |
+| `Eq_Bomber_01` | Handley Page O/400 | 19.16 | 자체 모델 | 15 | 2 | 보정 필요 |
+| `Eq_Bomber_02` | Gotha G.IV | 12.36 | Handley Page O/400 | 15 | 2 | 보정 필요 |
+| `Eq_Bomber_03` | He 111 | 16.4 | 자체 모델 | 83 | 2 | 보정 필요 |
+| `Eq_Bomber_04` | B-25 Mitchell | 16.13 | 자체 모델 | 76 | 2 | 보정 필요 |
+| `Eq_Bomber_05` | B-17 Flying Fortress | 22.66 | 자체 모델 | 113 | 2 | 보정 필요 |
+| `Eq_Bomber_06` | Avro Lancaster | 21.18 | He 111 | 83 | 2 | 보정 필요 |
+| `Eq_Bomber_07` | B-29 Superfortress | 30.18 | 자체 모델 | 150 | 2 | 보정 필요 |
+| `Eq_Bomber_08` | Ar 234 | 12.64 | 자체 모델 | 24 | 2 | 보정 필요 |
+| `Eq_Bomber_09` | Il-28 | 17.65 | 자체 모델 | 62 | 2 | 보정 필요 |
+| `Eq_Bomber_10` | B-52 Stratofortress | 48.5 | Tu-95 | 1 | 2 | 보정 필요 |
+| `Eq_Bomber_11` | Tu-95 | 46.2 | 자체 모델 | 1 | 2 | 보정 필요 |
+| `Eq_Bomber_12` | Tu-22M3 | 42.46 | 자체 모델 | 1 | 2 | 보정 필요 |
+| `Eq_Bomber_13` | B-1 Lancer | 44.5 | Tu-95 | 1 | 2 | 보정 필요 |
+| `Eq_Bomber_14` | Tu-160 | 54.1 | B-2 Spirit | 30 | 2 | 보정 필요 |
+| `Eq_Bomber_15` | B-2 Spirit | 21.03 | 자체 모델 | 30 | 2 | 보정 필요 |
+| `Eq_Bomber_16` | B-21 Raider | 미확인 | B-2 Spirit | 30 | 2 | 보정 필요 |
+| `Eq_Fighter_01` | Sopwith Camel | 5.72 | Fokker Dr.I | 109 | 4 | 보정 필요 |
+| `Eq_Fighter_02` | Fokker Dr.I | 5.77 | 자체 모델 | 109 | 4 | 보정 필요 |
+| `Eq_Fighter_03` | P-40 Warhawk | 9.66 | 자체 모델 | 11 | 4 | 보정 필요 |
+| `Eq_Fighter_04` | Bf 109 G-6 | 8.95 | 자체 모델 | 13 | 4 | 보정 필요 |
+| `Eq_Fighter_05` | A6M5 Zero | 9.12 | 자체 모델 | 19 | 4 | 보정 필요 |
+| `Eq_Fighter_06` | P-51 Mustang | 9.83 | P-40 Warhawk | 11 | 4 | 보정 필요 |
+| `Eq_Fighter_07` | Me 262 | 10.6 | 자체 모델 | 53 | 4 | 보정 필요 |
+| `Eq_Fighter_08` | MiG-15 | 10.08 | 자체 모델 | 2 | 4 | 보정 필요 |
+| `Eq_Fighter_09` | F-86 Sabre | 11.43 | Me 262 | 53 | 4 | 보정 필요 |
+| `Eq_Fighter_10` | MiG-21 | 15.76 | 회색 차체 | 4 | 4 | 보정 필요 |
+| `Eq_Fighter_11` | F-4 Phantom | 19.2 | 회색 차체 | 4 | 4 | 보정 필요 |
+| `Eq_Fighter_12` | F-5E Tiger II | 14.45 | 회색 차체 | 4 | 4 | 보정 필요 |
+| `Eq_Fighter_13` | F-14 Tomcat | 19.1 | 자체 모델 | 1 | 4 | 보정 필요 |
+| `Eq_Fighter_14` | F-16C Fighting Falcon | 15.06 | 자체 모델 | 1 | 4 | 보정 필요 |
+| `Eq_Fighter_15` | Rafale | 15.27 | 자체 모델 | 27 | 4 | 보정 필요 |
+| `Eq_Fighter_16` | Su-35 | 21.9 | F-14 Tomcat | 1 | 4 | 보정 필요 |
+| `Eq_Fighter_17` | F-22 Raptor | 18.9 | 자체 모델 | 11 | 4 | 보정 필요 |
+| `Eq_Fighter_18` | F-35A Lightning II | 15.7 | F-22 Raptor | 11 | 4 | 보정 필요 |
+| `Eq_Fighter_19` | J-20 | 20.4 | 자체 모델 | 62 | 4 | 보정 필요 |
+| `Eq_Fighter_20` | s-57 | 미확인 | 자체 모델 | 32 | 4 | 보정 필요 |

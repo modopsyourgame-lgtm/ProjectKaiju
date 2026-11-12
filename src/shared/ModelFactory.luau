@@ -40,6 +40,12 @@ local function attachEquipment(model: Model, entry: Equipment.Entry, chassisOnly
 		return
 	end
 	model:SetAttribute(Names.Attr.EquipmentAppearance, source.Id)
+	local correction = Config.EquipmentDimensions.Corrections[entry.Id]
+	local yaw = if correction then correction.Yaw else nil
+	local geometry = EquipmentData.Geometry[entry.Id]
+	local length = if geometry then geometry.Size[3] else nil
+	model:SetAttribute("EquipmentVisualLength", length)
+	model:SetAttribute("EquipmentVisualYaw", yaw)
 	removeNameplates(model)
 	if chassisOnly then
 		return
@@ -47,7 +53,7 @@ local function attachEquipment(model: Model, entry: Equipment.Entry, chassisOnly
 	local hull, size = model:GetBoundingBox()
 	model:SetAttribute("EquipmentHullOffset", body.CFrame:ToObjectSpace(hull))
 	model:SetAttribute("EquipmentHullSize", size)
-	EquipmentVisual.attach(stored, model, body)
+	EquipmentVisual.attach(stored, model, body, length, yaw)
 	removeNameplates(model)
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") and EquipmentVisual.isCovered(part) then

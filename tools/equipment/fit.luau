@@ -9,6 +9,7 @@ local Geometry = require("./lib/Geometry")
 local fsProcess = require("@lune/process")
 local Equipment = require("../../src/shared/Logic/Equipment")
 local resize = Config.Resize
+local dimensions = require("../../src/shared/Config/EquipmentDimensions")
 local excludedMeshes = if fs.isFile("build/equipment-fit-mesh-failures.json")
 	then serde.decode("json", fs.readFile("build/equipment-fit-mesh-failures.json"))
 	else {}
@@ -38,19 +39,26 @@ local function targetBounds(spec)
 	return Geometry.bounds(boxes, CFrame.identity)
 end
 
-local function fit(parts, spec, entry)
+local function fit(parts, spec, entry, driver)
 	local low, high = targetBounds(spec)
 	local oldSize = high - low
 	local reference = resize.Reference[entry.Group] or components(oldSize)
 	local best = { Error = math.huge }
 	local id = entry.Id
-	local yawOverride = resize.YawById[id]
+	local look = if driver then driver.CFrame.LookVector else nil
+	local yawOverride = if look then math.deg(math.atan2(look.X, -look.Z)) else resize.YawById[id]
 	local yaws = if yawOverride then { yawOverride } else { 0, 90 }
 	for _, yaw in yaws do
 		local rotation = CFrame.Angles(0, math.rad(yaw), 0)
 		local sourceLow, sourceHigh = Geometry.bounds(parts, rotation)
-		local scale, difference =
-			Equipment.scaleToRange(components(sourceHigh - sourceLow), reference, resize.MinRatio, resize.MaxRatio)
+		local size = sourceHigh - sourceLow
+		local targetLength = Equipment.lengthStuds(dimensions, entry) or reference[3]
+		local scale = if size.Z > 0 then targetLength / size.Z else nil
+		local difference = if scale
+			then math.abs(math.log(size.X / size.Z / (reference[1] / reference[3]))) + math.abs(
+				math.log(size.Y / size.Z / (reference[2] / reference[3]))
+			)
+			else math.huge
 		if
 			(scale ~= nil and best.Scale == nil) or ((scale ~= nil) == (best.Scale ~= nil) and difference < best.Error)
 		then
@@ -131,6 +139,64 @@ local baseline = serde.decode("json", fs.readFile("build/equipment-export-result
 local report = {}
 local hulls = {}
 local raw = place:GetService("ServerStorage"):FindFirstChild("LocalEquipment")
+local seatsPath = "build/equipment-source-seats.json"
+local captured = if fs.isFile(seatsPath) then serde.decode("json", fs.readFile(seatsPath)) else {}
+
+local function originals(id, original)
+	local seats = {}
+	if original then
+		for _, item in original:GetDescendants() do
+			if item:IsA("Seat") or item:IsA("VehicleSeat") then
+				table.insert(seats, { Name = item.Name, Class = item.ClassName, CFrame = item.CFrame })
+			end
+		end
+	else
+		for _, item in captured[id] or {} do
+			table.insert(seats, { Name = item.Name, Class = item.Class, CFrame = CFrame.new(table.unpack(item.Frame)) })
+		end
+	end
+	table.sort(seats, function(a, b)
+		return a.Name < b.Name
+	end)
+	local driver, count = nil, 0
+	for _, seat in seats do
+		if seat.Class == "VehicleSeat" then
+			driver = seat
+			count += 1
+		end
+	end
+	return seats, if count == 1 then driver else nil
+end
+
+local function fitSeats(spec, alignment, seats, driver, fallback)
+	if not driver then
+		return fallback, {}
+	end
+	local map, yawBySeat, nextPassenger = table.clone(fallback), {}, 1
+	local passengers = {}
+	for _, seat in seats do
+		if seat ~= driver then
+			table.insert(passengers, seat)
+		end
+	end
+	for _, seat in spec.Parts or {} do
+		local source
+		if seat.Kind == "VehicleSeat" then
+			source = driver
+		elseif seat.Kind == "Seat" then
+			source = passengers[nextPassenger]
+			nextPassenger += 1
+		end
+		if source then
+			local rotated = alignment.Rotation * source.CFrame
+			local position = (rotated.Position - alignment.Source) * alignment.Scale
+			local look = rotated.LookVector
+			map[seat.Name] = components(position)
+			yawBySeat[seat.Name] = math.deg(math.atan2(-look.X, -look.Z))
+		end
+	end
+	return map, yawBySeat
+end
 
 local function alignToOriginal(model, original, id)
 	for _, part in model:GetChildren() do
@@ -223,7 +289,10 @@ for _, entry in roster do
 	end
 	local limit = Config.MaxTriangles[entry.Group] or Config.MaxTriangles.Vehicle
 	assert(result.Triangles <= limit, "Triangle limit exceeded")
-	local alignment = fit(parts, assert(specs[entry.Base], "Missing base chassis"), entry)
+	local originalSeats, driver = originals(entry.Id, original)
+	result.OriginalSeatCount = #originalSeats
+	result.SeatCalibrationNeeded = entry.Group ~= "Rifle" and driver == nil
+	local alignment = fit(parts, assert(specs[entry.Base], "Missing base chassis"), entry, driver)
 	result.AspectError = alignment.Error
 	result.SourceSize = components(alignment.SourceSize)
 	if not alignment.Scale then
@@ -275,11 +344,20 @@ for _, entry in roster do
 	result.WindowCount = #windows
 	if entry.Group ~= "Rifle" then
 		local positionScale = size / alignment.OldSize
+		local spec = specs[entry.Base]
+		local seats, seatYaw = fitSeats(
+			spec,
+			alignment,
+			originalSeats,
+			driver,
+			seatPositions(spec, boxes, alignment.OldCenter, positionScale)
+		)
 		hulls[entry.Id] = {
 			Size = fittedSize,
 			Center = components(alignment.OldCenter),
 			Scale = components(positionScale),
-			Seats = seatPositions(specs[entry.Base], boxes, alignment.OldCenter, positionScale),
+			Seats = seats,
+			SeatYaw = seatYaw,
 			Windows = windows,
 		}
 	end

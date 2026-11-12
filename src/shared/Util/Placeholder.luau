@@ -119,7 +119,7 @@ local function addExtraPart(model: Model, body: Part, partSpec: PartSpec, labelO
 	end
 	part.Name = partSpec.Name
 	part.Size = if partSpec.Size then toVector3(partSpec.Size) else DEFAULT_PART_SIZE
-	part.CFrame = worldCFrame
+	part.CFrame = worldCFrame * CFrame.Angles(0, math.rad(partSpec.Yaw or 0), 0)
 	styleBase(part, toColor3(nil))
 	if partSpec.CanCollide == false then
 		part.CanCollide = false -- 7b: 항모 갑판 패드·표식(이륙·보행을 방해하지 않는 표시용 박스)

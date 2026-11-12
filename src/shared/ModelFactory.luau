@@ -22,6 +22,14 @@ local Names = require(Shared:WaitForChild("Names"))
 
 local ModelFactory = {}
 
+local function removeNameplates(model: Model)
+	for _, item in model:GetDescendants() do
+		if item:IsA("BillboardGui") then
+			item:Destroy()
+		end
+	end
+end
+
 local function attachEquipment(model: Model, entry: Equipment.Entry, chassisOnly: boolean?)
 	local source = Equipment.appearance(Roster, entry, function(candidate)
 		return EquipmentVisual.template(candidate.Group, candidate.Id) ~= nil
@@ -32,6 +40,7 @@ local function attachEquipment(model: Model, entry: Equipment.Entry, chassisOnly
 		return
 	end
 	model:SetAttribute(Names.Attr.EquipmentAppearance, source.Id)
+	removeNameplates(model)
 	if chassisOnly then
 		return
 	end
@@ -39,6 +48,7 @@ local function attachEquipment(model: Model, entry: Equipment.Entry, chassisOnly
 	model:SetAttribute("EquipmentHullOffset", body.CFrame:ToObjectSpace(hull))
 	model:SetAttribute("EquipmentHullSize", size)
 	EquipmentVisual.attach(stored, model, body)
+	removeNameplates(model)
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") and EquipmentVisual.isCovered(part) then
 			part.Transparency = 1
@@ -91,6 +101,7 @@ function ModelFactory.create(id: string, chassisOnly: boolean?): Model
 		clone.Name = id
 		clone:SetAttribute("AssetId", id)
 		clone:SetAttribute("IsPlaceholder", false)
+		removeNameplates(clone)
 		return clone
 	end
 

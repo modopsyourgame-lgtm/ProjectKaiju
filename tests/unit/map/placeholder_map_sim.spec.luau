@@ -48,6 +48,9 @@ return function(t)
 					expect(nameplate).never.toBeNil()
 					expect(nameplate.ClassName).toBe("BillboardGui")
 					expect(world.CollectionService:HasTag(nameplate, "PlaceholderNameplate")).toBe(true)
+					expect(nameplate.Enabled).toBe(false)
+					expect(nameplate.MaxDistance).toBe(150)
+					expect(nameplate:FindFirstChild("Text").TextSize).toBe(12)
 					expect(nameplate:FindFirstChild("Text").Text).toBe("시험 상자")
 				end
 			end

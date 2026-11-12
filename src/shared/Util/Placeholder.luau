@@ -13,6 +13,7 @@ local CollectionService = game:GetService("CollectionService")
 
 local Shared = script.Parent.Parent
 local AssetSpec = require(Shared:WaitForChild("Logic"):WaitForChild("AssetSpec"))
+local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 
 type Spec = AssetSpec.Spec
@@ -36,7 +37,7 @@ local Placeholder = {}
 local DEFAULT_COLOR = { 128, 128, 128 }
 local DEFAULT_PART_SIZE = Vector3.new(2, 1, 2)
 local LABEL_MARGIN = 3 -- 이름표를 몸체 위쪽에 띄우는 여유(studs)
-local LABEL_DEFAULT_DISTANCE = 400
+local labelConfig = Config.Debug
 
 local function toVector3(t: { number }): Vector3
 	return Vector3.new(t[1], t[2], t[3])
@@ -75,9 +76,10 @@ end
 local function makeNameplate(label: string, bodyHeight: number, maxDistance: number): BillboardGui
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Nameplate"
-	gui.Size = UDim2.fromOffset(220, 48)
+	gui.Enabled = false
+	gui.Size = UDim2.fromOffset(table.unpack(labelConfig.PlaceholderLabelSize))
 	gui.StudsOffsetWorldSpace = Vector3.new(0, bodyHeight / 2 + LABEL_MARGIN, 0)
-	gui.AlwaysOnTop = true
+	gui.AlwaysOnTop = false
 	gui.MaxDistance = maxDistance
 	gui.LightInfluence = 0
 	CollectionService:AddTag(gui, Names.Tag.PlaceholderNameplate)
@@ -88,7 +90,8 @@ local function makeNameplate(label: string, bodyHeight: number, maxDistance: num
 	text.BackgroundColor3 = Color3.new(0, 0, 0)
 	text.BackgroundTransparency = 0.45
 	text.TextColor3 = Color3.new(1, 1, 1)
-	text.TextScaled = true
+	text.TextSize = labelConfig.PlaceholderLabelTextSize
+	text.TextTruncate = Enum.TextTruncate.AtEnd
 	text.Text = label
 	text.Parent = gui
 	return gui
@@ -122,8 +125,11 @@ local function addExtraPart(model: Model, body: Part, partSpec: PartSpec, labelO
 		part.CanCollide = false -- 7b: 항모 갑판 패드·표식(이륙·보행을 방해하지 않는 표시용 박스)
 	end
 	if partSpec.Label ~= nil and labelOptions.Labels ~= false then
-		local nameplate =
-			makeNameplate(partSpec.Label, part.Size.Y, labelOptions.LabelMaxDistance or LABEL_DEFAULT_DISTANCE)
+		local nameplate = makeNameplate(
+			partSpec.Label,
+			part.Size.Y,
+			labelOptions.LabelMaxDistance or labelConfig.PlaceholderLabelMaxDistance
+		)
 		nameplate.Adornee = part
 		nameplate.Parent = part
 	end
@@ -149,7 +155,8 @@ function Placeholder.build(id: string, spec: Spec, options: Options?): Model
 	end
 
 	if opts.Labels ~= false and spec.ShowLabel ~= false then
-		local nameplate = makeNameplate(spec.Label, spec.Size[2], opts.LabelMaxDistance or LABEL_DEFAULT_DISTANCE)
+		local nameplate =
+			makeNameplate(spec.Label, spec.Size[2], opts.LabelMaxDistance or labelConfig.PlaceholderLabelMaxDistance)
 		nameplate.Adornee = body
 		nameplate.Parent = body
 	end
@@ -177,8 +184,11 @@ function Placeholder.buildPart(id: string, spec: Spec, options: PartOptions?): P
 	end
 
 	if opts.Labels ~= false and spec.ShowLabel ~= false then
-		local nameplate =
-			makeNameplate(opts.Label or spec.Label, size.Y, opts.LabelMaxDistance or LABEL_DEFAULT_DISTANCE)
+		local nameplate = makeNameplate(
+			opts.Label or spec.Label,
+			size.Y,
+			opts.LabelMaxDistance or labelConfig.PlaceholderLabelMaxDistance
+		)
 		nameplate.Adornee = part
 		nameplate.Parent = part
 	end

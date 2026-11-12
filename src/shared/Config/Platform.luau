@@ -8,8 +8,6 @@ return {
 	Mobile = {
 		GraphicsQualityLevel = 4, -- 임시값: (미적용) 그래픽 품질 레벨(1~10)
 		ViewDistanceScale = 0.6, -- 임시값: (미적용) 표시 거리 배율
-		NameplateMaxDistance = 65, -- 임시값 (studs): 터치 화면의 플레이스홀더 이름표 거리 상한
-		NameplateSize = { 120, 28 }, -- 임시값 (px): 터치 화면의 플레이스홀더 이름표 크기
 		UiScale = 1.0, -- 임시값: 44px 버튼의 터치 영역을 유지하며 20% 확대를 제거한다
 		DebrisScale = 0.5, -- 임시값: 9a 건물 파괴 잔해 연출 개수 배율(PC = 1). QualityController 가 없을 때의 대체값
 	},

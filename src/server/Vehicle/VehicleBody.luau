@@ -135,6 +135,8 @@ end
 
 -- 좌석마다 종류 확인 → 역할 Attribute·Disabled = true·탑승 프롬프트. 없거나 종류가 다른 좌석은 경고 후 건너뛴다.
 local function setupSeats(model: Model, vehicleId: string): { SeatEntry }
+	local item = Config.Strings.Items[vehicleId]
+	local vehicleLabel = if item then item.Name else vehicleId
 	local seats: { SeatEntry } = {}
 	local capacity = (Config.Vehicle.Stats[vehicleId] :: any).SeatCapacity
 	for index, name in VehicleRules.seatNames(VehiclesData, vehicleId) do
@@ -162,7 +164,7 @@ local function setupSeats(model: Model, vehicleId: string): { SeatEntry }
 					Part = seat,
 					Name = name,
 					Role = role,
-					Prompt = setupPrompt(seat, role, vehicleId),
+					Prompt = setupPrompt(seat, role, vehicleLabel),
 				})
 			end
 		end

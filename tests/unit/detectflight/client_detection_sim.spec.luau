@@ -113,6 +113,30 @@ return function(t)
 			end
 		)
 
+		t.test(
+			"빨간 테두리의 인간 이름은 작게 머리 위에 표시하고 감지 종료 시 원래 표시를 복구한다",
+			function()
+				local world = buildWorld()
+				becomeMonster(world)
+				local target = human(world, "H1")
+				target:SetAttribute(Names.Attr.Faction, "Military")
+				local head = world.newInstance("Part")
+				head.Name = "Head"
+				head.Parent = target
+				local humanoid = world.newInstance("Humanoid")
+				humanoid.DisplayDistanceType = "HumanoidDisplayDistanceType.Viewer"
+				humanoid.DisplayName = "테스트 플레이어"
+				humanoid.Parent = target
+				world.sendDetection({ entry("P1", target) })
+				local plate = head:FindFirstChild("DetectedName")
+				expect(plate:FindFirstChildOfClass("TextLabel").TextSize).toBe(DetectionConfig.Nameplate.TextSize)
+				expect(humanoid.DisplayDistanceType).toBe("HumanoidDisplayDistanceType.None")
+				world.setFaction("Civilian")
+				expect(head:FindFirstChild("DetectedName")).toBeNil()
+				expect(humanoid.DisplayDistanceType).toBe("HumanoidDisplayDistanceType.Viewer")
+			end
+		)
+
 		t.test("이미 괴수로 시작한 세계(Init 때 진영이 괴수)도 그린다", function()
 			local world = ClientWorld.new({ controllers = { "DetectionController" }, detectflight = true })
 			world.setFaction("Monster")

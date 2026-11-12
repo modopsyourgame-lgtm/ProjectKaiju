@@ -32,6 +32,9 @@ type Context = {
 type Shown = {
 	Highlight: Highlight,
 	Adornee: Instance,
+	Nameplate: BillboardGui?,
+	Humanoid: Humanoid?,
+	DisplayDistanceType: Enum.HumanoidDisplayDistanceType?,
 }
 
 type State = {
@@ -119,6 +122,12 @@ local function destroyShown(s: State, id: string)
 	if entry ~= nil then
 		s.shown[id] = nil
 		entry.Highlight:Destroy()
+		if entry.Nameplate then
+			entry.Nameplate:Destroy()
+		end
+		if entry.Humanoid and entry.DisplayDistanceType then
+			entry.Humanoid.DisplayDistanceType = entry.DisplayDistanceType
+		end
 	end
 end
 
@@ -155,6 +164,42 @@ local function createHighlight(s: State, candidate: DetectionUiState.Candidate, 
 	s.shown[candidate.Id] = { Highlight = highlight, Adornee = candidate.Instance }
 end
 
+-- 캐릭터와 머리·진영 속성이 서로 다른 시점에 복제될 수 있다.
+local function showNameplate(s: State, shown: Shown)
+	if shown.Nameplate ~= nil then
+		return
+	end
+	local character = shown.Adornee
+	local faction = character:GetAttribute(Names.Attr.Faction)
+	if character:IsA("Model") and (faction == Names.Faction.Military or faction == Names.Faction.Civilian) then
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		local head = character:FindFirstChild("Head")
+		if humanoid and head and head:IsA("BasePart") then
+			shown.Humanoid = humanoid
+			shown.DisplayDistanceType = humanoid.DisplayDistanceType
+			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			local cfg = s.cfg.Nameplate
+			local gui = Instance.new("BillboardGui")
+			gui.Name = "DetectedName"
+			gui.Adornee = head
+			gui.Size = UDim2.fromOffset(cfg.Width, cfg.Height)
+			gui.StudsOffsetWorldSpace = Vector3.new(0, cfg.Offset, 0)
+			gui.AlwaysOnTop = shown.Highlight.DepthMode == Enum.HighlightDepthMode.AlwaysOnTop
+			local text = Instance.new("TextLabel")
+			text.BackgroundTransparency = 1
+			text.TextSize = cfg.TextSize
+			text.TextTruncate = Enum.TextTruncate.AtEnd
+			text.TextColor3 = Color3.new(1, 1, 1)
+			text.TextStrokeTransparency = 0
+			text.Size = UDim2.fromScale(1, 1)
+			text.Text = if humanoid.DisplayName ~= "" then humanoid.DisplayName else character.Name
+			text.Parent = gui
+			gui.Parent = head
+			shown.Nameplate = gui
+		end
+	end
+end
+
 -- 서버가 보낸 대상 중 지금 보이는(스트리밍되어 있고 workspace 안에 있는) 것을 가까운 순으로 골라 Highlight 를 맞춘다.
 local function update(s: State)
 	if s.destroyed then
@@ -169,7 +214,7 @@ local function update(s: State)
 	-- 밖에서 파괴된 Highlight 는 없는 것으로 본다(다시 만들어진다)
 	for id, entry in table.clone(s.shown) do
 		if entry.Highlight.Parent == nil then
-			s.shown[id] = nil
+			destroyShown(s, id)
 		end
 	end
 
@@ -203,6 +248,9 @@ local function update(s: State)
 		for _, candidate in plan.Create do
 			createHighlight(s, candidate, style)
 		end
+	end
+	for _, shown in s.shown do
+		showNameplate(s, shown)
 	end
 end
 

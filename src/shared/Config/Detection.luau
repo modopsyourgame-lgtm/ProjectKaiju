@@ -29,6 +29,7 @@ return {
 	HardLimit = 31, -- 고정값(Roblox 문서): 동시에 화면에 그려지는 Highlight 한도. MaxHighlights 가 이 값을 넘으면 설정 오류(detectflight_config.spec 가 검사)
 	MaxHighlights = 31, -- 임시값 (개): 한도를 넘으면 각 괴수 기준 가까운 순으로만 만든다. 한도보다 작게 줄일 수는 있다
 	ClientRefreshInterval = 0.5, -- 임시값 (초): 가까운 순 재계산·Highlight 생성/삭제 간격(매 프레임 아님). 새 감지 메시지가 오면 즉시 한 번 더 계산한다
+	Nameplate = { Width = 120, Height = 16, TextSize = 12, Offset = 1.4 }, -- 임시값 (px, studs)
 	Highlight = {
 		FillColor = { 255, 40, 40 }, -- 임시값 (RGB 0~255): 빨강
 		OutlineColor = { 255, 0, 0 }, -- 임시값 (RGB 0~255): 빨강

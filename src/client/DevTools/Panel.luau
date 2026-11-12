@@ -11,6 +11,8 @@ local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local cfg = Config.Debug.DevTools
 local player = Players.LocalPlayer
 
+local Nameplates = require(script.Parent:WaitForChild("Ui"):WaitForChild("Nameplates"))
+
 local Panel = {}
 
 local function make(className, parent, props)
@@ -297,7 +299,16 @@ local function openPanel()
 	})
 	local elapsed, frames, infoBusy = 0, 0, false
 	local heartbeat
-	action(row(), "화면 정보 전환", 1, 2, function()
+	local options = row()
+	local setNameplates = Nameplates.new()
+	local showNameplates = false
+	local nameplateButton
+	nameplateButton = action(options, "이름표 표시: 꺼짐", 2, 2, function()
+		showNameplates = not showNameplates
+		setNameplates(showNameplates)
+		nameplateButton.Text = if showNameplates then "이름표 표시: 켜짐" else "이름표 표시: 꺼짐"
+	end)
+	action(options, "화면 정보 전환", 1, 2, function()
 		info.Visible = not info.Visible
 		if not info.Visible then
 			heartbeat:Disconnect()

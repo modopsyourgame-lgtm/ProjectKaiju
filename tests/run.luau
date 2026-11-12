@@ -111,12 +111,18 @@ if not fs.isDir(UNIT_DIR) then
 	process.exit(2)
 end
 
+local hasDevTools = fs.isDir("src/server/DevTools")
+	or fs.isDir("src/client/DevTools")
+	or fs.isDir("src/shared/DevTools")
+
 -- tests/unit 아래의 *.spec.luau 를 재귀적으로 모은다("util/rng.spec" 형태, 확장자 .luau 제외).
 local function collectSpecs(dir, prefix, out)
 	for _, entry in fs.readDir(dir) do
 		local path = dir .. "/" .. entry
 		if fs.isDir(path) then
-			collectSpecs(path, prefix .. entry .. "/", out)
+			if prefix ~= "" or entry ~= "devtools" or hasDevTools then
+				collectSpecs(path, prefix .. entry .. "/", out)
+			end
 		elseif string.sub(entry, -10) == ".spec.luau" then
 			table.insert(out, prefix .. string.sub(entry, 1, -6))
 		end

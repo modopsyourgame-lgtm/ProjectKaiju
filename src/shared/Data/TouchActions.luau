@@ -391,6 +391,10 @@ TouchActions.List = {
 }
 
 -- PC 조작 키가 아닌데 이름이 "…Key" 로 끝나는 Config 경로(역방향 검사에서 제외한다)
-TouchActions.IgnoreConfigKeys = { "Data.ProbeKey", "MapBuild.Run.SpawnGateKey" }
+TouchActions.IgnoreConfigKeys = {
+	"Data.ProbeKey",
+	"MapBuild.Run.SpawnGateKey",
+	"Debug.DevTools.PanelKey", -- 출시 전 제거하는 별도 테스트 패널의 터치 버튼은 README에 기록한다.
+}
 
 return TouchActions

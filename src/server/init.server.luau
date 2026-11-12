@@ -52,8 +52,12 @@ end
 -- 1) 서비스 모듈 로드
 local entries: { Entry } = {}
 local servicesFolder = script:FindFirstChild("Services")
-if servicesFolder then
-	for _, module in servicesFolder:GetChildren() do
+local folders = { servicesFolder }
+if Config.Debug.DevTools.Enabled then
+	table.insert(folders, script:FindFirstChild("DevTools"))
+end
+for _, folder in folders do
+	for _, module in folder:GetChildren() do
 		if module:IsA("ModuleScript") then
 			local ok, result = xpcall(require, debug.traceback, module)
 			if ok and type(result) == "table" then

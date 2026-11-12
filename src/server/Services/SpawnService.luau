@@ -41,7 +41,6 @@ type Record = {
 	Janitor: Janitor.Janitor, -- 플레이어가 서버에 있는 동안 유지되는 연결(CharacterAdded 등)
 	CharacterJanitor: Janitor.Janitor, -- 현재 캐릭터의 Died/AncestryChanged 연결. 캐릭터가 바뀔 때마다 비운다
 	Character: Model?, -- 마지막으로 확정한 캐릭터(살아 있거나 시체). 낡은 생성 결과와 구별하는 데 쓴다
-	TestSlot: number?, -- 부활·진영 전환 때 재사용하며 퇴장하면 레코드와 함께 해제된다
 }
 
 -- SpawnFlow.beginSpawn 이 발급한 한 번의 스폰 작업. record.State.Gen 이 Gen 과 다르면 낡은 작업이다.
@@ -50,7 +49,7 @@ type Ticket = {
 	Record: Record,
 	Gen: number,
 	Faction: string,
-	TestSpawn: boolean?,
+	AdjustProviderHeight: boolean?,
 }
 
 type ProviderEntry = { Fn: any }
@@ -66,7 +65,6 @@ local factionList: { string } = FactionsData.List
 local factionInfo: { [string]: { SpawnPadAssetId: string } } = FactionsData.Info :: any
 
 local records: { [Player]: Record } = {}
-local mapService: any = nil
 local spawnProviders: { [string]: ProviderEntry } = {}
 local characterProviders: { [string]: ProviderEntry } = {}
 -- 스폰 위치 오버라이드(7b, D-193): 진영당 여러 개, 등록 순서. 공급자(진영당 하나)보다 먼저 불린다. 공급자와 같이 Init 이 지우지 않는다.
@@ -399,40 +397,14 @@ local function resolveOverrideCFrame(ticket: Ticket): CFrame?
 	return nil
 end
 
-local function resolveTestCFrame(ticket: Ticket): CFrame?
-	local cfg = Config.Debug.TestSpawn
-	if not cfg.Enabled or mapService == nil or not mapService.isReady() then
-		return nil
-	end
-	local slot = ticket.Record.TestSlot
-	if slot == nil then
-		local occupied: { [number]: boolean } = {}
-		for _, record in records do
-			if record.TestSlot ~= nil then
-				occupied[record.TestSlot] = true
-			end
-		end
-		slot = 1
-		while occupied[slot] do
-			slot += 1
-		end
-		ticket.Record.TestSlot = slot
-	end
-	ticket.TestSpawn = true
-	local position = SpawnPlacement.testSpawnPosition(
-		{ x = cfg.X, y = mapService.getGroundY() + Config.Spawn.SpawnHeightOffset, z = cfg.Z },
-		slot,
-		cfg.Spacing,
-		cfg.Columns
-	)
-	return CFrame.new(position.x, position.y, position.z)
-end
+local spawnPlacementOverride: ((Player) -> CFrame?)? = nil
 
 -- 스폰 CFrame 결정: 오버라이드(7b) → 공급자 → 실패(nil, 오류, 잘못된 값)하면 임시 패드. 오버라이드·공급자가 yield 할 수 있다.
 local function resolveSpawnCFrame(ticket: Ticket): CFrame?
-	local testSpawn = resolveTestCFrame(ticket)
-	if testSpawn ~= nil then
-		return testSpawn
+	local placement = if spawnPlacementOverride then spawnPlacementOverride(ticket.Player) else nil
+	if placement ~= nil then
+		ticket.AdjustProviderHeight = true
+		return placement
 	end
 	local overridden = resolveOverrideCFrame(ticket)
 	if overridden ~= nil then
@@ -621,7 +593,7 @@ local function createCharacter(ticket: Ticket, cframe: CFrame): Model?
 		return nil
 	end
 	if model ~= nil then
-		if ticket.TestSpawn then
+		if ticket.AdjustProviderHeight then
 			local box, size = model:GetBoundingBox()
 			local lift = model:GetPivot().Position.Y - (box.Position.Y - size.Y / 2)
 			cframe += Vector3.new(0, lift, 0)
@@ -789,6 +761,32 @@ local function onFactionChanged(player: Player, newFaction: string?, _oldFaction
 	tryBegin(player, record) -- 최초 선택은 FirstSpawnDelay 가 0 이라 곧바로 스폰한다
 end
 
+function SpawnService.respawnNow(player: Player): boolean
+	local record = records[player]
+	if record == nil or record.State.Faction == nil then
+		return false
+	end
+	local state = record.State
+	if state.Phase == SpawnFlow.Phase.Spawning then
+		return true
+	end
+	if not SpawnFlow.isWaiting(state) then
+		setState(player, record, {
+			Faction = state.Faction,
+			Phase = "Dead",
+			Gen = state.Gen + 1,
+			SpawnAt = serverNow(),
+		})
+		removeCurrentCharacter(player, record)
+	else
+		local nextState = table.clone(state)
+		nextState.SpawnAt = serverNow()
+		setState(player, record, nextState)
+	end
+	tryBegin(player, record)
+	return true
+end
+
 -- 부활/전환 대기 확인은 Heartbeat 하나에서 PollInterval 마다 한다(대기 중인 플레이어만 검사).
 -- PollInterval 은 서버 부하를 제어하는 Config 키라서 spawnservice_sim 이 Heartbeat 를 잘게 쪼개도 이 간격이 지켜지는지 확인한다.
 local function onHeartbeat(deltaTime: number)
@@ -908,7 +906,8 @@ end
 
 function SpawnService.Init(ctx: Context)
 	local factionService = ctx.Services.FactionService
-	mapService = ctx.Services.MapService
+	local tools = ctx.Services.DevTools
+	spawnPlacementOverride = if tools ~= nil then tools.getSpawnPlacement else nil
 	assert(
 		factionService ~= nil and factionService.FactionChanged ~= nil,
 		"SpawnService: FactionService.FactionChanged 가 필요하다(Priority 20 이 먼저 Init 되어야 한다)"

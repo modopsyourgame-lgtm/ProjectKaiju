@@ -178,10 +178,11 @@ end
 -- 재충전 시각 배율(Debug). 양의 유한수가 아니면 1(진단 값이 규칙을 깨지 않게)
 local function refillTimeScale(): number
 	local scale: any = Config.Debug.Farm.RefillTimeScale
+	local tools = services.DevTools
 	if type(scale) ~= "number" or scale ~= scale or scale <= 0 or scale == math.huge then
 		return 1
 	end
-	return scale
+	return scale * (if tools ~= nil then tools.timeScale() else 1)
 end
 
 -- 집이 온전한가: 9a 가 모르는 건물(nil)이거나 State == "Intact" 면 true. 부서지는 중·부서짐이면 false(복구되면 다시 true)
@@ -681,6 +682,19 @@ function FarmService.setRandom(fn: (() -> number)?)
 end
 
 -- 지점 목록(Id 순 복사본, 진단·시험). Enabled = 지금 프롬프트가 켜져 있는가
+function FarmService.rescaleRefills(ratio: number)
+	local now = serverNow()
+	for id, state in emptyStates do
+		local at = state.RefillAt
+		if at ~= nil then
+			local updated = table.clone(state)
+			updated.RefillAt = now + math.max(0, at - now) * ratio
+			emptyStates[id] = updated
+			sites[id].State = updated
+		end
+	end
+end
+
 function FarmService.getSites(): { { Id: string, Phase: string, RefillAt: number?, Enabled: boolean } }
 	local list: { { Id: string, Phase: string, RefillAt: number?, Enabled: boolean } } = {}
 	for _, siteId in siteOrder do

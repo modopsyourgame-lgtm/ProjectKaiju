@@ -363,6 +363,21 @@ return function(t)
 			end
 		)
 
+		t.test(
+			"서버 내부 진영 지정은 상한을 건너뛰고 일반 요청은 계속 상한을 확인한다",
+			function()
+				local world = readyWorld({ config = smallConfig() })
+				local a, b, c = world.addPlayer("A"), world.addPlayer("B"), world.addPlayer("C")
+				isTrue(world.select(a, "Military"))
+				isTrue(world.Faction.assign(b, "Military"))
+				eq(world.Faction.getCounts().Military, 2)
+				eq(b:GetAttribute("Faction"), "Military")
+				local ok, code = world.select(c, "Military")
+				isFalse(ok)
+				eq(code, "Full")
+			end
+		)
+
 		t.test("꽉 찬 진영으로 전환을 요청하면 Full 이고 원래 자리를 유지한다", function()
 			local world = readyWorld({ config = smallConfig() })
 			local a = world.addPlayer("A")

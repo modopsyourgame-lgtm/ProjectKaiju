@@ -45,8 +45,12 @@ end
 
 local entries: { Entry } = {}
 local controllersFolder = script:FindFirstChild("Controllers")
-if controllersFolder then
-	for _, module in controllersFolder:GetChildren() do
+local folders = { controllersFolder }
+if Config.Debug.DevTools.Enabled then
+	table.insert(folders, script:FindFirstChild("DevTools"))
+end
+for _, folder in folders do
+	for _, module in folder:GetChildren() do
 		if module:IsA("ModuleScript") then
 			local ok, result = xpcall(require, debug.traceback, module)
 			if ok and type(result) == "table" then

@@ -166,6 +166,14 @@ function DebrisFx.step(self: Fx, dt: number): boolean
 	return #self._live > 0
 end
 
+function DebrisFx.clearNear(self: Fx, center: Vector3, radius: number)
+	for index = #self._live, 1, -1 do
+		if (self._live[index].Part.Position - center).Magnitude <= radius then
+			removeAt(self, index)
+		end
+	end
+end
+
 function DebrisFx.liveCount(self: Fx): number
 	return #self._live
 end

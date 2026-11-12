@@ -208,6 +208,13 @@ function DebrisController.Start(_ctx: Context)
 	s.janitor:Add(connection)
 end
 
+function DebrisController.clearNear(center: Vector3, radius: number)
+	local s = state
+	if s ~= nil and not s.destroyed then
+		s.fx:clearNear(center, radius)
+	end
+end
+
 -- 시험·점검용 읽기 전용 접근
 function DebrisController.getState(): { Live: number, Spawned: number, Events: number, Rejected: number, Ticking: boolean }?
 	local s = state

@@ -123,12 +123,14 @@ end
 -- 반파·재건 상태 기계 설정(Config.Base + Debug.Base.RebuildTimeScale). 재건 시간 배율은 Studio 에서 30분을 줄여 보려는 진단 값이다(비정상 값은 1 로 본다).
 local function statusConfig(): BaseStatus.Cfg
 	local scale: any = Config.Debug.Base.RebuildTimeScale
+	local tools = services.DevTools
+
 	if type(scale) ~= "number" or scale ~= scale or scale <= 0 or scale == math.huge then
 		scale = 1
 	end
 	return {
 		HalfDestroyedRatio = Config.Base.HalfDestroyedRatio,
-		RebuildSeconds = Config.Base.RebuildSeconds * scale,
+		RebuildSeconds = Config.Base.RebuildSeconds * scale * (if tools ~= nil then tools.timeScale() else 1),
 	}
 end
 
@@ -347,6 +349,19 @@ function BaseService.isReady(): boolean
 end
 
 -- 기지 상태 복사본. 모르는 기지·준비 전이면 nil. RebuildAt 은 반파일 때만 있다.
+function BaseService.rescaleRebuilds(ratio: number)
+	local now = serverNow()
+	for baseId, status in statuses do
+		local at = status.RebuildAt
+		if at ~= nil and BaseStatus.isHalfDestroyed(status) then
+			local updated = table.clone(status)
+			updated.RebuildAt = now + math.max(0, at - now) * ratio
+			statuses[baseId] = updated
+			writeStateAttributes(baseId, updated)
+		end
+	end
+end
+
 function BaseService.getBaseStatus(baseId: string): { Ratio: number, State: string, RebuildAt: number? }?
 	local ledgerNow = ledger
 	if ledgerNow == nil then

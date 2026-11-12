@@ -119,6 +119,18 @@ local function handleSelect(player: Player, faction: any): (boolean, string)
 	return true, decision.Code
 end
 
+-- 서버 내부에서 진영을 직접 지정한다.
+function FactionService.assign(player: Player, faction: any): boolean
+	if player.Parent ~= Players or type(faction) ~= "string" or caps[faction] == nil then
+		return false
+	end
+	local current = assignments[player]
+	if current ~= faction then
+		applyChange(player, faction, current, if current == nil then REASON_INITIAL else REASON_SWITCH)
+	end
+	return true
+end
+
 -- Faction.GetState (RemoteFunction, C→S). 접속 직후 클라이언트가 현재 집계를 한 번 받아 간다. 인자는 무시한다.
 local function handleGetState(_player: Player): Snapshot
 	return buildSnapshot()

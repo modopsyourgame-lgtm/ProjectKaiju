@@ -999,6 +999,14 @@ end
 
 -- Vehicle.Summon 핸들러가 부른다. 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
 function VehicleService.summon(player: Player, itemId: any, nearby: boolean?): (boolean, string)
+	local tools = serviceTable.DevTools
+	if tools ~= nil and tools.hasFreeSummon(player) then
+		local ok, code = tools.summon(player, itemId)
+		if not ok then
+			return rejectSummon(code)
+		end
+		return true, code
+	end
 	-- (10a) 민간인은 기지 패드가 없다: 플레이어 앞 지면에 소환하는 별도 경로. 그 밖의 진영은 아래 6a 경로 그대로
 	if factionService.getFaction(player) == FACTION_CIVILIAN then
 		return summonCivilian(player, itemId, nearby)
@@ -1716,10 +1724,10 @@ end
 function VehicleService.summonForTest(
 	vehicleId: string,
 	cframe: CFrame,
-	opts: { Owner: Player?, Default: boolean? }?
+	opts: { Owner: Player?, Default: boolean?, Lift: number? }?
 ): Model?
-	local options: { Owner: Player?, Default: boolean? } = opts or {}
-	return createVehicle(vehicleId, cframe, { Owner = options.Owner, Default = options.Default })
+	local options = opts or {}
+	return createVehicle(vehicleId, cframe, options)
 end
 
 function VehicleService.despawn(vehicle: Instance, reason: string?): boolean

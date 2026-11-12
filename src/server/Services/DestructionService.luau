@@ -179,11 +179,13 @@ end
 -- RestorePlan 설정(Config.Destruction + Debug.Destruction.RestoreTimeScale). 배율은 Studio 에서 30분을 줄여 보려는 진단 값이다(비정상 값은 1 로 본다).
 local function restoreConfig(): RestorePlan.Cfg
 	local scale: any = Config.Debug.Destruction.RestoreTimeScale
+	local tools = services.DevTools
+
 	if not isFiniteNumber(scale) or scale <= 0 then
 		scale = 1
 	end
 	return {
-		RestoreSeconds = Config.Destruction.RestoreSeconds * scale,
+		RestoreSeconds = Config.Destruction.RestoreSeconds * scale * (if tools ~= nil then tools.timeScale() else 1),
 		MaxFractured = Config.Destruction.Fracture.MaxFracturedBuildings,
 		MaxWeight = Config.Destruction.Fracture.MaxLivePieces,
 	}
@@ -1067,6 +1069,18 @@ function DestructionService.getFracturedCount(): number
 		end
 	end
 	return total
+end
+
+function DestructionService.rescaleRestores(previousScale: number, newScale: number)
+	local now = serverNow()
+	local newDuration = restoreConfig().RestoreSeconds
+	local oldDuration = newDuration * previousScale / newScale
+	for _, entry in restorePlan.Entries do
+		if entry.Timed then
+			local remaining = math.clamp(entry.FirstDamageAt + oldDuration - now, 0, oldDuration)
+			entry.FirstDamageAt = now + remaining * newScale / oldDuration - newDuration
+		end
+	end
 end
 
 function DestructionService.getPendingCounts(): { ContactCache: number, Jobs: number, Debris: number }

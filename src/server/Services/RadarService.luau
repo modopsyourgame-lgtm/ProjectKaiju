@@ -11,7 +11,7 @@ local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 
 type Source = { Player: Player, Vehicle: Model, Kind: string, Position: Vector3, Radius: number }
-type Lock = { Vehicle: Model, Target: Player, Character: Model }
+type Lock = { Vehicle: Model, Target: number, Character: Model }
 
 local RadarService = { Name = "RadarService", Priority = 105 }
 local cfg = Config.Radar
@@ -85,10 +85,22 @@ local function detects(source: Source, target: BasePart): boolean
 	return Radar.detects(point(source.Position), point(target.Position), source.Radius)
 end
 
+local function targetAt(id: number): (Model?, BasePart?)
+	local player = Players:GetPlayerByUserId(id)
+	if player ~= nil then
+		if faction(player) == monster then
+			return player.Character, root(player)
+		end
+		return nil, nil
+	end
+	local tools = services.DevTools
+	local model: Model? = if tools then tools.getTarget(id) else nil
+	return model, if model then model.PrimaryPart else nil
+end
+
 -- 발사 시점에도 실제로 탑승하고 같은 괴수 캐릭터를 포착하는 락온만 사용한다.
 function RadarService.getLockedTarget(userId: number): Model?
-	local target = Players:GetPlayerByUserId(userId)
-	local targetRoot = if target and faction(target) == monster then root(target) else nil
+	local target, targetRoot = targetAt(userId)
 	if target == nil or targetRoot == nil then
 		return nil
 	end
@@ -97,8 +109,8 @@ function RadarService.getLockedTarget(userId: number): Model?
 		if
 			lock
 			and lock.Vehicle == source.Vehicle
-			and lock.Target == target
-			and lock.Character == target.Character
+			and lock.Target == userId
+			and lock.Character == target
 			and detects(source, targetRoot)
 		then
 			return lock.Character
@@ -140,17 +152,15 @@ local function scan(dt: number)
 	local catching: { [Player]: boolean } = {}
 	local activeLocks: { [Player]: boolean } = {}
 	local roster = Players:GetPlayers()
-	for _, target in roster do
-		if faction(target) ~= monster then
-			continue
-		end
-		local targetRoot = root(target)
+	local function scanTarget(id: number, name: string, character: Model?, targetRoot: BasePart?, reward: boolean)
 		local warnings = {}
 		local locked = false
 		if targetRoot ~= nil then
 			for _, source in active do
 				if detects(source, targetRoot) then
-					catching[source.Player] = true
+					if reward then
+						catching[source.Player] = true
+					end
 					table.insert(
 						warnings,
 						{ Id = source.Player.UserId, Kind = source.Kind, Position = source.Position }
@@ -159,8 +169,8 @@ local function scan(dt: number)
 					if
 						lock
 						and lock.Vehicle == source.Vehicle
-						and lock.Target == target
-						and lock.Character == target.Character
+						and lock.Target == id
+						and lock.Character == character
 					then
 						activeLocks[source.Player] = true
 						locked = true
@@ -168,14 +178,23 @@ local function scan(dt: number)
 				end
 			end
 			if #warnings > 0 then
-				table.insert(
-					contacts,
-					{ Id = target.UserId, Name = target.DisplayName, Position = targetRoot.Position, Locked = locked }
-				)
+				table.insert(contacts, { Id = id, Name = name, Position = targetRoot.Position, Locked = locked })
 			end
 		end
-		Net.fireClient(Names.Remote.RadarState, target, { Sources = warnings })
-		sent[target] = monster
+		return warnings
+	end
+	for _, target in roster do
+		if faction(target) == monster then
+			local warnings = scanTarget(target.UserId, target.DisplayName, target.Character, root(target), true)
+			Net.fireClient(Names.Remote.RadarState, target, { Sources = warnings })
+			sent[target] = monster
+		end
+	end
+	local tools = services.DevTools
+	if tools ~= nil then
+		for id, model in tools.getTargets() do
+			scanTarget(id, model.Name, model, model.PrimaryPart, false)
+		end
 	end
 	for player in locks do
 		if not activeLocks[player] then
@@ -217,15 +236,13 @@ function RadarService.getStateCounts(): { Locks: number, Recipients: number }
 end
 
 local function onLock(player: Player, id: number)
-	local target = Players:GetPlayerByUserId(id)
-	local character = if target then target.Character else nil
-	local targetRoot = if target and faction(target) == monster then root(target) else nil
-	if target == nil or character == nil or targetRoot == nil then
+	local character, targetRoot = targetAt(id)
+	if character == nil or targetRoot == nil then
 		return
 	end
 	for _, source in sources() do
 		if source.Player == player and detects(source, targetRoot) then
-			locks[player] = { Vehicle = source.Vehicle, Target = target, Character = character }
+			locks[player] = { Vehicle = source.Vehicle, Target = id, Character = character }
 			scan(0)
 			return
 		end
@@ -255,7 +272,7 @@ function RadarService.Init(ctx: { Services: { [string]: any } })
 	end))
 	janitor:Add(Players.PlayerRemoving:Connect(function(player: Player)
 		for operator, lock in locks do
-			if operator == player or lock.Target == player then
+			if operator == player or lock.Target == player.UserId then
 				locks[operator] = nil
 			end
 		end

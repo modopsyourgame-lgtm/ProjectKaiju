@@ -3,8 +3,8 @@
 --
 --     lune run scripts/check                 포맷 검사 → 린트 → 단위 테스트 → 정적 점검 → rojo build
 --     lune run scripts/check fix             먼저 StyLua 로 자동 정리한 뒤 위 검사를 모두 실행
---     lune run scripts/check fast            rojo build 를 생략(빠른 점검)
---     lune run scripts/check only selene     한 단계만(이름: stylua selene tests requires apinames build)
+--     lune run scripts/check fast            rojo build와 출시 복사본 검사를 생략(빠른 점검)
+--     lune run scripts/check only selene     한 단계만(이름: stylua selene tests requires apinames build no-devtools)
 --
 -- 도구(rojo/selene/stylua/lune)는 Rokit 이 ~/.rokit/bin 에 설치한다. PATH 에 없어도 이 스크립트가 직접 찾는다.
 -- 실패한 단계는 출력의 마지막 부분을 보여 준다. 하나라도 실패하면 종료 코드 1.
@@ -120,6 +120,9 @@ if fs.isFile("tools/check/apinames.luau") then
 end
 
 if not fast then
+	addStep("no-devtools", function()
+		return exec("lune", { "run", "scripts/check_without_devtools" })
+	end)
 	addStep("build", function()
 		if not fs.isDir("build") then
 			fs.writeDir("build")

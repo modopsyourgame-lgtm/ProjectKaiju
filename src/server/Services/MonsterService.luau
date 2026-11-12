@@ -1025,6 +1025,17 @@ end
 ----------------------------------------------------------------------
 
 -- 살아 있는 괴수 몸의 ID. 괴수 몸이 없으면(죽음·대기·다른 진영) nil
+function MonsterService.confirmSelection(player: Player)
+	local record = records[player]
+	if record == nil or factionService.getFaction(player) ~= FACTION_MONSTER then
+		return
+	end
+	ensurePick(record)
+	if settlePick(record) then
+		pushState(player, record)
+	end
+end
+
 function MonsterService.getMonsterId(player: Player): string?
 	local body = liveBody(records[player])
 	if body == nil then

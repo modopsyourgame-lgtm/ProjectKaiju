@@ -1,0 +1,352 @@
+--!nonstrict
+local Players = game:GetService("Players")
+local Input = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Net = require(Shared:WaitForChild("Net"))
+local Rules = require(Shared:WaitForChild("DevTools"):WaitForChild("Rules"))
+local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
+local Catalog = require(Shared:WaitForChild("UnlockCatalog"))
+local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
+local cfg = Config.Debug.DevTools
+local player = Players.LocalPlayer
+
+local Panel = {}
+
+local function make(className, parent, props)
+	local instance = Instance.new(className)
+	for key, value in props do
+		instance[key] = value
+	end
+	instance.Parent = parent
+	return instance
+end
+
+local function button(parent, title, callback, props)
+	props.Text = title
+	props.BackgroundColor3 = Color3.fromRGB(39, 79, 119)
+	props.TextColor3 = Color3.new(1, 1, 1)
+	props.Font = Enum.Font.GothamMedium
+	props.TextSize = 15
+	props.TextWrapped = true
+	local object = make("TextButton", parent, props)
+	object.Activated:Connect(callback)
+	return object
+end
+
+local function openPanel()
+	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
+		Name = "DevTools",
+		ResetOnSpawn = false,
+		DisplayOrder = 80,
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+	})
+	local panel = make("Frame", gui, {
+		Name = "Panel",
+		BackgroundColor3 = Color3.fromRGB(25, 28, 35),
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.fromScale(0.92, 0.92),
+		Visible = false,
+	})
+	make("UISizeConstraint", panel, { MaxSize = Vector2.new(cfg.MaxPanelWidth, cfg.MaxPanelHeight) })
+	local function toggle()
+		panel.Visible = not panel.Visible
+	end
+	button(gui, "테스트", toggle, {
+		Name = "TouchOpen",
+		Visible = Input.TouchEnabled,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.42, 0),
+		Size = UDim2.fromOffset(62, cfg.RowHeight),
+	})
+	Input.InputBegan:Connect(function(input, consumed)
+		if not consumed and input.KeyCode.Name == cfg.PanelKey then
+			toggle()
+		end
+	end)
+
+	local rowHeight = cfg.RowHeight
+	make("TextLabel", panel, {
+		Text = "테스트 도구",
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.new(1, 1, 1),
+		Position = UDim2.fromOffset(10, 0),
+		Size = UDim2.new(1, -95, 0, rowHeight),
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextSize = 18,
+	})
+	button(panel, "닫기", toggle, {
+		AnchorPoint = Vector2.new(1, 0),
+		Position = UDim2.new(1, -6, 0, 3),
+		Size = UDim2.fromOffset(74, rowHeight - 6),
+	})
+	local status = make("TextLabel", panel, {
+		Name = "Status",
+		Text = "",
+		BackgroundTransparency = 1,
+		TextWrapped = true,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextSize = 14,
+		Size = UDim2.new(1, -16, 0, rowHeight),
+		Position = UDim2.new(0, 8, 1, -rowHeight),
+	})
+	local scroll = make("ScrollingFrame", panel, {
+		Name = "Commands",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		ScrollBarThickness = 6,
+		Size = UDim2.new(1, -12, 1, -2 * rowHeight),
+		Position = UDim2.fromOffset(6, rowHeight),
+		CanvasSize = UDim2.fromOffset(0, 0),
+		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y,
+	})
+	make("UIListLayout", scroll, { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder })
+	local order = 0
+	local function row()
+		order += 2
+		return make("Frame", scroll, {
+			LayoutOrder = order,
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, -9, 0, rowHeight),
+		})
+	end
+	local pending = false
+	local function command(name, ...)
+		if pending then
+			return
+		end
+		pending = true
+		local ok, message = Net.invokeServer("DevTools.Command", name, ...)
+		pending = false
+		status.TextColor3 = if ok then Color3.fromRGB(179, 236, 194) else Color3.fromRGB(255, 179, 162)
+		status.Text = tostring(message or "잠시 후 다시 시도하세요")
+	end
+	local function action(parent, label, index, count, callback)
+		return button(parent, label, callback, {
+			Position = UDim2.fromScale((index - 1) / count, 0),
+			Size = UDim2.new(1 / count, -3, 1, 0),
+		})
+	end
+	local function box(parent, label, index, count)
+		return make("TextBox", parent, {
+			PlaceholderText = label,
+			Text = "",
+			TextSize = 15,
+			ClearTextOnFocus = false,
+			TextColor3 = Color3.new(1, 1, 1),
+			PlaceholderColor3 = Color3.fromRGB(210, 220, 233),
+			BackgroundColor3 = Color3.fromRGB(44, 47, 55),
+			Position = UDim2.fromScale((index - 1) / count, 0),
+			Size = UDim2.new(1 / count, -3, 1, 0),
+		})
+	end
+	local function picker(parent, title, getOptions)
+		local selected
+		local selectButton
+		local options
+		local menu = make("ScrollingFrame", scroll, {
+			LayoutOrder = order + 1,
+			Visible = false,
+			Size = UDim2.new(1, -9, 0, rowHeight * 3),
+			CanvasSize = UDim2.fromOffset(0, 0),
+			AutomaticCanvasSize = Enum.AutomaticSize.Y,
+			ScrollBarThickness = 6,
+			BackgroundColor3 = Color3.fromRGB(32, 36, 44),
+		})
+		make("UIListLayout", menu, { Padding = UDim.new(0, 3), SortOrder = Enum.SortOrder.LayoutOrder })
+		selectButton = action(parent, title, 1, 3, function()
+			menu.Visible = not menu.Visible
+			if not menu.Visible then
+				return
+			end
+			for _, child in menu:GetChildren() do
+				if child:IsA("TextButton") then
+					child:Destroy()
+				end
+			end
+			options = getOptions()
+			for index, option in options do
+				button(menu, option[1], function()
+					selected = option[2]
+					selectButton.Text = option[1]
+					menu.Visible = false
+				end, { LayoutOrder = index, Size = UDim2.new(1, -8, 0, rowHeight) })
+			end
+		end)
+		return function()
+			return selected
+		end
+	end
+
+	local peopleRow = row()
+	local chosenPlayer = picker(peopleRow, "플레이어 목록", function()
+		local options = {}
+		for _, target in Players:GetPlayers() do
+			if target ~= player then
+				table.insert(options, { target.DisplayName .. " (@" .. target.Name .. ")", target.UserId })
+			end
+		end
+		return options
+	end)
+	action(peopleRow, "옆으로 이동", 2, 3, function()
+		command("Visit", chosenPlayer())
+	end)
+	action(peopleRow, "옆으로 호출", 3, 3, function()
+		command("Bring", chosenPlayer())
+	end)
+	local coord = row()
+	local x, z = box(coord, "X (000~999)", 1, 3), box(coord, "Z (000~999)", 2, 3)
+	action(coord, "좌표 이동", 3, 3, function()
+		command("Grid", x.Text, z.Text)
+	end)
+	local place = row()
+	local landmark = picker(place, "지점 목록", function()
+		local options = {}
+		for index, entry in cfg.Landmarks do
+			table.insert(options, { entry[1], index })
+		end
+		return options
+	end)
+	action(place, "지점 이동", 2, 3, function()
+		command("Landmark", landmark())
+	end)
+	local faction = row()
+	for i, team in { { "군대", "Military" }, { "민간인", "Civilian" }, { "괴수", "Monster" } } do
+		action(faction, team[1], i, 4, function()
+			command("Faction", team[2])
+		end)
+	end
+	action(faction, "즉시 부활", 4, 4, function()
+		command("Respawn")
+	end)
+	local money = row()
+	local points = box(money, "포인트", 1, 3)
+	action(money, "지급", 2, 3, function()
+		command("Points", points.Text)
+	end)
+	action(money, "모두 해금", 3, 3, function()
+		command("Unlock")
+	end)
+	local restore = row()
+	local resetPending = false
+	local reset
+	reset = action(restore, "해금 초기화", 1, 3, function()
+		if not resetPending then
+			resetPending = true
+			reset.Text = "다시 눌러 초기화"
+			task.delay(cfg.InfoInterval * 3, function()
+				resetPending = false
+				reset.Text = "해금 초기화"
+			end)
+			return
+		end
+		resetPending = false
+		reset.Text = "해금 초기화"
+		command("Reset")
+	end)
+	action(restore, "무적 전환", 2, 3, function()
+		command("God")
+	end)
+	action(restore, "체력·차량 회복", 3, 3, function()
+		command("Heal")
+	end)
+	local summon = row()
+	local vehicleId = picker(summon, "차량 목록", function()
+		local options = {}
+		for _, id in Catalog.Order do
+			if Vehicles.Info[id] and not Catalog.Items[id].EquipmentLegacy then
+				local label = Config.Strings.Items[id]
+				table.insert(options, { if type(label) == "table" then label.Name or id else id, id })
+			end
+		end
+		return options
+	end)
+	action(summon, "무료 소환 전환", 2, 3, function()
+		command("Free")
+	end)
+	action(summon, "선택 차량 소환", 3, 3, function()
+		command("Summon", vehicleId())
+	end)
+	local target = row()
+	action(target, "괴수 표적 생성", 1, 2, function()
+		command("Target")
+	end)
+	action(target, "시험 표적 제거", 2, 2, function()
+		command("ClearTargets")
+	end)
+	local time = row()
+	local speed = box(time, "시간 배율", 1, 3)
+	action(time, "시간 배율 적용", 2, 3, function()
+		command("Speed", speed.Text)
+	end)
+	action(time, "주변 정리", 3, 3, function()
+		command("Cleanup")
+	end)
+	local info = make("TextLabel", gui, {
+		Name = "Info",
+		Visible = false,
+		BackgroundColor3 = Color3.fromRGB(25, 28, 35),
+		TextColor3 = Color3.new(1, 1, 1),
+		TextSize = 14,
+		TextWrapped = true,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -8, 0.58, 0),
+		Size = UDim2.fromOffset(180, 66),
+	})
+	local elapsed, frames, infoBusy = 0, 0, false
+	local heartbeat
+	action(row(), "화면 정보 전환", 1, 2, function()
+		info.Visible = not info.Visible
+		if not info.Visible then
+			heartbeat:Disconnect()
+			return
+		end
+		elapsed, frames = 0, 0
+		heartbeat = RunService.RenderStepped:Connect(function(dt)
+			elapsed += dt
+			frames += 1
+			if elapsed < cfg.InfoInterval or infoBusy then
+				return
+			end
+			local fps = frames / elapsed
+			elapsed, frames = 0, 0
+			infoBusy = true
+			task.spawn(function()
+				local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+				local mx, mz, count
+				if root then
+					mx, mz = Radar.mapCell(Config.Map.Size, Config.Radar.GridScale, root.Position.X, root.Position.Z)
+					count = #workspace:GetPartBoundsInRadius(root.Position, cfg.CleanupRadius)
+				end
+				local ok, memory = Net.invokeServer("DevTools.Command", "Info")
+				info.Text = string.format(
+					"X %03d  Z %03d  |  %.0f FPS\n서버 %s MB  |  근처 파트 %d",
+					mx or 0,
+					mz or 0,
+					fps,
+					if ok then string.format("%.0f", memory) else "—",
+					count or 0
+				)
+				infoBusy = false
+			end)
+		end)
+	end)
+end
+
+function Panel.Start(ctx)
+	Net.onClientEvent("DevTools.ClearDebris", function(center)
+		ctx.Controllers.DebrisController.clearNear(center, cfg.CleanupRadius)
+	end)
+	if not Rules.allowed(cfg, RunService:IsStudio(), player.UserId) then
+		return
+	end
+	local allowed = Net.invokeServer("DevTools.Command", "Access")
+	if allowed then
+		openPanel()
+	end
+end
+
+return Panel

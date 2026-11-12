@@ -325,6 +325,10 @@ local function removeStructure(id: string, reason: string): boolean
 	return true
 end
 
+function BuildService.removeStructure(id: string, reason: string): boolean
+	return removeStructure(id, reason)
+end
+
 -- 한 소유자의 건설물을 전부 제거한다. 제거한 수를 돌려준다.
 function BuildService.clearOwner(ownerUserId: number, reason: string): number
 	local ids = BuildLedger.idsOf(ledger, tostring(ownerUserId))

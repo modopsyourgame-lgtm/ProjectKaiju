@@ -15,6 +15,36 @@ return {
 	-- 라이브 서버에서는 절대 지급하지 않는다. 0 이면 끈다. 출시 전에 0 으로 두거나 그대로 둬도 라이브에는 영향이 없다.
 	StudioStartPoints = 100000, -- 임시값 (포인트)
 
+	DevTools = {
+		Enabled = true, -- 임시값: 출시 전에 false로 바꾸고 DevTools 폴더를 제거한다.
+		AllowedUserIds = { 11966953940, 2392673440 }, -- 임시값: modops_yourgame, Dark_Dragon2024
+		PanelKey = "F8",
+		NearbyOffset = 18, -- 임시값 (studs)
+		CleanupRadius = 150, -- 임시값 (studs)
+		TargetSize = { 12, 20, 12 }, -- 임시값 (studs)
+		TargetHealth = 1000, -- 임시값
+		MaxTargets = 12, -- 임시값 (서버 전체)
+		FirstTargetId = -1000000, -- 임시값: Studio 플레이어 ID와 구분
+		MaxSpeedup = 120, -- 임시값 (배)
+		MaxPointGrant = 1000000, -- 임시값 (한 요청)
+		InfoInterval = 1, -- 임시값 (초)
+		MaxPanelWidth = 620, -- 임시값 (px)
+		MaxPanelHeight = 660, -- 임시값 (px)
+		RowHeight = 40, -- 임시값 (px)
+		Landmarks = {
+			{ "북부 기지", 550, 81 }, -- 임시값 (지도 격자)
+			{ "북서 기지", 89, 450 }, -- 임시값
+			{ "남서 기지", 420, 790 }, -- 임시값
+			{ "남부 공군기지", 590, 924 }, -- 임시값
+			{ "해군기지", 740, 731 }, -- 임시값
+			{ "대도시 1", 490, 285 }, -- 임시값
+			{ "대도시 2", 180, 850 }, -- 임시값
+			{ "해군기지 앞바다", 810, 720 }, -- 임시값
+			{ "활주로", 600, 942 }, -- 임시값
+			{ "강 하구", 770, 445 }, -- 임시값
+		},
+	},
+
 	TestSpawn = {
 		Enabled = true, -- 임시값: 공용 테스트 스폰. 출시 전 false로 바꾼다.
 		X = 1000, -- 임시값 (studs): 남부 공군기지 활주로 남쪽 공터의 월드 X

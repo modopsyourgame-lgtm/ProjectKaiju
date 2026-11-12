@@ -22,6 +22,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local VehicleWeaponsData = require(Shared:WaitForChild("EquipmentData")).Weapons
 local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
+local VehicleGeometry = require(Shared:WaitForChild("Util"):WaitForChild("VehicleGeometry"))
 local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
 local Logic = Shared:WaitForChild("Logic")
 local Ballistics = require(Logic:WaitForChild("Ballistics"))
@@ -578,9 +579,11 @@ local function onFire(
 			table.insert(ignore, character)
 		end
 	end
-	local origin = bodyFrame:PointToWorldSpace(fromVec(VehicleWeapon.muzzleLocal(wcfg.Mount, aim.Dir)))
+	local muzzle = VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(wcfg.Mount, aim.Dir)))
+	local origin = bodyFrame:PointToWorldSpace(muzzle)
 	-- 회전축 → 포구 구간이 벽·지형에 막히면 포구가 장애물 반대편이므로 회전축을 원점으로 쓴다(얇은 벽 너머 사격 차단)
-	origin = muzzleOriginChecked(bodyFrame:PointToWorldSpace(pivotLocal(wcfg.Mount)), origin, ignore)
+	local pivot = VehicleGeometry.point(vehicle, pivotLocal(wcfg.Mount))
+	origin = muzzleOriginChecked(bodyFrame:PointToWorldSpace(pivot), origin, ignore)
 	local worldDir = toVec(bodyFrame:VectorToWorldSpace(fromVec(aim.Dir)))
 	local spread = Ballistics.currentSpread(wcfg, WeaponRules.currentBloom(wcfg, settledBefore, now), false)
 	local shotDir = Ballistics.sampleCone(worldDir, spread, rng:NextNumber(), rng:NextNumber())

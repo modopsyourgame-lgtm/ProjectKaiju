@@ -2,6 +2,54 @@
 local Equipment = {}
 
 export type Entry = { Id: string, Group: string, Tier: number, Base: string, Name: string }
+export type Hull = {
+	Size: { number },
+	Center: { number },
+	Scale: { number },
+	Seats: { [string]: { number } }?,
+	Windows: { { Offset: { number }, Size: { number } } }?,
+}
+
+function Equipment.hullPoint(hull: Hull?, point: { number }): { number }
+	if hull == nil then
+		return point
+	end
+	local center, scale = hull.Center, hull.Scale
+	return {
+		(point[1] - center[1]) * scale[1],
+		(point[2] - center[2]) * scale[2],
+		(point[3] - center[3]) * scale[3],
+	}
+end
+
+function Equipment.resizeSpec(spec: any, hull: Hull?): any
+	local result = table.clone(spec)
+	if hull == nil then
+		return result
+	end
+	result.Size = hull.Size
+	result.Parts = {}
+	for _, item in spec.Parts or {} do
+		local part = table.clone(item)
+		local seat = if hull.Seats then hull.Seats[part.Name] else nil
+		part.Offset = seat or Equipment.hullPoint(hull, item.Offset)
+		if item.Kind == "Part" then
+			part.Size = { item.Size[1] * hull.Scale[1], item.Size[2] * hull.Scale[2], item.Size[3] * hull.Scale[3] }
+		end
+		table.insert(result.Parts, part)
+	end
+	return result
+end
+
+local function deckPositions(points: { any }, hull: Hull): { any }
+	local positions = {}
+	for _, item in points do
+		local position = table.clone(item)
+		position.Offset = Equipment.hullPoint(hull, item.Offset)
+		table.insert(positions, position)
+	end
+	return positions
+end
 
 local speedFields = {
 	"MaxSpeed",
@@ -84,7 +132,8 @@ function Equipment.registries(
 	roster: { Entry },
 	baseVehicles: any,
 	baseRifles: any,
-	baseWeapons: any
+	baseWeapons: any,
+	hulls: any?
 ): { [string]: any }
 	local vehicles, rifles, weapons = copyRegistry(baseVehicles), copyRegistry(baseRifles), copyRegistry(baseWeapons)
 	local items, byId, legacy = {}, {}, {}
@@ -104,6 +153,16 @@ function Equipment.registries(
 		else
 			legacy[entry.Base] = true
 			info.EquipmentTier = entry.Tier
+			local hull = if hulls then hulls.Shapes[hulls.Sources[id] or id] else nil
+			info.Geometry = hull
+			if hull and info.Deck then
+				local deck = info.Deck
+				info.Deck = {
+					TopY = Equipment.hullPoint(hull, { 0, deck.TopY, 0 })[2],
+					Pads = deckPositions(deck.Pads, hull),
+					Spawns = deckPositions(deck.Spawns, hull),
+				}
+			end
 			kind = if info.Class == "Air" then "Aircraft" elseif info.Class == "Ship" then "Ship" else "Vehicle"
 			if info.Weapons then
 				local slots = {}
@@ -172,8 +231,13 @@ function Equipment.selectDetail(candidates: { DetailCandidate }, config: any): {
 	return selected
 end
 
--- 한 축에 맞춘 뒤 가장 큰 비율 차이를 최소화한다. 세 축에 같은 배율을 적용한다.
-function Equipment.fit(source: { number }, target: { number }, tolerance: number): (number?, number)
+-- 세 축을 같은 배율로 조정한다. 각 축이 허용 범위에 들어오는 배율들의 교집합에서 차이를 최소화한다.
+function Equipment.scaleToRange(
+	source: { number },
+	target: { number },
+	minRatio: number,
+	maxRatio: number
+): (number?, number)
 	local smallest, largest = math.huge, 0
 	for axis, dimension in target do
 		if dimension <= 0 or source[axis] <= 0 then
@@ -182,9 +246,12 @@ function Equipment.fit(source: { number }, target: { number }, tolerance: number
 		local ratio = source[axis] / dimension
 		smallest, largest = math.min(smallest, ratio), math.max(largest, ratio)
 	end
-	local scale = 2 / (smallest + largest)
-	local difference = largest * scale - 1
-	return if difference < tolerance then scale else nil, difference
+	local lower, upper = minRatio / smallest, maxRatio / largest
+	if lower > upper then
+		return nil, lower / upper - 1
+	end
+	local scale = math.clamp(2 / (smallest + largest), lower, upper)
+	return scale, math.max(1 - smallest * scale, largest * scale - 1)
 end
 
 return Equipment

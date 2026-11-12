@@ -7,5 +7,6 @@ return rules.registries(
 	require(data:WaitForChild("EquipmentRoster")),
 	require(data:WaitForChild("Vehicles")),
 	require(data:WaitForChild("Weapons")),
-	require(data:WaitForChild("VehicleWeapons"))
+	require(data:WaitForChild("VehicleWeapons")),
+	require(shared:WaitForChild("Config"):WaitForChild("EquipmentHulls"))
 )

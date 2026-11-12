@@ -36,6 +36,7 @@ local Net = require(Shared:WaitForChild("Net"))
 local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local VehicleWeaponsData = require(Shared:WaitForChild("EquipmentData")).Weapons
 local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
+local VehicleGeometry = require(Shared:WaitForChild("Util"):WaitForChild("VehicleGeometry"))
 local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
 local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
@@ -383,8 +384,8 @@ local function tryAttachRig(s: State, entry: VehicleEntry)
 	if partName == nil or mount == nil then
 		return
 	end
-	local rig =
-		VehicleTurretRig.attach(entry.Vehicle, partName, CFrame.new(pivotOf(mount)), s.client.WaitForChildTimeout)
+	local pivot = VehicleGeometry.point(entry.Vehicle, pivotOf(mount))
+	local rig = VehicleTurretRig.attach(entry.Vehicle, partName, CFrame.new(pivot), s.client.WaitForChildTimeout)
 	entry.Rig = rig
 	followAttributes(s, entry, true)
 end
@@ -709,7 +710,7 @@ local function computeAim(s: State): Aim?
 	local mount = cfg.Mount
 	local speed, gravity = cfg.Projectile.Speed, cfg.Projectile.Gravity
 	local frame = body.CFrame
-	local muzzle = frame:PointToWorldSpace(pivotOf(mount)) -- 첫 추정: 회전축
+	local muzzle = frame:PointToWorldSpace(VehicleGeometry.point(vehicle, pivotOf(mount))) -- 첫 추정: 회전축
 	local aim: Aim? = nil
 	for _ = 1, AIM_REFINE_PASSES do
 		local direction = rayDirection
@@ -728,7 +729,8 @@ local function computeAim(s: State): Aim?
 		if clamped == nil then
 			return nil
 		end
-		muzzle = frame:PointToWorldSpace(fromVec(VehicleWeapon.muzzleLocal(mount, clamped.Dir)))
+		local localMuzzle = VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(mount, clamped.Dir)))
+		muzzle = frame:PointToWorldSpace(localMuzzle)
 		aim = {
 			Dir = frame:VectorToWorldSpace(fromVec(clamped.Dir)),
 			Yaw = clamped.Yaw,

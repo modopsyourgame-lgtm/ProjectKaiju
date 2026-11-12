@@ -109,18 +109,37 @@ return function(t)
 		end
 	)
 
+	t.test("외형이 없으면 같은 단계에서만 찾고 축별 크기 범위를 지킨다", function()
+		local target = registry.ById.Eq_Fighter_17
+		expect(rules.appearance(roster, target, function(e)
+			return e.Id == "Eq_Fighter_20"
+		end).Id).toBe("Eq_Fighter_20")
+		expect(rules.appearance(roster, target, function(e)
+			return e.Id == "Eq_Fighter_16"
+		end)).toBeNil()
+		expect(rules.scaleToRange({ 10, 4, 20 }, { 5, 2, 10 }, 0.6, 1.5)).toBe(0.5)
+		expect(rules.scaleToRange({ 10, 10, 1 }, { 10, 10, 10 }, 0.6, 1.5)).toBeNil()
+		expect(rules.scaleToRange({ 9, 9, 18 }, { 10, 5, 16 }, 0.6, 1.5)).never.toBeNil()
+	end)
+
 	t.test(
-		"외형이 없으면 같은 단계에서만 찾고 균일 배율의 30% 이상 오차를 거부한다",
+		"복원 차량의 차체와 좌석을 조정하고 동급 외형 대체와 성능을 보존한다",
 		function()
-			local target = registry.ById.Eq_Fighter_17
-			expect(rules.appearance(roster, target, function(e)
-				return e.Id == "Eq_Fighter_20"
-			end).Id).toBe("Eq_Fighter_20")
-			expect(rules.appearance(roster, target, function(e)
-				return e.Id == "Eq_Fighter_16"
-			end)).toBeNil()
-			expect(rules.fit({ 10, 4, 20 }, { 5, 2, 10 }, 0.3)).toBe(0.5)
-			expect(rules.fit({ 10, 10, 1 }, { 10, 10, 10 }, 0.3)).toBeNil()
+			local hulls = t.load("shared/Config/EquipmentHulls")
+			local fitted = rules.registries(roster, vehicles, rifles, weapons, hulls)
+			local tank = fitted.Vehicles.Info.Eq_Tank_03
+			local resized = rules.resizeSpec(t.load("shared/Assets/Vehicles").Mil_Tank_T1, tank.Geometry)
+			expect(resized.Size).toEqual(hulls.Shapes.Eq_Tank_03.Size)
+			expect(resized.Parts[1].Offset).toEqual(hulls.Shapes.Eq_Tank_03.Seats.SeatDriver)
+			expect(resized.Parts[3].Offset).toEqual(rules.hullPoint(tank.Geometry, { 0, 2, -8.5 }))
+			expect(tank.Weapons).toEqual(registry.Vehicles.Info.Eq_Tank_03.Weapons)
+			for _, id in { "Eq_Tank_03", "Eq_Launcher_10", "Eq_Radar_05", "Eq_Radar_01" } do
+				expect(hulls.Shapes[id]).never.toBeNil()
+			end
+			expect(fitted.Vehicles.Info.Eq_Fighter_18.Geometry).toEqual(hulls.Shapes.Eq_Fighter_17)
+			expect(t.load("shared/Config/Vehicle").Windows.Military).toBe(false)
+			local jet = fitted.Vehicles.Info.Eq_Fighter_17.Geometry
+			expect(jet.Windows[1].Offset[2]).toBeNear(jet.Size[2] / 2)
 		end
 	)
 

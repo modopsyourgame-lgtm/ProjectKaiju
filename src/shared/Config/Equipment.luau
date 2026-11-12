@@ -26,7 +26,17 @@ return {
 		RefreshSeconds = 0.25, -- 임시값 (초): 카메라 거리와 파트 예산 재평가 간격
 		MaxLiveParts = 1500, -- 임시값: 클라이언트 한 명의 상세 외형과 각 외형의 고정점 합계 상한
 	},
-	AspectTolerance = 0.30, -- 고정값(사양)
+	Resize = {
+		MinRatio = 0.6, -- 고정값(사양): 종류별 기준 대비 축별 최솟값
+		MaxRatio = 1.5, -- 고정값(사양): 종류별 기준 대비 축별 최댓값
+		Reference = {
+			Launcher = { 8, 6, 18 }, -- 임시값: 길쭉한 수송·발사차량 외형 기준(studs)
+			Radar = { 9, 10, 18 }, -- 임시값: 안테나 높이를 포함한 레이더 외형 기준(studs)
+		},
+		WindowThickness = 0.15, -- 임시값 (studs): 외피에 맞춘 창문 판정 두께
+		WindowNames = { Eq_Fighter_17 = { Windows = true } }, -- 원본에서 확인한 F-22 캐노피 부품
+		YawById = { Eq_Fighter_17 = 90, Eq_Launcher_10 = 180 }, -- 임시값 (도): 로컬 원본의 전방을 -Z로 맞춘다.
+	},
 	Labels = {
 		Rifle = "소총",
 		Apc = "장갑차",

@@ -35,7 +35,7 @@ end
 local function addWindowRegions(model: Model, body: BasePart, id: string)
 	local cfg = Config.Vehicle.Windows
 	local info = VehiclesData.Info[id]
-	local regions = cfg.Placeholder[id]
+	local regions = if info.Geometry then info.Geometry.Windows else cfg.Placeholder[id]
 	if not cfg[info.Faction] then
 		return
 	end

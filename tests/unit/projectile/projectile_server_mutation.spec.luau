@@ -421,7 +421,7 @@ return function(t)
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"local origin = bodyFrame:PointToWorldSpace(fromVec(VehicleWeapon.muzzleLocal(wcfg.Mount, aim.Dir)))",
+							"local origin = bodyFrame:PointToWorldSpace(muzzle)",
 							"local origin = operator.Character.PrimaryPart.Position",
 						},
 					},

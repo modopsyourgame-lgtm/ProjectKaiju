@@ -23,6 +23,7 @@ for id, spec in require("../../src/shared/Config/MilitaryVehiclePlaceholders") d
 end
 local AssetsBuild = require("../../src/shared/Assets/Build")
 local Vehicles = require("../../src/shared/Data/Vehicles")
+local EquipmentRoster = require("../../src/shared/Data/EquipmentRoster")
 local Kit = require("../../tests/support/MapKit")
 local TestConfig = require("../../tests/support/MapTestConfig")
 local AssetParts = require("./lib/AssetParts")
@@ -46,6 +47,16 @@ local function vehiclePartsByCategory(config)
 			count += mount
 		end
 		maxima[category] = math.max(maxima[category] or 0, count)
+	end
+	for _, entry in EquipmentRoster do
+		local info = Vehicles.Info[entry.Base]
+		local hulls = config.EquipmentHulls
+		local hull = hulls.Shapes[hulls.Sources[entry.Id] or entry.Id]
+		if info and hull and windows[info.Faction] then
+			local count = AssetParts.partsOf(AssetsVehicles[entry.Base]) + #(hull.Windows or {})
+			local category = VehicleRules.capacityCategory(info)
+			maxima[category] = math.max(maxima[category] or 0, count)
+		end
 	end
 	return maxima
 end

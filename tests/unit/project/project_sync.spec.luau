@@ -22,6 +22,15 @@ return function(t)
 			t.expect(project.tree.StarterGui["$properties"].ScreenOrientation).toBe("LandscapeSensor")
 		end)
 
+		t.test(
+			"Rojo로 빌드한 장소는 무전 TextSource를 등록할 수 있는 채팅 모드를 사용한다",
+			function()
+				local chat = project.tree.TextChatService
+				t.expect(chat["$className"]).toBe("TextChatService")
+				t.expect(chat["$properties"].ChatVersion).toBe("TextChatService")
+			end
+		)
+
 		t.test("스트리밍 반경이 Config.Game.Streaming 과 같다", function()
 			t.expect(workspaceProps.StreamingMinRadius).toBe(Game.Streaming.MinRadius)
 			t.expect(workspaceProps.StreamingTargetRadius).toBe(Game.Streaming.TargetRadius)

@@ -65,6 +65,14 @@
       }
     },
 
+    "TextChatService": {
+      "$className": "TextChatService",
+      "$ignoreUnknownInstances": true,
+      "$properties": {
+        "ChatVersion": "TextChatService"
+      }
+    },
+
     "VoiceChatService": {
       "$className": "VoiceChatService",
       "$properties": {

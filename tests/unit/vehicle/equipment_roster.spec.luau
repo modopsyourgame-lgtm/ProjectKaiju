@@ -18,6 +18,7 @@ return function(t)
 	rules.extendConfig(config, roster, vehicles)
 	local expect = t.expect
 	local first = config.Equipment.Price
+	local performance = t.load("shared/Logic/PerfBudget")
 
 	t.test("편성 142종은 고유 ID이며 각 종류에 4~6개의 가격 단계가 있다", function()
 		expect(#roster).toBe(142)
@@ -123,7 +124,31 @@ return function(t)
 		end
 	)
 
-	t.test("Rojo에 실리는 장비 외형은 비충돌 기하만 포함한다", function()
+	t.test("상세 외형은 진입·이탈 거리와 가까운 순서 및 파트 예산을 지킨다", function()
+		local settings = { EnterDistance = 80, ExitDistance = 100, MaxLiveParts = 12 }
+		local selected = rules.selectDetail({
+			{ Key = "outside", Distance = 101, Parts = 1, Active = true },
+			{ Key = "middleInactive", Distance = 90, Parts = 1, Active = false },
+			{ Key = "middleActive", Distance = 90, Parts = 2, Active = true },
+			{ Key = "far", Distance = 76, Parts = 4, Active = true },
+			{ Key = "near", Distance = 30, Parts = 10, Active = false },
+		}, settings)
+		expect(selected).toEqual({ near = true, middleActive = true })
+	end)
+
+	t.test(
+		"차량 파트 최악치는 가장 큰 종류부터 전체와 종류별 상한을 동시에 채운다",
+		function()
+			expect(performance.vehiclePartUpperBound(10, { Ground = 9, Air = 3, Ship = 2, Bomber = 1 }, {
+				Ground = 3,
+				Air = 5,
+				Ship = 13,
+				Bomber = 4,
+			})).toBe(2 * 13 + 3 * 5 + 4 + 4 * 3)
+		end
+	)
+
+	t.test("Rojo 외형은 비충돌 기하만 포함하며 종류별 파트 상한을 지킨다", function()
 		local checked = 0
 		for _, entry in roster do
 			local path = `assets/equipment/{entry.Group}/{entry.Id}.rbxm`
@@ -133,6 +158,10 @@ return function(t)
 			local models = roblox.deserializeModel(fs.readFile(path))
 			expect(#models).toBe(1)
 			expect(models[1].Name).toBe(entry.Id)
+			local count = #models[1]:GetChildren()
+			local cap = config.Equipment.MaxParts[entry.Group] or config.Equipment.MaxParts.Vehicle
+			expect(count <= cap).toBe(true)
+			expect(models[1]:GetAttribute("EquipmentPartCount")).toBe(count)
 			for _, part in models[1]:GetChildren() do
 				expect(part:IsA("BasePart") and not part:IsA("Seat") and not part:IsA("VehicleSeat")).toBe(true)
 				expect(part.Anchored or part.CanCollide or part.CanTouch or part.CanQuery or not part.Massless).toBe(

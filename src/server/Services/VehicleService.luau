@@ -326,6 +326,21 @@ local function liveCount(): number
 	return count
 end
 
+local function categoryFull(id: string, replaced: { any }): boolean
+	local info = VehiclesData.Info[id]
+	if info == nil then
+		return false
+	end
+	local category = VehicleRules.capacityCategory(info)
+	local count = 0
+	for model, record in vehicles do
+		if VehicleRules.capacityCategory(record.Info) == category and table.find(replaced, model) == nil then
+			count += 1
+		end
+	end
+	return VehicleRules.categoryFull(Config.Vehicle.Summon.MaxByCategory, category, count)
+end
+
 ----------------------------------------------------------------------
 -- 좌석 점유 해제(장부)와 서버 하차
 ----------------------------------------------------------------------
@@ -911,6 +926,9 @@ local function summonCivilian(player: Player, itemId: any): (boolean, string)
 	if code ~= CODE.Ok or carId == nil then
 		return rejectSummon(if code == CODE.Ok then CODE.Failed else code)
 	end
+	if categoryFull(carId, replaced) then
+		return rejectSummon(CODE.CategoryLimit)
+	end
 	local root = if character ~= nil then rootOf(character) else nil
 	if character == nil or root == nil then
 		return rejectSummon(CODE.NotAlive) -- 살아 있는 몸(루트)이 없다
@@ -1004,6 +1022,9 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	-- ② 거절
 	if code ~= CODE.Ok or pad == nil or vehicleId == nil then
 		return rejectSummon(if code == CODE.Ok then CODE.Failed else code)
+	end
+	if categoryFull(vehicleId, replaced) then
+		return rejectSummon(CODE.CategoryLimit)
 	end
 
 	local feeCode, cost = checkSummonFee(player, vehicleId)
@@ -1565,6 +1586,9 @@ local function getDefaults(): DefaultVehicles.Controller
 	if controller == nil then
 		controller = DefaultVehicles.new({
 			Create = function(vehicleId: string, bottom: CFrame, lift: number): Model?
+				if liveCount() >= Config.Vehicle.Summon.MaxTotalVehicles or categoryFull(vehicleId, {}) then
+					return nil
+				end
 				return createVehicle(vehicleId, bottom, { Default = true, Lift = lift })
 			end,
 			IsOccupied = function(vehicle: Model): boolean

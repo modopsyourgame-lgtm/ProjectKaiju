@@ -10,6 +10,7 @@ local PerfBudget = {}
 
 export type PartFacts = {
 	VehicleMaxParts: number?, -- 차량 에셋 한 대의 최대 파트 수(몸체 + Kind 가 Part·Seat·VehicleSeat 인 자식). 도구가 Assets 에서 센다
+	VehiclePartsByCategory: { [string]: number }?, -- 지상·일반 항공·대형 항공·함선의 최대 서버 차체 파트 수
 	BuildKindParts: { [string]: number }?, -- 건설물 종류별 파트 수(몸체 + Part 자식). 도구가 Assets 에서 센다
 }
 
@@ -41,6 +42,27 @@ export type Estimate = {
 ----------------------------------------------------------------------
 -- 입력 읽기
 ----------------------------------------------------------------------
+
+function PerfBudget.vehiclePartUpperBound(
+	total: number,
+	limits: { [string]: number },
+	maxima: { [string]: number }
+): number
+	local ordered = {}
+	for category, parts in maxima do
+		table.insert(ordered, { Parts = parts, Capacity = limits[category] or total })
+	end
+	table.sort(ordered, function(a, b)
+		return a.Parts > b.Parts
+	end)
+	local remaining, count = total, 0
+	for _, category in ordered do
+		local occupied = math.min(remaining, category.Capacity)
+		count += occupied * category.Parts
+		remaining -= occupied
+	end
+	return count
+end
 
 local function listOf(tbl: any, key: string): { any }
 	local value = if type(tbl) == "table" then tbl[key] else nil
@@ -222,7 +244,7 @@ local RECOMMENDATIONS: { [string]: string } = {
 	Map = "나무·도로 조각 수가 대부분이다. 모바일에서 문제면 나무 파트를 합치거나(MeshPart 하나로) 표시 거리 밖은 스트리밍에 맡기는 쪽을 검토한다(수치는 바꾸지 않았다).",
 	Buildings = "건물은 평소 프록시 파트 하나라서 수가 적다. 늘리기 전에 PartsBuildings 예산과 MapBuild.Budget.MaxParts 를 함께 본다.",
 	Pieces = "맞닿은 플레이스홀더 조각은 파트를 공유한다. 파괴가 집중되는 장면의 partsPieces 로 실제 파트 수를 확인한다.",
-	Vehicles = "차량 상한(Summon.MaxTotalVehicles)과 기본 차량 수(Default.MaxVehicles)가 파트 수를 정한다. 모바일은 원거리 차량이 스트리밍으로 빠지는지 Studio 에서 확인한다.",
+	Vehicles = "서버 소환 상한과 종류별 차체 파트 수, 클라이언트 한 명의 상세 외형 파트 상한을 함께 확인한다.",
 	Builds = "건설물 상한(Limits.MaxTotal)이 파트 수의 상한이다. 트립와이어는 기둥 파트가 더 붙는다.",
 	Other = "정적으로 계산할 수 없다(캐릭터·방공 포탑·잔해 등). Studio 실측 PartsOther 로 확인한다.",
 	Total = "전체 파트 수는 범주 합이다. 초과하면 가장 점수가 높은 범주부터 본다.",
@@ -303,6 +325,23 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 	local partFacts: PartFacts = inputs.PartFacts or {}
 	local vehicleMaxParts = partFacts.VehicleMaxParts or 1
 	local maxVehicles = requireNumber(config.Vehicle, { "Summon", "MaxTotalVehicles" })
+	local serverVehicleParts = maxVehicles * vehicleMaxParts
+	local localVehicleParts = 0
+	local vehicleBasis = string.format("차량 상한 %d대 × 최대 %d 파트", maxVehicles, vehicleMaxParts)
+	if partFacts.VehiclePartsByCategory then
+		serverVehicleParts = PerfBudget.vehiclePartUpperBound(
+			maxVehicles,
+			config.Vehicle.Summon.MaxByCategory or {},
+			partFacts.VehiclePartsByCategory
+		)
+		localVehicleParts = requireNumber(config.Equipment, { "Detail", "MaxLiveParts" })
+		vehicleBasis = string.format(
+			"서버 차체 %d 파트(전체 %d대 및 종류별 상한) + 클라이언트 상세 외형 %d 파트",
+			serverVehicleParts,
+			maxVehicles,
+			localVehicleParts
+		)
+	end
 	local buildMaxParts = 1
 	for _, count in partFacts.BuildKindParts or {} do
 		buildMaxParts = math.max(buildMaxParts, count)
@@ -345,9 +384,9 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 		},
 		Vehicles = {
 			Category = "Vehicles",
-			Estimate = maxVehicles * vehicleMaxParts,
+			Estimate = serverVehicleParts + localVehicleParts,
 			Budget = budgets.PartsVehicles,
-			Basis = string.format("차량 상한 %d대 × 최대 %d 파트", maxVehicles, vehicleMaxParts),
+			Basis = vehicleBasis,
 		},
 		Builds = {
 			Category = "Builds",
@@ -518,7 +557,7 @@ function PerfBudget.renderMarkdown(estimate: Estimate): string
 		"> 이 문서의 1~4절은 `lune run tools/perf/budget` 이 **설정(Config)과 맵 계획에서 계산한 상한·예상**을 쓴 것이다(측정값이 아니다). 같은 설정이면 같은 문서가 나온다(날짜 없음)."
 	)
 	add(
-		"> 차량 파트 예상치는 기본 차체와 Rojo에 포함된 장비 외형의 합을 쓴다. 차량 상한까지 가장 무거운 외형이 배치된 경우를 계산한다. 도구를 다시 돌려도 5절의 Studio 실측 내용은 보존된다."
+		"> 차량 파트 예상치는 월드에 배치되는 서버 차체와 클라이언트 한 명의 상세 외형 상한을 합산한다. 보관용 Rojo 모델과 상점 미리보기는 월드 차량 합계와 별도로 존재한다. 도구를 다시 돌려도 5절의 Studio 실측 내용은 보존된다."
 	)
 	add("")
 

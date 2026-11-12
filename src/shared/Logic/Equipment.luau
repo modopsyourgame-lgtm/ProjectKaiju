@@ -147,6 +147,31 @@ function Equipment.appearance(roster: { Entry }, entry: Entry, hasModel: (Entry)
 	return nil
 end
 
+export type DetailCandidate = { Key: any, Distance: number, Parts: number, Active: boolean }
+
+function Equipment.selectDetail(candidates: { DetailCandidate }, config: any): { [any]: boolean }
+	local ordered = {}
+	for index, candidate in candidates do
+		local range = if candidate.Active then config.ExitDistance else config.EnterDistance
+		if candidate.Distance <= range then
+			table.insert(ordered, { Candidate = candidate, Index = index })
+		end
+	end
+	table.sort(ordered, function(a, b)
+		local da, db = a.Candidate.Distance, b.Candidate.Distance
+		return da < db or (da == db and a.Index < b.Index)
+	end)
+	local selected, remaining = {}, config.MaxLiveParts
+	for _, item in ordered do
+		local candidate = item.Candidate
+		if candidate.Parts <= remaining then
+			selected[candidate.Key] = true
+			remaining -= candidate.Parts
+		end
+	end
+	return selected
+end
+
 -- 한 축에 맞춘 뒤 가장 큰 비율 차이를 최소화한다. 세 축에 같은 배율을 적용한다.
 function Equipment.fit(source: { number }, target: { number }, tolerance: number): (number?, number)
 	local smallest, largest = math.huge, 0

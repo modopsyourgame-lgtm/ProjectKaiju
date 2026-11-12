@@ -10,11 +10,11 @@
 
 local fs = require("@lune/fs")
 local process = require("@lune/process")
-local roblox = require("@lune/roblox")
 
 local MapPlan = require("../../src/shared/Logic/MapPlan")
 local BuildingManifest = require("../../src/shared/Logic/BuildingManifest")
 local PerfBudget = require("../../src/shared/Logic/PerfBudget")
+local VehicleRules = require("../../src/shared/Logic/VehicleRules")
 local Names = require("../../src/shared/Names")
 local BuildKinds = require("../../src/shared/Data/BuildKinds")
 local AssetsVehicles = table.clone(require("../../src/shared/Assets/Vehicles"))
@@ -22,7 +22,7 @@ for id, spec in require("../../src/shared/Config/MilitaryVehiclePlaceholders") d
 	AssetsVehicles[id] = spec
 end
 local AssetsBuild = require("../../src/shared/Assets/Build")
-local EquipmentRoster = require("../../src/shared/Data/EquipmentRoster")
+local Vehicles = require("../../src/shared/Data/Vehicles")
 local Kit = require("../../tests/support/MapKit")
 local TestConfig = require("../../tests/support/MapTestConfig")
 local AssetParts = require("./lib/AssetParts")
@@ -31,24 +31,23 @@ local Preserve = require("./lib/Preserve")
 local DEFAULT_OUT = "docs/PERF_REPORT.md"
 local CONFIG_DIR = "src/shared/Config"
 
-local function vehicleMaxParts(): number
-	local best = AssetParts.maxParts(AssetsVehicles)
-	for _, entry in EquipmentRoster do
-		local path = `assets/equipment/{entry.Group}/{entry.Id}.rbxm`
-		local base = AssetsVehicles[entry.Base]
-		if base and fs.isFile(path) then
-			local count = AssetParts.partsOf(base)
-			for _, model in roblox.deserializeModel(fs.readFile(path)) do
-				for _, child in model:GetDescendants() do
-					if child:IsA("BasePart") then
-						count += 1
-					end
-				end
-			end
-			best = math.max(best, count)
+local function vehiclePartsByCategory(config)
+	local maxima = {}
+	local windows = config.Vehicle.Windows
+	local mount = AssetParts.partsOf(AssetsBuild[config.Mod.WeaponMount.VisualAsset])
+	for id, spec in AssetsVehicles do
+		local info = Vehicles.Info[id]
+		local category = VehicleRules.capacityCategory(info)
+		local count = AssetParts.partsOf(spec)
+		if windows[info.Faction] then
+			count += #(windows.Placeholder[id] or {})
 		end
+		if info.Faction == "Civilian" then
+			count += mount
+		end
+		maxima[category] = math.max(maxima[category] or 0, count)
 	end
-	return best
+	return maxima
 end
 
 local function fatal(message: string)
@@ -108,7 +107,7 @@ local estimate = PerfBudget.estimate({
 	Manifest = BuildingManifest,
 	Remotes = remotes,
 	PartFacts = {
-		VehicleMaxParts = vehicleMaxParts(),
+		VehiclePartsByCategory = vehiclePartsByCategory(config),
 		BuildKindParts = AssetParts.byBuildKind(BuildKinds.Info, AssetsBuild),
 	},
 })

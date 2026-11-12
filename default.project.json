@@ -7,6 +7,9 @@
       "$className": "ReplicatedStorage",
       "Shared": {
         "$path": "src/shared"
+      },
+      "EquipmentVisuals": {
+        "$path": "assets/equipment"
       }
     },
 
@@ -21,9 +24,6 @@
       "$className": "ServerStorage",
       "Models": {
         "$path": "models"
-      },
-      "EquipmentVisuals": {
-        "$path": "assets/equipment"
       }
     },
 

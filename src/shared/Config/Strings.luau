@@ -309,6 +309,7 @@ return {
 			PadBusy = "패드 위에 다른 차량이 있습니다",
 			Oversized = "대형 기체는 항모 갑판에서 소환할 수 없습니다", -- 7b: VehicleRules.Code.Oversized
 			LimitReached = "서버에 차량이 너무 많습니다",
+			CategoryLimit = "이 종류의 차량이 서버 소환 한도에 도달했습니다",
 			Failed = "소환에 실패했습니다",
 			Error = "요청에 실패했습니다", -- 서버 호출 오류(클라이언트 표시용)
 		},
@@ -497,6 +498,7 @@ return {
 				NotEnoughPoints = "차량 소환에 필요한 포인트가 부족합니다",
 				Cooldown = "잠시 뒤에 다시 꺼내세요",
 				LimitReached = "서버에 차량이 너무 많습니다",
+				CategoryLimit = "지상 차량이 서버 소환 한도에 도달했습니다",
 				NoSpace = "앞에 차량을 놓을 자리가 없습니다",
 				Failed = "꺼내지 못했습니다",
 				Error = "요청에 실패했습니다",

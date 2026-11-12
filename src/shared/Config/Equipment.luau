@@ -18,6 +18,14 @@ return {
 	Damage = { 0.72, 0.84, 1, 1.14, 1.28, 1.42 }, -- 임시값
 	RadarRange = { 0.72, 0.86, 1, 1.12, 1.25, 1.38 }, -- 임시값
 	MaxTriangles = { Rifle = 15000, Vehicle = 40000, Ship = 80000 }, -- 임시값
+	MaxParts = { Rifle = 30, Vehicle = 150, Ship = 300 }, -- 임시값: 외형 원본의 BasePart 수 상한
+	Decoration = { MaxRelativeExtent = 0.16, MaxVolumeRatio = 0.002 }, -- 임시값: 같은 재질·색에서 덜어낼 작은 장식의 크기 상한
+	Detail = {
+		EnterDistance = 340, -- 임시값 (studs): 이 거리 안으로 들어오면 상세 외형 후보
+		ExitDistance = 400, -- 임시값 (studs): 상세 외형을 유지하는 최대 거리
+		RefreshSeconds = 0.25, -- 임시값 (초): 카메라 거리와 파트 예산 재평가 간격
+		MaxLiveParts = 1500, -- 임시값: 클라이언트 한 명의 상세 외형과 각 외형의 고정점 합계 상한
+	},
 	AspectTolerance = 0.30, -- 고정값(사양)
 	Labels = {
 		Rifle = "소총",

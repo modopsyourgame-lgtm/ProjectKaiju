@@ -1,0 +1,141 @@
+--!strict
+-- 상세 외형은 별도 로컬 조립체로 차체를 따라간다. 차량 물리·레이캐스트에는 들어가지 않는다.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
+local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
+local Names = require(Shared:WaitForChild("Names"))
+
+type Visual = { Template: Model, Parts: number }
+type Detail = { Holder: Model, Anchor: Part, Body: BasePart, Hidden: { [BasePart]: number } }
+
+local Controller = { Name = "EquipmentDetailController" }
+
+function Controller.Start(ctx: { Config: any })
+	local config = ctx.Config.Equipment.Detail
+	local folder = Instance.new("Folder")
+	folder.Name = "EquipmentVehicleDetails"
+	folder.Parent = workspace
+	local active: { [Model]: Detail } = {}
+	local templates: { [string]: Visual } = {}
+
+	local function remove(vehicle: Model)
+		local detail = active[vehicle]
+		if detail == nil then
+			return
+		end
+		active[vehicle] = nil
+		for part, transparency in detail.Hidden do
+			part.LocalTransparencyModifier = transparency
+		end
+		detail.Holder:Destroy()
+	end
+
+	local function add(vehicle: Model, body: BasePart, visual: Visual)
+		local holder = Instance.new("Model")
+		holder.Name = vehicle.Name
+		local anchor = Instance.new("Part")
+		anchor.Name = "DetailOrigin"
+		anchor.Transparency = 1
+		anchor.CanCollide = false
+		anchor.CanTouch = false
+		anchor.CanQuery = false
+		anchor.Anchored = true
+		anchor.CFrame = body.CFrame
+		anchor.Parent = holder
+		EquipmentVisual.attach(visual.Template, holder, anchor)
+		local hidden: { [BasePart]: number } = {}
+		for _, part in vehicle:GetChildren() do
+			if part:IsA("BasePart") and EquipmentVisual.isCovered(part) then
+				hidden[part] = part.LocalTransparencyModifier
+				part.LocalTransparencyModifier = 1
+			end
+		end
+		active[vehicle] = { Holder = holder, Anchor = anchor, Body = body, Hidden = hidden }
+		holder.Parent = folder
+	end
+
+	local function refresh()
+		local camera = workspace.CurrentCamera
+		local candidates: { Equipment.DetailCandidate } = {}
+		local visuals: { [Model]: Visual } = {}
+		if camera then
+			for _, vehicle in CollectionService:GetTagged(Names.Tag.Vehicle) do
+				if not vehicle:IsA("Model") or not vehicle:IsDescendantOf(workspace) then
+					continue
+				end
+				local body = vehicle.PrimaryPart
+				local id = vehicle:GetAttribute(Names.Attr.EquipmentAppearance)
+				local entry = if type(id) == "string" then EquipmentData.ById[id] else nil
+				if not body or not entry then
+					continue
+				end
+				local distance = (camera.CFrame.Position - body.Position).Magnitude
+				if distance > config.ExitDistance then
+					continue
+				end
+				local visual = templates[entry.Id]
+				if visual == nil then
+					local template, parts = EquipmentVisual.template(entry.Group, entry.Id)
+					if template == nil then
+						continue
+					end
+					visual = { Template = template, Parts = parts + 1 } -- 투명 고정점도 예산에 센다.
+					templates[entry.Id] = visual
+				end
+				visuals[vehicle] = visual
+				table.insert(
+					candidates,
+					{ Key = vehicle, Distance = distance, Parts = visual.Parts, Active = active[vehicle] ~= nil }
+				)
+			end
+		end
+		local selected = Equipment.selectDetail(candidates, config)
+		for vehicle in active do
+			if not selected[vehicle] then
+				remove(vehicle)
+			end
+		end
+		for vehicle, visual in visuals do
+			local body = vehicle.PrimaryPart
+			if selected[vehicle] and body and not active[vehicle] then
+				add(vehicle, body, visual)
+			end
+		end
+	end
+
+	local elapsed = config.RefreshSeconds
+	local anchors: { BasePart } = {}
+	local frames: { CFrame } = {}
+	CollectionService:GetInstanceRemovedSignal(Names.Tag.Vehicle):Connect(function(vehicle)
+		if vehicle:IsA("Model") then
+			remove(vehicle)
+		end
+	end)
+	RunService.RenderStepped:Connect(function(dt)
+		elapsed += dt
+		if elapsed >= config.RefreshSeconds then
+			elapsed = 0
+			refresh()
+		end
+		table.clear(anchors)
+		table.clear(frames)
+		for vehicle, detail in active do
+			if detail.Body.Parent == nil or vehicle.PrimaryPart ~= detail.Body then
+				remove(vehicle)
+			else
+				table.insert(anchors, detail.Anchor)
+				table.insert(frames, detail.Body.CFrame)
+			end
+		end
+		if #anchors > 0 then
+			workspace:BulkMoveTo(anchors, frames, Enum.BulkMoveMode.FireCFrameChanged)
+		end
+	end)
+end
+
+return Controller

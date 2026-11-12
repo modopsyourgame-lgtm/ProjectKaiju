@@ -175,7 +175,7 @@ function VehicleBody.create(env: Env?, vehicleId: string, cframe: CFrame, opts: 
 	local options: Options = opts or {}
 	local model: Model? = nil
 	local ok, resultOrError, seatsOrNil = pcall(function(): (Model, { SeatEntry })
-		local made = ModelFactory.create(vehicleId)
+		local made = ModelFactory.create(vehicleId, true)
 		model = made
 		local primary = made.PrimaryPart
 		if primary == nil then

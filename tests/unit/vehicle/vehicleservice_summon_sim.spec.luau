@@ -197,6 +197,20 @@ return function(t)
 			end
 		)
 
+		t.test("종류 상한은 서버에서 거부하며 같은 종류를 교체할 수 있다", function()
+			local world = newWorld(function(section)
+				section.Summon.Cooldown = 0
+				section.Summon.MaxByCategory.Ground = 1
+			end)
+			local a, b = addSoldier(world, "A"), addSoldier(world, "B")
+			world.unlock(a, "Mil_Tank_T1")
+			world.unlock(b, "Mil_Tank_T1")
+			expect({ summon(world, a, "Mil_Tank_T1") }).toEqual({ true, "Ok" })
+			expect({ summon(world, b, "Mil_Tank_T1") }).toEqual({ false, "CategoryLimit" })
+			expect({ summon(world, a, "Mil_Tank_T1") }).toEqual({ true, "Ok" })
+			expect(#world.vehicles()).toBe(1)
+		end)
+
 		t.test(
 			"쿨다운: 성공한 소환 뒤에만 시작하고 실패한 요청은 쿨다운을 쓰지 않는다",
 			function()

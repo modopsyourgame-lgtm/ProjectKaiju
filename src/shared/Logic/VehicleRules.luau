@@ -112,9 +112,19 @@ VehicleRules.Code = {
 	NoPad = "NoPad",
 	PadBusy = "PadBusy",
 	LimitReached = "LimitReached",
+	CategoryLimit = "CategoryLimit",
 	Failed = "Failed", -- 모델 생성 실패 등 서버 내부 실패(규칙은 돌려주지 않고 연결부가 쓴다)
 	Oversized = "Oversized", -- (7b) 항공기 Size 가 Oversized 인데 갑판 패드만 소환 범위 안에 있다(checkSummon 8번째 자리, NoPad/PadBusy 와 같은 자리)
 }
+
+function VehicleRules.capacityCategory(info: VehicleInfo): string
+	return if info.Class == "Air" and info.Size == "Oversized" then "Bomber" else info.Class
+end
+
+function VehicleRules.categoryFull(limits: { [string]: number }?, category: string, occupied: number): boolean
+	local limit = if limits then limits[category] else nil
+	return limit ~= nil and occupied >= limit
+end
 
 -- 패드 상태(소환 창 스냅샷): Ready = 쓸 수 있는 자유 패드가 범위 안에 있다, NoPad = 이 종류 패드가 범위 안에 없다, Busy = 있지만 모두 다른 차량이 점유
 VehicleRules.PadStatus = { Ready = "Ready", NoPad = "NoPad", Busy = "Busy" }

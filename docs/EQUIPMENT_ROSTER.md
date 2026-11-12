@@ -517,3 +517,18 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 | 가져오기 실패 | 8 | `Eq_Apc_06` MT-LB (참조 메시 로딩 실패)<br>`Eq_Tank_12` Challenger 2 (삼각형 확인 실패)<br>`Eq_Tank_14` Leopard 2A7 (삼각형 확인 실패)<br>`Eq_Launcher_02` BM-21 Grad (삼각형 확인 실패)<br>`Eq_Launcher_07` Patriot (단일 차체 추출 실패)<br>`Eq_Radar_04` Type 03 레이더차 (삼각형 확인 실패)<br>`Eq_Bomber_02` Gotha G.IV (삼각형 확인 실패)<br>`Eq_Bomber_16` B-21 Raider (삼각형 확인 실패) |
 | 편성안 보류 | 17 | `Eq_Rifle_16` XM7<br>`Eq_Apc_12` Stryker<br>`Eq_Apc_14` CV9030<br>`Eq_Apc_15` Puma<br>`Eq_Tank_13` Type 10<br>`Eq_Artillery_05` Bandkanon 1C<br>`Eq_Artillery_06` 2S1 Gvozdika<br>`Eq_Helicopter_01` Mi-4<br>`Eq_Helicopter_02` OH-6 Cayuse<br>`Eq_Helicopter_04` Mi-8<br>`Eq_Helicopter_08` Ka-29<br>`Eq_Helicopter_11` Mi-28 Havoc<br>`Eq_Helicopter_12` EC-665 Tiger<br>`Eq_Ship_13` USS Forrestal<br>`Eq_Ship_14` USS John F. Kennedy CV-67<br>`Eq_Bomber_10` B-52 Stratofortress<br>`Eq_Bomber_13` B-1 Lancer |
 | **합계** | **93** | |
+
+## 외형 파트 상한 적용
+
+같은 재질·색의 작은 장식을 줄인 외형은 8종이다. 경계에 닿는 파트와 고유 외관은 남겼다. 기존 적용 외형 49종이 모두 상한 안에 들었다.
+
+| 장비 | 정리 전 BasePart | 정리 후 BasePart |
+|---|---:|---:|
+| M3 Half-track | 211 | 150 |
+| M109 Paladin | 517 | 150 |
+| B-29 Superfortress | 1,049 | 150 |
+| HMS Warspite | 325 | 300 |
+| USS Iowa | 1,307 | 300 |
+| Tiger I | 230 | 150 |
+| M1A2 Abrams | 166 | 150 |
+| T-90M | 1,119 | 150 |

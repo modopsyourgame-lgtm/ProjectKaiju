@@ -13,6 +13,8 @@ return {
 	-- Player / Character / Instance 에 설정하는 Attribute 이름
 	-- (포인트·해금·업그레이드는 Attribute 로 복제하지 않는다: 다른 플레이어에게도 보인다. 2a단계 D-035)
 	Attr = {
+		EquipmentAppearance = "EquipmentAppearance", -- 차량 차체에 적용할 외형 ID
+		EquipmentPartCount = "EquipmentPartCount", -- 저장된 외형 사본의 BasePart 수
 		Faction = "Faction", -- Player, Character: 현재 진영(string). 진영 미선택이면 Player 에는 설정되지 않는다(nil)
 		SpawnPhase = "SpawnPhase", -- Player: 스폰 단계(string, Logic/SpawnFlow.Phase 값). 서버만 설정, 클라이언트는 읽기만
 		SpawnAt = "SpawnAt", -- Player: 스폰 가능 시각(number, workspace:GetServerTimeNow() 기준). 대기 중이 아니면 0

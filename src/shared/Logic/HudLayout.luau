@@ -62,6 +62,8 @@ HudLayout.GROUPS = {
 	Core = { SafeInset = true },
 	CoreCountdown = { SafeInset = true }, -- 카운트다운 알약(Id "Core.Countdown"): 사망·전환 대기 장면 전용
 	MonsterSelectOpen = { SafeInset = true },
+	RadarHuman = { SafeInset = false },
+	RadarMonster = { SafeInset = false },
 	VehicleSummonOpen = { SafeInset = true },
 	SpawnChoiceOpen = { SafeInset = true },
 	FarmGarageOpen = { SafeInset = true },
@@ -336,6 +338,13 @@ function HudLayout.fixedAvoid(ctx: any, screen: Screen, isTouch: boolean, scale:
 		local radio = HudLayout.radioRect(ctx, screen, isTouch, scale)
 		table.insert(list, HudLayout.shifted(radio, inset))
 	end
+	if ui.RadarCompass ~= nil then
+		local corner = if isTouch then ctx.Hud.TopCornerWidthPx else 0
+		local compass, warning, coordinates =
+			HudLayout.radarCompassRects(ui.RadarCompass, screen.w, corner, screen.w - corner, inset)
+		table.insert(list, compass)
+		table.insert(list, if warning.h >= coordinates.h then warning else coordinates)
+	end
 	-- Roblox 기본 UI 의 위쪽 모서리 아이콘 줄·플레이어 목록·채팅 창(Config.Hud.ReservedTouch/ReservedPc 에서 점프·이동 스틱만 뺀 것: 그 둘은 각 HUD 배치 함수가 reserves 로 이미 안다)
 	if type(ctx.Hud) == "table" and type(ui.Combat) == "table" then
 		local names: any = if isTouch then ctx.Hud.ReservedTouch else ctx.Hud.ReservedPc
@@ -448,9 +457,11 @@ function HudLayout.monsterRects(
 		table.insert(warningAvoid, mods.MonsterSelectState.openButtonRect(ui, screenS))
 	end
 	if ui.RadarCompass ~= nil then
-		local compass, warning = HudLayout.radarCompassRects(ui.RadarCompass, screenS.w)
-		table.insert(warningAvoid, compass)
-		table.insert(warningAvoid, warning)
+		local corner = if isTouch then ctx.Hud.TopCornerWidthPx else 0
+		local compass, warning =
+			HudLayout.radarCompassRects(ui.RadarCompass, screen.w, corner, screen.w - corner, inset)
+		table.insert(warningAvoid, HudLayout.shifted(compass, -inset))
+		table.insert(warningAvoid, HudLayout.shifted(warning, -inset))
 	end
 	return { Bar = bar, Attack = attack, Warning = mods.MonsterHudState.warningRect(monsterUi, screenS, warningAvoid) }
 end
@@ -595,14 +606,28 @@ function HudLayout.toastRows(
 end
 
 -- 장면 하나의 모든 요소(화면 원점 좌표). 묶음 순서는 groups 와 무관하게 위 배치 순서로 고정한다.
-function HudLayout.radarCompassRects(cfg: any, width: number): (Rect, Rect)
-	local w = math.max(0, math.min(cfg.Width, width - 2 * cfg.Margin))
-	local x = (width - w) / 2
-	return { x = x, y = cfg.Margin, w = w, h = cfg.Height }, {
+function HudLayout.radarCompassRects(
+	cfg: any,
+	width: number,
+	left: number?,
+	right: number?,
+	topbarBottom: number?
+): (Rect, Rect, Rect)
+	local center = width / 2
+	local available = 2 * (math.min(center - (left or 0), (right or width) - center) - cfg.Margin)
+	local y = 0
+	if available < cfg.MinWidth then
+		y = topbarBottom or 0
+		available = width - 2 * cfg.Margin
+	end
+	local w = math.max(0, math.min(cfg.Width, available))
+	local x = center - w / 2
+	local below = y + cfg.Height + cfg.Gap
+	return { x = x, y = y, w = w, h = cfg.Height }, { x = x, y = below, w = w, h = cfg.WarningHeight }, {
 		x = x,
-		y = cfg.Margin + cfg.Height + cfg.Gap,
+		y = below,
 		w = w,
-		h = cfg.WarningHeight,
+		h = cfg.CoordinateHeight,
 	}
 end
 
@@ -642,10 +667,17 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	-- ② 열기 버튼
 	if want.MonsterSelectOpen then
 		add(builder, "MonsterSelectOpen", "Open", "Button", opens.Monster)
-		if ui.RadarCompass ~= nil then
-			local compass, warning = HudLayout.radarCompassRects(ui.RadarCompass, screenS.w)
-			add(builder, "MonsterSelectOpen", "Compass", "Label", compass)
-			add(builder, "MonsterSelectOpen", "RadarWarning", "Label", warning)
+	end
+	if ui.RadarCompass ~= nil and (want.RadarHuman or want.RadarMonster) then
+		local group = if want.RadarMonster then "RadarMonster" else "RadarHuman"
+		local corner = if touch then ctx.Hud.TopCornerWidthPx else 0
+		local compass, warning, coordinates =
+			HudLayout.radarCompassRects(ui.RadarCompass, screen.w, corner, screen.w - corner, inset)
+		add(builder, group, "Compass", "Label", compass)
+		if want.RadarMonster then
+			add(builder, group, "RadarWarning", "Label", warning)
+		else
+			add(builder, group, "Coordinates", "Label", coordinates)
 		end
 	end
 	if want.VehicleSummonOpen then

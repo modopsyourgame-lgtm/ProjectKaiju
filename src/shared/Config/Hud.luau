@@ -35,15 +35,25 @@ return {
 	Scenes = {
 		{
 			Id = "CivilianWalk",
-			Groups = { "Core", "Combat", "FarmGarageOpen", "BuildOpen", "Radio", "FarmToast", "BuildToast" },
+			Groups = {
+				"RadarHuman",
+				"Core",
+				"Combat",
+				"FarmGarageOpen",
+				"BuildOpen",
+				"Radio",
+				"FarmToast",
+				"BuildToast",
+			},
 		},
 		{
 			Id = "CivilianBuildMode",
-			Groups = { "Core", "Combat", "BuildOpen", "BuildModeBar", "Radio", "BuildToast" },
+			Groups = { "RadarHuman", "Core", "Combat", "BuildOpen", "BuildModeBar", "Radio", "BuildToast" },
 		},
 		{
 			Id = "CivilianVehicle",
 			Groups = {
+				"RadarHuman",
 				"Core",
 				"VehicleHud",
 				"VehicleWeaponHud",
@@ -56,11 +66,12 @@ return {
 		},
 		{
 			Id = "MilitaryWalk",
-			Groups = { "Core", "Combat", "VehicleSummonOpen", "SpawnChoiceOpen", "Radio", "BaseToast" },
+			Groups = { "RadarHuman", "Core", "Combat", "VehicleSummonOpen", "SpawnChoiceOpen", "Radio", "BaseToast" },
 		},
 		{
 			Id = "MilitaryGroundVehicle",
 			Groups = {
+				"RadarHuman",
 				"Core",
 				"VehicleHud",
 				"VehicleWeaponHud",
@@ -73,6 +84,7 @@ return {
 		{
 			Id = "MilitaryAircraft",
 			Groups = {
+				"RadarHuman",
 				"Core",
 				"VehicleHud",
 				"VehicleWeaponHud",
@@ -86,6 +98,7 @@ return {
 		{
 			Id = "MilitaryShip",
 			Groups = {
+				"RadarHuman",
 				"Core",
 				"VehicleHud",
 				"VehicleWeaponHud",
@@ -98,11 +111,11 @@ return {
 		},
 		{
 			Id = "MilitaryDead",
-			Groups = { "Core", "CoreCountdown", "SpawnChoiceOpen", "BaseToast" },
+			Groups = { "RadarHuman", "Core", "CoreCountdown", "SpawnChoiceOpen", "BaseToast" },
 		},
-		{ Id = "MonsterDead", Groups = { "Core", "CoreCountdown", "MonsterSelectOpen" } },
-		{ Id = "MonsterGround", Groups = { "Core", "MonsterHud", "MonsterSelectOpen" } },
-		{ Id = "MonsterFlying", Groups = { "Core", "MonsterHud", "FlightHud", "MonsterSelectOpen" } },
+		{ Id = "MonsterDead", Groups = { "RadarMonster", "Core", "CoreCountdown", "MonsterSelectOpen" } },
+		{ Id = "MonsterGround", Groups = { "RadarMonster", "Core", "MonsterHud", "MonsterSelectOpen" } },
+		{ Id = "MonsterFlying", Groups = { "RadarMonster", "Core", "MonsterHud", "FlightHud", "MonsterSelectOpen" } },
 	},
 
 	-- 모달 패널(상점·클랜·차고·건설 메뉴·무전 패널·스폰 선택·차량 소환·괴수 선택·품질 설정)은 HUD 와 겹쳐도 된다(막 위에 뜬다).

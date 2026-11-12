@@ -58,6 +58,17 @@ return function(t)
 		},
 	}
 
+	t.test("나침반은 Roblox 상단 영역을 피하면서 화면 상단 가운데에 고정된다", function()
+		local compass, warning, coords = HudLayout.radarCompassRects(Ui.RadarCompass, 640, 236, 590, 58)
+		t.expect(compass.y).toBe(0)
+		t.expect(compass.x + compass.w / 2).toBe(320)
+		t.expect(compass.x >= 236 and compass.x + compass.w <= 590).toBe(true)
+		t.expect(coords.y).toBe(compass.h + Ui.RadarCompass.Gap)
+		t.expect(warning.y).toBe(coords.y)
+		local narrow = HudLayout.radarCompassRects(Ui.RadarCompass, 280, 152, 280, 58)
+		t.expect(narrow.y).toBe(58)
+	end)
+
 	local function optionsFor(screen)
 		return {
 			Scale = HudLayout.scaleOf(ctx, screen),

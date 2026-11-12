@@ -1,4 +1,5 @@
 --!strict
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -22,7 +23,7 @@ local RadarController = { Name = "RadarController", Priority = 105 }
 local janitor = Janitor.new()
 local cfg, text = Config.Radar, Config.Strings.Radar
 local compassCfg = Config.Ui.RadarCompass
-local military, monster = Names.Faction.Military, Names.Faction.Monster
+local military, monster, civilian = Names.Faction.Military, Names.Faction.Monster, Names.Faction.Civilian
 local contacts: { Contact } = {}
 local sources: { Source } = {}
 local operator = false
@@ -119,8 +120,14 @@ function RadarController.Start()
 	local hud = screen(gui, "RadarHud", cfg.DisplayOrder)
 	local modal = screen(gui, "RadarMap", cfg.MapDisplayOrder)
 	modal.Enabled = false
-	local strip = frame(hud, "Compass", cfg.PanelColor)
-	local warning = label(hud, "RadarWarning", text.Caught, cfg.TextSize)
+	local compassScreen = screen(gui, "RadarCompass", cfg.DisplayOrder)
+	compassScreen.IgnoreGuiInset = true
+	compassScreen.ScreenInsets = Enum.ScreenInsets.None
+	local strip = frame(compassScreen, "Compass", cfg.PanelColor)
+	local coordinates = label(compassScreen, "Coordinates", "", compassCfg.CoordinateTextSize)
+	coordinates.BackgroundTransparency = 0
+	coordinates.BackgroundColor3 = color(cfg.PanelColor)
+	local warning = label(compassScreen, "RadarWarning", text.Caught, cfg.TextSize)
 	warning.TextColor3 = color(cfg.WarningColor)
 	local mapButton = button(hud, "OpenMap", text.Map)
 	mapButton.AnchorPoint = Vector2.new(1, 0)
@@ -181,26 +188,35 @@ function RadarController.Start()
 	end
 	local ticks: { TextLabel } = {}
 	for _ = 0, math.ceil(2 * cfg.CompassHalfAngle / cfg.CompassStep) + 1 do
-		local tick = label(strip, "Tick", "", cfg.GridTextSize)
+		local tick = label(strip, "Tick", "", compassCfg.TickTextSize)
 		tick.AnchorPoint = Vector2.new(0.5, 0.5)
-		tick.Size = UDim2.fromOffset(
-			compassCfg.Width * cfg.CompassStep / (2 * cfg.CompassHalfAngle),
-			compassCfg.Height - compassCfg.BearingHeight
-		)
+		tick.Size =
+			UDim2.new(cfg.CompassStep / (2 * cfg.CompassHalfAngle), 0, 0, compassCfg.Height - compassCfg.BearingHeight)
 		table.insert(ticks, tick)
 	end
 	strip.ClipsDescendants = true
 	local directionIcons: { [number]: TextLabel } = {}
 	local markers: { [number]: Marker } = {}
 	local function layout()
-		local compass, alert = HudLayout.radarCompassRects(compassCfg, hud.AbsoluteSize.X)
+		local topbar = GuiService:GetInsetArea(Enum.ScreenInsets.TopbarSafeInsets)
+		local fullArea = GuiService:GetInsetArea(Enum.ScreenInsets.None)
+		local leftOffset = -fullArea.Min.X
+		local compass, alert, grid = HudLayout.radarCompassRects(
+			compassCfg,
+			compassScreen.AbsoluteSize.X,
+			topbar.Min.X + leftOffset,
+			topbar.Max.X + leftOffset,
+			topbar.Max.Y - fullArea.Min.Y
+		)
 		place(strip, compass)
 		place(warning, alert)
+		place(coordinates, grid)
 		local availableHeight = modal.AbsoluteSize.Y - 2 * cfg.Map.Padding - cfg.Map.HeadingHeight
 		local size = math.max(0, math.min(cfg.Map.Width, modal.AbsoluteSize.X - 4 * cfg.Map.Padding, availableHeight))
 		panel.Size = UDim2.fromOffset(size + 2 * cfg.Map.Padding, size + cfg.Map.HeadingHeight + 2 * cfg.Map.Padding)
 	end
-	janitor:Add(hud:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	janitor:Add(compassScreen:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
+	janitor:Add(GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(layout))
 	janitor:Add(modal:GetPropertyChangedSignal("AbsoluteSize"):Connect(layout))
 	layout()
 	janitor:Add(mapButton.Activated:Connect(function()
@@ -272,7 +288,8 @@ function RadarController.Start()
 	local function syncFaction()
 		local team = player:GetAttribute(Names.Attr.Faction)
 		local isMonster, isMilitary = team == monster, team == military
-		strip.Visible = isMonster
+		strip.Visible = isMonster or isMilitary or team == civilian
+		coordinates.Visible = isMilitary or team == civilian
 		warning.Visible = isMonster and #sources > 0
 		mapButton.Visible = isMilitary
 		mapButton.Text = if #contacts > 0 then string.format(text.Contacts, #contacts) else text.Map
@@ -317,6 +334,10 @@ function RadarController.Start()
 			end
 			local character = player.Character
 			local position = if character then character:GetPivot().Position else camera.CFrame.Position
+			if coordinates.Visible then
+				local x, z = Radar.mapCell(Config.Map.Size, cfg.GridScale, position.X, position.Z)
+				coordinates.Text = if character and x and z then string.format("X %03d  Z %03d", x, z) else ""
+			end
 			local iconMargin = compassCfg.IconWidth / math.max(compassCfg.IconWidth, strip.AbsoluteSize.X) / 2
 			for _, source in sources do
 				local delta = source.Position - position

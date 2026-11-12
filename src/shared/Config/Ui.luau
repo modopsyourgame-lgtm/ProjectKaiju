@@ -5,12 +5,16 @@
 return {
 	RadarCompass = {
 		Width = 276, -- 임시값
+		MinWidth = 42, -- 임시값: 중앙의 남은 폭이 작을 때 다음 줄로 이동
 		Margin = 8, -- 임시값
-		Height = 36, -- 임시값
-		BearingHeight = 16, -- 임시값
-		WarningHeight = 20, -- 임시값
-		Gap = 2, -- 임시값
-		IconWidth = 26, -- 임시값
+		Height = 27, -- 임시값
+		BearingHeight = 11, -- 임시값
+		WarningHeight = 16, -- 임시값
+		CoordinateHeight = 16, -- 임시값
+		CoordinateTextSize = 12, -- 임시값
+		TickTextSize = 12, -- 임시값
+		Gap = 1, -- 임시값
+		IconWidth = 24, -- 임시값
 	}, -- 임시값 (px)
 	FactionSelect = {
 		DisplayOrder = 50, -- 임시값: ScreenGui.DisplayOrder

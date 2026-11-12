@@ -57,6 +57,29 @@ return function(t)
 		return vehicle:GetPivot().Position
 	end
 
+	t.test(
+		"소환 성공에만 비용을 차감하고 부족한 잔액으로는 모델을 만들지 않는다",
+		function()
+			local world = newWorld(noCooldown)
+			local player = addSoldier(world, "A")
+			local id = "Mil_Tank_T1"
+			local fee = world.Config.Shop.Prices[id] * world.cfg.Summon.CostFraction
+			world.unlock(player, id)
+			world.setSummonPoints(player, fee - 1)
+			expect({ summon(world, player, id) }).toEqual({ false, "NotEnoughPoints" })
+			expect(#world.vehicleCreateCalls).toBe(0)
+			world.setSummonPoints(player, fee)
+			world.failVehicleCreate(true)
+			expect({ summon(world, player, id) }).toEqual({ false, "Failed" })
+			expect(world.getSummonPoints(player)).toBe(fee)
+			world.failVehicleCreate(false)
+			expect({ summon(world, player, id) }).toEqual({ true, "Ok" })
+			expect(world.getSummonPoints(player)).toBe(0)
+			expect({ summon(world, player, id) }).toEqual({ false, "NotEnoughPoints" })
+			expect(#world.Vehicle.getOwnedVehicles(player)).toBe(1)
+		end
+	)
+
 	t.describe("소환 거절(서버가 서버 사실로 정한다)", function()
 		t.test(
 			"Disabled: 종류 스위치(EnabledClasses)를 끈 차량은 해금해도 거절된다(7a 부터 함선도 켜져 있어 설정을 끄고 확인)",

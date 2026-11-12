@@ -412,22 +412,23 @@ return function(t)
 			end
 		)
 
-		t.test(
-			"'괴수 선택' 버튼: 위쪽 가운데 맨 윗줄(y = FactionSelect.ChangeButtonMargin) — 진영 변경 버튼은 왼쪽 아래 열, 카운트다운은 열기 버튼 줄 아래",
-			function()
-				local F = Ui.FactionSelect
-				for _, screen in { { w = 1280, h = 720 }, { w = 360, h = 640 } } do
-					local rect = State.openButtonRect(Ui, screen)
-					expect(rect.w).toBe(S.OpenButtonSize[1])
-					expect(rect.h).toBe(S.OpenButtonSize[2])
-					expect(rect.x + rect.w / 2).toBeNear(screen.w / 2, 1e-9)
-					expect(rect.y).toBeNear(F.ChangeButtonMargin, 1e-9)
-					-- 카운트다운 알약은 이 버튼 아래에 놓인다(가리지 않는다)
-					local countdown = MapLoadingState.otherHudRects(Ui, screen, #Factions.List).Countdown
-					expect(countdown.y).toBeGreaterThanOrEqual(rect.y + rect.h)
-				end
+		t.test("'괴수 선택' 버튼은 나침반 경고 아래, 카운트다운은 열기 버튼 아래", function()
+			local F = Ui.FactionSelect
+			for _, screen in { { w = 1280, h = 720 }, { w = 360, h = 640 } } do
+				local rect = State.openButtonRect(Ui, screen)
+				expect(rect.w).toBe(S.OpenButtonSize[1])
+				expect(rect.h).toBe(S.OpenButtonSize[2])
+				expect(rect.x + rect.w / 2).toBeNear(screen.w / 2, 1e-9)
+				local compass = Ui.RadarCompass
+				expect(rect.y).toBeNear(
+					F.ChangeButtonMargin + compass.Margin + compass.Height + compass.WarningHeight + compass.Gap,
+					1e-9
+				)
+				-- 카운트다운 알약은 이 버튼 아래에 놓인다(가리지 않는다)
+				local countdown = MapLoadingState.otherHudRects(Ui, screen, #Factions.List, true).Countdown
+				expect(countdown.y).toBeGreaterThanOrEqual(rect.y + rect.h)
 			end
-		)
+		end)
 
 		t.test(
 			"'괴수 선택' 버튼은 여러 화면 크기에서 화면 안이고 진영 변경·카운트다운·포인트·상점·클랜 버튼과 겹치지 않는다",
@@ -435,7 +436,7 @@ return function(t)
 				for _, screen in SCREENS do
 					local rect = State.openButtonRect(Ui, screen)
 					expect(inside(rect, screen)).toBe(true)
-					local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)
+					local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List, true)
 					for _, name in { "ChangeButton", "Countdown", "Points", "ShopButton", "ClanButton" } do
 						expect(CombatUiState.overlaps(rect, others[name])).toBe(false)
 					end

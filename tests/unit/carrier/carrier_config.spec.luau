@@ -16,7 +16,10 @@ return function(t)
 	local FactionCfg = t.load("shared/Config/Faction")
 	local MapCfg = t.load("shared/Config/Map")
 	local VehicleData = t.load("shared/Data/Vehicles")
-	local AssetsVehicles = t.load("shared/Assets/Vehicles")
+	local AssetsVehicles = table.clone(t.load("shared/Assets/Vehicles"))
+	for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
+		AssetsVehicles[id] = spec
+	end
 	local AssetSpec = t.load("shared/Logic/AssetSpec")
 	local CarrierDeck = t.load("shared/Logic/CarrierDeck")
 	local CarrierRepair = t.load("shared/Logic/CarrierRepair")
@@ -298,7 +301,7 @@ return function(t)
 				local _, _, length = hullSize()
 				for _, id in VehicleData.List do
 					local info = VehicleData.Info[id]
-					if info.Class == "Air" and info.FlightModel == "FixedWing" then
+					if info.Class == "Air" and info.FlightModel == "FixedWing" and info.Size ~= "Oversized" then
 						local stats = Aircraft.Stats[id]
 						local need = stats.TakeoffSpeed * stats.TakeoffSpeed / (2 * stats.Acceleration)
 						for _, pad in deck.Pads do

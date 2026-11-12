@@ -10,16 +10,22 @@ return {
 
 	-- 가격(포인트, 양의 정수). 기본 해금 상품은 가격이 없다. 키는 Names.Item.
 	Prices = {
+		Mil_Binoculars_T1 = 2500, -- 임시값
+		Mil_Apc_T1 = 3000, -- 임시값
+		Mil_Artillery_T1 = 4200, -- 임시값
+		Mil_RadarTruck_T1 = 7000, -- 임시값
+		Mil_PatrolPlane_T1 = 7600, -- 임시값
+		Mil_Bomber_T1 = 9000, -- 임시값
 		NonBio_Land_T1 = 3000, -- 임시값
 		NonBio_Sea_T1 = 3000, -- 임시값
 		NonBio_Air_T1 = 3500, -- 임시값
-		Mil_Tank_T1 = 1500, -- 임시값
-		Mil_Fighter_T1 = 4000, -- 임시값
-		Mil_Heli_T1 = 3000, -- 임시값
-		Mil_MissileLauncher_T1 = 2500, -- 임시값
-		Mil_Destroyer_T1 = 6000, -- 임시값
-		Mil_Battleship_T1 = 12000, -- 임시값
-		Mil_Carrier_T1 = 20000, -- 임시값
+		Mil_Tank_T1 = 4200, -- 임시값
+		Mil_Fighter_T1 = 11500, -- 임시값
+		Mil_Heli_T1 = 5500, -- 임시값
+		Mil_MissileLauncher_T1 = 7000, -- 임시값
+		Mil_Destroyer_T1 = 7000, -- 임시값
+		Mil_Battleship_T1 = 8500, -- 임시값
+		Mil_Carrier_T1 = 9500, -- 임시값
 		Civ_Vehicle_1 = 800, -- 임시값
 		Civ_Vehicle_2 = 1200, -- 임시값
 		Mod_Health = 600, -- 임시값

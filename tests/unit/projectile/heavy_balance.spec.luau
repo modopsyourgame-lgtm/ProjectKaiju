@@ -17,6 +17,12 @@ return function(t)
 	local Habitats = t.load("shared/Data/Habitats")
 	local Monsters = t.load("shared/Data/Unlocks/Monsters")
 	local WeaponData = t.load("shared/Data/VehicleWeapons")
+	local heavyWeapons = {}
+	for _, id in WeaponData.List do
+		if WeaponData.Info[id].Kind == "Heavy" then
+			table.insert(heavyWeapons, id)
+		end
+	end
 	local TableUtil = t.load("shared/Util/TableUtil")
 
 	local function sortedMonsterIds(): { string }
@@ -68,7 +74,7 @@ return function(t)
 	local function violations(monsterConfig, weaponsConfig, balance, combat)
 		local target = monsterConfig.BalanceTarget
 		local problems = {}
-		for _, weaponId in WeaponData.List do
+		for _, weaponId in heavyWeapons do
 			local perUnit = vehicleDps(weaponsConfig, balance, combat, weaponId)
 			for _, id in sortedMonsterIds() do
 				local def = Monsters[id]
@@ -111,7 +117,7 @@ return function(t)
 				expect(balance.Units).toBeLessThan(Monster.BalanceTarget.Humans)
 				expect(balance.FewUnits).toBeLessThan(balance.Units)
 				expect(Combat.VersusMultiplier[balance.Faction].Monster).toBeGreaterThan(0)
-				for _, weaponId in WeaponData.List do
+				for _, weaponId in heavyWeapons do
 					expect(balance.HitRatio[weaponId]).toBeGreaterThan(0)
 					expect(vehicleDps(VehicleWeapons, balance, Combat, weaponId)).toBeGreaterThan(0)
 				end
@@ -121,7 +127,7 @@ return function(t)
 		t.test("중화기 한 대의 지속 DPS 는 소총 인간 한 명보다 크다", function()
 			local balance = ProjectileConfig.BalanceTarget
 			local rifleDps = MonsterStats.humanDps(Weapons[Monster.BalanceTarget.Weapon], Combat, Monster.BalanceTarget)
-			for _, weaponId in WeaponData.List do
+			for _, weaponId in heavyWeapons do
 				expect(vehicleDps(VehicleWeapons, balance, Combat, weaponId)).toBeGreaterThan(rifleDps)
 			end
 		end)
@@ -136,7 +142,7 @@ return function(t)
 					expect(#sortedMonsterIds()).toBe(6)
 					local target = Monster.BalanceTarget
 					local balance = ProjectileConfig.BalanceTarget
-					for _, weaponId in WeaponData.List do
+					for _, weaponId in heavyWeapons do
 						local perUnit = vehicleDps(VehicleWeapons, balance, Combat, weaponId)
 						for _, id in sortedMonsterIds() do
 							local def = Monsters[id]
@@ -152,7 +158,7 @@ return function(t)
 				function()
 					local target = Monster.BalanceTarget
 					local balance = ProjectileConfig.BalanceTarget
-					for _, weaponId in WeaponData.List do
+					for _, weaponId in heavyWeapons do
 						local perUnit = vehicleDps(VehicleWeapons, balance, Combat, weaponId)
 						for _, id in sortedMonsterIds() do
 							local def = Monsters[id]

@@ -98,6 +98,19 @@ return function(t)
 		return Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), -math.cos(yaw) * math.cos(pitch))
 	end
 
+	t.test("폭격기는 조준 방향과 관계없이 아래로 투하하고 기체 속도를 물려준다", function()
+		local world, driven = newScene({ vehicle = "Mil_Bomber_T1" })
+		local flightVelocity = Vector3.new(10, 0, -80)
+		driven.Vehicle.PrimaryPart.AssemblyLinearVelocity = flightVelocity
+		world.fireVehicle(driven.Player, 1, FORWARD)
+		local shot = world.spy.calls[1]
+		local bomb = world.Config.VehicleWeapons.VWpn_Bomb_T1.Projectile
+		expect(shot.WeaponId).toBe("VWpn_Bomb_T1")
+		near(shot.Velocity, flightVelocity.X, -bomb.Speed, flightVelocity.Z)
+		expect(shot.Origin.Y).toBeLessThan(driven.Vehicle.PrimaryPart.Position.Y)
+		expect(shot.Gravity).toBe(bomb.Gravity)
+	end)
+
 	t.describe("항공기 운전자는 슬롯 1·2 를 각자의 탄창으로 쏜다", function()
 		t.test(
 			"전투기: 슬롯 1 = 기관포, 슬롯 2 = 공대공 미사일(서버 값으로 spawn, Fired 시그널)",

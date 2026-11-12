@@ -48,6 +48,9 @@ export type SpawnRequest = {
 	Explosion: { Radius: number, FullRadius: number, EdgeRatio: number, Damage: number },
 	IgnoreInstances: { Instance }?,
 	FireSeq: number?,
+	ServerVisual: boolean?,
+	HomingTarget: Model?,
+	HomingTurnRate: number?,
 	OwnerKey: string?,
 	PelletVelocities: { Vector3 }?, -- 거치 산탄총의 차량 피격용 펠릿. 시각 효과는 대표 투사체 하나를 쓴다.
 	TargetFactions: { string }?, -- 8단계: 이 진영(Names.Faction 값)의 대상만 맞힌다(아군 오사 필터). nil 이면 필터 없음(6b 동작 그대로)
@@ -60,6 +63,13 @@ type ProjectileRecord = {
 	Id: number,
 	Spec: Projectile.Spec,
 	State: Projectile.State,
+	Guidance: {
+		Target: Model,
+		Position: Projectile.Vec3,
+		Velocity: Projectile.Vec3,
+		TurnRate: number,
+		LastUpdate: number,
+	}?,
 	Attacker: Player?,
 	AttackerFaction: string?,
 	WeaponId: string,
@@ -403,6 +413,17 @@ local function requestShapeOk(req: any): boolean
 	if req.FireSeq ~= nil and not Validate.finite(req.FireSeq) then
 		return false
 	end
+	if
+		req.HomingTarget ~= nil
+		and (
+			not isInstance(req.HomingTarget)
+			or not req.HomingTarget:IsA("Model")
+			or not Validate.finite(req.HomingTurnRate)
+			or req.HomingTurnRate <= 0
+		)
+	then
+		return false
+	end
 	if not validInstanceList(req.IgnoreInstances) then
 		return false
 	end
@@ -489,6 +510,15 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 		Id = nextId,
 		Spec = spec,
 		State = Projectile.newState(),
+		Guidance = if req.HomingTarget and req.HomingTurnRate
+			then {
+				Target = req.HomingTarget,
+				Position = spec.Origin,
+				Velocity = spec.Velocity,
+				TurnRate = req.HomingTurnRate,
+				LastUpdate = 0,
+			}
+			else nil,
 		Attacker = attacker,
 		AttackerFaction = attackerFaction,
 		WeaponId = req.WeaponId,
@@ -519,9 +549,12 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 	local fx = Config.Projectile.Fx
 	for _, index in Projectile.fxRecipients(spec, positions, fx.Radius, fx.PathSamples) do
 		local player = owners[index]
-		if player ~= attacker then
+		if player ~= attacker or req.ServerVisual then
 			table.insert(record.Recipients, player)
 		end
+	end
+	if req.ServerVisual and attacker ~= nil and not table.find(record.Recipients, attacker) then
+		table.insert(record.Recipients, attacker)
 	end
 	if #record.Recipients > 0 then
 		Net.fireClients(Names.Remote.ProjectileSpawned, record.Recipients, {
@@ -797,6 +830,57 @@ local function stepPellets(record: ProjectileRecord, dt: number)
 	end
 end
 
+local function advanceRecord(
+	record: ProjectileRecord,
+	dt: number
+): (Projectile.State, Projectile.Vec3, Projectile.Vec3, string?)
+	local guidance = record.Guidance
+	local maxStep = Config.Projectile.Step.MaxStepSeconds
+	if guidance == nil then
+		return Projectile.advance(record.Spec, record.State, dt, maxStep)
+	end
+	local target = if guidance.Target.Parent ~= nil then guidance.Target:FindFirstChild(ROOT_PART) else nil
+	local player = Players:GetPlayerFromCharacter(guidance.Target)
+	local humanoid = guidance.Target:FindFirstChildOfClass("Humanoid")
+	if
+		target
+		and target:IsA("BasePart")
+		and humanoid
+		and humanoid.Health > 0
+		and player
+		and services.FactionService.getFaction(player) == Names.Faction.Monster
+	then
+		guidance.Velocity = Projectile.steer(
+			guidance.Velocity,
+			guidance.Position,
+			toVec(target.Position),
+			guidance.TurnRate * math.min(dt, maxStep)
+		)
+	end
+	local previous = record.State
+	local segment = table.clone(record.Spec)
+	segment.Origin = guidance.Position
+	segment.Velocity = guidance.Velocity
+	segment.Lifetime -= previous.Age
+	local step, from, to, ended = Projectile.advance(segment, { Age = 0, Travelled = previous.Travelled }, dt, maxStep)
+	step.Age += previous.Age
+	guidance.Position = to
+	if ended == nil and step.Age - guidance.LastUpdate >= Config.Projectile.Fx.GuidanceUpdateInterval then
+		guidance.LastUpdate = step.Age
+		Net.fireClients(Names.Remote.ProjectileSpawned, record.Recipients, {
+			Id = record.Id,
+			WeaponId = record.WeaponId,
+			Origin = fromVec(to),
+			Velocity = fromVec(guidance.Velocity),
+			Gravity = 0,
+			Lifetime = record.Spec.Lifetime - step.Age,
+			ServerTime = serverNow(),
+			Update = true,
+		})
+	end
+	return step, from, to, ended
+end
+
 local function stepRecord(record: ProjectileRecord, explosionsLeft: number): number
 	local dt = record.Accum
 	record.Accum = 0
@@ -808,8 +892,7 @@ local function stepRecord(record: ProjectileRecord, explosionsLeft: number): num
 		return explosionsLeft
 	end
 	if record.Blast == nil then
-		local newState, from, to, ended =
-			Projectile.advance(record.Spec, record.State, dt, Config.Projectile.Step.MaxStepSeconds)
+		local newState, from, to, ended = advanceRecord(record, dt)
 		record.State = newState
 		local fromV, toV = fromVec(from), fromVec(to)
 		local delta = toV - fromV

@@ -111,10 +111,19 @@ return {
 			Name = "비생물형 항공 괴수 1단계",
 			Desc = "재생이 높고 감지 범위가 매우 넓다",
 		},
+		Mil_Apc_T1 = { Name = "장갑차", Desc = "기관총을 장착한 중장갑 지상 차량" },
+		Mil_Binoculars_T1 = {
+			Name = "망원경",
+			Desc = "조준점의 격자 좌표를 확인하고 무전으로 전송",
+		},
+		Mil_Artillery_T1 = { Name = "자주포", Desc = "곡사포를 장착한 중장갑 지상 차량" },
+		Mil_RadarTruck_T1 = { Name = "레이더 차량", Desc = "괴수를 탐지하는 지상 차량" },
+		Mil_PatrolPlane_T1 = { Name = "초계기", Desc = "괴수를 탐지하는 항공기" },
+		Mil_Bomber_T1 = { Name = "폭격기", Desc = "폭탄을 투하하는 대형 항공기" },
 		Mil_Tank_T1 = { Name = "전차", Desc = "기지에서 소환하는 지상 차량" },
 		Mil_Fighter_T1 = { Name = "전투기", Desc = "기지에서 소환하는 항공기" },
 		Mil_Heli_T1 = { Name = "헬리콥터", Desc = "기지에서 소환하는 항공기" },
-		Mil_MissileLauncher_T1 = { Name = "미사일 발사기", Desc = "기지에서 소환하는 지상 장비" },
+		Mil_MissileLauncher_T1 = { Name = "미사일 수송차량", Desc = "기지에서 소환하는 지상 차량" },
 		Mil_Destroyer_T1 = { Name = "구축함", Desc = "해군기지 앞바다에서 소환하는 함선" },
 		Mil_Battleship_T1 = { Name = "전함", Desc = "해군기지 앞바다에서 소환하는 함선" },
 		Mil_Carrier_T1 = { Name = "항공모함", Desc = "항공 유닛의 스폰 지점이 되는 함선" },
@@ -294,6 +303,7 @@ return {
 			NotAlive = "지금은 소환할 수 없습니다",
 			NotReady = "맵이 준비되는 중입니다",
 			NotUnlocked = "해금하지 않은 차량입니다",
+			NotEnoughPoints = "차량 소환에 필요한 포인트가 부족합니다",
 			Cooldown = "잠시 뒤에 다시 소환하세요",
 			NoPad = "가까운 소환 패드가 없습니다",
 			PadBusy = "패드 위에 다른 차량이 있습니다",
@@ -321,6 +331,9 @@ return {
 	-- 6b단계 차량 무기 HUD(docs/stages/stage-6b.md §3.3·§4, Logic/VehicleWeaponHudState). Names = 차량 무기 ID → 표시 이름(Data/VehicleWeapons 의 모든 ID 가 있어야 한다).
 	VehicleWeapon = {
 		Names = {
+			VWpn_MachineGun_T1 = "기관총",
+			VWpn_Artillery_T1 = "자주포 곡사포",
+			VWpn_Bomb_T1 = "폭탄",
 			VWpn_TankCannon_T1 = "전차 포",
 			VWpn_Missile_T1 = "미사일 발사기",
 			VWpn_AutoCannon_T1 = "기관포",
@@ -481,6 +494,7 @@ return {
 				NotAlive = "지금은 꺼낼 수 없습니다",
 				NotReady = "맵이 준비되는 중입니다",
 				NotUnlocked = "해금하거나 파밍한 차량이 아닙니다",
+				NotEnoughPoints = "차량 소환에 필요한 포인트가 부족합니다",
 				Cooldown = "잠시 뒤에 다시 꺼내세요",
 				LimitReached = "서버에 차량이 너무 많습니다",
 				NoSpace = "앞에 차량을 놓을 자리가 없습니다",
@@ -596,6 +610,27 @@ return {
 	},
 
 	-- 11단계 무전(Logic/RadioUiState·Ui/Radio*View). 코드 → 문구 표 Results 는 RadioRules.Code 의 모든 키 + Throttled·Error 를 덮는다(radio_config.spec 가 검사). %d / %s 는 string.format 자리표시자.
+	Radar = {
+		Map = "지도",
+		Close = "닫기",
+		Caught = "레이더에 포착됨",
+		Contacts = "레이더 포착 %d",
+		Lock = "%s 락온",
+		Locked = "%s (락온)",
+	},
+	Targeting = {
+		Direct = "직접 조준",
+		Radar = "레이더 락온",
+		Coordinate = "좌표 사격",
+		NoLock = "선택할 락온 없음",
+		Target = "%s ▸",
+		Binoculars = "망원경",
+		CloseBinoculars = "망원경 내리기",
+		Send = "좌표 무전",
+		CoordinateText = "X %03d Z %03d",
+		NoCoordinate = "좌표 없음",
+		RadioUnavailable = "무전 채널을 확인하세요",
+	},
 	Radio = {
 		ButtonText = "무전", -- 무전 버튼(PC 는 주파수가 붙는다: ButtonTextPc)
 		ButtonTextPc = "무전 %d", -- 주파수가 있을 때 PC 버튼 글자(%d = 주파수 번호)

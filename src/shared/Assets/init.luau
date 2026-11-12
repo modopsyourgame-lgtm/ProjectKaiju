@@ -9,7 +9,8 @@
 
 local Assets = {}
 
-local models: { [string]: any } = {}
+local modelConfig = script.Parent:WaitForChild("Config"):WaitForChild("MilitaryVehiclePlaceholders")
+local models: { [string]: any } = table.clone(require(modelConfig))
 
 for _, child in script:GetChildren() do
 	if child:IsA("ModuleScript") then

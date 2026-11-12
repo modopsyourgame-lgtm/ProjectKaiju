@@ -232,29 +232,26 @@ return function(t)
 			end
 		)
 
-		t.test(
-			"실제 데이터: 모든 고정익의 활주 필요 거리 x TakeoffMarginRatio <= 모든 갑판 패드의 선수까지 거리",
-			function()
-				local deck = VehicleData.Info.Mil_Carrier_T1.Deck
-				local halfLength = AssetsVehicles.Mil_Carrier_T1.Size[3] / 2
-				local checked = 0
-				for _, id in VehicleData.List do
-					local info = VehicleData.Info[id]
-					if info.Class == "Air" then
-						local run = Deck.takeoffRun(info.FlightModel, AircraftCfg.Stats[id])
-						if info.FlightModel == "Rotary" then
-							expect(run).toBe(0)
-						end
-						for _, pad in deck.Pads do
-							expect(run * CarrierCfg.Deck.TakeoffMarginRatio <= Deck.runToBow(deck, halfLength, pad)).toBe(
-								true
-							)
-						end
-						checked += 1
+		t.test("실제 데이터: 갑판 소환 가능 기체의 활주 거리는 갑판 길이 이하다", function()
+			local deck = VehicleData.Info.Mil_Carrier_T1.Deck
+			local halfLength = AssetsVehicles.Mil_Carrier_T1.Size[3] / 2
+			local checked = 0
+			for _, id in VehicleData.List do
+				local info = VehicleData.Info[id]
+				if info.Class == "Air" and info.Size ~= "Oversized" then
+					local run = Deck.takeoffRun(info.FlightModel, AircraftCfg.Stats[id])
+					if info.FlightModel == "Rotary" then
+						expect(run).toBe(0)
 					end
+					for _, pad in deck.Pads do
+						expect(run * CarrierCfg.Deck.TakeoffMarginRatio <= Deck.runToBow(deck, halfLength, pad)).toBe(
+							true
+						)
+					end
+					checked += 1
 				end
-				expect(checked >= 2).toBe(true)
 			end
-		)
+			expect(checked >= 2).toBe(true)
+		end)
 	end)
 end

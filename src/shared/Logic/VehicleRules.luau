@@ -106,6 +106,7 @@ VehicleRules.Code = {
 	NotAlive = "NotAlive",
 	NotReady = "NotReady",
 	NotUnlocked = "NotUnlocked",
+	NotEnoughPoints = "NotEnoughPoints",
 	Cooldown = "Cooldown",
 	NoPad = "NoPad",
 	PadBusy = "PadBusy",
@@ -330,6 +331,11 @@ function VehicleRules.occupiesPad(vehicle: Point, padX: number, padZ: number, oc
 end
 
 -- (7a) 패드 종류 kind 의 소환 범위(studs). cfg.Summon.RangeByKind[kind] 가 유한한 숫자면 그 값, 아니면 cfg.Summon.Range(유한한 숫자여야 함, 아니면 error). pickPad 가 이 함수로 범위를 읽는다.
+-- 프로필의 잔액 단위는 정수다. 소수 포인트는 가장 가까운 정수로 반올림한다.
+function VehicleRules.summonCost(price: number, fraction: number): number
+	return math.floor(price * fraction + 0.5)
+end
+
 function VehicleRules.rangeFor(cfg: any, kind: string): number
 	local summon = sectionOf(cfg, "Summon")
 	local byKind: any = summon.RangeByKind

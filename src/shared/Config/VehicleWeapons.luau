@@ -38,6 +38,110 @@
 --   VisualColor            { r, g, b }
 
 return {
+	VWpn_MachineGun_T1 = {
+		FireMode = "Auto",
+		Kind = "Explosion",
+		RoundsPerMinute = 540, -- 임시값
+		MagazineSize = 60, -- 임시값
+		ReserveAmmo = 240, -- 임시값
+		ReloadTime = 4, -- 임시값
+		EquipTime = 0.4, -- 임시값
+		Spread = 1, -- 임시값
+		MovingSpreadAdd = 0, -- 임시값
+		SpreadPerShot = 0, -- 임시값
+		SpreadRecoverPerSecond = 2, -- 임시값
+		MaxSpread = 1, -- 임시값
+		Projectile = {
+			Speed = 550, -- 임시값
+			Gravity = 0, -- 임시값
+			Lifetime = 1.1, -- 임시값
+			MaxRange = 420, -- 임시값
+			ExplosionRadius = 1.5, -- 임시값
+			ExplosionFullRadius = 1.5, -- 임시값
+			ExplosionEdgeRatio = 1, -- 임시값
+			ExplosionDamage = 24, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, 3, 0 }, -- 임시값
+			MuzzleLength = 4, -- 임시값
+			YawMin = -180, -- 임시값
+			YawMax = 180, -- 임시값
+			PitchMin = -12, -- 임시값
+			PitchMax = 55, -- 임시값
+		},
+		VisualSize = { 0.5, 0.5, 1 }, -- 임시값
+		VisualColor = { 210, 210, 210 }, -- 임시값
+	},
+
+	VWpn_Artillery_T1 = {
+		Targeting = { Range = 1200, Lifetime = 13, PathRange = 1900, HighArc = true }, -- 임시값 (studs, 초, 도/초)
+		FireMode = "Semi",
+		Kind = "Heavy",
+		RoundsPerMinute = 12, -- 임시값
+		MagazineSize = 3, -- 임시값
+		ReserveAmmo = 15, -- 임시값
+		ReloadTime = 8, -- 임시값
+		EquipTime = 0.4, -- 임시값
+		Spread = 0, -- 임시값
+		MovingSpreadAdd = 0, -- 임시값
+		SpreadPerShot = 0, -- 임시값
+		SpreadRecoverPerSecond = 2, -- 임시값
+		MaxSpread = 0, -- 임시값
+		Projectile = {
+			Speed = 210, -- 임시값
+			Gravity = 34, -- 임시값
+			Lifetime = 13, -- 임시값
+			MaxRange = 1850, -- 임시값
+			ExplosionRadius = 22, -- 임시값
+			ExplosionFullRadius = 7, -- 임시값
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 2450, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, 3.5, 0 }, -- 임시값
+			MuzzleLength = 4, -- 임시값
+			YawMin = -180, -- 임시값
+			YawMax = 180, -- 임시값
+			PitchMin = 20, -- 임시값
+			PitchMax = 78, -- 임시값
+		},
+		VisualSize = { 0.5, 0.5, 1 }, -- 임시값
+		VisualColor = { 210, 210, 210 }, -- 임시값
+	},
+
+	VWpn_Bomb_T1 = {
+		FireMode = "Semi",
+		Kind = "Heavy",
+		RoundsPerMinute = 24, -- 임시값
+		MagazineSize = 4, -- 임시값
+		ReserveAmmo = 12, -- 임시값
+		ReloadTime = 9, -- 임시값
+		EquipTime = 0.4, -- 임시값
+		Spread = 0, -- 임시값
+		MovingSpreadAdd = 0, -- 임시값
+		SpreadPerShot = 0, -- 임시값
+		SpreadRecoverPerSecond = 2, -- 임시값
+		MaxSpread = 0, -- 임시값
+		Projectile = {
+			Speed = 30, -- 임시값
+			Gravity = 100, -- 임시값
+			Lifetime = 6, -- 임시값
+			MaxRange = 1300, -- 임시값
+			ExplosionRadius = 24, -- 임시값
+			ExplosionFullRadius = 8, -- 임시값
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 2300, -- 임시값
+		},
+		Mount = {
+			PivotOffset = { 0, -3, 0 }, -- 임시값
+			MuzzleLength = 1, -- 임시값
+			ConeHalfAngle = 4, -- 임시값
+			ConeAxisPitch = -90, -- 임시값
+		},
+		VisualSize = { 0.5, 0.5, 1 }, -- 임시값
+		VisualColor = { 210, 210, 210 }, -- 임시값
+	},
+
 	VWpn_TankCannon_T1 = {
 		FireMode = "Semi",
 		RoundsPerMinute = 15, -- 임시값 (느린 단발: 4초 간격)
@@ -73,6 +177,7 @@ return {
 		VisualColor = { 190, 190, 195 }, -- 임시값
 	},
 	VWpn_Missile_T1 = {
+		Targeting = { Range = 2800, Lifetime = 17, PathRange = 4200, TurnRate = 95 }, -- 임시값 (studs, 초, 도/초)
 		FireMode = "Auto",
 		RoundsPerMinute = 72, -- 임시값 (연발: 약 0.83초 간격)
 		MagazineSize = 12, -- 임시값
@@ -147,6 +252,7 @@ return {
 		VisualColor = { 255, 235, 150 }, -- 임시값
 	},
 	VWpn_AirMissile_T1 = {
+		Targeting = { Range = 3400, Lifetime = 17, PathRange = 4400, TurnRate = 105 }, -- 임시값 (studs, 초, 도/초)
 		FireMode = "Semi",
 		RoundsPerMinute = 40, -- 임시값 (1.5초 간격)
 		MagazineSize = 4, -- 임시값
@@ -329,6 +435,7 @@ return {
 		VisualColor = { 190, 190, 195 }, -- 임시값
 	},
 	VWpn_ShipMissile_T1 = {
+		Targeting = { Range = 3600, Lifetime = 18, PathRange = 4600, TurnRate = 85 }, -- 임시값 (studs, 초, 도/초)
 		FireMode = "Auto",
 		RoundsPerMinute = 30, -- 임시값 (2초 간격)
 		MagazineSize = 4, -- 임시값

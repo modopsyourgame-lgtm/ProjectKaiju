@@ -56,6 +56,20 @@ return function(t)
 		expect(result.Destroyed).toBe(true)
 	end
 
+	t.test("파밍 권리로 꺼낸 차량도 소환 비용을 내고 권리는 유지한다", function()
+		local world = newWorld()
+		local player = civilian(world)
+		local fee = world.Config.Shop.Prices[CAR1] * world.Config.Vehicle.Summon.CostFraction
+		world.grantFarm(player, "Vehicle", CAR1)
+		world.setSummonPoints(player, fee - 1)
+		expect({ world.Vehicle.summon(player, CAR1) }).toEqual({ false, "NotEnoughPoints" })
+		expect(world.farmInventory(player).Vehicles[CAR1]).toBe(1)
+		world.setSummonPoints(player, fee)
+		expect({ world.Vehicle.summon(player, CAR1) }).toEqual({ true, "Ok" })
+		expect(world.getSummonPoints(player)).toBe(0)
+		expect(world.farmInventory(player).Vehicles[CAR1]).toBe(1)
+	end)
+
 	t.describe("파밍 차량이 파괴되면 권리 1개가 사라진다", function()
 		t.test("권리 1개 소멸 + LedgerChanged(Consume) + 새 Farm.State(권리 개수 반영)", function()
 			local world = newWorld()

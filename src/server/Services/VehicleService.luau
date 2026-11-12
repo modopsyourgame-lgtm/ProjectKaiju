@@ -43,6 +43,7 @@ local VehicleCheck = require(Logic:WaitForChild("VehicleCheck"))
 local VehicleDamage = require(Logic:WaitForChild("VehicleDamage"))
 local VehicleDrive = require(Logic:WaitForChild("VehicleDrive"))
 local VehicleRules = require(Logic:WaitForChild("VehicleRules"))
+local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local FarmSummon = require(Logic:WaitForChild("FarmSummon"))
 local Assets = require(Shared:WaitForChild("Assets"))
 local Util = Shared:WaitForChild("Util")
@@ -843,6 +844,37 @@ local function rejectSummon(code: string): (boolean, string)
 	return false, code
 end
 
+-- 배치가 가능한지 검사한 뒤 같은 동기 구간에서 차감한다. 모델 생성이 실패하면 청구하지 않는다.
+local function checkSummonFee(player: Player, vehicleId: string): (string, number)
+	local price = Config.Shop.Prices[vehicleId]
+	local data = serviceTable.DataService
+	if price == nil or data == nil then
+		return CODE.NotReady, 0
+	end
+	local cost = VehicleRules.summonCost(price, Config.Vehicle.Summon.CostFraction)
+	local ok, balance = data.query(player, function(profile: any): number
+		return profile.Points
+	end)
+	if not ok then
+		return CODE.NotReady, 0
+	end
+	return if balance >= cost then CODE.Ok else CODE.NotEnoughPoints, cost
+end
+
+local function paySummonFee(player: Player, model: Model, cost: number): string
+	if cost == 0 then
+		return CODE.Ok
+	end
+	local ok, paid = serviceTable.DataService.mutate(player, function(profile: any): boolean
+		return ProfileSchema.spendPoints(profile, cost)
+	end, { Reason = "VehicleSummon", Priority = true })
+	if not ok or not paid then
+		despawnVehicle(model, REASON_SERVER)
+		return if ok then CODE.NotEnoughPoints else CODE.NotReady
+	end
+	return CODE.Ok
+end
+
 -- (10a) 민간인의 소환(D-251·D-252). 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 자리 점검 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
 -- 소환 가능 = 포인트 해금(ShopService) 또는 파밍 권리(FarmService 장부). 해금이 있으면 항상 해금을 쓴다(파밍 권리를 아낀다) — 파밍 권리로 소환했을 때만 차량에 장부 세대를 단다.
 local function summonCivilian(player: Player, itemId: any): (boolean, string)
@@ -884,6 +916,11 @@ local function summonCivilian(player: Player, itemId: any): (boolean, string)
 		return rejectSummon(CODE.NotAlive) -- 살아 있는 몸(루트)이 없다
 	end
 
+	local feeCode, cost = checkSummonFee(player, carId)
+	if feeCode ~= CODE.Ok then
+		return rejectSummon(feeCode)
+	end
+
 	-- ② 자리 점검(플레이어 앞 지면의 첫 빈 후보). 시선은 서버가 아는 루트의 수평 시선이다
 	local placement = FarmPlacement.find({
 		Farm = Config.Farm.Summon,
@@ -908,6 +945,11 @@ local function summonCivilian(player: Player, itemId: any): (boolean, string)
 		createVehicle(carId, bottom, { Owner = player, Lift = Config.Vehicle.Summon.SpawnClearance, Farmed = farmed })
 	if model == nil then
 		return rejectSummon(CODE.Failed)
+	end
+
+	feeCode = paySummonFee(player, model, cost)
+	if feeCode ~= CODE.Ok then
+		return rejectSummon(feeCode)
 	end
 
 	-- ④ 이전 소환 차량 디스폰(새 차량은 목록에 없다) ⑤ 쿨다운 시작·시그널 ⑥ 성공
@@ -964,6 +1006,11 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 		return rejectSummon(if code == CODE.Ok then CODE.Failed else code)
 	end
 
+	local feeCode, cost = checkSummonFee(player, vehicleId)
+	if feeCode ~= CODE.Ok then
+		return rejectSummon(feeCode)
+	end
+
 	-- ③ 모델 만들기(패드 중심·패드 방향, 윗면 + 여유 + 바닥 오프셋)
 	local summon = Config.Vehicle.Summon
 	local lift = summon.SpawnClearance
@@ -985,6 +1032,11 @@ function VehicleService.summon(player: Player, itemId: any): (boolean, string)
 	local model = createVehicle(vehicleId, bottom, { Owner = player, Lift = lift })
 	if model == nil then
 		return rejectSummon(CODE.Failed)
+	end
+
+	feeCode = paySummonFee(player, model, cost)
+	if feeCode ~= CODE.Ok then
+		return rejectSummon(feeCode)
 	end
 
 	-- ④ 이전 소환 차량 디스폰(새 차량은 목록에 없다)

@@ -363,7 +363,13 @@ function Projectile.fxRecipients(spec: Spec, positions: { Vec3 }, radius: number
 end
 
 -- 고각 보정 방향(머리말). 반환 (단위 방향, reachable) 또는 nil
-function Projectile.launchDirection(speed: number, gravity: number, origin: Vec3, target: Vec3): (Vec3?, boolean)
+function Projectile.launchDirection(
+	speed: number,
+	gravity: number,
+	origin: Vec3,
+	target: Vec3,
+	highArc: boolean?
+): (Vec3?, boolean)
 	if not isFinite(speed) or speed <= 0 or not isFinite(gravity) or not finiteVec(origin) or not finiteVec(target) then
 		return nil, false
 	end
@@ -386,10 +392,59 @@ function Projectile.launchDirection(speed: number, gravity: number, origin: Vec3
 		pitch = math.rad(FALLBACK_PITCH_DEGREES)
 		reachable = false
 	else
-		pitch = math.atan((v2 - math.sqrt(discriminant)) / (gravity * horizontal))
+		local offset = math.sqrt(discriminant)
+		pitch = math.atan((v2 + (if highArc then offset else -offset)) / (gravity * horizontal))
 	end
 	local cosPitch = math.cos(pitch)
 	return { x = dirX * cosPitch, y = math.sin(pitch), z = dirZ * cosPitch }, reachable
+end
+
+function Projectile.timeToTarget(speed: number, gravity: number, origin: Vec3, target: Vec3, dir: Vec3): number?
+	local dx, dy, dz = target.x - origin.x, target.y - origin.y, target.z - origin.z
+	local horizontalSpeed = speed * math.sqrt(dir.x * dir.x + dir.z * dir.z)
+	if horizontalSpeed >= EPSILON then
+		return math.sqrt(dx * dx + dz * dz) / horizontalSpeed
+	end
+	local verticalSpeed = speed * dir.y
+	if gravity <= 0 then
+		return if math.abs(verticalSpeed) >= EPSILON then dy / verticalSpeed else nil
+	end
+	local discriminant = verticalSpeed * verticalSpeed - 2 * gravity * dy
+	if discriminant < 0 then
+		return nil
+	end
+	local delta = math.sqrt(discriminant)
+	local first = (verticalSpeed - delta) / gravity
+	return if first > EPSILON then first else (verticalSpeed + delta) / gravity
+end
+
+-- 속력은 유지하고 목표 방향으로 한 스텝의 최대 회전각만큼 향한다.
+function Projectile.steer(velocity: Vec3, origin: Vec3, target: Vec3, maxDegrees: number): Vec3
+	local dx, dy, dz = target.x - origin.x, target.y - origin.y, target.z - origin.z
+	local distance = math.sqrt(dx * dx + dy * dy + dz * dz)
+	local speed = math.sqrt(velocity.x ^ 2 + velocity.y ^ 2 + velocity.z ^ 2)
+	if distance < EPSILON or speed < EPSILON then
+		return velocity
+	end
+	local vx, vy, vz = velocity.x / speed, velocity.y / speed, velocity.z / speed
+	dx, dy, dz = dx / distance, dy / distance, dz / distance
+	local dot = math.clamp(vx * dx + vy * dy + vz * dz, -1, 1)
+	local angle = math.acos(dot)
+	local step = math.min(angle, math.rad(maxDegrees))
+	if step >= angle then
+		return { x = dx * speed, y = dy * speed, z = dz * speed }
+	end
+	local px, py, pz = dx - vx * dot, dy - vy * dot, dz - vz * dot
+	local length = math.sqrt(px * px + py * py + pz * pz)
+	if length < EPSILON then
+		px, py, pz =
+			if math.abs(vy) < 0.5 then -vz else vy,
+			if math.abs(vy) < 0.5 then 0 else -vx,
+			if math.abs(vy) < 0.5 then vx else 0
+		length = math.sqrt(px * px + py * py + pz * pz)
+	end
+	local forward, side = speed * math.cos(step), speed * math.sin(step) / length
+	return { x = vx * forward + px * side, y = vy * forward + py * side, z = vz * forward + pz * side }
 end
 
 -- 폭발 구 시각(머리말)

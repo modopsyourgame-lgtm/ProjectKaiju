@@ -9,6 +9,7 @@ return {
 	-- 소환(서버 VehicleService.summon). 검증 순서는 Logic/VehicleRules.Code 의 순서.
 	----------------------------------------------------------------------
 	Summon = {
+		CostFraction = 0.05, -- 고정값(사양): 차량 해금 가격의 5%
 		Cooldown = 10, -- 임시값 (초): 마지막 "성공한" 소환 뒤 다음 소환까지(플레이어마다). 실패한 요청은 쿨다운을 쓰지 않는다
 		Range = 90, -- 임시값 (studs): 플레이어 루트와 패드 중심의 수평 거리가 이 값 이하인 패드만 쓴다(기지 안에 있어야 한다). 종류별 범위가 따로 있으면 RangeByKind 가 우선한다
 		RangeByKind = { Ship = 220 }, -- 임시값 (studs): 패드 종류별 소환 범위(없는 종류는 Range). 함선 소환 지점은 부두 끝에서 140~166 studs 앞 바다에 있어 기본 90 으로는 부두에서 닿지 않는다(ship_config.spec 이 '부두 끝에서 최소 한 지점에 닿고 기지 군인 스폰 패드에서는 안 닿는다'를 검사)
@@ -129,6 +130,54 @@ return {
 	--        MinTurnSpeed = PivotTurn 이 false 일 때 이 속도(절댓값) 미만에서는 속도에 비례해 회전이 줄어든다, TurnSpeedFalloff = 최고 속도에서 회전이 줄어드는 비율(0~1).
 	----------------------------------------------------------------------
 	Stats = {
+		Mil_Apc_T1 = {
+			MaxHealth = 2200, -- 임시값
+			ArmorClass = "Heavy",
+			SeatCapacity = 5, -- 임시값 (명): 운전석 포함, 모델 좌석 수를 넘으면 모델 한도 적용
+			Drive = {
+				MaxSpeed = 63, -- 임시값
+				ReverseRatio = 0.5, -- 임시값
+				Acceleration = 29, -- 임시값
+				Deceleration = 17, -- 임시값
+				Brake = 48, -- 임시값
+				TurnRate = 67, -- 임시값
+				PivotTurn = false, -- 임시값
+				MinTurnSpeed = 5, -- 임시값
+				TurnSpeedFalloff = 0.28, -- 임시값
+			},
+		},
+		Mil_Artillery_T1 = {
+			MaxHealth = 2700, -- 임시값
+			ArmorClass = "Heavy",
+			Drive = {
+				MaxSpeed = 39, -- 임시값
+				ReverseRatio = 0.5, -- 임시값
+				Acceleration = 20, -- 임시값
+				Deceleration = 16, -- 임시값
+				Brake = 45, -- 임시값
+				TurnRate = 48, -- 임시값
+				PivotTurn = true, -- 임시값
+				MinTurnSpeed = 4, -- 임시값
+				TurnSpeedFalloff = 0.34, -- 임시값
+			},
+		},
+		Mil_RadarTruck_T1 = {
+			MaxHealth = 1400, -- 임시값
+			ArmorClass = "Light",
+			Drive = {
+				MaxSpeed = 54, -- 임시값
+				ReverseRatio = 0.5, -- 임시값
+				Acceleration = 25, -- 임시값
+				Deceleration = 15, -- 임시값
+				Brake = 45, -- 임시값
+				TurnRate = 60, -- 임시값
+				PivotTurn = false, -- 임시값
+				MinTurnSpeed = 6, -- 임시값
+				TurnSpeedFalloff = 0.33, -- 임시값
+			},
+		},
+		Mil_PatrolPlane_T1 = { MaxHealth = 1450, ArmorClass = "Light" }, -- 임시값
+		Mil_Bomber_T1 = { MaxHealth = 2000, ArmorClass = "Light" }, -- 임시값
 		Mil_Tank_T1 = {
 			MaxHealth = 3000, -- 임시값
 			ArmorClass = "Heavy",

@@ -11,7 +11,10 @@ return function(t)
 	local Hud = t.load("shared/Config/Hud")
 	local Debug = t.load("shared/Config/Debug")
 	local Vehicles = t.load("shared/Data/Vehicles")
-	local AssetsVehicles = t.load("shared/Assets/Vehicles")
+	local AssetsVehicles = table.clone(t.load("shared/Assets/Vehicles"))
+	for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
+		AssetsVehicles[id] = spec
+	end
 	local AssetsMap = t.load("shared/Assets/Map")
 	local Military = t.load("shared/Data/Unlocks/Military")
 	local Civilian = t.load("shared/Data/Unlocks/Civilian")
@@ -487,9 +490,9 @@ return function(t)
 		end)
 
 		t.test(
-			"코드 표: 소환 코드 13개(Ok 포함, 7b 가 Oversized 를 더함)·탑승 코드 11개·패드 상태 3개·기본 차량 동작 3개",
+			"코드 표: 소환 코드 14개(Ok, Oversized, NotEnoughPoints 포함)·탑승 코드 11개·패드 상태 3개·기본 차량 동작 3개",
 			function()
-				t.expect(#keysOf(VehicleRules.Code)).toBe(13)
+				t.expect(#keysOf(VehicleRules.Code)).toBe(14)
 				t.expect(#keysOf(VehicleRules.BoardCode)).toBe(11)
 				t.expect(#keysOf(VehicleRules.PadStatus)).toBe(3)
 				t.expect(#keysOf(VehicleRules.DefaultAction)).toBe(3)

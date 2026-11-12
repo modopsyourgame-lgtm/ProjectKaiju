@@ -286,10 +286,12 @@ function MonsterSelectState.openButtonRect(uiAll: any, screen: { w: number, h: n
 		error("MonsterSelectState.openButtonRect: Config.Ui 에 FactionSelect·MonsterSelect 가 있어야 한다", 2)
 	end
 	local edge = numberOf(faction, "ChangeButtonMargin")
+	local compass = uiAll.RadarCompass
+	local reserved = if compass then compass.Margin + compass.Height + compass.Gap + compass.WarningHeight else 0
 	local buttonWidth, buttonHeight = pairOf(monsterUi, "OpenButtonSize")
 	return {
 		x = (screen.w - buttonWidth) / 2,
-		y = edge,
+		y = edge + reserved,
 		w = buttonWidth,
 		h = buttonHeight,
 	}

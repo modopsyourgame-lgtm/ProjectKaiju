@@ -1073,6 +1073,17 @@ function RadioController.Init(ctx: Context)
 	end
 end
 
+-- 서버에서 권한을 확인한 게임 좌표를 기존 채널에 표시한다.
+local function showGrid(s: State, name: string, x: number, z: number)
+	local service = getService("TextChatService")
+	local channel = if service then findChannel(service, name) else nil
+	if channel ~= nil and channel:IsA("TextChannel") then
+		local label = string.format(s.config.Strings.Targeting.CoordinateText, x, z)
+		local textChannel = channel :: TextChannel
+		textChannel:DisplaySystemMessage(label, "")
+	end
+end
+
 function RadioController.Start(_ctx: Context)
 	local s = state
 	if s == nil or s.destroyed then
@@ -1091,6 +1102,22 @@ function RadioController.Start(_ctx: Context)
 	end
 	-- 이벤트를 먼저 연결하고(이미 있는 리모트면 이 줄이 끝나기 전에 연결된다) 그다음 조회한다.
 	task.spawn(subscribe, s)
+	task.spawn(function()
+		local ok, connection = pcall(
+			Net.onClientEvent,
+			Names.Remote.RadioGrid,
+			function(name: string, x: number, z: number)
+				showGrid(s, name, x, z)
+			end
+		)
+		if ok then
+			if s.destroyed then
+				connection:Disconnect()
+			else
+				s.janitor:Add(connection)
+			end
+		end
+	end)
 	fetch(s)
 end
 
@@ -1103,6 +1130,11 @@ end
 function RadioController.getPanelView(): RadioPanelView.View?
 	local s = state
 	return if s ~= nil then s.panelView else nil
+end
+
+function RadioController.sendGrid(x: number, z: number): boolean
+	local ok, sent = pcall(Net.invokeServer, Names.Remote.RadioSendGrid, x, z)
+	return ok and sent == true
 end
 
 function RadioController.getState(): {

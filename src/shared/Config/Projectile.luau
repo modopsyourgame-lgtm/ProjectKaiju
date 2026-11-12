@@ -12,8 +12,8 @@ return {
 		MaxPerOwner = 16, -- 임시값 (발): 발사자(플레이어·없으면 진영 키)마다 동시에 날아다니는 투사체 상한("OwnerCap"). 6c 전투기(기관포 약 10발 + 미사일 3발 동시)를 위해 12 에서 올렸다
 		MaxSpeed = 600, -- 임시값 (studs/초): 속도 크기 상한(그 이상은 "Invalid")
 		MaxGravity = 200, -- 임시값 (studs/초²)
-		MaxLifetime = 15, -- 임시값 (초)
-		MaxRange = 2000, -- 임시값 (studs)
+		MaxLifetime = 20, -- 임시값 (초)
+		MaxRange = 5200, -- 임시값 (studs)
 		MaxExplosionRadius = 60, -- 임시값 (studs)
 		MaxExplosionDamage = 10000, -- 임시값: Config.Combat.MaxDamagePerRequest 이하여야 한다(tests 가 검사)
 		MaxCoordinate = 100000, -- 임시값 (studs): 원점·속도 성분 절댓값 상한(비정상 좌표 거름)
@@ -46,6 +46,7 @@ return {
 	-- 클라이언트 표시용 전송(서버 → 클라이언트 이벤트만)
 	----------------------------------------------------------------------
 	Fx = {
+		GuidanceUpdateInterval = 0.15, -- 임시값 (초): 추적 미사일 위치·속도 표시 갱신
 		Radius = 500, -- 임시값 (studs): Projectile.Spawned 를 받는 반경. 투사체 궤적을 PathSamples 점으로 나눠 그 점들 중 하나라도 이 안에 있는 플레이어가 받는다
 		PathSamples = 8, -- 임시값 (개): 궤적 표본 점 수(Logic/Projectile.fxRecipients)
 		EndRadius = 500, -- 임시값 (studs): Projectile.Ended 를 폭발 지점 주변에서 추가로 받는 반경(Spawned 를 받은 사람과 발사자 본인은 항상 받는다)
@@ -98,6 +99,9 @@ return {
 		FewUnits = 3, -- 임시값 (대): 이 수만으로는 가장 약한 상태의 괴수도 Config.Monster.BalanceTarget.MinSeconds 안에 못 잡아야 한다
 		Faction = "Military", -- 사격하는 진영(Config.Combat.VersusMultiplier 행)
 		HitRatio = { -- 무기 ID → 겨눈 탄 중 맞는 비율(괴수는 크므로 소총 BalanceTarget.HitRatio 0.4 보다 높게)
+			VWpn_MachineGun_T1 = 0.45, -- 임시값
+			VWpn_Artillery_T1 = 0.55, -- 임시값
+			VWpn_Bomb_T1 = 0.55, -- 임시값
 			VWpn_TankCannon_T1 = 0.7, -- 임시값
 			VWpn_Missile_T1 = 0.6, -- 임시값
 			VWpn_AutoCannon_T1 = 0.5, -- 임시값 (6c: 빠른 직진 연발이라 겨눈 탄 중 절반)

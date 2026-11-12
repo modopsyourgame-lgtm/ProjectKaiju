@@ -56,6 +56,19 @@ return function(t)
 	end
 
 	t.describe("탑승(교차 탑승 허용, 괴수 불가)", function()
+		t.test("장갑차는 Config 인원까지만 좌석을 등록한다", function()
+			local id = "Mil_Apc_T1"
+			local world = newWorld(function(cfg)
+				cfg.Stats[id].SeatCapacity = 2
+			end)
+			local vehicle = world.Vehicle.summonForTest(id, CFrame.new(TANK_AT))
+			local seats = world.Vehicle.getSeats(vehicle)
+			expect(#seats).toBe(2)
+			expect(seats[1].Role).toBe("Driver")
+			expect(seats[2].Role).toBe("Passenger")
+			expect(seatOf(vehicle, "SeatP2").Disabled).toBe(true)
+		end)
+
 		t.test("군인이 민간 차량에, 민간인이 군 차량에 탈 수 있다(운전석·승객석)", function()
 			for _, case in
 				{

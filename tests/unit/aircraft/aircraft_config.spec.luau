@@ -16,7 +16,10 @@ return function(t)
 	local MapCfg = t.load("shared/Config/Map")
 	local VehicleData = t.load("shared/Data/Vehicles")
 	local WeaponData = t.load("shared/Data/VehicleWeapons")
-	local AssetsVehicles = t.load("shared/Assets/Vehicles")
+	local AssetsVehicles = table.clone(t.load("shared/Assets/Vehicles"))
+	for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
+		AssetsVehicles[id] = spec
+	end
 	local AircraftDrive = t.load("shared/Logic/AircraftDrive")
 	local AircraftCheck = t.load("shared/Logic/AircraftCheck")
 	local AircraftCrash = t.load("shared/Logic/AircraftCrash")
@@ -66,24 +69,21 @@ return function(t)
 	}
 
 	t.describe("6c Data/Vehicles · Data/VehicleWeapons", function()
-		t.test(
-			"항공기에만 FlightModel 이 있고 FixedWing/Rotary 중 하나이며 Size 는 Normal(둘 다)이다",
-			function()
-				t.expect(#airVehicles()).toBe(2)
-				for _, id in VehicleData.List do
-					local info = VehicleData.Info[id]
-					if info.Class == "Air" then
-						t.expect(info.FlightModel == "FixedWing" or info.FlightModel == "Rotary").toBe(true)
-						t.expect(AircraftDrive.Model[info.FlightModel]).toBe(info.FlightModel)
-						t.expect(info.Size).toBe("Normal")
-					else
-						t.expect(info.FlightModel).toBeNil()
-					end
+		t.test("항공기에만 FlightModel 이 있고 폭격기만 Oversized다", function()
+			t.expect(#airVehicles()).toBe(4)
+			for _, id in VehicleData.List do
+				local info = VehicleData.Info[id]
+				if info.Class == "Air" then
+					t.expect(info.FlightModel == "FixedWing" or info.FlightModel == "Rotary").toBe(true)
+					t.expect(AircraftDrive.Model[info.FlightModel]).toBe(info.FlightModel)
+					t.expect(info.Size).toBe(if id == Names.Item.Mil_Bomber_T1 then "Oversized" else "Normal")
+				else
+					t.expect(info.FlightModel).toBeNil()
 				end
-				t.expect(VehicleData.Info[Names.Item.Mil_Fighter_T1].FlightModel).toBe("FixedWing")
-				t.expect(VehicleData.Info[Names.Item.Mil_Heli_T1].FlightModel).toBe("Rotary")
 			end
-		)
+			t.expect(VehicleData.Info[Names.Item.Mil_Fighter_T1].FlightModel).toBe("FixedWing")
+			t.expect(VehicleData.Info[Names.Item.Mil_Heli_T1].FlightModel).toBe("Rotary")
+		end)
 
 		t.test(
 			"항공기 무기 슬롯은 2개(전투기: 기관포·미사일, 헬기: 로켓 포드·기관포)이고 모두 고정 무기(Turret = false)다",
@@ -303,7 +303,10 @@ return function(t)
 					return Aircraft.Stats[vehicleId].MaxSpeed
 				end
 				for _, vehicleId in airVehicles() do
-					for _, entry in VehicleData.Info[vehicleId].Weapons do
+					for _, entry in VehicleData.Info[vehicleId].Weapons or {} do
+						if WeaponData.Info[entry.WeaponId].Release == "Drop" then
+							continue
+						end
 						local p = VehicleWeapons[entry.WeaponId].Projectile
 						t.expect(p.Speed >= top(vehicleId) * 1.5).toBe(true)
 						t.expect(p.Speed <= Projectile.Limits.MaxSpeed).toBe(true)
@@ -336,7 +339,10 @@ return function(t)
 			function()
 				for _, vehicleId in airVehicles() do
 					local halfLength = AssetsVehicles[vehicleId].Size[3] / 2
-					for _, entry in VehicleData.Info[vehicleId].Weapons do
+					for _, entry in VehicleData.Info[vehicleId].Weapons or {} do
+						if WeaponData.Info[entry.WeaponId].Release == "Drop" then
+							continue
+						end
 						local pivot = VehicleWeapons[entry.WeaponId].Mount.PivotOffset
 						t.expect(pivot[3] < 0).toBe(true)
 						t.expect(math.abs(pivot[3]) <= halfLength + 1).toBe(true)

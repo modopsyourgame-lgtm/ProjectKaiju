@@ -3,6 +3,15 @@
 -- 모바일은 Config.Platform.Mobile.UiScale 배율을 UIScale 로 곱한다. 터치 대상은 충분히 크게(높이 100px 이상) 둔다.
 
 return {
+	RadarCompass = {
+		Width = 276, -- 임시값
+		Margin = 8, -- 임시값
+		Height = 36, -- 임시값
+		BearingHeight = 16, -- 임시값
+		WarningHeight = 20, -- 임시값
+		Gap = 2, -- 임시값
+		IconWidth = 26, -- 임시값
+	}, -- 임시값 (px)
 	FactionSelect = {
 		DisplayOrder = 50, -- 임시값: ScreenGui.DisplayOrder
 		PanelWidth = 560, -- 임시값 (px): 진영 선택 패널 너비

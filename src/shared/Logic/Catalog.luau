@@ -18,7 +18,7 @@
 local Catalog = {}
 
 -- 상품 종류. 새 종류는 여기에 추가한다("Weapon" 은 4단계가 데이터만 추가하려고 미리 둔다).
-Catalog.Kinds = { "Monster", "Vehicle", "Aircraft", "Ship", "Mod", "Weapon" }
+Catalog.Kinds = { "Monster", "Vehicle", "Aircraft", "Ship", "Mod", "Weapon", "Tool" }
 Catalog.Families = { "Bio", "NonBio" }
 Catalog.Habitats = { "Land", "Sea", "Air" }
 Catalog.MAX_ID_LENGTH = 40 -- 상품 ID 최대 글자 수(리모트로 받는 문자열 검증에도 쓴다: Validate.string(id, Catalog.MAX_ID_LENGTH, 1))

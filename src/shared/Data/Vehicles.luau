@@ -1,5 +1,5 @@
 --!strict
--- [Data 레지스트리: Vehicles] 차량 9종의 식별자와 구조적 사실(6a단계, docs/stages/stage-6a.md §3.1·§4). 수치는 두지 않고 Config.Vehicle.Stats[차량 ID] 를 참조한다.
+-- [Data 레지스트리: Vehicles] 차량의 식별자와 구조적 사실(6a단계, docs/stages/stage-6a.md §3.1·§4). 수치는 두지 않고 Config.Vehicle.Stats[차량 ID] 를 참조한다.
 -- 순수 데이터(require 금지). Logic/VehicleRules 가 인자로 받아 쓴다. 차량 ID = Names.Item 값 = Assets/Vehicles 의 에셋 ID(괴수 D-109 와 같은 규약).
 -- 사양: "소환 규칙 = 가장 최근 소환 1대만 남는다. 예외 = 항공모함." "군 차량에 민간인, 민간 차량에 군인이 탈 수 있다."
 --
@@ -27,6 +27,11 @@ return {
 		"Mil_Destroyer_T1",
 		"Mil_Battleship_T1",
 		"Mil_Carrier_T1",
+		"Mil_Apc_T1",
+		"Mil_Artillery_T1",
+		"Mil_RadarTruck_T1",
+		"Mil_PatrolPlane_T1",
+		"Mil_Bomber_T1",
 		"Civ_Vehicle_1",
 		"Civ_Vehicle_2",
 	}, -- 표시·검사 순서(= Sort 오름차순)
@@ -119,6 +124,57 @@ return {
 				},
 			},
 			Sort = 170,
+		},
+		Mil_Apc_T1 = {
+			Class = "Ground",
+			Faction = "Military",
+			SummonPadKind = "Ground",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = { "SeatP1", "SeatP2", "SeatP3", "SeatP4" } },
+			Weapons = { { Slot = 1, WeaponId = "VWpn_MachineGun_T1" } },
+			TurretPart = "Turret",
+			Sort = 175,
+		},
+		Mil_Artillery_T1 = {
+			Class = "Ground",
+			Faction = "Military",
+			SummonPadKind = "Ground",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = {} },
+			Weapons = { { Slot = 1, WeaponId = "VWpn_Artillery_T1" } },
+			TurretPart = "Turret",
+			Sort = 176,
+		},
+		Mil_RadarTruck_T1 = {
+			Class = "Ground",
+			Faction = "Military",
+			SummonPadKind = "Ground",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = {} },
+			Radar = "Ground",
+			Sort = 177,
+		},
+		Mil_PatrolPlane_T1 = {
+			Class = "Air",
+			Faction = "Military",
+			SummonPadKind = "Air",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = {} },
+			Size = "Normal",
+			FlightModel = "FixedWing",
+			Radar = "Air",
+			Sort = 178,
+		},
+		Mil_Bomber_T1 = {
+			Class = "Air",
+			Faction = "Military",
+			SummonPadKind = "Air",
+			KeepOnResummon = false,
+			Seats = { Driver = "SeatDriver", Passengers = {} },
+			Size = "Oversized",
+			FlightModel = "FixedWing",
+			Weapons = { { Slot = 1, WeaponId = "VWpn_Bomb_T1" } },
+			Sort = 179,
 		},
 		Civ_Vehicle_1 = {
 			Class = "Ground",

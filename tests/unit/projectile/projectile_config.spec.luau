@@ -14,7 +14,10 @@ return function(t)
 	local Debug = t.load("shared/Config/Debug")
 	local VehicleData = t.load("shared/Data/Vehicles")
 	local WeaponData = t.load("shared/Data/VehicleWeapons")
-	local AssetsVehicles = t.load("shared/Assets/Vehicles")
+	local AssetsVehicles = table.clone(t.load("shared/Assets/Vehicles"))
+	for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
+		AssetsVehicles[id] = spec
+	end
 	local ProjectileLogic = t.load("shared/Logic/Projectile")
 	local VehicleWeapon = t.load("shared/Logic/VehicleWeapon")
 	local HudState = t.load("shared/Logic/VehicleWeaponHudState")
@@ -102,7 +105,7 @@ return function(t)
 				local kind = WeaponData.Info[id].Kind
 				t.expect(Names.DamageKind[kind]).toBe(kind)
 				t.expect(VehicleWeapons[id].Kind).toBe(kind)
-				t.expect(kind).toBe("Heavy")
+				t.expect(kind).toBe(if id == Names.VehicleWeapon.MachineGun then "Explosion" else "Heavy")
 			end
 		end)
 
@@ -162,6 +165,11 @@ return function(t)
 				local m = VehicleWeapons[id].Mount
 				t.expect(#m.PivotOffset).toBe(3)
 				t.expect(isPositive(m.MuzzleLength)).toBe(true)
+				if WeaponData.Info[id].Release == "Drop" then
+					t.expect(m.ConeAxisPitch).toBe(-90)
+					t.expect(VehicleWeapons[id].Projectile.Gravity).toBeGreaterThan(0)
+					continue
+				end
 				t.expect(m.YawMin <= m.YawMax).toBe(true)
 				t.expect(m.PitchMin <= m.PitchMax).toBe(true)
 				t.expect(m.PitchMin >= -90 and m.PitchMax <= 90).toBe(true)
@@ -197,7 +205,7 @@ return function(t)
 					end
 				end
 			end
-			t.expect(withWeapons).toBe(6) -- 6b: 전차·미사일 발사기 + 6c: 전투기·헬기 + 7a: 구축함·전함(항모는 무기 없음)
+			t.expect(withWeapons).toBe(9)
 			t.expect(VehicleData.Info[Names.Item.Mil_Tank_T1].Weapons[1].WeaponId).toBe(Names.VehicleWeapon.TankCannon)
 			t.expect(VehicleData.Info[Names.Item.Mil_MissileLauncher_T1].Weapons[1].WeaponId)
 				.toBe(Names.VehicleWeapon.MissileLauncher)

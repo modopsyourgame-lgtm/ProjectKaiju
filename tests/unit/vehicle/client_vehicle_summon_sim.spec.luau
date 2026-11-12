@@ -302,7 +302,7 @@ return function(t)
 						rows += 1
 					end
 				end
-				expect(rows).toBe(7)
+				expect(rows).toBe(12)
 				expect(world.playerGui:FindFirstChild(GUI):FindFirstChild("Row_Civ_Vehicle_1", true)).toBeNil() -- 민간 차량 줄은 없다
 				expect(world.get(GUI, "Empty").Visible).toBe(false)
 			end

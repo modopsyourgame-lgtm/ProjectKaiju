@@ -11,6 +11,9 @@
 
 return {
 	List = {
+		"VWpn_MachineGun_T1",
+		"VWpn_Artillery_T1",
+		"VWpn_Bomb_T1",
 		"VWpn_TankCannon_T1",
 		"VWpn_Missile_T1",
 		"VWpn_AutoCannon_T1",
@@ -29,6 +32,9 @@ return {
 	}, -- 10b 민간 거치 무기(Mod_WeaponMount). 어느 차량의 Weapons 슬롯에도 없고 Attr MountedWeapon 으로 차량 인스턴스에 붙는다. 6b/6c/7a 시험이 List 를 '중화기 전부'로 가정하므로 따로 둔다. Info 에는 함께 있다
 	Classes = { "Cannon", "RocketLauncher" },
 	Info = {
+		VWpn_MachineGun_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
+		VWpn_Artillery_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true },
+		VWpn_Bomb_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false, Release = "Drop" },
 		VWpn_TankCannon_T1 = {
 			Class = "Cannon",
 			Kind = "Heavy",

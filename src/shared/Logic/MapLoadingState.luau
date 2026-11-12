@@ -231,7 +231,7 @@ function MapLoadingState.coreStack(uiAll: any): CoreStack
 end
 
 -- 위쪽 가운데 카운트다운 알약의 윗면 y(안전 영역 기준) = 열기 버튼 열의 맨 아래 + ButtonSpacing. 열기 버튼 열 = 1줄: 괴수 선택·차량 소환(차고), 2줄: 스폰 위치·건설(차량 소환 버튼 아래 + 각자의 OpenButtonGap). 있는 구역만 센다.
-function MapLoadingState.countdownTop(uiAll: any): number
+function MapLoadingState.countdownTop(uiAll: any, isMonster: boolean?): number
 	local faction: any = uiAll.FactionSelect
 	assert(type(faction) == "table", "MapLoadingState: Config.Ui 에 FactionSelect 가 있어야 한다")
 	local edge = requireNumber(faction, "ChangeButtonMargin")
@@ -239,7 +239,11 @@ function MapLoadingState.countdownTop(uiAll: any): number
 	local monsterSelect: any = uiAll.MonsterSelect
 	if type(monsterSelect) == "table" then
 		local _, h = requirePair(monsterSelect, "OpenButtonSize")
-		rowBottom = math.max(rowBottom, edge + h)
+		local compass = uiAll.RadarCompass
+		local reserved = if isMonster and compass
+			then compass.Margin + compass.Height + compass.Gap + compass.WarningHeight
+			else 0
+		rowBottom = math.max(rowBottom, edge + reserved + h)
 	end
 	local vehicleBottom = edge
 	local vehicleSummon: any = uiAll.VehicleSummon
@@ -286,7 +290,8 @@ end
 function MapLoadingState.otherHudRects(
 	uiAll: any,
 	screen: { w: number, h: number },
-	factionCount: number
+	factionCount: number,
+	isMonster: boolean?
 ): { [string]: Rect }
 	local faction: any = uiAll.FactionSelect
 	assert(type(faction) == "table", "MapLoadingState: Config.Ui 에 FactionSelect 가 있어야 한다")
@@ -299,7 +304,7 @@ function MapLoadingState.otherHudRects(
 	local countdownWidth = math.max(0, math.min(requireNumber(faction, "CountdownMaxWidth"), screen.w - 2 * edge))
 	local countdown: Rect = {
 		x = (screen.w - countdownWidth) / 2,
-		y = MapLoadingState.countdownTop(uiAll),
+		y = MapLoadingState.countdownTop(uiAll, isMonster),
 		w = countdownWidth,
 		h = requireNumber(faction, "CountdownLines") * countdownText + 2 * spacing,
 	}

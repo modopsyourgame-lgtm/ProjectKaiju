@@ -1567,7 +1567,12 @@ function ServiceWorld.new(opts)
 			DetectFlightWorld.extendFakes(world, world.fakes, detectOpts) -- 5b: 가짜 RelationService(옵션)
 		end
 		if vehicleOpts ~= nil then
-			VehicleWorld.extendFakes(world, world.fakes, vehicleOpts) -- 6a: 기지 SummonPads·Spawn.Vehicles 계획·ModelFactory 감싸기
+			VehicleWorld.extendFakes(
+				world,
+				world.fakes,
+				vehicleOpts,
+				not table.find(opts.services or {}, "DataService")
+			) -- 6a: 기지 SummonPads·Spawn.Vehicles 계획·ModelFactory 감싸기
 		end
 		if shipOpts ~= nil then
 			ShipWorld.extendFakes(world, world.fakes, shipOpts) -- 7a: 기본 항행 판정·계획 Terrain.Water

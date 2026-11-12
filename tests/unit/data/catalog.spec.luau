@@ -135,14 +135,11 @@ return function(t)
 	----------------------------------------------------------------------
 
 	t.describe("실제 Data/Unlocks 가 사양을 담는다", function()
-		t.test(
-			"실제 섹션 3개 + Config.Shop.Prices 로 카탈로그가 만들어지고 상품은 24종이다(4단계 무기 4종 포함)",
-			function()
-				local catalog = buildReal()
-				t.expect(#catalog.Order).toBe(24)
-				t.expect(TableUtil.count(catalog.Items)).toBe(24)
-			end
-		)
+		t.test("실제 섹션 3개와 Config.Shop.Prices로 상품 30종의 카탈로그를 만든다", function()
+			local catalog = buildReal()
+			t.expect(#catalog.Order).toBe(30)
+			t.expect(TableUtil.count(catalog.Items)).toBe(30)
+		end)
 
 		t.test("기본 해금은 Bio_*_T1 3종뿐", function()
 			local catalog = buildReal()
@@ -191,44 +188,50 @@ return function(t)
 			end
 		end)
 
-		t.test(
-			"군 상품 7종이 사양 순서의 ID 로 있다(전차, 전투기, 헬리콥터, 미사일 발사기, 구축함, 전함, 항공모함)",
-			function()
-				local catalog = buildReal()
-				t.expect(idsOf(Catalog.listForFaction(catalog, "Military"))).toEqual({
-					"Mil_Tank_T1",
-					"Mil_Fighter_T1",
-					"Mil_Heli_T1",
-					"Mil_MissileLauncher_T1",
-					"Mil_Destroyer_T1",
-					"Mil_Battleship_T1",
-					"Mil_Carrier_T1",
-				})
-				-- 전부 포인트 해금 상품이다(기본 지급은 소총·무전기뿐이고 상품이 아니다)
-				for _, item in Catalog.listForFaction(catalog, "Military") do
-					t.expect(item.DefaultUnlocked).toBe(false)
-				end
+		t.test("군 상품 목록에 망원경과 차량 12종이 설정 순서로 표시된다", function()
+			local catalog = buildReal()
+			t.expect(idsOf(Catalog.listForFaction(catalog, "Military"))).toEqual({
+				"Mil_Binoculars_T1",
+				"Mil_Tank_T1",
+				"Mil_Fighter_T1",
+				"Mil_Heli_T1",
+				"Mil_MissileLauncher_T1",
+				"Mil_Destroyer_T1",
+				"Mil_Battleship_T1",
+				"Mil_Carrier_T1",
+				"Mil_Apc_T1",
+				"Mil_Artillery_T1",
+				"Mil_RadarTruck_T1",
+				"Mil_PatrolPlane_T1",
+				"Mil_Bomber_T1",
+			})
+			-- 전부 포인트 해금 상품이다(기본 지급은 소총·무전기뿐이고 상품이 아니다)
+			for _, item in Catalog.listForFaction(catalog, "Military") do
+				t.expect(item.DefaultUnlocked).toBe(false)
 			end
-		)
+		end)
 
-		t.test(
-			"군 상품의 종류: 전차·미사일 발사기는 지상(Vehicle), 전투기·헬리콥터는 Aircraft, 함선 3종은 Ship",
-			function()
-				local catalog = buildReal()
-				local expected = {
-					Mil_Tank_T1 = "Vehicle",
-					Mil_Fighter_T1 = "Aircraft",
-					Mil_Heli_T1 = "Aircraft",
-					Mil_MissileLauncher_T1 = "Vehicle",
-					Mil_Destroyer_T1 = "Ship",
-					Mil_Battleship_T1 = "Ship",
-					Mil_Carrier_T1 = "Ship",
-				}
-				for id, kind in expected do
-					t.expect(catalog.Items[id].Kind).toBe(kind)
-				end
+		t.test("군 상품을 장비, 지상 차량, 항공기, 함선으로 분류한다", function()
+			local catalog = buildReal()
+			local expected = {
+				Mil_Tank_T1 = "Vehicle",
+				Mil_Fighter_T1 = "Aircraft",
+				Mil_Heli_T1 = "Aircraft",
+				Mil_MissileLauncher_T1 = "Vehicle",
+				Mil_Destroyer_T1 = "Ship",
+				Mil_Battleship_T1 = "Ship",
+				Mil_Carrier_T1 = "Ship",
+				Mil_Binoculars_T1 = "Tool",
+				Mil_Apc_T1 = "Vehicle",
+				Mil_Artillery_T1 = "Vehicle",
+				Mil_RadarTruck_T1 = "Vehicle",
+				Mil_PatrolPlane_T1 = "Aircraft",
+				Mil_Bomber_T1 = "Aircraft",
+			}
+			for id, kind in expected do
+				t.expect(catalog.Items[id].Kind).toBe(kind)
 			end
-		)
+		end)
 
 		t.test("민간 차량 2종·개조 5종", function()
 			local catalog = buildReal()
@@ -359,21 +362,18 @@ return function(t)
 			expectFieldRejects("Kind", { "Spaceship", "monster", "", 5, true })
 		end)
 
-		t.test(
-			"Kind 6종(Monster Vehicle Aircraft Ship Mod Weapon)을 모두 받는다 — Weapon 은 4단계가 데이터만 추가한다",
-			function()
-				t.expect(Catalog.Kinds).toEqual({ "Monster", "Vehicle", "Aircraft", "Ship", "Mod", "Weapon" })
-				for _, kind in { "Vehicle", "Aircraft", "Ship", "Mod", "Weapon" } do
-					expectItemBuilds("Kind=" .. kind, "Ok_" .. kind, function(def)
-						def.Kind = kind
-					end)
-				end
-				expectItemBuilds("Kind=Monster", "Ok_Monster", function(def)
-					prepareMonster(def)
-					def.Tier = 2
+		t.test("Kind 7종(Monster Vehicle Aircraft Ship Mod Weapon Tool)을 모두 받는다", function()
+			t.expect(Catalog.Kinds).toEqual({ "Monster", "Vehicle", "Aircraft", "Ship", "Mod", "Weapon", "Tool" })
+			for _, kind in { "Vehicle", "Aircraft", "Ship", "Mod", "Weapon", "Tool" } do
+				expectItemBuilds("Kind=" .. kind, "Ok_" .. kind, function(def)
+					def.Kind = kind
 				end)
 			end
-		)
+			expectItemBuilds("Kind=Monster", "Ok_Monster", function(def)
+				prepareMonster(def)
+				def.Tier = 2
+			end)
+		end)
 
 		t.test("Faction 은 Data/Factions 의 진영이어야 한다", function()
 			expectFieldRejects("Faction", { "Aliens", "military", "", 5 })
@@ -563,7 +563,7 @@ return function(t)
 				TableUtil.deepFreeze(built)
 				t.expect(table.isfrozen(sections.Monsters.Bio_Land_T1)).toBe(false)
 				t.expect(Catalog.get(built, "Bio_Land_T1").Id).toBe("Bio_Land_T1")
-				t.expect(#Catalog.listForFaction(built, "Military")).toBe(7)
+				t.expect(#Catalog.listForFaction(built, "Military")).toBe(13)
 				t.expect(#Catalog.listMonsters(built)).toBe(6)
 			end
 		)
@@ -702,10 +702,10 @@ return function(t)
 	end)
 
 	t.describe("Catalog.listForFaction / listMonsters / defaultUnlocked", function()
-		t.test("진영별 상품 수: 괴수 6, 군대 7, 민간인 11(차량 2 + 개조 5 + 무기 4)", function()
+		t.test("진영별 상품 수: 괴수 6, 군대 13, 민간인 11(차량 2 + 개조 5 + 무기 4)", function()
 			local catalog = buildReal()
 			t.expect(#Catalog.listForFaction(catalog, "Monster")).toBe(6)
-			t.expect(#Catalog.listForFaction(catalog, "Military")).toBe(7)
+			t.expect(#Catalog.listForFaction(catalog, "Military")).toBe(13)
 			t.expect(#Catalog.listForFaction(catalog, "Civilian")).toBe(11)
 		end)
 
@@ -727,8 +727,8 @@ return function(t)
 			table.remove(first)
 			table.insert(first, 1, { Id = "Fake" })
 			local second = Catalog.listForFaction(catalog, "Military")
-			t.expect(#second).toBe(7)
-			t.expect(second[1].Id).toBe("Mil_Tank_T1")
+			t.expect(#second).toBe(13)
+			t.expect(second[1].Id).toBe("Mil_Binoculars_T1")
 			t.expect(rawequal(first, second)).toBe(false)
 
 			local monsters = Catalog.listMonsters(catalog)

@@ -97,6 +97,7 @@ type ViewFields = {
 	_panelStyle: any,
 	_countdownMaxWidth: number, -- 카운트다운 알약의 최대 폭(Config.Ui.FactionSelect.CountdownMaxWidth, 12단계: MapLoadingState.otherHudRects 의 Countdown 폭과 같다)
 	_countdownRestTop: number, -- 선택 패널이 닫혀 있을 때 카운트다운 윗면 y(MapLoadingState.countdownTop)
+	_monsterCountdownTop: number, -- 괴수 카운트다운은 나침반과 괴수 선택 버튼 아래에 둔다
 	_buttons: { [string]: ButtonView },
 	_busy: boolean,
 	_model: ViewModel?, -- 마지막으로 Render 한 값(요청 잠금 변화를 다시 그릴 때 쓴다)
@@ -325,10 +326,10 @@ end
 -- 좌표는 Hud 틀 안의 값(배율 적용 전 px)이다. 틀 안의 버튼과 알약은 같은 배율로 함께 커지므로 배율을 곱하지 않는다.
 -- Position 의 오프셋은 정수라서 올림한다. 값이 같으면 다시 대입하지 않는다.
 -- Render 가 끝에서 부른다(버튼 표시가 정해진 뒤라서, 버튼이 나타나거나 사라질 때마다 이 한 곳에서 다시 계산된다).
-local function placeCountdown(self: View)
+local function placeCountdown(self: View, isMonster: boolean?)
 	local top = self._margin
 	if self._changeButton.Visible then
-		top = self._countdownRestTop -- 12단계: 위쪽 가운데 열기 버튼 줄 아래(진영 변경 버튼은 왼쪽 아래 열로 옮겼다)
+		top = if isMonster then self._monsterCountdownTop else self._countdownRestTop
 	end
 	top = math.ceil(top)
 	if self._countdownTop ~= top then
@@ -652,6 +653,7 @@ function FactionSelectView.new(options: Options): View
 		_panelStyle = ui,
 		_countdownMaxWidth = numberOf(ui, "CountdownMaxWidth"),
 		_countdownRestTop = MapLoadingState.countdownTop(config.Ui),
+		_monsterCountdownTop = MapLoadingState.countdownTop(config.Ui, true),
 		_buttons = {},
 		_busy = false,
 		_model = nil,
@@ -689,7 +691,7 @@ function FactionSelectView.new(options: Options): View
 end
 
 -- ViewModel 대로 화면을 갱신한다. 여러 번 불러도 안전하고(바뀐 값만 반영), 매번 Instance 를 새로 만들지 않는다.
-function FactionSelectView.Render(self: View, viewModel: ViewModel)
+function FactionSelectView.Render(self: View, viewModel: ViewModel, isMonster: boolean?)
 	if self._destroyed then
 		return
 	end
@@ -713,7 +715,7 @@ function FactionSelectView.Render(self: View, viewModel: ViewModel)
 	-- 카운트다운: 버튼이 보이면 그 아래 줄, 숨겨지면 맨 위(버튼 표시를 바꾼 직후에 위치를 정한다)
 	setText(self._countdown, viewModel.CountdownText)
 	setVisible(self._countdown, viewModel.CountdownVisible)
-	placeCountdown(self)
+	placeCountdown(self, isMonster)
 end
 
 -- 패널 아래 한 줄 메시지(선택 결과 등). 빈 문자열이면 비운다. 언제 지울지는 호출한 쪽이 정한다.

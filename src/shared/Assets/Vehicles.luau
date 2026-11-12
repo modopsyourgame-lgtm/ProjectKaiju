@@ -20,7 +20,7 @@ return {
 		},
 	},
 	Mil_MissileLauncher_T1 = {
-		Label = "Mil_MissileLauncher_T1 (미사일 발사기)",
+		Label = "Mil_MissileLauncher_T1 (미사일 수송차량)",
 		Shape = "Box",
 		Size = { 9, 5, 16 }, -- 임시값
 		Parts = {

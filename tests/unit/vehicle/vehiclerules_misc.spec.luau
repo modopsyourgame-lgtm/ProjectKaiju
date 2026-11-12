@@ -318,6 +318,11 @@ return function(t)
 					"Mil_Destroyer_T1",
 					"Mil_Battleship_T1",
 					"Mil_Carrier_T1",
+					"Mil_Apc_T1",
+					"Mil_Artillery_T1",
+					"Mil_RadarTruck_T1",
+					"Mil_PatrolPlane_T1",
+					"Mil_Bomber_T1",
 				})
 				expect(Rules.summonList(Registry, "Civilian")).toEqual({ "Civ_Vehicle_1", "Civ_Vehicle_2" })
 				expect(Rules.summonList(Registry, nil)).toEqual({})

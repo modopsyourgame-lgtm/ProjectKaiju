@@ -86,6 +86,11 @@ return function(t)
 				"Mil_Destroyer_T1",
 				"Mil_Battleship_T1",
 				"Mil_Carrier_T1",
+				"Mil_Apc_T1",
+				"Mil_Artillery_T1",
+				"Mil_RadarTruck_T1",
+				"Mil_PatrolPlane_T1",
+				"Mil_Bomber_T1",
 			})
 			expect(vm.Rows[1].Name).toBe(Strings.Items.Mil_Tank_T1.Name)
 			expect(vm.Rows[1].Desc).toBe(Strings.Items.Mil_Tank_T1.Desc)
@@ -405,12 +410,12 @@ return function(t)
 		return width * height
 	end
 
-	t.describe("열기 버튼 자리 openButtonRect(괴수 선택 버튼과 같은 자리)", function()
+	t.describe("차량 소환 열기 버튼의 배치", function()
 		for _, screen in SCREENS do
 			local name = screen.w .. "x" .. screen.h
 			t.test(
 				name
-					.. ": 가운데 정렬·화면 안·괴수 선택 버튼과 같은 y(위쪽 가운데 맨 윗줄 = ChangeButtonMargin)·왼쪽 아래 열·카운트다운과 안 겹침",
+					.. ": 가운데 정렬·화면 안·위쪽 가운데 맨 윗줄·왼쪽 아래 열·카운트다운과 안 겹침",
 				function()
 					local rect = State.openButtonRect(Ui, screen)
 					local monster = MonsterSelectState.openButtonRect(Ui, screen)
@@ -418,7 +423,7 @@ return function(t)
 					expect(rect.h).toBe(SUMMON_UI.OpenButtonSize[2])
 					expect(rect.x + rect.w / 2).toBeNear(screen.w / 2, 1e-9)
 					expect(rect.y).toBe(Ui.FactionSelect.ChangeButtonMargin)
-					expect(rect.y).toBeNear(monster.y, 1e-9)
+					expect(rect.y).toBeLessThan(monster.y)
 					expect(rect.x + rect.w / 2).toBeNear(monster.x + monster.w / 2, 1e-9)
 					expect(inside(rect, screen)).toBe(true)
 					local others = MapLoadingState.otherHudRects(Ui, screen, #Factions.List)

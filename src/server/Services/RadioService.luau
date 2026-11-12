@@ -39,6 +39,7 @@ local ClanName = require(Logic:WaitForChild("ClanName"))
 local RadioLedger = require(Logic:WaitForChild("RadioLedger"))
 local RadioRules = require(Logic:WaitForChild("RadioRules"))
 local RadioVoice = require(Logic:WaitForChild("RadioVoice"))
+local Radar = require(Logic:WaitForChild("Radar"))
 local Util = Shared:WaitForChild("Util")
 local Janitor = require(Util:WaitForChild("Janitor"))
 local Log = require(Util:WaitForChild("Log"))
@@ -998,6 +999,71 @@ local function resetState()
 	accumulator = 0
 end
 
+-- 망원경이 만든 정수 좌표만 서버가 받아서 현재 무전 채널의 시스템 문구로 보낸다.
+local function sendGrid(player: Player, x: any, z: any): boolean
+	local key = RadioService.getTarget(player)
+	local record = players[player]
+	local shop = services.ShopService
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if
+		player.Parent ~= Players
+		or key == nil
+		or record == nil
+		or not record.TextMember[key]
+		or factionService.getFaction(player) ~= Names.Faction.Military
+		or shop == nil
+		or not shop.isUnlocked(player, Names.Item.Mil_Binoculars_T1)
+		or humanoid == nil
+		or humanoid.Health <= 0
+		or humanoid.SeatPart ~= nil
+		or root == nil
+		or not root:IsA("BasePart")
+	then
+		return false
+	end
+	local wx, wz = Radar.cellCenter(Config.Map.Size, Config.Radar.GridScale, x, z)
+	if wx == nil or wz == nil then
+		return false
+	end
+	local probe = Config.Radar.Binoculars
+	local cellSize = Config.Map.Size / Config.Radar.GridScale
+	local dx, dz = wx - root.Position.X, wz - root.Position.Z
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if distance > probe.ProbeDistance + cellSize + probe.CameraAllowance then
+		return false
+	end
+	local chat = game:GetService("TextChatService")
+	local ok, allowed = pcall(chat.CanUserChatAsync, chat, player.UserId)
+	if not ok or not allowed or player.Parent ~= Players or RadioService.getTarget(player) ~= key then
+		return false
+	end
+	local channelName = texts().nameOf(key)
+	Net.fireClient(Names.Remote.RadioGrid, player, channelName, x, z)
+	for _, recipient in RadioService.getMembers(key) do
+		local receiver = players[recipient]
+		if recipient ~= player and receiver ~= nil and receiver.TextMember[key] then
+			task.spawn(function()
+				local pairOk, canReceive = pcall(chat.CanUsersChatAsync, chat, player.UserId, recipient.UserId)
+				if
+					pairOk
+					and canReceive
+					and player.Parent == Players
+					and RadioService.getTarget(player) == key
+					and recipient.Parent == Players
+					and not receiver.Removed
+					and receiver.TextMember[key]
+					and table.find(RadioLedger.keysOf(ledger, recipient.UserId), key) ~= nil
+				then
+					Net.fireClient(Names.Remote.RadioGrid, recipient, channelName, x, z)
+				end
+			end)
+		end
+	end
+	return true
+end
+
 function RadioService.Init(ctx: Context)
 	services = ctx.Services
 	factionService = services.FactionService
@@ -1012,6 +1078,8 @@ function RadioService.Init(ctx: Context)
 
 	-- 클라이언트가 WaitForChild 하는 이벤트는 첫 사용 전에 미리 만들어 둔다. 요청은 이름마다 핸들러가 하나라 Init 을 다시 불러도 겹치지 않는다.
 	Net.event(Names.Remote.RadioState)
+	Net.event(Names.Remote.RadioGrid)
+	Net.onServerInvoke(Names.Remote.RadioSendGrid, sendGrid)
 	Net.onServerInvoke(Names.Remote.RadioGetState, function(player: Player): any?
 		return RadioService.getSnapshot(player)
 	end)

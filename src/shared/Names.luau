@@ -152,6 +152,10 @@ return {
 		-- 11단계 무전(docs/stages/stage-11.md §6). 송신 상태·대상·멤버는 서버가 정하고 클라이언트는 의도(주파수 번호·채널 ID·대상 종류·키 눌림)만 보낸다
 		RadioGetState = "Radio.GetState", -- RemoteFunction, 클라이언트→서버: 무전 스냅샷(내 주파수·클랜 채널 목록·대상·음성 자격·송신 중) 조회 → Snapshot?. 괴수·진영 미선택이면 nil. 인자 없음(있어도 무시)
 		RadioState = "Radio.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무전 스냅샷 갱신(Snapshot, Seq 로 순서 보장)
+		RadarState = "Radar.State", -- RemoteEvent, 서버→진영별 레이더 화면
+		RadarLock = "Radar.Lock", -- RemoteEvent, 클라이언트→서버: 포착한 괴수의 UserId
+		RadioSendGrid = "Radio.SendGrid", -- RemoteFunction, 클라이언트→서버: 망원경 격자 X, Z
+		RadioGrid = "Radio.Grid", -- RemoteEvent, 서버→수신 허용된 무전 멤버: 격자 X, Z
 		RadioTune = "Radio.Tune", -- RemoteFunction, 클라이언트→서버: 주파수 맞추기 (frequency: number?) nil = 끊기 → (ok, code). 민간인만(군인 Fixed·괴수 거절)
 		RadioJoinClan = "Radio.JoinClanChannel", -- RemoteFunction, 클라이언트→서버: 내 활성 클랜의 하위 채널 참가 (channelId: string?) nil = 나가기 → (ok, code)
 		RadioSetTarget = "Radio.SetTarget", -- RemoteFunction, 클라이언트→서버: 송신·무전 채팅 대상 종류 (target: Names.RadioTarget 값) → (ok, code)
@@ -194,6 +198,9 @@ return {
 	-- 상점 상품이 아니므로 Names.Item(= Data/Unlocks)에 넣지 않는다: 차량 무기는 차량에 달려 있고 따로 해금하지 않는다.
 	-- 기존 작품 연상 금지: 일반 명사 + Tier. 6c(항공 무장)·7(함포)이 같은 섹션에 추가한다.
 	VehicleWeapon = {
+		MachineGun = "VWpn_MachineGun_T1",
+		Artillery = "VWpn_Artillery_T1",
+		Bomb = "VWpn_Bomb_T1",
 		TankCannon = "VWpn_TankCannon_T1", -- 전차 포: 느린 단발 고피해 포탄, 중력 있음, 큰 폭발 반경
 		MissileLauncher = "VWpn_Missile_T1", -- 미사일 발사기: 로켓 연발, 직진 위주, 중간 폭발 반경
 		-- 6c 항공 무장(고정 무기)
@@ -224,10 +231,16 @@ return {
 		Mil_Tank_T1 = "Mil_Tank_T1", -- 군: 전차
 		Mil_Fighter_T1 = "Mil_Fighter_T1", -- 군: 전투기
 		Mil_Heli_T1 = "Mil_Heli_T1", -- 군: 헬리콥터
-		Mil_MissileLauncher_T1 = "Mil_MissileLauncher_T1", -- 군: 미사일 발사기
+		Mil_MissileLauncher_T1 = "Mil_MissileLauncher_T1", -- 군: 미사일 수송차량
 		Mil_Destroyer_T1 = "Mil_Destroyer_T1", -- 군: 구축함
 		Mil_Battleship_T1 = "Mil_Battleship_T1", -- 군: 전함
 		Mil_Carrier_T1 = "Mil_Carrier_T1", -- 군: 항공모함
+		Mil_Apc_T1 = "Mil_Apc_T1", -- 군: 장갑차
+		Mil_Binoculars_T1 = "Mil_Binoculars_T1", -- 군: 망원경
+		Mil_Artillery_T1 = "Mil_Artillery_T1", -- 군: 자주포
+		Mil_RadarTruck_T1 = "Mil_RadarTruck_T1", -- 군: 레이더 차량
+		Mil_PatrolPlane_T1 = "Mil_PatrolPlane_T1", -- 군: 초계기
+		Mil_Bomber_T1 = "Mil_Bomber_T1", -- 군: 폭격기
 		Civ_Vehicle_1 = "Civ_Vehicle_1", -- 민간 차량(임시 2종) 1
 		Civ_Vehicle_2 = "Civ_Vehicle_2", -- 민간 차량(임시 2종) 2
 		Mod_Health = "Mod_Health", -- 개조 부품: 체력 증가

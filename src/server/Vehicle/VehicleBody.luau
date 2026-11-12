@@ -132,7 +132,8 @@ end
 -- 좌석마다 종류 확인 → 역할 Attribute·Disabled = true·탑승 프롬프트. 없거나 종류가 다른 좌석은 경고 후 건너뛴다.
 local function setupSeats(model: Model, vehicleId: string): { SeatEntry }
 	local seats: { SeatEntry } = {}
-	for _, name in VehicleRules.seatNames(VehiclesData, vehicleId) do
+	local capacity = (Config.Vehicle.Stats[vehicleId] :: any).SeatCapacity
+	for index, name in VehicleRules.seatNames(VehiclesData, vehicleId) do
 		local role = VehicleRules.seatRole(VehiclesData, vehicleId, name)
 		local part = model:FindFirstChild(name)
 		if part == nil or role == nil then
@@ -143,6 +144,10 @@ local function setupSeats(model: Model, vehicleId: string): { SeatEntry }
 				Log.warn(LOG_TAG, "%s: 좌석 %s 는 %s 여야 한다(건너뜀)", vehicleId, name, expectedClass)
 			else
 				local seat = part :: BasePart
+				if capacity ~= nil and role ~= ROLE_DRIVER and index > capacity then
+					(seat :: any).Disabled = true
+					continue
+				end
 				seat:SetAttribute(Names.Attr.VehicleSeatRole, role);
 				(seat :: any).Disabled = true -- 비어 있는 동안 늘 true(접촉 앉기 차단). 탑승 승인 때만 잠깐 푼다
 				if role == ROLE_DRIVER then

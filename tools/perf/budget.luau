@@ -16,7 +16,10 @@ local BuildingManifest = require("../../src/shared/Logic/BuildingManifest")
 local PerfBudget = require("../../src/shared/Logic/PerfBudget")
 local Names = require("../../src/shared/Names")
 local BuildKinds = require("../../src/shared/Data/BuildKinds")
-local AssetsVehicles = require("../../src/shared/Assets/Vehicles")
+local AssetsVehicles = table.clone(require("../../src/shared/Assets/Vehicles"))
+for id, spec in require("../../src/shared/Config/MilitaryVehiclePlaceholders") do
+	AssetsVehicles[id] = spec
+end
 local AssetsBuild = require("../../src/shared/Assets/Build")
 local Kit = require("../../tests/support/MapKit")
 local TestConfig = require("../../tests/support/MapTestConfig")

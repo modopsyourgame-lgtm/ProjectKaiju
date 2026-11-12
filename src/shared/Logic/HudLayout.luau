@@ -443,11 +443,16 @@ function HudLayout.monsterRects(
 		table.insert(avoid, bar)
 		attack = mods.MonsterHudState.attackButtonRect(monsterUi, screen, reservePairs(ctx).Jump, avoid)
 	end
-	local monsterOpen: { Rect } = {}
+	local warningAvoid: { Rect } = { { x = bar.x, y = bar.y - inset, w = bar.w, h = bar.h } }
 	if type(ui.FactionSelect) == "table" and type(ui.MonsterSelect) == "table" then
-		monsterOpen = { mods.MonsterSelectState.openButtonRect(ui, screenS) }
+		table.insert(warningAvoid, mods.MonsterSelectState.openButtonRect(ui, screenS))
 	end
-	return { Bar = bar, Attack = attack, Warning = mods.MonsterHudState.warningRect(monsterUi, screenS, monsterOpen) }
+	if ui.RadarCompass ~= nil then
+		local compass, warning = HudLayout.radarCompassRects(ui.RadarCompass, screenS.w)
+		table.insert(warningAvoid, compass)
+		table.insert(warningAvoid, warning)
+	end
+	return { Bar = bar, Attack = attack, Warning = mods.MonsterHudState.warningRect(monsterUi, screenS, warningAvoid) }
 end
 
 -- 비행 HUD 가 피해야 하는 영역(화면 원점 좌표): 고정 HUD + 5a 공격 버튼(터치) + 쿨다운 막대 + 경고 알약(안전 영역 → 원점 보정). 비행 HUD View·HudLayout.collect 가 같은 함수를 부른다.
@@ -494,13 +499,13 @@ function HudLayout.vehicleStack(ctx: any, screen: Screen, isTouch: boolean, scal
 	return { Avoid = avoid, Hud = hud, WeaponAvoid = weaponAvoid, Weapon = weapon, UpperAvoid = upper }
 end
 
--- 지금 상태에서 화면에 같이 있는 HUD 묶음(토스트가 피할 것). state = { Alive: 살아 있는가, Seated: 좌석에 앉았는가, VehicleClass: "Ground"|"Air"|"Ship"|nil, BuildMode: 건설 모드 막대가 보이는가 }.
+-- 군인·민간인 토스트가 피할 HUD 묶음. state = { Alive: 살아 있는가, Seated: 좌석에 앉았는가, VehicleClass: "Ground"|"Air"|"Ship"|nil, BuildMode: 건설 모드 막대가 보이는가 }.
 -- 항상: 고정 HUD(Core·열기 버튼들·무전). 살아 있지 않으면 카운트다운. 걷고 있으면 전투 HUD(+건설 모드 막대). 앉아 있으면 운전·무기 HUD(+항공기면 항공 HUD, 함선이면 함선 HUD).
 function HudLayout.liveGroups(
 	state: { Alive: boolean, Seated: boolean, VehicleClass: string?, BuildMode: boolean }
 ): { string }
 	local groups: { string } =
-		{ "Core", "MonsterSelectOpen", "VehicleSummonOpen", "SpawnChoiceOpen", "FarmGarageOpen", "BuildOpen", "Radio" }
+		{ "Core", "VehicleSummonOpen", "SpawnChoiceOpen", "FarmGarageOpen", "BuildOpen", "Radio" }
 	if not state.Alive then
 		table.insert(groups, "CoreCountdown")
 	elseif state.Seated then
@@ -590,6 +595,17 @@ function HudLayout.toastRows(
 end
 
 -- 장면 하나의 모든 요소(화면 원점 좌표). 묶음 순서는 groups 와 무관하게 위 배치 순서로 고정한다.
+function HudLayout.radarCompassRects(cfg: any, width: number): (Rect, Rect)
+	local w = math.max(0, math.min(cfg.Width, width - 2 * cfg.Margin))
+	local x = (width - w) / 2
+	return { x = x, y = cfg.Margin, w = w, h = cfg.Height }, {
+		x = x,
+		y = cfg.Margin + cfg.Height + cfg.Gap,
+		w = w,
+		h = cfg.WarningHeight,
+	}
+end
+
 function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenSpec): { Element }
 	local want: { [string]: boolean } = {}
 	for _, name in groups do
@@ -605,7 +621,7 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	local builder: Builder = { ctx = ctx, screen = screen, touch = touch, inset = inset, elements = {} }
 
 	local screenS: Screen = { w = screen.w, h = math.max(0, screen.h - inset) } -- 안전 영역 ScreenGui 가 보는 화면(위쪽 inset 을 뺀다)
-	local others = mods.MapLoadingState.otherHudRects(ui, screenS, ctx.FactionCount)
+	local others = mods.MapLoadingState.otherHudRects(ui, screenS, ctx.FactionCount, want.MonsterSelectOpen)
 	local opens = openRects(ctx, screenS)
 	local reserves = reservePairs(ctx)
 
@@ -626,6 +642,11 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	-- ② 열기 버튼
 	if want.MonsterSelectOpen then
 		add(builder, "MonsterSelectOpen", "Open", "Button", opens.Monster)
+		if ui.RadarCompass ~= nil then
+			local compass, warning = HudLayout.radarCompassRects(ui.RadarCompass, screenS.w)
+			add(builder, "MonsterSelectOpen", "Compass", "Label", compass)
+			add(builder, "MonsterSelectOpen", "RadarWarning", "Label", warning)
+		end
 	end
 	if want.VehicleSummonOpen then
 		add(builder, "VehicleSummonOpen", "Open", "Button", opens.Vehicle)

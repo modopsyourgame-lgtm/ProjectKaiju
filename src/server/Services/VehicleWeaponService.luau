@@ -21,6 +21,8 @@ local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local VehiclesData = require(Shared:WaitForChild("Data"):WaitForChild("Vehicles"))
 local VehicleWeaponsData = require(Shared:WaitForChild("Data"):WaitForChild("VehicleWeapons"))
+local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
+local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
 local Logic = Shared:WaitForChild("Logic")
 local Ballistics = require(Logic:WaitForChild("Ballistics"))
 local VehicleWeapon = require(Logic:WaitForChild("VehicleWeapon"))
@@ -431,7 +433,40 @@ end
 -- Vehicle.Fire (한 동기 구간, 순서가 계약 — D-146)
 ----------------------------------------------------------------------
 
-local function onFire(player: Player, slot: number, direction: Vector3, clientTime: number, seq: number)
+local function coordinateGround(x: number, z: number): Vector3
+	local cfg = Config.Radar
+	local origin = Vector3.new(x, Config.Map.GroundY + cfg.CoordinateProbeHeight, z)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local hit = workspace:Raycast(origin, Vector3.new(0, -cfg.CoordinateProbeDepth, 0), params)
+	return if hit then hit.Position else Vector3.new(x, Config.Map.GroundY, z)
+end
+
+local function targetOf(mode: string, first: number?, second: number?): (Vector3?, Model?)
+	if mode == "Radar" then
+		local radar = services.RadarService
+		local model = if radar and first then radar.getLockedTarget(first) else nil
+		local root = if model then model:FindFirstChild("HumanoidRootPart") else nil
+		return if root then root.Position else nil, model
+	end
+	local x, z = Radar.cellCenter(Config.Map.Size, Config.Radar.GridScale, first, second)
+	if x == nil or z == nil then
+		return nil, nil
+	end
+	return coordinateGround(x, z), nil
+end
+
+local function onFire(
+	player: Player,
+	slot: number,
+	direction: Vector3,
+	clientTime: number,
+	seq: number,
+	mode: string?,
+	first: number?,
+	second: number?
+)
 	-- ① 접속 중·record
 	if player.Parent ~= Players then
 		return
@@ -488,6 +523,26 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 
 	-- ⑥ WeaponRules.tryFire(간격·탄창·재장전). 실패해도 시간 경과(재장전 완료)는 반영한다.
 	local wcfg = weaponCfg(weaponId)
+	local targeting = wcfg.Targeting
+	local target: Vector3? = nil
+	local homingTarget: Model? = nil
+	if mode ~= nil and mode ~= "Direct" then
+		vehicleRecord.Dirty = true
+		if
+			targeting == nil
+			or (mode == "Radar" and targeting.TurnRate == nil)
+			or factionService == nil
+			or factionService.getFaction(player) ~= Names.Faction.Military
+		then
+			reject(player, "UnsupportedMode", now)
+			return
+		end
+		target, homingTarget = targetOf(mode, first, second)
+		if target == nil or (target - primary.Position).Magnitude > targeting.Range then
+			reject(player, "InvalidTarget", now)
+			return
+		end
+	end
 	local before = vehicleRecord.Slots[slot]
 	local settledBefore = WeaponRules.update(wcfg, before, now)
 	local code, after = WeaponRules.tryFire(wcfg, before, now, Config.Combat.FireIntervalTolerance)
@@ -500,8 +555,14 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 
 	-- ⑦ 방향을 차체 로컬로 바꿔 포탑 가동 범위 안으로 자른다
 	local bodyFrame = primary.CFrame
-	local aim =
-		VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount, toVec(bodyFrame:VectorToObjectSpace(fromVec(unit))))
+	local release = (VehicleWeaponsData.Info :: any)[weaponId].Release
+	local localDirection = if release == "Drop"
+		then VehicleWeapon.dirOf(0, wcfg.Mount.ConeAxisPitch)
+		elseif target ~= nil and (target - primary.Position).Magnitude > 0 then toVec(
+			bodyFrame:VectorToObjectSpace((target - primary.Position).Unit)
+		)
+		else toVec(bodyFrame:VectorToObjectSpace(fromVec(unit)))
+	local aim = VehicleWeapon.clamp(isTurretWeapon(weaponId), wcfg.Mount, localDirection)
 	if aim == nil then
 		vehicleRecord.Slots[slot] = settledBefore
 		reject(player, REJECT_BAD_DIRECTION, now)
@@ -523,6 +584,32 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 	local worldDir = toVec(bodyFrame:VectorToWorldSpace(fromVec(aim.Dir)))
 	local spread = Ballistics.currentSpread(wcfg, WeaponRules.currentBloom(wcfg, settledBefore, now), false)
 	local shotDir = Ballistics.sampleCone(worldDir, spread, rng:NextNumber(), rng:NextNumber())
+	local targetedLifetime: number? = nil
+	if target ~= nil then
+		local gravity = if homingTarget then 0 else wcfg.Projectile.Gravity
+		local targeted, reachable =
+			Projectile.launchDirection(wcfg.Projectile.Speed, gravity, toVec(origin), toVec(target), targeting.HighArc)
+		if not reachable or targeted == nil then
+			vehicleRecord.Slots[slot] = settledBefore
+			vehicleRecord.Dirty = true
+			reject(player, "OutOfRange", now)
+			return
+		end
+		shotDir = targeted
+		if homingTarget then
+			targetedLifetime = targeting.Lifetime
+		else
+			local flight =
+				Projectile.timeToTarget(wcfg.Projectile.Speed, gravity, toVec(origin), toVec(target), targeted)
+			if flight == nil or flight <= 0 or flight > targeting.Lifetime then
+				vehicleRecord.Slots[slot] = settledBefore
+				vehicleRecord.Dirty = true
+				reject(player, "OutOfRange", now)
+				return
+			end
+			targetedLifetime = flight
+		end
+	end
 
 	-- ⑨ 투사체 spawn(실패하면 ⑥ 의 소비를 되돌리고 그 코드로 거절)
 	local spec = VehicleWeapon.projectileSpec(wcfg, toVec(origin), shotDir)
@@ -545,10 +632,15 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 		WeaponId = weaponId,
 		Kind = wcfg.Kind,
 		Origin = origin,
-		Velocity = fromVec(spec.Velocity),
-		Gravity = spec.Gravity,
-		Lifetime = spec.Lifetime,
-		MaxRange = spec.MaxRange,
+		Velocity = if release == "Drop"
+			then fromVec(spec.Velocity) + primary.AssemblyLinearVelocity
+			else fromVec(spec.Velocity),
+		Gravity = if homingTarget then 0 else spec.Gravity,
+		Lifetime = targetedLifetime or spec.Lifetime,
+		MaxRange = if target then targeting.PathRange else spec.MaxRange,
+		ServerVisual = target ~= nil or release == "Drop",
+		HomingTarget = homingTarget,
+		HomingTurnRate = if homingTarget then targeting.TurnRate else nil,
 		Explosion = spec.Explosion,
 		IgnoreInstances = ignore,
 		FireSeq = seq,
@@ -707,11 +799,21 @@ function VehicleWeaponService.Init(ctx: Context)
 	tickElapsed = 0
 	local slotMax = maxSlotCount()
 	janitor:Add(Net.onServerEvent(Names.Remote.VehicleFire, onFire, function(...: any): boolean
-		local slot, direction, clientTime, seq = ...
+		local slot, direction, clientTime, seq, mode, first, second = ...
 		return Validate.integer(slot, 1, slotMax)
 			and Validate.vector3(direction)
 			and Validate.finite(clientTime)
 			and Validate.integer(seq, 1)
+			and (
+				mode == nil
+				or mode == "Direct"
+				or (mode == "Radar" and Validate.integer(first))
+				or (
+					mode == "Coordinate"
+					and Validate.integer(first, 0, Config.Radar.GridScale - 1)
+					and Validate.integer(second, 0, Config.Radar.GridScale - 1)
+				)
+			)
 	end))
 	janitor:Add(Net.onServerEvent(Names.Remote.VehicleReload, onReload, function(...: any): boolean
 		local slot = ...

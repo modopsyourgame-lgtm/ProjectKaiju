@@ -223,9 +223,9 @@ return function(t)
 
 	t.describe("compute — 상품 행", function()
 		t.test(
-			"현재 진영의 상품만 카탈로그 순서로 보인다(괴수 6·군대 7·민간인 11)",
+			"현재 진영의 상품만 카탈로그 순서로 보인다(괴수 6·군대 13·민간인 11)",
 			function()
-				for faction, count in { [MONSTER] = 6, [MILITARY] = 7, [CIVILIAN] = 11 } do
+				for faction, count in { [MONSTER] = 6, [MILITARY] = 13, [CIVILIAN] = 11 } do
 					local model = compute(view(0), faction)
 					t.expect(#model.Items).toBe(count)
 					t.expect(idsOf(model.Items)).toEqual(catalog.ByFaction[faction])
@@ -247,16 +247,16 @@ return function(t)
 
 		t.test("다른 진영 행 표시 토글을 켜면 내 진영 뒤에 Locked 행으로 덧붙인다", function()
 			local model = compute(view(1e9), MILITARY, { ShowOtherFactionRows = true })
-			t.expect(#model.Items).toBe(24)
-			t.expect(table.move(idsOf(model.Items), 1, 7, 1, {})).toEqual(catalog.ByFaction.Military)
-			for index = 8, 24 do
+			t.expect(#model.Items).toBe(30)
+			t.expect(table.move(idsOf(model.Items), 1, 13, 1, {})).toEqual(catalog.ByFaction.Military)
+			for index = 14, 30 do
 				local row = model.Items[index]
 				-- 기본 해금 괴수 3종은 보유 중(Owned), 나머지 다른 진영 상품은 잠김
 				t.expect(row.State).toBe(catalog.Items[row.ItemId].DefaultUnlocked and "Owned" or "Locked")
 				t.expect(row.ButtonEnabled).toBe(false)
 			end
 			-- 토글을 끄면 보이지 않는다
-			t.expect(#compute(view(1e9), MILITARY, { ShowOtherFactionRows = false }).Items).toBe(7)
+			t.expect(#compute(view(1e9), MILITARY, { ShowOtherFactionRows = false }).Items).toBe(13)
 		end)
 
 		t.test("행 글자: 이름·설명·가격(천 단위)·버튼 문구·힌트가 상태에 맞다", function()
@@ -288,7 +288,7 @@ return function(t)
 			t.expect(locked.State).toBe("Locked")
 			t.expect(locked.ButtonText).toBe(Strings.Shop.LockedHint)
 			t.expect(locked.HintText).toBe(Strings.Shop.LockedHint)
-			t.expect(locked.PriceText).toBe(string.format(Strings.Points.Price, "1,500"))
+			t.expect(locked.PriceText).toBe(string.format(Strings.Points.Price, "4,200"))
 			t.expect(locked.ButtonEnabled).toBe(false)
 		end)
 

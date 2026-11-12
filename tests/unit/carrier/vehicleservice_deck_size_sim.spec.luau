@@ -71,6 +71,17 @@ return function(t)
 	end
 
 	t.describe("Oversized 항공기는 갑판 소환을 거부한다", function()
+		t.test("실제 폭격기는 갑판에서 거절되고 초계기는 소환된다", function()
+			local world = newWorld()
+			local player = deckOnly(world)
+			world.unlock(player, "Mil_Bomber_T1")
+			world.unlock(player, "Mil_PatrolPlane_T1")
+			expect({ world.summonVehicle(player, "Mil_Bomber_T1") }).toEqual({ false, "Oversized" })
+			local fee = world.Config.Shop.Prices.Mil_PatrolPlane_T1 * world.Config.Vehicle.Summon.CostFraction
+			world.setSummonPoints(player, fee)
+			expect({ world.summonVehicle(player, "Mil_PatrolPlane_T1") }).toEqual({ true, "Ok" })
+			expect(world.getSummonPoints(player)).toBe(0)
+		end)
 		t.test(
 			"갑판 패드만 소환 범위 안이면 Oversized 코드(차량 없음·갑판 소환 아님)",
 			function()

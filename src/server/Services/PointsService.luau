@@ -16,6 +16,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Names = require(Shared:WaitForChild("Names"))
 local FactionRegistry = require(Shared:WaitForChild("Data"):WaitForChild("Factions"))
 local Points = require(Shared:WaitForChild("Logic"):WaitForChild("Points"))
 local ProfileSchema = require(Shared:WaitForChild("Logic"):WaitForChild("ProfileSchema"))
@@ -41,6 +42,7 @@ local registry: Points.Registry = FactionRegistry :: any
 local dataService: any = nil
 local factionService: any = nil
 local relationService: any = nil
+local radarService: any = nil
 
 -- 플레이어별 소수 잔여분(0 이상 1 미만). 세션 메모리에만 둔다. 약한 키라서 해제 경로를 놓쳐도 새지 않는다.
 local carries: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
@@ -138,7 +140,18 @@ function PointsService.awardDamage(attacker: Player, victim: Player, effectiveDa
 	end
 	local attackerFaction, victimFaction, enemy = describePair(attacker, victim)
 	local reward = Points.damageReward(Config.Points, registry, attackerFaction, victimFaction, enemy, amount)
-	return payOut(attacker, reward, "데미지")
+	local paid = payOut(attacker, reward, "데미지")
+	if radarService ~= nil and paid > 0 then
+		radarService.onDamageAward(attacker, victim, paid)
+	end
+	return paid
+end
+
+function PointsService.awardRadar(player: Player, reward: number): number
+	if not isConnectedPlayer(player) or factionService.getFaction(player) ~= Names.Faction.Military then
+		return 0
+	end
+	return payOut(player, reward, "레이더")
 end
 
 -- 현재 포인트 잔액. 프로필이 아직 없으면(로드 전·실패·해제 후) nil
@@ -212,6 +225,7 @@ function PointsService.Init(ctx: Context)
 	dataService = data
 	factionService = factions
 	relationService = relations
+	radarService = ctx.Services.RadarService
 
 	janitor:Cleanup()
 	janitor:Add(data.ProfileLoaded:Connect(onProfileLoaded))

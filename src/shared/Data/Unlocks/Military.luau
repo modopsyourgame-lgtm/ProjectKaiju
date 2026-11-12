@@ -4,6 +4,14 @@
 -- 6~8단계가 데이터(Size 분류 등)를 덧붙일 때는 이 파일의 항목에 필드를 추가한다(Catalog.build 는 알 수 없는 필드를 그대로 둔다).
 
 return {
+	Mil_Binoculars_T1 = {
+		Kind = "Tool",
+		Faction = "Military",
+		DefaultUnlocked = false,
+		PriceKey = "Mil_Binoculars_T1",
+		StringKey = "Mil_Binoculars_T1",
+		Sort = 100,
+	},
 	Mil_Tank_T1 = {
 		Kind = "Vehicle",
 		Faction = "Military",
@@ -59,5 +67,45 @@ return {
 		PriceKey = "Mil_Carrier_T1",
 		StringKey = "Mil_Carrier_T1",
 		Sort = 170,
+	},
+	Mil_Apc_T1 = {
+		Kind = "Vehicle",
+		Faction = "Military",
+		DefaultUnlocked = false,
+		PriceKey = "Mil_Apc_T1",
+		StringKey = "Mil_Apc_T1",
+		Sort = 175,
+	},
+	Mil_Artillery_T1 = {
+		Kind = "Vehicle",
+		Faction = "Military",
+		DefaultUnlocked = false,
+		PriceKey = "Mil_Artillery_T1",
+		StringKey = "Mil_Artillery_T1",
+		Sort = 176,
+	},
+	Mil_RadarTruck_T1 = {
+		Kind = "Vehicle",
+		Faction = "Military",
+		DefaultUnlocked = false,
+		PriceKey = "Mil_RadarTruck_T1",
+		StringKey = "Mil_RadarTruck_T1",
+		Sort = 177,
+	},
+	Mil_PatrolPlane_T1 = {
+		Kind = "Aircraft",
+		Faction = "Military",
+		DefaultUnlocked = false,
+		PriceKey = "Mil_PatrolPlane_T1",
+		StringKey = "Mil_PatrolPlane_T1",
+		Sort = 178,
+	},
+	Mil_Bomber_T1 = {
+		Kind = "Aircraft",
+		Faction = "Military",
+		DefaultUnlocked = false,
+		PriceKey = "Mil_Bomber_T1",
+		StringKey = "Mil_Bomber_T1",
+		Sort = 179,
 	},
 }

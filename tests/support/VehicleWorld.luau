@@ -352,7 +352,30 @@ end
 ----------------------------------------------------------------------
 -- 서버 가짜 서비스 확장(ServiceWorld 가 world.fakes 를 만든 직후, 서비스를 읽기 전에 부른다)
 ----------------------------------------------------------------------
-function VehicleWorld.extendFakes(world, fakes, vehicleOpts)
+function VehicleWorld.extendFakes(world, fakes, vehicleOpts, mockData)
+	if mockData then
+		local profiles = {}
+		local function profileOf(player)
+			if profiles[player] == nil then
+				profiles[player] = { Points = 100000, Stats = { PointsSpent = 0 } }
+			end
+			return profiles[player]
+		end
+		fakes.DataService = {
+			query = function(player, fn)
+				return true, fn(profileOf(player))
+			end,
+			mutate = function(player, fn)
+				return true, fn(profileOf(player))
+			end,
+		}
+		function world.setSummonPoints(player, points)
+			profileOf(player).Points = points
+		end
+		function world.getSummonPoints(player)
+			return profileOf(player).Points
+		end
+	end
 	local mapFake = fakes.MapService
 	if mapFake ~= nil then
 		if vehicleOpts.plan ~= false and mapFake.plan ~= nil then
@@ -426,7 +449,7 @@ function VehicleWorld.extendFakes(world, fakes, vehicleOpts)
 				error("가짜 ModelFactory 생성 실패: " .. tostring(id), 2)
 			end
 		end
-		if vehicleOpts.fakeModelFactory == true and world.load("Shared/Assets/Vehicles")[id] ~= nil then
+		if vehicleOpts.fakeModelFactory == true and world.load("Shared/Data/Vehicles").Info[id] ~= nil then
 			return (world.newVehicleModel(id))
 		end
 		return baseCreate(id)
@@ -1034,7 +1057,7 @@ function VehicleWorld.installServer(world, vehicleOpts, hooks)
 			new = function(className, name)
 				return world.newInstance(className, name)
 			end,
-			assets = world.load("Shared/Assets/Vehicles"),
+			assets = { [vehicleId] = world.load("Shared/Assets").get(vehicleId) },
 			data = world.load("Shared/Data/Vehicles"),
 		}, vehicleId, o)
 		if o.parent ~= nil then
@@ -1310,7 +1333,10 @@ function VehicleWorld.installClient(world, hooks)
 	-- 돌려주는 값: 모델, 좌석 표 { [파트 이름] = 좌석 }
 	function world.addVehicleModel(vehicleId, o)
 		o = o or {}
-		local assets = hooks.loadShared("Assets/Vehicles")
+		local assets = table.clone(hooks.loadShared("Assets/Vehicles"))
+		for id, spec in hooks.loadShared("Config/MilitaryVehiclePlaceholders") do
+			assets[id] = spec
+		end
 		local data = hooks.loadShared("Data/Vehicles")
 		local info = data.Info[vehicleId]
 		local stats = world.config.Vehicle.Stats[vehicleId]

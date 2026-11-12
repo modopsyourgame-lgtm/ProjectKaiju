@@ -108,6 +108,46 @@ return {
 			TakeoffPitchLimit = 15, -- 임시값
 			GroundContactHeight = 3, -- 임시값
 		},
+		Mil_PatrolPlane_T1 = {
+			MaxSpeed = 165, -- 임시값
+			MinFlightSpeed = 52, -- 임시값
+			TakeoffSpeed = 66, -- 임시값
+			Acceleration = 46, -- 임시값
+			Deceleration = 25, -- 임시값
+			GroundFriction = 20, -- 임시값
+			Brake = 70, -- 임시값
+			PitchRate = 55, -- 임시값
+			PitchUpLimit = 60, -- 임시값
+			PitchDownLimit = 70, -- 임시값
+			AutoLevelRate = 30, -- 임시값
+			TurnRate = 54, -- 임시값
+			BankAngle = 60, -- 임시값
+			RollRate = 150, -- 임시값
+			GroundTurnRate = 54, -- 임시값
+			GroundTurnFullSpeedRatio = 0.5, -- 임시값 (배): 지상 활주 중 방향 전환이 전권(GroundTurnRate)이 되는 속도 = TakeoffSpeed × 이 값(그 아래는 속도에 비례해 약해진다)
+			TakeoffPitchLimit = 15, -- 임시값
+			GroundContactHeight = 3, -- 임시값
+		},
+		Mil_Bomber_T1 = {
+			MaxSpeed = 155, -- 임시값
+			MinFlightSpeed = 62, -- 임시값
+			TakeoffSpeed = 78, -- 임시값
+			Acceleration = 42, -- 임시값
+			Deceleration = 25, -- 임시값
+			GroundFriction = 20, -- 임시값
+			Brake = 70, -- 임시값
+			PitchRate = 55, -- 임시값
+			PitchUpLimit = 60, -- 임시값
+			PitchDownLimit = 70, -- 임시값
+			AutoLevelRate = 30, -- 임시값
+			TurnRate = 42, -- 임시값
+			BankAngle = 60, -- 임시값
+			RollRate = 150, -- 임시값
+			GroundTurnRate = 42, -- 임시값
+			GroundTurnFullSpeedRatio = 0.5, -- 임시값 (배): 지상 활주 중 방향 전환이 전권(GroundTurnRate)이 되는 속도 = TakeoffSpeed × 이 값(그 아래는 속도에 비례해 약해진다)
+			TakeoffPitchLimit = 15, -- 임시값
+			GroundContactHeight = 4, -- 임시값
+		},
 		Mil_Heli_T1 = {
 			MaxSpeed = 95, -- 임시값
 			ReverseRatio = 0.4, -- 임시값

@@ -793,6 +793,14 @@ local function tryShoot(s: State, now: number): boolean
 	if not s.active or slot == nil or cfg == nil then
 		return false
 	end
+	local targeting: any = s.controllers.TargetingController
+	local mode, first, second = nil, nil, nil
+	if cfg.Targeting ~= nil and targeting ~= nil then
+		mode, first, second = targeting.getShot(s.weaponId)
+		if mode == "Pending" then
+			return false
+		end
+	end
 	local code, updated = WeaponRules.tryFire(cfg, slot, now, s.client.FireTolerance)
 	if code ~= WeaponRules.Code.Ok then
 		setCurrentSlot(s, updated) -- 실패해도 시간 경과(재장전 완료)는 반영한다
@@ -808,11 +816,21 @@ local function tryShoot(s: State, now: number): boolean
 
 	s.fireSeq += 1
 	s.fireSlots[s.fireSeq] = s.activeSlot
-	Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq)
+	if mode == nil or mode == "Direct" then
+		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq)
+	else
+		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq, mode, first, second)
+	end
 
 	-- 로컬 즉시 표시: 투사체(포구 추정에서 탄속으로)·포구 섬광·카메라 반동
 	local projectileController: any = s.controllers.ProjectileController
-	if projectileController ~= nil and type(projectileController.spawnLocal) == "function" then
+	local release = (VehicleWeaponsData.Info :: any)[s.weaponId].Release
+	if
+		(mode == nil or mode == "Direct")
+		and release ~= "Drop"
+		and projectileController ~= nil
+		and type(projectileController.spawnLocal) == "function"
+	then
 		local p = cfg.Projectile
 		projectileController.spawnLocal({
 			Seq = s.fireSeq,
@@ -1408,6 +1426,11 @@ function VehicleWeaponController.getActiveSlot(): number
 		return PRIMARY_SLOT
 	end
 	return s.activeSlot
+end
+
+function VehicleWeaponController.getActiveWeaponId(): string?
+	local s = state
+	return if s and s.active then s.weaponId else nil
 end
 
 -- 활성 슬롯을 정한다. 지금 타는 차량에 있는 슬롯 번호(정수)일 때만 바뀌고 성공(이미 그 슬롯이어도)하면 true. 활성이 아니거나 없는 번호면 false 로 아무것도 바꾸지 않는다.

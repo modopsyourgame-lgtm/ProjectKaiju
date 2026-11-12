@@ -273,6 +273,17 @@ local function onSpawned(s: State, payload: any)
 		Log.warn(LOG_TAG, "형식이 이상한 Projectile.Spawned 를 버렸다")
 		return
 	end
+	local entry = if payload.Update == true then s.byId[payload.Id] else nil
+	if entry ~= nil then
+		entry.Spec.Origin = toVec(payload.Origin)
+		entry.Spec.Velocity = toVec(payload.Velocity)
+		entry.Spec.Lifetime = payload.Lifetime
+		entry.StartTime = payload.ServerTime
+		entry.FlightTime = payload.Lifetime
+		entry.ExpireAt = payload.ServerTime + payload.Lifetime + s.client.EndGraceSeconds
+		place(s, entry, serverNow())
+		return
+	end
 	register(
 		s,
 		payload.WeaponId,

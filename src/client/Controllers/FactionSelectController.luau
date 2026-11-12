@@ -137,17 +137,18 @@ local function refresh(s: State)
 	if view == nil or s.destroyed then
 		return
 	end
+	local faction = readFaction(s.player)
 	local viewModel = FactionUiState.compute({
 		Registry = Factions,
 		Strings = s.strings,
 		Snapshot = s.snapshot,
-		MyFaction = readFaction(s.player),
+		MyFaction = faction,
 		Phase = readPhase(s.player),
 		SpawnAt = readSpawnAt(s.player),
 		Now = workspace:GetServerTimeNow(),
 		MenuOpen = s.menuOpen,
 	})
-	view:Render(viewModel)
+	view:Render(viewModel, faction == Names.Faction.Monster)
 	view:SetMessage(currentMessage(s))
 
 	if viewModel.CountdownVisible then

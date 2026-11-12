@@ -19,6 +19,7 @@ local FieldPlacement = require(script.Parent.Parent:WaitForChild("Vehicle"):Wait
 local DevTools = { Priority = 115 }
 local cfg = Config.Debug.DevTools
 local services
+local ownerUserId
 local free, invulnerable, targets, characterConnections = {}, {}, {}, {}
 local acceleration = 1
 local spawnSlots = {}
@@ -41,7 +42,7 @@ end
 local nextTarget = cfg.FirstTargetId
 
 local function allowed(player)
-	return player.Parent == Players and Rules.allowed(cfg, RunService:IsStudio(), player.UserId)
+	return player.Parent == Players and Rules.allowed(cfg, RunService:IsStudio(), player.UserId, ownerUserId)
 end
 
 local function rootOf(player)
@@ -382,18 +383,22 @@ local function execute(player, command, first, second)
 	return false, "알 수 없는 명령"
 end
 
+local function grantPanel(player)
+	if not allowed(player) or characterConnections[player] then
+		return
+	end
+	characterConnections[player] = player.CharacterAdded:Connect(function(character)
+		syncGod(player, character)
+	end)
+	player:SetAttribute("DevToolsAllowed", true)
+end
+
 function DevTools.Init(ctx)
 	services = ctx.Services
+	ownerUserId = if game.CreatorType == Enum.CreatorType.User and game.CreatorId > 0 then game.CreatorId else nil
 	Net.event("DevTools.ClearDebris")
 	Net.onServerInvoke("DevTools.Command", execute)
-	local function onAdded(player)
-		if allowed(player) then
-			characterConnections[player] = player.CharacterAdded:Connect(function(character)
-				syncGod(player, character)
-			end)
-		end
-	end
-	Players.PlayerAdded:Connect(onAdded)
+	Players.PlayerAdded:Connect(grantPanel)
 	Players.PlayerRemoving:Connect(function(player)
 		free[player], invulnerable[player], spawnSlots[player] = nil, nil, nil
 		local connection = characterConnections[player]
@@ -403,7 +408,27 @@ function DevTools.Init(ctx)
 		characterConnections[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
-		onAdded(player)
+		grantPanel(player)
+	end
+end
+
+function DevTools.Start()
+	if RunService:IsStudio() or game.CreatorType ~= Enum.CreatorType.Group or game.CreatorId <= 0 then
+		return
+	end
+	local ok, group = pcall(function()
+		return game:GetService("GroupService"):GetGroupInfoAsync(game.CreatorId)
+	end)
+	if not ok then
+		warn("[DevTools] 그룹 소유자 UserId 조회 실패: " .. tostring(group))
+		return
+	end
+	local owner = if type(group) == "table" then group.Owner else nil
+	if type(owner) == "table" and type(owner.Id) == "number" and owner.Id > 0 and owner.Id % 1 == 0 then
+		ownerUserId = owner.Id
+		for _, player in Players:GetPlayers() do
+			grantPanel(player)
+		end
 	end
 end
 

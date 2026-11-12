@@ -1,8 +1,9 @@
 --!strict
 local Rules = {}
 
-function Rules.allowed(config: any, studio: boolean, userId: number): boolean
-	return config.Enabled == true and (studio or table.find(config.AllowedUserIds, userId) ~= nil)
+function Rules.allowed(config: any, studio: boolean, userId: number, ownerUserId: number?): boolean
+	return config.Enabled == true
+		and (studio or userId == ownerUserId or table.find(config.AllowedUserIds, userId) ~= nil)
 end
 
 function Rules.integer(value: any, minimum: number, maximum: number): number?

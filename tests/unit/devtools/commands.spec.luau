@@ -13,11 +13,12 @@ return function(t)
 		local captured
 		local denials = {}
 		local added = { Connect = function() end }
+		local roster = {}
 		local players = {
 			PlayerAdded = added,
 			PlayerRemoving = added,
 			GetPlayers = function()
-				return {}
+				return roster
 			end,
 		}
 		local function node(key)
@@ -40,10 +41,25 @@ return function(t)
 				end,
 			},
 		}
+		local creatorType = { User = "User", Group = "Group" }
+		local groupLookupFailed = false
 		local game = {
+			CreatorType = creatorType.User,
+			CreatorId = 456,
 			GetService = function(_, name)
 				if name == "Players" then
 					return players
+				end
+				if name == "GroupService" then
+					return {
+						GetGroupInfoAsync = function(_, groupId)
+							t.expect(groupId).toBe(999)
+							if groupLookupFailed then
+								error("group unavailable")
+							end
+							return { Owner = { Id = 789 } }
+						end,
+					}
 				end
 				if name == "RunService" then
 					return {
@@ -59,6 +75,7 @@ return function(t)
 		local chunk = luau.load(t.readFile("src/server/DevTools/DevTools.luau"), {
 			environment = {
 				game = game,
+				Enum = { CreatorType = creatorType },
 				script = script,
 				require = function(module)
 					return modules[module.Key] or {}
@@ -70,8 +87,8 @@ return function(t)
 		})
 		local tool = chunk()
 		tool.Init({ Services = {} })
-		local outsider = { Parent = players, UserId = 123 }
-		local owner = { Parent = players, UserId = config.Debug.DevTools.AllowedUserIds[1] }
+		local outsider = { Parent = players, UserId = 123, Name = "modops_yourgame", DisplayName = "Dark_Dragon2024" }
+		local owner = { Parent = players, UserId = config.Debug.DevTools.AllowedUserIds[1], Name = "ChangedName" }
 		t.expect(captured(outsider, "Access")).toBe(false)
 		t.expect(captured(outsider, "Free")).toBe(false)
 		t.expect(captured(outsider, "Faction", "Military")).toBe(false)
@@ -80,6 +97,33 @@ return function(t)
 		t.expect(string.find(denials[1], "123", 1, true) ~= nil).toBe(true)
 		t.expect(captured(owner, "Free")).toBe(true)
 		t.expect(tool.hasFreeSummon(owner)).toBe(true)
+		t.expect(captured({ Parent = players, UserId = 456 }, "Access")).toBe(true)
+		game.CreatorType, game.CreatorId = creatorType.Group, 999
+		tool.Init({ Services = {} })
+		local panelGranted = false
+		local groupOwner = {
+			Parent = players,
+			UserId = 789,
+			CharacterAdded = {
+				Connect = function()
+					return {}
+				end,
+			},
+			SetAttribute = function(_, key, value)
+				panelGranted = key == "DevToolsAllowed" and value == true
+			end,
+		}
+		table.insert(roster, groupOwner)
+		groupLookupFailed = true
+		tool.Start()
+		t.expect(captured(groupOwner, "Access")).toBe(false)
+		t.expect(panelGranted).toBe(false)
+		t.expect(captured(owner, "Access")).toBe(true)
+		groupLookupFailed = false
+		tool.Start()
+		t.expect(captured(groupOwner, "Access")).toBe(true)
+		t.expect(panelGranted).toBe(true)
+		t.expect(captured({ Parent = players, UserId = 999 }, "Access")).toBe(false)
 		studio = true
 		t.expect(captured(outsider, "Access")).toBe(true)
 		outsider.Parent = nil

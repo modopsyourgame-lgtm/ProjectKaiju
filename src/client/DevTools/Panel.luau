@@ -5,7 +5,6 @@ local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Net = require(Shared:WaitForChild("Net"))
-local Rules = require(Shared:WaitForChild("DevTools"):WaitForChild("Rules"))
 local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
 local Catalog = require(Shared:WaitForChild("UnlockCatalog"))
 local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
@@ -340,13 +339,15 @@ function Panel.Start(ctx)
 	Net.onClientEvent("DevTools.ClearDebris", function(center)
 		ctx.Controllers.DebrisController.clearNear(center, cfg.CleanupRadius)
 	end)
-	if not Rules.allowed(cfg, RunService:IsStudio(), player.UserId) then
-		return
+	local connection
+	local function showWhenAllowed()
+		if player:GetAttribute("DevToolsAllowed") == true then
+			connection:Disconnect()
+			openPanel()
+		end
 	end
-	local allowed = Net.invokeServer("DevTools.Command", "Access")
-	if allowed then
-		openPanel()
-	end
+	connection = player:GetAttributeChangedSignal("DevToolsAllowed"):Connect(showWhenAllowed)
+	showWhenAllowed()
 end
 
 return Panel

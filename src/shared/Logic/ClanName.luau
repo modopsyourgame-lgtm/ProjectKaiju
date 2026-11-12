@@ -1,6 +1,6 @@
 --!strict
--- [순수] 클랜·채널 이름 규칙 + DataStore 키 만들기. 계약: docs/stages/stage-2b.md §3.1 (D-043).
--- require·Roblox 전역 금지. 설정(Config.Clan 섹션)은 인자로 받는다. utf8·bit32 는 Luau 표준 라이브러리라 쓸 수 있다.
+-- [순수] 클랜·채널 이름·ID 규칙. 계약: docs/stages/stage-2b.md §3.1 (D-043).
+-- require·Roblox 전역 금지. 설정(Config.Clan 섹션)은 인자로 받는다. utf8 은 Luau 표준 라이브러리라 쓸 수 있다.
 --
 -- ■ 이름 규칙(validate)
 --   1) 입력이 문자열이 아니거나 cfg.MaxInputBytes 바이트보다 길면 Invalid(파싱하지 않는다).
@@ -16,14 +16,6 @@
 --   정리된 이름에서 공백·'-'·'_' 를 모두 지우고 영문을 소문자로 바꾼 문자열("Red Fox" 와 "red-fox" 와 "REDFOX" 는 같은 키). 한글·숫자는 그대로.
 --   키가 빈 문자열이 되는 이름(예: "- -")은 validate 가 NameBadChar 로 거부한다(글자 규칙을 통과해도 비교할 내용이 없다).
 --
--- ■ 해시(hash) · 키 이름(claimKey / recordKey)
---   hash(key): 순수 64비트 비암호 해시(예: FNV-1a 두 개를 서로 다른 시드로 돌려 32비트 둘을 이어 붙임) → 소문자 16진 cfg.NameHashLength 글자.
---     bit32 로 구현한다. 32비트 곱셈은 2^53 을 넘어 정밀도를 잃을 수 있으니 16비트씩 나눠 곱하고 bit32.band 로 자른다. 같은 입력 → 같은 출력(결정적).
---   claimKey(cfg, faction, key) = cfg.NameKeyPrefix .. faction .. "_" .. hash(key) — 한글 이름이어도 길이가 고정이라 cfg.MaxKeyLength 를 넘지 않는다.
---     faction 은 영문 식별자(Names.Faction)여야 하며 아니면 error(내부 불변식).
---   recordKey(cfg, clanId) = clanId (클랜 ID 가 곧 키).
---   해시 충돌은 이 모듈이 아니라 선점 레코드에 같이 저장하는 NameKey 비교로 ClanRules.claimName 이 감지한다.
---
 -- ■ 클랜 ID
 --   newClanId(cfg, guid): cfg.RecordKeyPrefix .. guid (guid 는 중괄호 없는 GenerateGUID(false) 결과). 길이가 cfg.MaxKeyLength 를 넘으면 error.
 --   isClanId(cfg, value): 문자열이고 RecordKeyPrefix 로 시작하며 prefix 뒤가 1글자 이상, 전체 길이 ≤ cfg.MaxKeyLength, 문자는 [A-Za-z0-9_-] 만.
@@ -38,9 +30,7 @@ export type Config = {
 	ChannelName: NameLimits,
 	MaxInputBytes: number,
 	RecordKeyPrefix: string,
-	NameKeyPrefix: string,
 	ChannelIdPrefix: string,
-	NameHashLength: number,
 	MaxKeyLength: number,
 }
 
@@ -64,15 +54,6 @@ local UNDERSCORE = 0x5F
 -- 채널 ID 전체 길이 상한(접두어 + 숫자). 계약: ChannelIdPrefix + 1자리 이상 10진 숫자(길이 ≤ 16)
 local CHANNEL_ID_MAX_LENGTH = 16
 
--- 해시: 32비트 FNV-1a 두 개(서로 다른 시드·순서)를 이어 붙인 64비트. 첫 절반은 표준 FNV-1a 32(오프셋 0x811C9DC5, 소수 0x01000193)와 같다.
-local FNV_PRIME_HIGH = 0x0100 -- 0x01000193 의 위 16비트
-local FNV_PRIME_LOW = 0x0193 -- 0x01000193 의 아래 16비트
-local FNV_SEED_FIRST = 0x811C9DC5
-local FNV_SEED_SECOND = 0x9E3779B9 -- 두 번째 해시의 시드(황금비 상수)
-local HASH_HEX_MAX = 16 -- 64비트 = 16진 16글자
-local TWO_16 = 65536
-local TWO_32 = 4294967296
-
 local function isNonEmptyString(value: any): boolean
 	return type(value) == "string" and value ~= ""
 end
@@ -88,24 +69,6 @@ local function isAllowedCodepoint(code: number): boolean
 end
 
 -- 32비트 곱셈(mod 2^32)을 16비트씩 나눠서 한다(double 의 정밀도 2^53 을 넘지 않게)
-local function mulPrime(h: number): number
-	local low = bit32.band(h, 0xFFFF)
-	local high = bit32.rshift(h, 16)
-	local cross = bit32.band(high * FNV_PRIME_LOW + low * FNV_PRIME_HIGH, 0xFFFF)
-	return (low * FNV_PRIME_LOW + cross * TWO_16) % TWO_32
-end
-
-local function fnv1a(text: string, seed: number, reverse: boolean): number
-	local h = seed
-	local length = #text
-	for i = 1, length do
-		local index = if reverse then length - i + 1 else i
-		h = mulPrime(bit32.bxor(h, string.byte(text, index)))
-	end
-	return h
-end
-
--- kind: "Clan" | "Channel"(채널 이름은 cfg.ChannelName 한도). 반환: (ok, 정리된 이름 또는 nil, 코드)
 function ClanName.validate(cfg: Config, raw: any, kind: string): (boolean, string?, string)
 	local Code = ClanName.Code
 	assert(kind == "Clan" or kind == "Channel", "ClanName.validate: kind 는 Clan 또는 Channel")
@@ -150,36 +113,6 @@ function ClanName.key(cleaned: string): string
 	local stripped = string.gsub(cleaned, "[ %-_]", "")
 	local lowered = string.gsub(stripped, "[A-Z]", string.lower)
 	return lowered
-end
-
-function ClanName.hash(key: string, hexLength: number): string
-	assert(
-		type(hexLength) == "number"
-			and hexLength >= 1
-			and hexLength <= HASH_HEX_MAX
-			and hexLength == math.floor(hexLength),
-		"ClanName.hash: hexLength 는 1~16 의 정수여야 한다"
-	)
-	local text = string.format("%08x%08x", fnv1a(key, FNV_SEED_FIRST, false), fnv1a(key, FNV_SEED_SECOND, true))
-	return string.sub(text, 1, hexLength)
-end
-
-function ClanName.claimKey(cfg: Config, faction: string, key: string): string
-	if type(faction) ~= "string" or string.match(faction, "^%a%w*$") == nil then
-		error("ClanName.claimKey: 진영은 영문 식별자여야 한다: " .. tostring(faction), 2)
-	end
-	if type(key) ~= "string" then
-		error("ClanName.claimKey: key 는 문자열이어야 한다", 2)
-	end
-	local result = cfg.NameKeyPrefix .. faction .. "_" .. ClanName.hash(key, cfg.NameHashLength)
-	if #result > cfg.MaxKeyLength then
-		error("ClanName.claimKey: DataStore 키가 너무 길다: " .. result, 2)
-	end
-	return result
-end
-
-function ClanName.recordKey(_cfg: Config, clanId: string): string
-	return clanId
 end
 
 function ClanName.newClanId(cfg: Config, guid: string): string

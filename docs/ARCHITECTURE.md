@@ -88,7 +88,7 @@ return Service
 ## 7. 저장 (2단계에서 DataService 제공)
 
 - 영구 저장은 `DataService` 만 쓴다(DataStore + 세션 잠금 + 재시도). 다른 서비스가 DataStore 를 직접 호출하지 않는다.
-- 저장되는 것: 포인트, 해금, 괴수별 업그레이드, 클랜 소속. 클랜 자체는 서버 간 공유(DataStore + MessagingService).
+- 저장되는 것: 포인트, 해금, 괴수별 업그레이드. 클랜과 무전 하위 채널은 `ClanService`의 서버 메모리에서만 유지한다(D-327).
 - 저장 로직의 순수 부분(세션 잠금 판정, 재시도 스케줄, 데이터 마이그레이션, 병합)은 `Logic/` 에 두고 가짜 DataStore 로 테스트한다.
 
 ## 8. 에셋·플레이스홀더·이름 규칙

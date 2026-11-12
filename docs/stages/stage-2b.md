@@ -1,5 +1,7 @@
 # 2b단계 설계 계약 — 클랜(진영별 슬롯 · 서버 간 공유 저장 · 같은 클랜 데미지 무효 · 무전 하위 채널 데이터) [2단계 2/2]
 
+> 초기 구현 기록입니다. 현재 클랜과 무전 하위 채널의 수명은 `docs/DECISIONS.md`의 D-327을 따릅니다.
+
 구현자들이 **서로 호환되는 코드**를 쓰기 위한 계약이다. 사양 원문은 `docs/SPEC.md`(수정 금지), 구조·규약은 `docs/ARCHITECTURE.md`, 결정은 `docs/DECISIONS.md`(D-009, D-042~D-053), 2a 계약은 `docs/stages/stage-2a.md`(아래 "2a §N" 으로 참조), 1단계는 `docs/stages/stage-1.md`.
 구현자는 자기 소유 파일(§12)만 수정한다. 이 문서와 다르게 구현해야 하면 코드를 바꾸지 말고 보고서의 "요청 사항"에 적는다.
 스캐폴딩(설계자가 이미 만듦, 읽기 전용): `Config/{Clan,Strings,Ui,Net,Debug}.luau`, `Names.luau`(Attr·Remote), `Logic/{ClanName,ClanRules,ClanOps,ClanSync,ClanUiState}.luau`(시그니처 스텁 `error("미구현")`), `ProfileSchema.setClanId`·`DataStoreAdapter.newGate/gated`(스텁), `tools/check/apinames_allow.txt`(5개 등재). **스텁의 시그니처·export type·머리말 주석의 규칙이 계약이다**(안 쓰는 인자의 `_` 접두어는 구현하며 뗀다).

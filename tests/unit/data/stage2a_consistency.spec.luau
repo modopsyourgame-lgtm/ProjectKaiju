@@ -420,7 +420,7 @@ return function(t)
 					Catalog = catalog,
 					Shop = ShopConfig,
 					Strings = Strings,
-					Profile = { Seq = 1, Points = 0, Unlocked = {}, MonsterUpgrades = {}, ClanIds = {} },
+					Profile = { Seq = 1, Points = 0, Unlocked = {}, MonsterUpgrades = {} },
 					MyFaction = Names.Faction.Monster,
 				})
 				t.expect(model.ShowUpgrades).toBe(true)
@@ -455,7 +455,7 @@ return function(t)
 			Points = points,
 			Unlocked = TableUtil.deepCopy(unlocked or {}),
 			MonsterUpgrades = TableUtil.deepCopy(upgrades or {}),
-			ClanIds = {},
+
 			Stats = { Sessions = 1, FirstJoinAt = 0, LastSeenAt = 0, PointsEarned = 0, PointsSpent = 0 },
 			Recovered = {},
 		}
@@ -468,7 +468,6 @@ return function(t)
 			Points = profile.Points,
 			Unlocked = TableUtil.deepCopy(profile.Unlocked),
 			MonsterUpgrades = TableUtil.deepCopy(profile.MonsterUpgrades),
-			ClanIds = {},
 		}
 	end
 

@@ -17,7 +17,6 @@
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local FakeDataStore = require("./FakeDataStore")
-local FakeMessagingService = require("./FakeMessagingService")
 local FakeTextService = require("./FakeTextService")
 local FakeTerrain = require("./FakeTerrain")
 local MapWorld = require("./MapWorld")
@@ -164,17 +163,6 @@ function ServiceWorld.newClock(clockOpts)
 	return timeline
 end
 
--- 시간선에 맞춰 fn 을 seconds 뒤 별도 스레드로 실행하는 함수(FakeMessagingService.newHub({ schedule = ... }) 용).
--- 서버 여러 대가 공유하는 허브는 공유 시간선으로 만든다:  newHub({ schedule = ServiceWorld.clockScheduler(clock) })
--- 도래한 스레드는 ServiceWorld.stepAll / world.advance(scheduler 모드)가 깨운다. 오류는 timeline.errors 에 모인다.
-function ServiceWorld.clockScheduler(timeline)
-	return function(seconds, fn)
-		local thread = coroutine.create(fn)
-		timeline.owners[thread] = timeline.errors
-		timeline.schedule(thread, seconds, { n = 0 })
-	end
-end
-
 -- 서버 여러 대(세계 여러 개)를 같은 걸음으로 흘린다. 시간선을 공유하면 한 번만 흐르고, 걸음마다 모든 시간선의 대기 스레드를
 -- 깨운 뒤 모든 세계의 Heartbeat 를 발화한다. seconds 는 총 시간, step 은 걸음(기본 0.25).
 function ServiceWorld.stepAll(worlds, seconds, step)
@@ -246,8 +234,6 @@ end
 -- 같은 세계에서 1단계 서비스(world.select)와 함께 돌릴 수 있다.
 --
 -- ■ 2b단계 확장(전부 추가 옵션, 기본 동작은 2a 그대로다. 계약: docs/stages/stage-2b.md §9.1)
--- opts.messagingHub = FakeMessagingService.newHub(...)   서버들이 공유하는 가짜 메시징 허브(생략하면 이 세계 전용 허브: 지연은 이 세계의 시간선, 자기 수신 켜짐).
---     game:GetService("MessagingService") = hub:connect(serverName) = world.messaging, 허브는 world.messagingHub.
 -- opts.textService = FakeTextService.new(...)   가짜 TextService(생략하면 세계 전용 기본: 작성자 presence = 이 세계의 Players, 지연은 시간선). world.text.
 --     game:GetService("TextService") = world.text. 전역 Enum.TextFilterContext = FakeTextService.TextFilterContext(PublicChat/PrivateChat, { Name, Value }).
 -- world.clanCall(player, remoteName, ...) → 서버 콜백의 반환값들. remoteName 은 "Clan.Create" · "ClanCreate" · "Create" 모두 된다.
@@ -1175,16 +1161,6 @@ function ServiceWorld.new(opts)
 		return getBackend():connect(world.serverName, name)
 	end
 
-	-- 가짜 MessagingService / TextService(2b). 지정하지 않으면 이 세계 전용을 만든다.
-	world.messagingHub = opts.messagingHub
-		or FakeMessagingService.newHub({
-			schedule = ServiceWorld.clockScheduler(timeline),
-			now = timeline.now,
-			spawn = function(fn, ...)
-				return world.task.spawn(fn, ...)
-			end,
-		})
-	world.messaging = world.messagingHub:connect(world.serverName)
 	world.text = opts.textService
 		or FakeTextService.new({
 			presence = function(userId)
@@ -1254,7 +1230,6 @@ function ServiceWorld.new(opts)
 		ReplicatedStorage = world.ReplicatedStorage,
 		HttpService = world.HttpService,
 		DataStoreService = world.DataStoreService,
-		MessagingService = world.messaging,
 		TextService = world.text,
 		CollectionService = world.CollectionService,
 		Workspace = world.workspace,

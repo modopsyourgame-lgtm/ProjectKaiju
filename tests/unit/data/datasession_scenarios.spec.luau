@@ -271,7 +271,6 @@ return function(t)
 				profile.Points = 777
 				profile.Unlocked.NonBio_Land_T1 = true
 				profile.MonsterUpgrades.Bio_Land_T1 = { MaxHealth = 2 }
-				profile.ClanIds.Military = "clan-1"
 				profile.Stats.PointsSpent = 150
 				expect(env.call(a, "save", profile).Ok).toBe(true)
 				expect(env.call(a, "release", profile).Ok).toBe(true)

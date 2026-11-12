@@ -18,7 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
-local ClanSync = require(Shared:WaitForChild("Logic"):WaitForChild("ClanSync"))
+local ClanState = require(Shared:WaitForChild("Logic"):WaitForChild("ClanState"))
 local ClanUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ClanUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
@@ -41,7 +41,7 @@ type State = {
 	retrySeconds: number, -- 상태 조회 실패 뒤 재시도 간격
 	waitTimeout: number, -- WaitForChild 대기 한도
 	view: ClanView.View?,
-	clanState: ClanSync.ClientState?, -- 채택한 가장 새로운 상태(아직 못 받았으면 nil)
+	clanState: ClanState.ClientState?, -- 채택한 가장 새로운 상태(아직 못 받았으면 nil)
 	open: boolean, -- 패널이 열려 있다
 	selected: string?, -- 사용자가 고른 탭(nil = 현재 진영을 따라간다)
 	confirmingDelete: boolean, -- 삭제 버튼이 확인 단계
@@ -179,7 +179,7 @@ local function adopt(s: State, incoming: any)
 	if s.destroyed then
 		return
 	end
-	local merged = ClanSync.mergeClientState(s.clanState, incoming)
+	local merged = ClanState.mergeClientState(s.clanState, incoming)
 	if merged ~= s.clanState then
 		s.clanState = merged
 		requestRefresh(s)

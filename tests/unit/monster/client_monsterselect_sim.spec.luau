@@ -65,7 +65,6 @@ return function(t)
 				Points = 0,
 				Unlocked = TableUtil.deepCopy(world.unlocked),
 				MonsterUpgrades = {},
-				ClanIds = {},
 			}
 		end
 		world.server[GET_STATE] = function()
@@ -320,7 +319,6 @@ return function(t)
 						Points = 0,
 						Unlocked = { [NONBIO_LAND] = true },
 						MonsterUpgrades = {},
-						ClanIds = {},
 					})
 					expect(status(world, NONBIO_LAND)).toBe("")
 					world.click(card(world, NONBIO_LAND))

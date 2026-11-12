@@ -39,7 +39,6 @@ return function(t)
 			Points = 250,
 			Unlocked = { NonBio_Land_T1 = true, Mil_Tank_T1 = true },
 			MonsterUpgrades = { Bio_Land_T1 = { MaxHealth = 2, Regen = 1 } },
-			ClanIds = { Military = "clan-1" },
 			Stats = { Sessions = 3, FirstJoinAt = 100, LastSeenAt = 200, PointsEarned = 900, PointsSpent = 650 },
 			Recovered = {},
 		}
@@ -141,18 +140,21 @@ return function(t)
 			expect(report.UnknownFields).toEqual({ "Alpha", "Zeta" })
 		end)
 
-		t.test("ClanIds·알 수 없는 괴수/업그레이드 ID 는 형식이 맞으면 보존한다", function()
-			local raw = valid()
-			raw.MonsterUpgrades.Bio_Future_T9 = { Armor = 4 }
-			raw.MonsterUpgrades.Bio_Land_T1.NewUpgrade = 7
-			raw.ClanIds.Aliens = "clan-x"
-			raw.Stats.Kills = 12
-			local profile = sanitize(raw)
-			expect(profile.MonsterUpgrades.Bio_Future_T9).toEqual({ Armor = 4 })
-			expect(profile.MonsterUpgrades.Bio_Land_T1.NewUpgrade).toBe(7)
-			expect(profile.ClanIds).toEqual({ Military = "clan-1", Aliens = "clan-x" })
-			expect(profile.Stats.Kills).toBe(12)
-		end)
+		t.test(
+			"예전 클랜 소속은 무시하고 알 수 없는 괴수/업그레이드 ID는 보존한다",
+			function()
+				local raw = valid()
+				raw.MonsterUpgrades.Bio_Future_T9 = { Armor = 4 }
+				raw.MonsterUpgrades.Bio_Land_T1.NewUpgrade = 7
+				raw.ClanIds = { Military = "clan-1", Aliens = "clan-x" }
+				raw.Stats.Kills = 12
+				local profile = sanitize(raw)
+				expect(profile.MonsterUpgrades.Bio_Future_T9).toEqual({ Armor = 4 })
+				expect(profile.MonsterUpgrades.Bio_Land_T1.NewUpgrade).toBe(7)
+				expect(profile.ClanIds).toBeNil()
+				expect(profile.Stats.Kills).toBe(12)
+			end
+		)
 
 		t.test("저장할 수 없는 알 수 없는 필드는 문자열로 Recovered 에만 남긴다", function()
 			local raw = valid()
@@ -242,12 +244,12 @@ return function(t)
 			})
 		end)
 
-		t.test("ClanIds: 값은 비어 있지 않은 문자열만", function()
+		t.test("예전 클랜 필드에 잘못된 값이 있어도 복구 오류 없이 무시한다", function()
 			local raw = valid()
 			raw.ClanIds = { Military = "c1", Civilian = 5, Monster = "" }
 			local profile, report = sanitize(raw)
-			expect(profile.ClanIds).toEqual({ Military = "c1" })
-			expect(report.Repaired).toEqual({ "ClanIds.Civilian", "ClanIds.Monster" })
+			expect(profile.ClanIds).toBeNil()
+			expect(report.Repaired).toEqual({})
 		end)
 
 		t.test("Stats: 유한한 0 이상만(손상은 기본값), 횟수는 정수, 없으면 기본값", function()
@@ -325,12 +327,12 @@ return function(t)
 		t.test("UTF-8 이 아닌 문자열은 손상으로 보고 항상 저장 가능한 결과를 낸다", function()
 			local raw = valid()
 			raw.Unlocked["\255x"] = true
-			raw.ClanIds.Military = "\255"
+			raw.ClanIds = { Military = "\255" }
 			raw.Alpha = "\255"
 			local profile = sanitize(raw, { MaxRecoveredEntries = 10 })
 			expect(Schema.isSerializable(profile)).toBe(true)
 			expect(profile.Unlocked).toEqual({ NonBio_Land_T1 = true, Mil_Tank_T1 = true })
-			expect(profile.ClanIds.Military).toBeNil()
+			expect(profile.ClanIds).toBeNil()
 		end)
 	end)
 
@@ -643,7 +645,7 @@ return function(t)
 	----------------------------------------------------------------------
 	t.describe("clientView / mergeClientView", function()
 		local function view(seq, points)
-			return { Seq = seq, Points = points or 0, Unlocked = {}, MonsterUpgrades = {}, ClanIds = {} }
+			return { Seq = seq, Points = points or 0, Unlocked = {}, MonsterUpgrades = {} }
 		end
 
 		t.test("clientView: 깊은 복사, Recovered·알 수 없는 필드·Stats 제외", function()
@@ -656,7 +658,6 @@ return function(t)
 				Points = 250,
 				Unlocked = { NonBio_Land_T1 = true, Mil_Tank_T1 = true },
 				MonsterUpgrades = { Bio_Land_T1 = { MaxHealth = 2, Regen = 1 } },
-				ClanIds = { Military = "clan-1" },
 			})
 			profile.Unlocked.Added = true
 			profile.MonsterUpgrades.Bio_Land_T1.MaxHealth = 9
@@ -669,7 +670,7 @@ return function(t)
 			incoming.Unlocked.A = true
 			incoming.Junk = "extra"
 			local merged = Schema.mergeClientView(nil, incoming)
-			expect(merged).toEqual({ Seq = 1, Points = 5, Unlocked = { A = true }, MonsterUpgrades = {}, ClanIds = {} })
+			expect(merged).toEqual({ Seq = 1, Points = 5, Unlocked = { A = true }, MonsterUpgrades = {} })
 			incoming.Unlocked.A = nil
 			expect(merged.Unlocked.A).toBe(true)
 		end)
@@ -693,7 +694,6 @@ return function(t)
 			local fields = { { "Seq", 0 / 0 }, { "Points", -1 }, { "Points", 0 / 0 }, { "Points", math.huge } }
 			table.insert(fields, { "Unlocked", "x" })
 			table.insert(fields, { "MonsterUpgrades" })
-			table.insert(fields, { "ClanIds", 5 })
 			for _, case in fields do
 				expect(Schema.mergeClientView(current, with(case[1], case[2]))).toBe(current)
 			end
@@ -774,9 +774,7 @@ return function(t)
 						expect(level >= 0 and level == math.floor(level)).toBe(true)
 					end
 				end
-				for _, clan in profile.ClanIds do
-					expect(clan).toBeType("string")
-				end
+				expect(profile.ClanIds).toBeNil()
 				for _, name in { "Sessions", "FirstJoinAt", "LastSeenAt", "PointsEarned", "PointsSpent" } do
 					expect(profile.Stats[name] >= 0 and profile.Stats[name] < math.huge).toBe(true)
 				end

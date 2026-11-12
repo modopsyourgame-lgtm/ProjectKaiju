@@ -41,7 +41,7 @@ return function(t)
 
 	-- 서버가 보내는 프로필 보기(ClientView)
 	local function viewOf(seq, points, extra)
-		local view = { Seq = seq, Points = points, Unlocked = {}, MonsterUpgrades = {}, ClanIds = {} }
+		local view = { Seq = seq, Points = points, Unlocked = {}, MonsterUpgrades = {} }
 		for key, value in extra or {} do
 			view[key] = value
 		end

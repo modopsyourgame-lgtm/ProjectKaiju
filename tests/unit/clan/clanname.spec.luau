@@ -5,7 +5,6 @@ return function(t)
 	local expect = t.expect
 	local ClanName = t.load("shared/Logic/ClanName")
 	local ClanRules = t.load("shared/Logic/ClanRules")
-	local Names = t.load("shared/Names")
 	local cfg = t.load("shared/Config/Clan")
 
 	local GUID = "123e4567-e89b-12d3-a456-426614174000" -- GenerateGUID(false) 모양(36자)
@@ -215,108 +214,7 @@ return function(t)
 		end)
 	end)
 
-	t.describe("hash: 64비트 비암호 해시", function()
-		t.test("같은 입력은 같은 출력(결정적), 길이는 NameHashLength 고정, 소문자 16진", function()
-			for _, key in { "", "a", "redfox", "붉은여우", string.rep("가", 200), string.rep("x", 5000) } do
-				local first = ClanName.hash(key, cfg.NameHashLength)
-				expect(ClanName.hash(key, cfg.NameHashLength)).toBe(first)
-				expect(#first).toBe(cfg.NameHashLength)
-				expect(string.match(first, "^[0-9a-f]+$")).toBe(first)
-			end
-		end)
-
-		t.test("앞 절반은 표준 FNV-1a 32비트(알려진 값): '' · 'a' · 'foobar'", function()
-			expect(string.sub(ClanName.hash("", 16), 1, 8)).toBe("811c9dc5")
-			expect(string.sub(ClanName.hash("a", 16), 1, 8)).toBe("e40c292c")
-			expect(string.sub(ClanName.hash("foobar", 16), 1, 8)).toBe("bf9cf968")
-		end)
-
-		t.test("짧은 길이는 긴 해시의 앞부분이고, 1~16 의 정수가 아니면 내부 오류", function()
-			local full = ClanName.hash("redfox", 16)
-			expect(ClanName.hash("redfox", 8)).toBe(string.sub(full, 1, 8))
-			expect(#ClanName.hash("redfox", 1)).toBe(1)
-			for _, bad in { 0, 17, -1, 2.5 } do
-				expect(function()
-					ClanName.hash("redfox", bad)
-				end).toThrow("hexLength")
-			end
-		end)
-
-		t.test("서로 다른 키 수천 개에서 충돌이 없다(분포 확인)", function()
-			local seen = {}
-			local count = 0
-			for i = 1, 3000 do
-				for _, key in { "clan" .. i, "붉은" .. i, tostring(i) .. "x" } do
-					local h = ClanName.hash(key, cfg.NameHashLength)
-					expect({ key, seen[h] }).toEqual({ key, nil })
-					seen[h] = key
-					count += 1
-				end
-			end
-			expect(count).toBe(9000)
-		end)
-
-		t.test("두 절반은 서로 다른 해시다(같은 값을 두 번 이어 붙이지 않는다)", function()
-			for _, key in { "redfox", "붉은여우", "a", "ironwolves", "zz9" } do
-				local h = ClanName.hash(key, 16)
-				expect({ key, string.sub(h, 1, 8) }).never.toEqual({ key, string.sub(h, 9, 16) })
-			end
-		end)
-
-		t.test("한 글자만 달라도 두 절반이 모두 바뀐다(두 해시가 독립)", function()
-			local a, b = ClanName.hash("redfox1", 16), ClanName.hash("redfox2", 16)
-			expect(string.sub(a, 1, 8)).never.toBe(string.sub(b, 1, 8))
-			expect(string.sub(a, 9, 16)).never.toBe(string.sub(b, 9, 16))
-		end)
-	end)
-
-	t.describe("claimKey · recordKey · 클랜 ID", function()
-		t.test("claimKey = NameKeyPrefix .. 진영 .. _ .. 해시, 같은 이름·진영이면 같은 키", function()
-			local key = ClanName.key("Red Fox")
-			local claim = ClanName.claimKey(cfg, "Civilian", key)
-			expect(claim).toBe(cfg.NameKeyPrefix .. "Civilian_" .. ClanName.hash(key, cfg.NameHashLength))
-			expect(ClanName.claimKey(cfg, "Civilian", ClanName.key("red-fox"))).toBe(claim)
-		end)
-
-		t.test("진영이 다르면 키가 다르다(진영별로 이름 공간이 분리)", function()
-			local key = ClanName.key("Red Fox")
-			expect(ClanName.claimKey(cfg, "Civilian", key)).never.toBe(ClanName.claimKey(cfg, "Military", key))
-		end)
-
-		t.test(
-			"한글 이름이어도 키 길이는 고정이고 MaxKeyLength 이하(가장 긴 진영 이름, 가장 긴 이름)",
-			function()
-				local longest = ""
-				for _, faction in Names.Faction do
-					if #faction > #longest then
-						longest = faction
-					end
-				end
-				local lengths = {}
-				for _, name in { "가나", string.rep("힣", cfg.Name.MaxLength), string.rep("x", 500) } do
-					local claim = ClanName.claimKey(cfg, longest, ClanName.key(name))
-					lengths[#claim] = true
-					expect(#claim).toBeLessThanOrEqual(cfg.MaxKeyLength)
-				end
-				expect(next(lengths, next(lengths))).toBeNil() -- 길이가 한 가지뿐
-			end
-		)
-
-		t.test("진영이 영문 식별자가 아니면 내부 오류(키가 흔들리면 안 된다)", function()
-			for _, bad in { "", "Civ_ilian", "민간인", "Civ ilian", "1Civ", "a/b" } do
-				expect(function()
-					ClanName.claimKey(cfg, bad, "k")
-				end).toThrow("진영")
-			end
-			expect(function()
-				ClanName.claimKey(cfg, nil, "k")
-			end).toThrow("진영")
-		end)
-
-		t.test("recordKey 는 클랜 ID 그대로", function()
-			expect(ClanName.recordKey(cfg, "Clan_x")).toBe("Clan_x")
-		end)
-
+	t.describe("클랜 ID", function()
 		t.test("newClanId = RecordKeyPrefix .. GUID, 키 길이 한도를 넘거나 비면 내부 오류", function()
 			local id = ClanName.newClanId(cfg, GUID)
 			expect(id).toBe(cfg.RecordKeyPrefix .. GUID)

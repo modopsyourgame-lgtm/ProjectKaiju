@@ -5,7 +5,7 @@
 -- 저장 값 규칙(DataStore): JSON 직렬화 가능한 값만(문자열 키 맵, 1..n 연속 배열, 유한한 숫자, 문자열, 불리언). 배열 구멍·정수 키 맵·Instance·
 --   Vector3·함수·NaN·무한대 금지. 집합은 { [id] = true }. 값 4MB·키 50자 한도(Config.Data).
 -- 보존 원칙(D-032): 손상·알 수 없는 것은 지우지 않는다.
---   · 알 수 없는 최상위 필드, Unlocked 의 알 수 없는 상품 ID, MonsterUpgrades 의 알 수 없는 괴수/업그레이드 ID, ClanIds 의 알 수 없는 진영 키는
+--   · 알 수 없는 최상위 필드, Unlocked 의 알 수 없는 상품 ID, MonsterUpgrades 의 알 수 없는 괴수/업그레이드 ID는
 --     값이 올바른 형식이면 그대로 보존한다(Data/Unlocks·Config 에서 빠진 ID 도 지우지 않는다: 롤백·단계 이전 버전 서버가 있어도 안전).
 --   · 알려진 필드가 손상됐으면(예: Points = "abc", 음수, NaN) 안전한 값으로 대체하되 원본을 Profile.Recovered["경로"] = 원본(직렬화 가능한 복사본,
 --     Config.Data.MaxRecoveredBytes 초과 시 문자열 앞부분만, 항목 수는 MaxRecoveredEntries 까지 — 넘으면 새 항목을 버리고 report 에 기록)에 남긴다.
@@ -49,7 +49,7 @@ export type Profile = {
 	Points: number, -- 포인트 잔액: 정수, 0 ~ Config.Points.MaxBalance
 	Unlocked: { [string]: boolean }, -- 구매로 해금한 상품 ID 집합 { [id] = true } (기본 해금 상품은 저장하지 않는다)
 	MonsterUpgrades: { [string]: { [string]: number } }, -- [괴수ID][업그레이드ID] = 레벨(0 이상 정수). 괴수마다 따로
-	ClanIds: { [string]: string }, -- [진영] = 클랜 ID(2b단계가 채운다. 기본 비어 있음. 2a 는 검증·보존만)
+
 	Stats: Stats,
 	Recovered: { [string]: any }, -- 손상돼서 대체한 값의 원본(보존용, 게임 로직은 읽지 않는다)
 	-- 그 밖의 알 수 없는 최상위 필드는 같은 테이블에 그대로 남는다(타입 시스템에는 적지 않는다).
@@ -61,7 +61,6 @@ export type ClientView = {
 	Points: number,
 	Unlocked: { [string]: boolean },
 	MonsterUpgrades: { [string]: { [string]: number } },
-	ClanIds: { [string]: string },
 }
 
 export type SanitizeOptions = {
@@ -392,7 +391,7 @@ function ProfileSchema.new(now: number): Profile
 		Points = 0,
 		Unlocked = {},
 		MonsterUpgrades = {},
-		ClanIds = {},
+
 		Stats = {
 			Sessions = 0,
 			FirstJoinAt = stamp,
@@ -474,7 +473,7 @@ local KNOWN_FIELDS: { [string]: boolean } = {
 	Points = true,
 	Unlocked = true,
 	MonsterUpgrades = true,
-	ClanIds = true,
+	ClanIds = true, -- 예전 서버의 클랜 소속은 조용히 버린다.
 	Stats = true,
 	Recovered = true,
 }
@@ -573,26 +572,6 @@ local function sanitizeUpgrades(ctx: Ctx, value: any): { [string]: { [string]: n
 	return out
 end
 
-local function sanitizeClans(ctx: Ctx, value: any): { [string]: string }
-	local out: { [string]: string } = {}
-	if value == nil then
-		return out
-	end
-	if type(value) ~= "table" then
-		recover(ctx, "ClanIds", value)
-		return out
-	end
-	for _, faction in sortedKeys(value) do
-		local clanId = value[faction]
-		if isGoodKey(faction) and isGoodKey(clanId) then
-			out[faction] = clanId
-		else
-			recover(ctx, "ClanIds." .. tostring(faction), clanId)
-		end
-	end
-	return out
-end
-
 local function sanitizeStats(ctx: Ctx, value: any): Stats
 	local fresh = ProfileSchema.new(ctx.Opts.Now).Stats
 	if value == nil then
@@ -645,7 +624,7 @@ end
 -- 저장소에서 읽은 값(손상됐을 수 있음)을 안전한 Profile 로 만든다. 입력을 변경하지 않고 항상 새 테이블을 돌려준다. 오류를 던지지 않는다.
 -- raw == nil 이면 새 프로필(report.WasNew). 규칙은 머리말(보존 원칙)과 같다. 반드시 지켜야 하는 것:
 --   Points = 유한한 수의 내림, 0~MaxBalance 로 제한(NaN·음수·문자열이면 0 + Recovered["Points"]) / Unlocked 는 값이 true 인 문자열 키만 /
---   MonsterUpgrades 레벨은 0 이상의 정수 / ClanIds 값은 문자열 / Stats 숫자 필드는 유한한 0 이상 / 결과는 isSerializable 을 통과한다.
+--   MonsterUpgrades 레벨은 0 이상의 정수 / Stats 숫자 필드는 유한한 0 이상 / 결과는 isSerializable 을 통과한다.
 function ProfileSchema.sanitize(raw: any, opts: SanitizeOptions): (Profile, Report)
 	local report: Report = {
 		FromVersion = 0,
@@ -719,7 +698,6 @@ function ProfileSchema.sanitize(raw: any, opts: SanitizeOptions): (Profile, Repo
 	profile.Points = sanitizePoints(ctx, working.Points)
 	profile.Unlocked = sanitizeUnlocked(ctx, working.Unlocked)
 	profile.MonsterUpgrades = sanitizeUpgrades(ctx, working.MonsterUpgrades)
-	profile.ClanIds = sanitizeClans(ctx, working.ClanIds)
 	profile.Stats = sanitizeStats(ctx, working.Stats)
 
 	-- 알 수 없는 최상위 필드는 그대로 보존한다
@@ -784,36 +762,6 @@ function ProfileSchema.spendPoints(profile: Profile, amount: number): boolean
 end
 
 ----------------------------------------------------------------------
--- 클랜 포인터 창구(2b단계, docs/stages/stage-2b.md §3.5, D-042)
-----------------------------------------------------------------------
-
--- profile.ClanIds[faction] 의 유일한 수정 함수(서비스가 DataService.mutate 안에서 부른다. 필드를 직접 대입하지 않는다).
--- 비교 후 교체(CAS): 현재 값이 expected 와 같을 때만 new 로 바꾼다(expected/new 가 nil 이면 "비어 있음"/"지움").
---   faction 은 길이 1 이상의 올바른 UTF-8 문자열, new 는 nil 이거나 올바른 키 문자열(sanitize 의 isGoodKey 와 같은 기준)이어야 한다. 아니면 아무것도 바꾸지 않고 false.
---   현재 값 ≠ expected 면 false(바꾸지 않음). 현재 값 == new 면 true 지만 바꾼 것이 없다(두 번째 반환값 changed == false).
--- 반환: (성공 여부, 실제로 바뀌었는가). 알 수 없는 진영 키도 형식이 맞으면 다룬다(D-032 보존 원칙과 같다 — 진영 3값 검증은 서비스가 한다).
-function ProfileSchema.setClanId(profile: Profile, faction: string, expected: string?, new: string?): (boolean, boolean)
-	if type(profile) ~= "table" or type(profile.ClanIds) ~= "table" then
-		return false, false
-	end
-	if not isGoodKey(faction) then
-		return false, false
-	end
-	if (expected ~= nil and type(expected) ~= "string") or (new ~= nil and not isGoodKey(new)) then
-		return false, false
-	end
-	local current = profile.ClanIds[faction]
-	if current ~= expected then
-		return false, false
-	end
-	if current == new then
-		return true, false
-	end
-	profile.ClanIds[faction] = new
-	return true, true
-end
-
-----------------------------------------------------------------------
 -- 클라이언트 보기
 ----------------------------------------------------------------------
 
@@ -824,12 +772,11 @@ function ProfileSchema.clientView(profile: Profile, seq: number): ClientView
 		Points = profile.Points,
 		Unlocked = deepCopy(profile.Unlocked),
 		MonsterUpgrades = deepCopy(profile.MonsterUpgrades),
-		ClanIds = deepCopy(profile.ClanIds),
 	}
 end
 
 -- 클라이언트가 받은 값을 합친다(진영 인원 집계 FactionUiState.mergeSnapshot 과 같은 방식).
--- incoming 이 올바른 형식(Seq 유한, Points 유한한 수 ≥ 0, Unlocked/MonsterUpgrades/ClanIds 테이블)이고 (current == nil 또는 incoming.Seq > current.Seq)이면
+-- incoming 이 올바른 형식(Seq 유한, Points 유한한 수 ≥ 0, Unlocked/MonsterUpgrades 테이블)이고 (current == nil 또는 incoming.Seq > current.Seq)이면
 -- incoming 의 깊은 복사본을, 아니면 current 를 같은 테이블 그대로(복사 아님) 돌려준다 → 호출자는 merged ~= current 로 "바뀌었는가"를 안다.
 function ProfileSchema.mergeClientView(current: ClientView?, incoming: any): ClientView?
 	if type(incoming) ~= "table" then
@@ -844,11 +791,7 @@ function ProfileSchema.mergeClientView(current: ClientView?, incoming: any): Cli
 	if not isFiniteNumber(points) or points < 0 then
 		return current
 	end
-	if
-		type(fields.Unlocked) ~= "table"
-		or type(fields.MonsterUpgrades) ~= "table"
-		or type(fields.ClanIds) ~= "table"
-	then
+	if type(fields.Unlocked) ~= "table" or type(fields.MonsterUpgrades) ~= "table" then
 		return current
 	end
 	-- current 의 Seq 가 망가져 있으면(있을 수 없지만) 비교할 수 없으므로 새 값을 받는다.
@@ -860,7 +803,6 @@ function ProfileSchema.mergeClientView(current: ClientView?, incoming: any): Cli
 		Points = points,
 		Unlocked = deepCopy(fields.Unlocked),
 		MonsterUpgrades = deepCopy(fields.MonsterUpgrades),
-		ClanIds = deepCopy(fields.ClanIds),
 	}
 end
 

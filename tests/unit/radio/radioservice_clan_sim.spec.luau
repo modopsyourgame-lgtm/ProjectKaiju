@@ -43,7 +43,7 @@ return function(t)
 	end
 
 	local function paced(world)
-		world.advance(math.max(1.1, ClanConfig.StoreOpRefill)) -- 리모트 버스트 + 플레이어별 저장소 작업 토큰 충전
+		world.advance(1.1) -- 리모트 호출 제한 충전
 	end
 
 	local function createClan(world, owner, faction, name)
@@ -56,7 +56,7 @@ return function(t)
 	local function joinClan(world, player, faction, clanId)
 		local ok, code = world.clanCall(player, "Join", faction, clanId)
 		expect({ ok, code }).toEqual({ true, "Ok" })
-		world.advance(2) -- 포인터 검증 → ActiveClanChanged
+		world.advance(2) -- 무전 텍스트 채널 동기화
 	end
 
 	local function addChannel(world, owner, faction, name)

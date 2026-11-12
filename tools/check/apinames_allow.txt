@@ -47,8 +47,6 @@ GetMetadata  # DataStoreKeyInfo:GetMetadata() 키의 메타데이터 — 같은 
 GenerateGUID  # HttpService:GenerateGUID(wrapInCurlyBraces?: boolean): string — https://create.roblox.com/docs/reference/engine/classes/HttpService
 
 # --- 2b단계 클랜 (docs/stages/stage-2b.md) — 설계자가 공식 문서(2026-11-10)로 실재를 확인하고 미리 등재 ---
-SubscribeAsync  # MessagingService:SubscribeAsync(topic, callback): RBXScriptConnection (yield) — https://create.roblox.com/docs/reference/engine/classes/MessagingService
-PublishAsync  # MessagingService:PublishAsync(topic, message) (yield, 반환 없음) — 같은 문서
 FilterStringAsync  # TextService:FilterStringAsync(stringToFilter, fromUserId, textContext = PrivateChat): TextFilterResult (yield) — https://create.roblox.com/docs/reference/engine/classes/TextService
 GetNonChatStringForBroadcastAsync  # TextFilterResult:GetNonChatStringForBroadcastAsync(): string (yield) 모든 사용자에게 보이는 비채팅 문자열 — https://create.roblox.com/docs/reference/engine/classes/TextFilterResult
 GetNonChatStringForUserAsync  # TextFilterResult:GetNonChatStringForUserAsync(toUserId): string (yield) 특정 사용자용 — 같은 문서

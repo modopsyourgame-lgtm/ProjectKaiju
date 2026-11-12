@@ -58,7 +58,7 @@ return function(t)
 			Points = points,
 			Unlocked = {},
 			MonsterUpgrades = {},
-			ClanIds = {},
+
 			Stats = { Sessions = 1, FirstJoinAt = 0, LastSeenAt = 0, PointsEarned = 0, PointsSpent = 0 },
 			Recovered = {},
 			FutureField = { keep = "me" }, -- 알 수 없는 필드는 건드리지 않는다

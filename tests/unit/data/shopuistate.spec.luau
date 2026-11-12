@@ -28,7 +28,7 @@ return function(t)
 	end
 
 	local function view(points, unlocked, upgrades)
-		return { Seq = 1, Points = points, Unlocked = unlocked or {}, MonsterUpgrades = upgrades or {}, ClanIds = {} }
+		return { Seq = 1, Points = points, Unlocked = unlocked or {}, MonsterUpgrades = upgrades or {} }
 	end
 
 	local function shopCfg(overrides)

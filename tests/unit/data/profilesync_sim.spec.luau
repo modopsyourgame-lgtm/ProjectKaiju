@@ -16,7 +16,7 @@ return function(t)
 	local STEP = 0.25 -- ServiceWorld 의 시간 걸음(= Heartbeat 간격)
 	local CHANGED = Names.Remote.DataProfileChanged
 	local GET_PROFILE = Names.Remote.DataGetProfile
-	local VIEW_KEYS = { "ClanIds", "MonsterUpgrades", "Points", "Seq", "Unlocked" } -- ClientView 의 필드 전부(정렬)
+	local VIEW_KEYS = { "MonsterUpgrades", "Points", "Seq", "Unlocked" } -- ClientView 의 필드 전부(정렬)
 
 	-- 서버 한 대. opts: services(기본 DataService + ProfileSyncService), manual(Init·Start 를 시험이 직접)
 	local function newServer(opts)

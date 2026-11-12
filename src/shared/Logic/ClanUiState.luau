@@ -2,7 +2,7 @@
 -- [순수] 클랜 화면의 상태 계산(진영 탭, 슬롯 행 상태, 버튼 활성화, 결과 코드 → 한국어 메시지, 이름 입력 사전 검사). 그리기는 클라이언트 View(Ui/ClanView)가 한다.
 -- 계약: docs/stages/stage-2b.md §3.8. 문자열은 Config.Strings 를, 한도는 Config.Clan 을 인자로 받는다(하드코딩 금지). require 금지.
 -- 서버 값은 표시용이다: 여기서 버튼이 켜져 있어도 확정은 서버가 다시 검증한다(비활성 버튼은 편의일 뿐).
--- 입력은 ClanSync.ClientState(서버가 본인에게만 보낸 상태, Seq 병합 완료본)이다.
+-- 입력은 ClanState.ClientState(서버가 본인에게만 보낸 상태, Seq 병합 완료본)이다.
 --
 -- ■ 패널 모드(Panel.Mode)
 --   "Loading"    state == nil(아직 못 받음): 탭만 보이고 패널은 Strings.Clan.Loading
@@ -68,7 +68,7 @@ export type ViewModel = {
 export type Args = {
 	Strings: any, -- Config.Strings
 	Cfg: any, -- Config.Clan
-	State: any?, -- ClanSync.ClientState (nil = 아직 못 받음)
+	State: any?, -- ClanState.ClientState (nil = 아직 못 받음)
 	Factions: { string }, -- 탭 순서(Names.Faction 값 전부: 민간인 / 군대 / 괴수 순서는 Config 가 아니라 호출자가 넘긴다)
 	CurrentFaction: string?,
 	SelectedFaction: string?,

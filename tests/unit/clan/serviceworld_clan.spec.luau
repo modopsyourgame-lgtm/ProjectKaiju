@@ -1,8 +1,7 @@
 --!nonstrict
--- ServiceWorld 2b단계 확장(MessagingService · TextService · Enum.TextFilterContext · clan 리모트 도우미)의 시험.
+-- ServiceWorld 2b단계 확장(TextService · Enum.TextFilterContext · clan 리모트 도우미)의 시험.
 -- 계약: docs/stages/stage-2b.md §9.1. 추가만 한다는 약속(1단계·2a 시험 불변)은 기존 스펙 전체가 통과하는 것으로 확인한다.
 local fs = require("@lune/fs")
-local FakeMessagingService = require("../../support/FakeMessagingService")
 local FakeTextService = require("../../support/FakeTextService")
 local ServiceWorld = require("../../support/ServiceWorld")
 
@@ -29,63 +28,6 @@ return function(t)
 		end
 		return world
 	end
-
-	t.describe("MessagingService", function()
-		t.test(
-			"game:GetService(MessagingService) = world.messaging, 서버 이름으로 허브에 연결된다",
-			function()
-				local world = newWorld({ serverName = "S1" })
-				expect(world.game:GetService("MessagingService")).toBe(world.messaging)
-				expect(world.messagingHub:connect("S1")).toBe(world.messaging)
-			end
-		)
-
-		t.test("세계마다 전용 허브가 기본이라 서로 보이지 않는다", function()
-			local a = newWorld({ serverName = "A" })
-			local b = newWorld({ serverName = "B" })
-			local got = {}
-			b.messaging:SubscribeAsync("T", function(message)
-				table.insert(got, message.Data)
-			end)
-			a.messaging:PublishAsync("T", 1)
-			expect(#got).toBe(0)
-		end)
-
-		t.test(
-			"허브를 공유한 두 세계: 한쪽의 발행을 다른 쪽이 받고, 지연은 공유 시간선으로 흐른다",
-			function()
-				local clock = ServiceWorld.newClock()
-				local hub = FakeMessagingService.newHub({
-					schedule = ServiceWorld.clockScheduler(clock),
-					selfDelivery = false,
-					now = clock.now,
-				})
-				local a = newWorld({ serverName = "A", sharedClock = clock, messagingHub = hub })
-				local b = newWorld({ serverName = "B", sharedClock = clock, messagingHub = hub })
-				expect(a.messagingHub).toBe(b.messagingHub)
-				local gotB = {}
-				b.game:GetService("MessagingService"):SubscribeAsync("T", function(message)
-					table.insert(gotB, message.Data)
-				end)
-				hub:setDelay(2)
-				a.game:GetService("MessagingService"):PublishAsync("T", "hello")
-				ServiceWorld.stepAll({ a, b }, 1, 0.25)
-				expect(#gotB).toBe(0)
-				ServiceWorld.stepAll({ a, b }, 1.5, 0.25)
-				expect(gotB).toEqual({ "hello" })
-				expect(#clock.errors).toBe(0)
-			end
-		)
-
-		t.test("기본 허브의 콜백 오류는 세계의 taskErrors 에 모인다", function()
-			local world = newWorld({})
-			world.messaging:SubscribeAsync("T", function()
-				error("콜백 실패")
-			end)
-			world.messaging:PublishAsync("T", 1)
-			expect(#world.taskErrors).toBe(1)
-		end)
-	end)
 
 	t.describe("TextService · Enum.TextFilterContext", function()
 		t.test(
@@ -124,15 +66,14 @@ return function(t)
 		end)
 
 		t.test(
-			"서비스 소스와 같은 가짜 환경에서 Enum.TextFilterContext·MessagingService·TextService 가 보인다(world.runSource)",
+			"서비스 소스와 같은 가짜 환경에서 Enum.TextFilterContext·TextService 가 보인다(world.runSource)",
 			function()
 				local world = newWorld({})
 				local env = world.runSource(
-					'return { context = Enum.TextFilterContext.PublicChat, text = game:GetService("TextService"), messaging = game:GetService("MessagingService") }'
+					'return { context = Enum.TextFilterContext.PublicChat, text = game:GetService("TextService") }'
 				)
 				expect(env.context).toBe(world.Enum.TextFilterContext.PublicChat)
 				expect(env.text).toBe(world.text)
-				expect(env.messaging).toBe(world.messaging)
 			end
 		)
 	end)

@@ -1,32 +1,5 @@
 --!strict
--- [순수] 클랜 레코드·이름 선점 레코드의 변경 규칙. 전부 DataStore UpdateAsync 의 "변환 함수 본체"로 쓰인다. 계약: docs/stages/stage-2b.md §3.2 (D-044).
--- require·Roblox 전역 금지. 시각(now)·ID·UserId 는 인자로 받는다. 변환 함수 규칙(D-039)을 지킨다:
---   · yield·오류 없음(외부 입력이 이상하면 거부 코드), 여러 번 불려도 같은 입력 → 같은 결과(부작용 없음), 입력(current)을 변경하지 않는다(새 테이블을 돌려준다).
---   · 반환 (newValue, decision). newValue == nil 이면 "쓰지 않음"(UpdateAsync 취소)이고 decision 이 이유다.
---       decision.Ok == true  and newValue == nil  → 이미 원하는 상태라 쓸 것이 없음(멱등 성공, decision.Changed == false)
---       decision.Ok == false and newValue == nil  → 거부(decision.Code)
---       newValue ~= nil                           → 쓴다(decision.Ok == true, decision.Changed == true, Rev + 1)
---     호출자(ClanOps)는 변환 함수의 "마지막 호출" decision 을 저장해 판정 사유로 쓴다(UpdateAsync 반환값에 의존하지 않음).
---   · current 가 손상된 값이어도 오류를 던지지 않는다: 모양이 틀린 클랜 레코드는 NotFound 로 취급한다(소속의 권위가 깨진 클랜은 없는 것으로 보고 포인터 검증이 지운다).
---     Format 이 CURRENT_FORMAT 보다 크면(더 새로운 서버가 쓴 모양) 덮어쓰지 않고 Code.Unsupported 로 거부한다.
---
--- ■ 레코드 모양(모두 JSON 직렬화 가능)
---   (아래 Format 이 더 큰 레코드는 "모르는 모양" 이므로 변경 거부 = Code.Unsupported)
---   클랜 레코드(키 = 클랜 ID):
---     { Format = 1, Rev = n,
---       Clan = { Id, Faction, Name, NameKey, OwnerUserId = number, CreatedAt = epoch초,
---                Members = { [tostring(UserId)] = { JoinedAt = epoch초 } },
---                Channels = { [채널ID] = { Name, NameKey, CreatedBy = number, CreatedAt } },
---                NextChannelSeq = n(다음에 쓸 번호, 줄지 않는다),
---                Deleted = true?, DeletedAt = epoch초?, DeletedBy = number? } }
---     삭제 표시: Deleted = true 인 레코드를 남긴다(UpdateAsync 로는 키를 지울 수 없고, 다른 서버 캐시가 Rev 증가로 삭제를 알아채며, 이름 선점 인계 판정이 "삭제됨"을 읽는다).
---     삭제 때 Members 를 비우고(= 멤버 0) Channels 는 지운다(Id·Faction·Name·NameKey·OwnerUserId 는 남긴다 — 이름 선점 반납·포인터 검증이 읽는다). 삭제된 레코드는 다시 살아나지 않는다(모든 변경이 NotFound 로 거부).
---   이름 선점 레코드(키 = ClanName.claimKey):
---     { Format = 1, Rev = n, Claim = { ClanId, Faction, NameKey, ClaimedAt = epoch초, ClaimedBy = number }, Released = true? }
---     Released = true 면 아무도 선점하지 않은 상태(삭제된 클랜이 조건부로 반납). 같은 키를 다시 선점할 수 있다.
---
--- ■ 판정 코드(Code): Ok Invalid NotFound Full NotOwner NotMember WrongFaction NameTaken NameUnavailable ChannelsFull ChannelNameTaken ChannelNotFound Unsupported
---   (ClanService 가 더하는 NotLoaded Busy Cooldown AlreadyInClan NotInClan NameFiltered StoreError 와 ClanName 의 Name* 코드까지 합친 전체 목록이 Code 다.)
+-- [순수] 서버 메모리의 클랜 레코드 변경과 채널 규칙. 성공한 변경은 새 레코드를 반환한다.
 
 local ClanRules = {}
 
@@ -36,7 +9,7 @@ ClanRules.CURRENT_FORMAT = 1
 ClanRules.Code = table.freeze({
 	Ok = "Ok",
 	Invalid = "Invalid", -- 잘못된 인자(진영·ID·UserId 형식)
-	NotLoaded = "NotLoaded", -- 프로필 미로드·이탈 중 (서비스)
+	NotLoaded = "NotLoaded", -- 접속 전 또는 이탈 중 (서비스)
 	Busy = "Busy", -- 같은 플레이어의 다른 클랜 작업이 진행 중 (서비스)
 	Cooldown = "Cooldown", -- CreateCooldown (서비스)
 	NotFound = "NotFound", -- 클랜 레코드 없음/삭제됨/손상
@@ -44,11 +17,10 @@ ClanRules.Code = table.freeze({
 	NotOwner = "NotOwner", -- 클랜장만 가능
 	NotMember = "NotMember", -- 멤버만 가능
 	WrongFaction = "WrongFaction", -- 클랜의 진영과 요청 진영이 다름
-	AlreadyInClan = "AlreadyInClan", -- 그 진영 슬롯에 이미 클랜이 있음 (ClanOps/서비스)
-	NotInClan = "NotInClan", -- 그 진영 슬롯이 비어 있음 (ClanOps/서비스)
+	AlreadyInClan = "AlreadyInClan", -- 그 진영 슬롯에 이미 클랜이 있음 (서비스)
+	NotInClan = "NotInClan", -- 그 진영 슬롯이 비어 있음 (서비스)
 	NameTaken = "NameTaken", -- 같은 진영의 같은 정규화 이름을 다른 클랜이 쓰는 중
-	NameUnavailable = "NameUnavailable", -- 해시 충돌(같은 키 이름·다른 NameKey)
-	NameFiltered = "NameFiltered", -- TextService 필터가 바꿨거나 필터 실패·시간 초과 (ClanOps)
+	NameFiltered = "NameFiltered", -- TextService 필터가 바꿨거나 필터 실패·시간 초과 (서비스)
 	NameEmpty = "NameEmpty",
 	NameTooShort = "NameTooShort",
 	NameTooLong = "NameTooLong",
@@ -57,14 +29,13 @@ ClanRules.Code = table.freeze({
 	ChannelNameTaken = "ChannelNameTaken",
 	ChannelNotFound = "ChannelNotFound",
 	Unsupported = "Unsupported", -- 이 진영은 무전 채널 없음 / 모르는 Format
-	StoreError = "StoreError", -- 저장소 오류·시간 초과 (ClanOps)
 })
 
 -- 결과 종류(decision.Outcome): 탈퇴 결과 등 호출자가 후속 처리를 고르는 데 쓴다
 ClanRules.Outcome = table.freeze({
 	Left = "Left", -- 탈퇴해서 클랜이 남음(클랜장이 아니었거나 클랜장이 아니라 그대로)
 	Transferred = "Transferred", -- 클랜장이 탈퇴해서 다른 멤버에게 이양됨(decision.NewOwnerUserId)
-	Deleted = "Deleted", -- 마지막 멤버의 탈퇴 또는 클랜장 삭제로 클랜이 삭제됨(호출자가 이름 선점을 반납한다)
+	Deleted = "Deleted", -- 마지막 멤버의 탈퇴 또는 클랜장 삭제로 클랜이 삭제됨
 	NotMember = "NotMember", -- 이미 멤버가 아님(멱등 성공)
 	Already = "Already", -- 이미 원하는 상태(가입 중복·삭제 중복·채널 중복)
 })
@@ -86,8 +57,6 @@ export type Clan = {
 	DeletedBy: number?,
 }
 export type Record = { Format: number, Rev: number, Clan: Clan }
-export type NameClaim = { ClanId: string, Faction: string, NameKey: string, ClaimedAt: number, ClaimedBy: number }
-export type ClaimRecord = { Format: number, Rev: number, Claim: NameClaim, Released: boolean? }
 
 export type Decision = {
 	Ok: boolean,
@@ -96,8 +65,6 @@ export type Decision = {
 	Outcome: string?, -- ClanRules.Outcome
 	NewOwnerUserId: number?, -- Outcome == Transferred
 	ChannelId: string?, -- addChannel 이 만든(또는 이미 있던) 채널 ID
-	HolderClanId: string?, -- claimName 이 NameTaken 일 때 선점한 클랜 ID(호출자가 그 레코드를 읽어 낡은 선점인지 판단)
-	HolderClaimedAt: number?,
 }
 
 -- cfg = Config.Clan(필요한 키: MaxMembers, MaxChannels, RadioFactions, ChannelManageOwnerOnly, ChannelIdPrefix)
@@ -115,12 +82,6 @@ export type Config = {
 
 -- UserId 는 tostring 으로 키를 만든다(1e15 이상이면 지수 표기가 되어 키가 흔들리므로 그 이상은 잘못된 값으로 본다. Roblox UserId 는 그보다 훨씬 작다).
 local MAX_ABS_USER_ID = 1e15
--- 최악 크기 추정용: DataStore 키 길이 한도(Roblox 고정 50)와 숫자 하나를 JSON 으로 쓸 때의 최대 글자 수
-local KEY_MAX_BYTES = 50
-local NUMBER_MAX_BYTES = 24
-local CHANNEL_ID_DIGITS = 10 -- ClanName.isChannelId 가 받는 채널 번호 최대 자리 수(길이 16 - 접두어)에 맞춘 여유
-local JSON_STRING_ESCAPE_FACTOR = 6 -- 글자 하나가 \uXXXX 로 쓰여도 안 모자라게
-
 local function isFiniteNumber(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
@@ -316,7 +277,7 @@ function ClanRules.pickSuccessor(clan: Clan, excludeUserId: number): number?
 	return best
 end
 
--- 레코드를 클라이언트·캐시용 요약으로(ClanSync/ClanService 가 쓴다): { Id, Faction, Name, OwnerUserId, MemberCount, Members = {[문자열 UserId] = true}, Channels = 정렬된 목록, Rev }
+-- 레코드를 클라이언트·캐시용 요약으로(ClanService 가 쓴다): { Id, Faction, Name, OwnerUserId, MemberCount, Members = {[문자열 UserId] = true}, Channels = 정렬된 목록, Rev }
 export type Summary = {
 	Id: string,
 	Faction: string,
@@ -347,61 +308,6 @@ function ClanRules.summarize(cfg: Config, record: Record): Summary
 	}
 end
 
--- 값 하나를 JSON 으로 썼을 때의 크기를 실제보다 작지 않게 추정한다(문자열은 글자마다 이스케이프 최대치, 숫자는 최대 글자 수)
-local function jsonSize(value: any): number
-	local kind = type(value)
-	if kind == "string" then
-		return #value * JSON_STRING_ESCAPE_FACTOR + 2
-	elseif kind == "number" then
-		return NUMBER_MAX_BYTES
-	elseif kind == "boolean" then
-		return 5
-	elseif kind == "table" then
-		local total = 2 -- 괄호
-		local count = 0
-		for key, item in value do
-			count += 1
-			total += jsonSize(tostring(key)) + 1 + jsonSize(item) -- "키": 값
-		end
-		return total + math.max(0, count - 1) -- 쉼표
-	end
-	return 0
-end
-
--- 레코드 하나의 최악 추정 크기(바이트, 실제보다 작게 잡지 않음) — 관계 검사(Config.Clan.MaxRecordBytes)용: MaxMembers 명 + MaxChannels 개 + 가장 긴 이름
-function ClanRules.worstCaseSize(cfg: Config, maxNameBytes: number): number
-	local longName = string.rep("x", maxNameBytes)
-	local members: { [string]: Member } = {}
-	for i = 1, cfg.MaxMembers do
-		members[string.rep("9", NUMBER_MAX_BYTES - 4) .. tostring(i)] = { JoinedAt = 0 } -- 키는 UserId 문자열(최대 길이)
-	end
-	local channels: { [string]: Channel } = {}
-	for i = 1, cfg.MaxChannels do
-		channels[cfg.ChannelIdPrefix .. string.rep("9", CHANNEL_ID_DIGITS - #tostring(i)) .. tostring(i)] =
-			{ Name = longName, NameKey = longName, CreatedBy = 0, CreatedAt = 0 }
-	end
-	-- 삭제 필드까지 모두 채운 최악 모양(삭제되면 Members·Channels 는 비므로 더 크게 잡는 쪽이 안전)
-	local record = {
-		Format = 0,
-		Rev = 0,
-		Clan = {
-			Id = string.rep("x", KEY_MAX_BYTES),
-			Faction = longName,
-			Name = longName,
-			NameKey = longName,
-			OwnerUserId = 0,
-			CreatedAt = 0,
-			Members = members,
-			Channels = channels,
-			NextChannelSeq = 0,
-			Deleted = true,
-			DeletedAt = 0,
-			DeletedBy = 0,
-		},
-	}
-	return jsonSize(record)
-end
-
 ----------------------------------------------------------------------
 -- 클랜 레코드 변경(변환 함수 본체)
 ----------------------------------------------------------------------
@@ -413,9 +319,10 @@ export type CreateArgs = {
 	NameKey: string,
 	OwnerUserId: number,
 	Now: number,
+	JoinOrder: number?,
 }
--- current 가 nil 이어야 만든다(Rev 1, 멤버 = 만든 사람 하나, 채널 없음, NextChannelSeq 1). 응답 유실 후 재시도: current 가 같은 ClanId·같은 OwnerUserId 의 살아 있는 레코드면
--- Ok(Changed false, Outcome Already). 그 밖에 이미 값이 있으면(GUID 충돌) StoreError 가 아니라 Code.Invalid(호출자가 새 ID 로 다시 시도하지 않고 실패 처리 — 사실상 불가능).
+-- current 가 nil 이어야 만든다(Rev 1, 멤버 = 만든 사람 하나, 채널 없음, NextChannelSeq 1). current 가 같은 ClanId·같은 OwnerUserId 의 살아 있는 레코드면
+-- Ok(Changed false, Outcome Already). 그 밖에 이미 값이 있으면(GUID 충돌) Code.Invalid(호출자가 새 ID 로 다시 시도하지 않고 실패 처리 — 사실상 불가능).
 function ClanRules.create(_cfg: Config, current: any, args: CreateArgs): (Record?, Decision)
 	if
 		not isNonEmptyString(args.ClanId)
@@ -438,7 +345,7 @@ function ClanRules.create(_cfg: Config, current: any, args: CreateArgs): (Record
 				NameKey = args.NameKey,
 				OwnerUserId = args.OwnerUserId,
 				CreatedAt = args.Now,
-				Members = { [userKey(args.OwnerUserId)] = { JoinedAt = args.Now } },
+				Members = { [userKey(args.OwnerUserId)] = { JoinedAt = args.JoinOrder or args.Now } },
 				Channels = {},
 				NextChannelSeq = 1,
 			},
@@ -455,7 +362,7 @@ function ClanRules.create(_cfg: Config, current: any, args: CreateArgs): (Record
 	return nil, reject(ClanRules.Code.Invalid)
 end
 
-export type JoinArgs = { UserId: number, Faction: string, Now: number }
+export type JoinArgs = { UserId: number, Faction: string, Now: number, JoinOrder: number? }
 -- 검사 순서: 레코드 없음/삭제/손상 → NotFound · 진영 불일치 → WrongFaction · 이미 멤버 → Ok(Already, 쓰지 않음) · 멤버 수 ≥ cfg.MaxMembers → Full · 가입(JoinedAt = Now).
 function ClanRules.join(cfg: Config, current: any, args: JoinArgs): (Record?, Decision)
 	if not isUserId(args.UserId) or not isNonEmptyString(args.Faction) or not isFiniteNumber(args.Now) then
@@ -476,7 +383,7 @@ function ClanRules.join(cfg: Config, current: any, args: JoinArgs): (Record?, De
 		return nil, reject(ClanRules.Code.Full)
 	end
 	local record = bumped(current)
-	record.Clan.Members[userKey(args.UserId)] = { JoinedAt = args.Now }
+	record.Clan.Members[userKey(args.UserId)] = { JoinedAt = args.JoinOrder or args.Now }
 	return record, accept(nil, true)
 end
 
@@ -652,142 +559,6 @@ function ClanRules.removeChannel(cfg: Config, current: any, args: RemoveChannelA
 	local decision = accept(nil, true)
 	decision.ChannelId = args.ChannelId
 	return record, decision
-end
-
-----------------------------------------------------------------------
--- 이름 선점 레코드 변경(변환 함수 본체)
-----------------------------------------------------------------------
-
-export type ClaimArgs = {
-	ClanId: string,
-	Faction: string,
-	NameKey: string,
-	ClaimedBy: number,
-	Now: number,
-	TakeoverFrom: string?, -- 낡은 선점 인계: current.Claim.ClanId 가 정확히 이 값일 때만 인계한다(그사이 다른 클랜이 선점했다면 가로채지 않는다)
-}
-
--- 선점 레코드 모양 검사. 반환: "Missing" | "Malformed" | "Future" | "Released" | "Held"
-local function inspectClaim(current: any): string
-	if current == nil then
-		return "Missing"
-	end
-	if type(current) ~= "table" then
-		return "Malformed"
-	end
-	if isWholeNumber(current.Format) and current.Format > ClanRules.CURRENT_FORMAT then
-		return "Future"
-	end
-	if current.Format ~= ClanRules.CURRENT_FORMAT or not isWholeNumber(current.Rev) or current.Rev < 0 then
-		return "Malformed"
-	end
-	local claim = current.Claim
-	if
-		type(claim) ~= "table"
-		or not isNonEmptyString(claim.ClanId)
-		or not isNonEmptyString(claim.Faction)
-		or type(claim.NameKey) ~= "string"
-		or not isFiniteNumber(claim.ClaimedAt)
-		or not isUserId(claim.ClaimedBy)
-	then
-		return "Malformed"
-	end
-	if current.Released ~= nil and type(current.Released) ~= "boolean" then
-		return "Malformed"
-	end
-	if current.Released == true then
-		return "Released"
-	end
-	return "Held"
-end
-
-local function newClaim(args: ClaimArgs, rev: number): ClaimRecord
-	return {
-		Format = ClanRules.CURRENT_FORMAT,
-		Rev = rev,
-		Claim = {
-			ClanId = args.ClanId,
-			Faction = args.Faction,
-			NameKey = args.NameKey,
-			ClaimedAt = args.Now,
-			ClaimedBy = args.ClaimedBy,
-		},
-	}
-end
-
--- current == nil 또는 Released → 선점(Rev + 1, ClaimedAt = Now). 같은 ClanId 가 이미 선점 → Ok(Already, 쓰지 않음).
--- 다른 클랜이 선점: Claim.NameKey ~= args.NameKey → NameUnavailable(해시 충돌) · TakeoverFrom == Claim.ClanId → 인계(덮어씀) ·
--- 그 외 NameTaken(decision.HolderClanId / HolderClaimedAt 를 채워 호출자가 낡은 선점인지 판단하게 한다).
--- 손상된 current(모양이 틀림)는 NameUnavailable(덮어쓰지 않는다 — 사람이 보기 전에는 지우지 않음).
-function ClanRules.claimName(_cfg: Config, current: any, args: ClaimArgs): (ClaimRecord?, Decision)
-	if
-		not isNonEmptyString(args.ClanId)
-		or not isNonEmptyString(args.Faction)
-		or not isNonEmptyString(args.NameKey)
-		or not isUserId(args.ClaimedBy)
-		or not isFiniteNumber(args.Now)
-		or (args.TakeoverFrom ~= nil and type(args.TakeoverFrom) ~= "string")
-	then
-		return nil, reject(ClanRules.Code.Invalid)
-	end
-	local state = inspectClaim(current)
-	if state == "Missing" then
-		return newClaim(args, 1), accept(nil, true)
-	end
-	if state == "Future" then
-		return nil, reject(ClanRules.Code.Unsupported)
-	end
-	if state == "Malformed" then
-		return nil, reject(ClanRules.Code.NameUnavailable)
-	end
-	if state == "Released" then
-		return newClaim(args, current.Rev + 1), accept(nil, true)
-	end
-	local claim = current.Claim :: NameClaim
-	if claim.ClanId == args.ClanId then
-		return nil, accept(ClanRules.Outcome.Already, false)
-	end
-	if claim.NameKey ~= args.NameKey then
-		return nil, reject(ClanRules.Code.NameUnavailable)
-	end
-	if args.TakeoverFrom ~= nil and args.TakeoverFrom == claim.ClanId then
-		return newClaim(args, current.Rev + 1), accept(nil, true)
-	end
-	local decision = reject(ClanRules.Code.NameTaken)
-	decision.HolderClanId = claim.ClanId
-	decision.HolderClaimedAt = claim.ClaimedAt
-	return nil, decision
-end
-
-export type ReleaseArgs = { ClanId: string }
--- 조건부 반납: current.Claim.ClanId == ClanId 이고 Released 가 아닐 때만 Released = true(Rev + 1). 남의 선점·없음·이미 반납은 Ok(쓰지 않음).
-function ClanRules.releaseName(_cfg: Config, current: any, args: ReleaseArgs): (ClaimRecord?, Decision)
-	if not isNonEmptyString(args.ClanId) then
-		return nil, reject(ClanRules.Code.Invalid)
-	end
-	local state = inspectClaim(current)
-	if state == "Future" then
-		return nil, reject(ClanRules.Code.Unsupported)
-	end
-	if state ~= "Held" or current.Claim.ClanId ~= args.ClanId then
-		return nil, accept(nil, false)
-	end
-	local record: ClaimRecord = deepCopy(current)
-	record.Rev = current.Rev + 1
-	record.Released = true
-	return record, accept(nil, true)
-end
-
--- 낡은 선점 판정(순수): 선점한 클랜의 레코드 상태(holderState: "Live" | "Deleted" | "Missing" | "Unknown")와 선점 시각으로 인계 가능한가.
---   Deleted → true / Missing 이고 now - claimedAt > graceSeconds → true / 그 밖(Live, Unknown(읽기 실패), Missing 이지만 유예 안) → false
-function ClanRules.isStaleClaim(holderState: string, claimedAt: number, now: number, graceSeconds: number): boolean
-	if holderState == "Deleted" then
-		return true
-	end
-	if holderState == "Missing" then
-		return now - claimedAt > graceSeconds
-	end
-	return false
 end
 
 return ClanRules

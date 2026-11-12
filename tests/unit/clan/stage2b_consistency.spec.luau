@@ -1,13 +1,11 @@
 --!nonstrict
--- 2b단계 정합 스펙: 설계자가 둔 Config(Clan·Ui.Clan·Net·Debug) / Names / Strings.Clan 스캐폴딩이 서로, 그리고 순수 로직(ClanName·ClanRules·ClanSync)과 맞물리는지 검사한다.
+-- 2b단계 정합 스펙: 설계자가 둔 Config(Clan·Ui.Clan·Net) / Names / Strings.Clan 스캐폴딩이 서로, 그리고 순수 로직(ClanName·ClanRules)과 맞물리는지 검사한다.
 -- 계약: docs/stages/stage-2b.md §4(관계), §5(Names), §9.2(정합). 진영·코드·리모트를 하나 추가할 때 빠뜨린 곳을 여기서 잡는다.
 -- Config 는 집계본(Roblox 전용)이 아니라 섹션 파일을 직접 불러서 검사한다(docs/ARCHITECTURE.md §2).
 return function(t)
 	local expect = t.expect
 	local Names = t.load("shared/Names")
 	local ClanConfig = t.load("shared/Config/Clan")
-	local DataConfig = t.load("shared/Config/Data")
-	local DebugConfig = t.load("shared/Config/Debug")
 	local NetConfig = t.load("shared/Config/Net")
 	local RelationConfig = t.load("shared/Config/Relation")
 	local StringsConfig = t.load("shared/Config/Strings")
@@ -16,16 +14,10 @@ return function(t)
 	local MapLoadingState = t.load("shared/Logic/MapLoadingState")
 	local ClanName = t.load("shared/Logic/ClanName")
 	local ClanRules = t.load("shared/Logic/ClanRules")
-	local ClanSync = t.load("shared/Logic/ClanSync")
 
 	local Clan = ClanConfig
 	local Strings = StringsConfig.Clan
 	local UiClan = UiConfig.Clan
-	local MAX_KEY = 50 -- DataStore 키·저장소 이름 최대 길이(Roblox 한도)
-	local MAX_TOPIC = 80 -- MessagingService 토픽 이름 최대 길이(Roblox 한도)
-	local MAX_PUBLISH_PER_MINUTE = 600 -- 공식: 서버당 발행 분당 600 + 240 × 접속자(접속자 0 명 기준 하한)
-	local HANGUL_BYTES = 3 -- 허용 문자 중 가장 긴 글자(한글 음절)의 UTF-8 바이트 수
-	local GUID = "123e4567-e89b-12d3-a456-426614174000"
 	local REFERENCE_SCREEN_HEIGHT = 360 -- 열기 버튼이 화면 안에 들어가야 하는 참고 최소 높이(px, 모바일 가로 화면)
 
 	----------------------------------------------------------------------
@@ -51,10 +43,6 @@ return function(t)
 		return type(value) == "number" and value == value and value > 0 and value < math.huge
 	end
 
-	local function isPositiveInteger(value)
-		return isPositiveNumber(value) and value == math.floor(value)
-	end
-
 	local function isNonEmptyString(value)
 		return type(value) == "string" and value ~= ""
 	end
@@ -76,16 +64,6 @@ return function(t)
 		end
 	end
 
-	local function longestFaction()
-		local longest = ""
-		for _, faction in Names.Faction do
-			if #faction > #longest then
-				longest = faction
-			end
-		end
-		return longest
-	end
-
 	local function factionValues()
 		local values = {}
 		for _, faction in Names.Faction do
@@ -97,187 +75,6 @@ return function(t)
 	----------------------------------------------------------------------
 	-- Config.Clan 관계(§4)
 	----------------------------------------------------------------------
-
-	t.describe("Config.Clan: 저장소·키·토픽 길이", function()
-		t.test("MessagingTopic 은 1~80자(공식 한도) 문자열이고 TopicMaxLength 는 80", function()
-			expect(Clan.TopicMaxLength).toBe(MAX_TOPIC)
-			expect(type(Clan.MessagingTopic)).toBe("string")
-			expect(#Clan.MessagingTopic).toBeGreaterThanOrEqual(1)
-			expect(#Clan.MessagingTopic).toBeLessThanOrEqual(Clan.TopicMaxLength)
-		end)
-
-		t.test(
-			"RecordKeyPrefix + GUID(36자) ≤ MaxKeyLength(50) — newClanId 가 실제로 만들어진다",
-			function()
-				expect(Clan.MaxKeyLength).toBe(MAX_KEY)
-				expect(Clan.GuidLength).toBe(#GUID)
-				expect(#Clan.RecordKeyPrefix + Clan.GuidLength).toBeLessThanOrEqual(Clan.MaxKeyLength)
-				local id = ClanName.newClanId(Clan, GUID)
-				expect(#id).toBe(#Clan.RecordKeyPrefix + Clan.GuidLength)
-				expect(ClanName.isClanId(Clan, id)).toBe(true)
-			end
-		)
-
-		t.test(
-			"NameKeyPrefix + 가장 긴 진영 이름 + _ + NameHashLength ≤ MaxKeyLength — claimKey 가 실제로 그 길이",
-			function()
-				local bound = #Clan.NameKeyPrefix + #longestFaction() + 1 + Clan.NameHashLength
-				expect(bound).toBeLessThanOrEqual(Clan.MaxKeyLength)
-				for _, faction in Names.Faction do
-					local key = ClanName.claimKey(Clan, faction, ClanName.key(string.rep("힣", Clan.Name.MaxLength)))
-					expect({ faction, #key }).toEqual({
-						faction,
-						#Clan.NameKeyPrefix + #faction + 1 + Clan.NameHashLength,
-					})
-					expect(#key).toBeLessThanOrEqual(Clan.MaxKeyLength)
-					expect(string.match(key, "^[%w_]+$")).toBe(key) -- DataStore 키로 안전한 글자만
-				end
-				expect(Clan.NameHashLength).toBeLessThanOrEqual(16) -- ClanName.hash 가 낼 수 있는 길이(64비트)
-			end
-		)
-
-		t.test(
-			"클랜 레코드 키와 선점 키의 접두어가 겹치지 않는다(서로의 키 공간을 침범하지 않음)",
-			function()
-				expect(string.sub(Clan.RecordKeyPrefix, 1, #Clan.NameKeyPrefix)).never.toBe(Clan.NameKeyPrefix)
-				expect(string.sub(Clan.NameKeyPrefix, 1, #Clan.RecordKeyPrefix)).never.toBe(Clan.RecordKeyPrefix)
-			end
-		)
-
-		t.test(
-			"StoreName + StudioStoreSuffix ≤ 50, 둘 다 비어 있지 않고 프로필 저장소와 다른 이름",
-			function()
-				expect(isNonEmptyString(Clan.StoreName)).toBe(true)
-				expect(isNonEmptyString(Clan.StudioStoreSuffix)).toBe(true)
-				expect(#(Clan.StoreName .. Clan.StudioStoreSuffix)).toBeLessThanOrEqual(MAX_KEY)
-				expect(Clan.StoreName).never.toBe(DataConfig.StoreName)
-			end
-		)
-
-		t.test("키 접두어는 비어 있지 않고 DataStore 키로 안전하다", function()
-			for _, prefix in { Clan.RecordKeyPrefix, Clan.NameKeyPrefix, Clan.ChannelIdPrefix } do
-				expect(string.match(prefix, "^[%a][%w_]*$")).toBe(prefix)
-			end
-		end)
-	end)
-
-	t.describe("Config.Clan: 동기화·발행·작업 시간 관계", function()
-		t.test("ClanSync 메시지 최악 추정 크기(최대 길이 ID·큰 Rev) ≤ MaxMessageBytes(1kB)", function()
-			expect(Clan.MaxMessageBytes).toBe(1024)
-			local worstId = string.rep("x", Clan.MaxKeyLength)
-			for _, kind in ClanSync.Kind do
-				local payload = ClanSync.encode(kind, worstId, 9007199254740991)
-				expect({ kind, ClanSync.estimateSize(payload) <= Clan.MaxMessageBytes }).toEqual({ kind, true })
-			end
-		end)
-
-		t.test("PublishMaxPerMinute ≤ 600(공식 서버당 한도)이고 양의 정수", function()
-			expect(isPositiveInteger(Clan.PublishMaxPerMinute)).toBe(true)
-			expect(Clan.PublishMaxPerMinute).toBeLessThanOrEqual(MAX_PUBLISH_PER_MINUTE)
-		end)
-
-		t.test(
-			"ClaimGrace > OpDeadline — 진행 중인 생성이 낡은 선점으로 오해받아 가로채이지 않는다",
-			function()
-				expect(Clan.ClaimGrace).toBeGreaterThan(Clan.OpDeadline)
-				expect(Clan.FilterTimeout).toBeLessThan(Clan.OpDeadline) -- 필터 대기가 작업 전체 시간을 다 쓰지 않는다
-			end
-		)
-
-		t.test(
-			"MessageRetryDelay > DataStoreReadCacheSeconds(4초 GetAsync 캐시) — 재조회가 낡은 캐시를 또 읽지 않는다",
-			function()
-				expect(Clan.DataStoreReadCacheSeconds).toBe(4)
-				expect(Clan.MessageRetryDelay).toBeGreaterThan(Clan.DataStoreReadCacheSeconds)
-			end
-		)
-
-		t.test("RefreshInterval ≥ MessageRefreshDelay, 점검 간격은 재조회 간격보다 짧다", function()
-			expect(Clan.RefreshInterval).toBeGreaterThanOrEqual(Clan.MessageRefreshDelay)
-			expect(Clan.RefreshInterval).toBeGreaterThan(Clan.TickInterval)
-			expect(Clan.MessageRefreshDelay).toBeGreaterThanOrEqual(Clan.TickInterval - 1e-9)
-		end)
-
-		t.test("ClanRules.worstCaseSize ≤ MaxRecordBytes < Data.MaxValueBytes(4MB)", function()
-			local nameBytes = math.max(Clan.Name.MaxLength, Clan.ChannelName.MaxLength) * HANGUL_BYTES
-			expect(ClanRules.worstCaseSize(Clan, nameBytes)).toBeLessThanOrEqual(Clan.MaxRecordBytes)
-			expect(Clan.MaxRecordBytes).toBeLessThan(DataConfig.MaxValueBytes)
-		end)
-
-		t.test("양수여야 하는 값들(간격·한도·시간)이 전부 양수이고 개수는 정수", function()
-			for _, key in
-				{
-					"MaxMembers",
-					"MaxChannels",
-					"MaxListedClans",
-					"MaxRecordBytes",
-					"MaxRefreshPerTick",
-					"PublishMaxPerMinute",
-					"OpMaxRetries",
-					"MaxInputBytes",
-				}
-			do
-				expect({ key, isPositiveInteger(Clan[key]) }).toEqual({ key, true })
-			end
-			for _, key in
-				{
-					"RefreshInterval",
-					"TickInterval",
-					"MessageRefreshDelay",
-					"MessageRetryDelay",
-					"PublishMinInterval",
-					"ClientSyncInterval",
-					"ClaimGrace",
-					"OpDeadline",
-					"CreateCooldown",
-					"FilterTimeout",
-				}
-			do
-				expect({ key, isPositiveNumber(Clan[key]) }).toEqual({ key, true })
-			end
-		end)
-
-		t.test("MaxMembers ≥ 2 · MaxListedClans ≥ 1 · 이름 길이 한도는 Min ≥ 1, Min ≤ Max", function()
-			expect(Clan.MaxMembers).toBeGreaterThanOrEqual(2)
-			for _, limits in { Clan.Name, Clan.ChannelName } do
-				expect(limits.MinLength).toBeGreaterThanOrEqual(1)
-				expect(limits.MinLength).toBeLessThanOrEqual(limits.MaxLength)
-				-- 가장 긴 한글 이름이 입력 바이트 한도 안에 든다(한도 때문에 정상 이름이 Invalid 가 되면 안 된다)
-				expect(limits.MaxLength * HANGUL_BYTES).toBeLessThanOrEqual(Clan.MaxInputBytes)
-			end
-		end)
-
-		t.test("ClanName·ClanRules·ClanSync 가 읽는 설정 키가 모두 Config.Clan 에 있다", function()
-			local needed = {
-				-- ClanName.Config
-				"Name",
-				"ChannelName",
-				"MaxInputBytes",
-				"RecordKeyPrefix",
-				"NameKeyPrefix",
-				"ChannelIdPrefix",
-				"NameHashLength",
-				"MaxKeyLength",
-				-- ClanRules.Config
-				"MaxMembers",
-				"MaxChannels",
-				"RadioFactions",
-				"ChannelManageOwnerOnly",
-				-- ClanSync.Config
-				"RefreshInterval",
-				"MessageRefreshDelay",
-				"MessageRetryDelay",
-				"MaxRefreshPerTick",
-				"PublishMinInterval",
-				"PublishMaxPerMinute",
-				"MaxMessageBytes",
-				"MaxListedClans",
-			}
-			for _, key in needed do
-				expect({ key, Clan[key] ~= nil }).toEqual({ key, true })
-			end
-		end)
-	end)
 
 	t.describe("Config.Clan: 진영 · 무전 채널(사양)", function()
 		t.test("RadioFactions 의 키는 모두 Names.Faction 이고 값은 true, Monster 는 없다", function()
@@ -378,16 +175,6 @@ return function(t)
 					select(2, ClanRules.join(Clan, record, { UserId = 2, Faction = "Military", Now = 1 })),
 					select(2, ClanRules.delete(Clan, record, { UserId = 2, Now = 1 })),
 					select(2, ClanRules.addChannel(Clan, record, { UserId = 2, Name = "a", NameKey = "a", Now = 1 })),
-					select(
-						2,
-						ClanRules.claimName(Clan, "junk", {
-							ClanId = "Clan_x",
-							Faction = "Civilian",
-							NameKey = "ab",
-							ClaimedBy = 1,
-							Now = 1,
-						})
-					),
 					select(2, ClanRules.leave(Clan, record, { UserId = 1, Now = 1 })),
 				}
 				for _, decision in decisions do
@@ -551,11 +338,6 @@ return function(t)
 				end
 			end
 		)
-
-		t.test("Debug 스위치는 불리언", function()
-			expect(type(DebugConfig.ClanVerboseLog)).toBe("boolean")
-			expect(type(DebugConfig.ClanDisableMessaging)).toBe("boolean")
-		end)
 	end)
 
 	----------------------------------------------------------------------

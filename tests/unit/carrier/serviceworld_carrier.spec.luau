@@ -564,6 +564,11 @@ return function(t)
 			local opts = {
 				services = { "FactionService", "SpawnService" },
 				carrier = { fakes = { "ShopService", "PointsService", "MapService" } },
+				config = {
+					Debug = function(cfg)
+						cfg.TestSpawn.Enabled = false
+					end,
+				},
 			}
 			for key, value in extra or {} do
 				opts[key] = value

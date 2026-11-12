@@ -80,4 +80,16 @@ function SpawnPlacement.padSpawnPosition(
 	}
 end
 
+-- 슬롯은 가운데부터 좌우로 번갈아 채우고, 한 줄이 차면 활주로 바깥쪽에 다음 줄을 놓는다.
+function SpawnPlacement.testSpawnPosition(center: Vec3, slot: number, spacing: number, columns: number): Vec3
+	local column = (slot - 1) % columns
+	local row = math.floor((slot - 1) / columns)
+	local side = if column % 2 == 0 then -1 else 1
+	return {
+		x = center.x + math.ceil(column / 2) * side * spacing,
+		y = center.y,
+		z = center.z + row * spacing,
+	}
+end
+
 return SpawnPlacement

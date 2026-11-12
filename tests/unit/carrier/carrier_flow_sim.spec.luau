@@ -26,6 +26,9 @@ return function(t)
 			},
 			carrier = { fakes = { "ShopService", "PointsService", "MapService" } },
 			config = {
+				Debug = function(cfg)
+					cfg.TestSpawn.Enabled = false
+				end,
 				Vehicle = function(section)
 					section.Summon.Cooldown = 0
 				end,

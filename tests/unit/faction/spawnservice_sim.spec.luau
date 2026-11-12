@@ -620,7 +620,7 @@ return function(t)
 		end
 
 		function world.start()
-			local ctx = { Config = config, Services = { FactionService = world.factionService } }
+			local ctx = { Config = config, Services = { FactionService = world.factionService, MapService = opts.map } }
 			if opts.realFaction then
 				world.factionService.Init(ctx) -- 부트스트랩과 같은 순서: FactionService(20) → SpawnService(30)
 			end
@@ -833,6 +833,71 @@ return function(t)
 	end)
 
 	t.describe("SpawnService 시뮬레이션: 최초 선택과 스폰", function()
+		t.test(
+			"공용 테스트 스폰은 진영·오버라이드보다 먼저 적용되고 부활·전환과 퇴장 때 슬롯을 관리한다",
+			function()
+				local world = buildWorld({
+					map = {
+						isReady = function()
+							return true
+						end,
+						getGroundY = function()
+							return 20
+						end,
+					},
+				})
+				local cfg = world.config.Debug.TestSpawn
+				world.start()
+				world.service.registerSpawnOverride("Military", function()
+					error("공용 스폰 중에는 기존 오버라이드를 호출하지 않는다")
+				end)
+				local first = world.join("One")
+				local second = world.join("Two")
+				world.select(first, "Military")
+				world.select(second, "Civilian")
+				world.advance(5)
+				local function expectSlot(player, x)
+					local position = player.Character:GetPivot().Position
+					t.expect(position.X).toBe(x)
+					t.expect(position.Z).toBe(cfg.Z)
+				end
+				expectSlot(first, cfg.X)
+				expectSlot(second, cfg.X + cfg.Spacing)
+				world.kill(first.Character)
+				world.advance(world.config.Faction.RespawnCooldown + 5)
+				expectSlot(first, cfg.X)
+				world.select(second, "Monster")
+				world.advance(world.config.Faction.SwitchDelay + 5)
+				expectSlot(second, cfg.X + cfg.Spacing)
+				world.leave(first)
+				local third = world.join("Three")
+				world.select(third, "Military")
+				world.advance(5)
+				expectSlot(third, cfg.X)
+			end
+		)
+
+		t.test("공용 테스트 스폰을 끄면 기존 진영 오버라이드를 따른다", function()
+			local world = buildWorld({
+				map = {
+					isReady = function()
+						return true
+					end,
+				},
+				config = function(config)
+					config.Debug.TestSpawn.Enabled = false
+				end,
+			})
+			world.start()
+			world.service.registerSpawnOverride("Military", function()
+				return world.cframe.new(222, 33, 444)
+			end)
+			local player = world.join("One")
+			world.select(player, "Military")
+			world.advance(5)
+			t.expect(player.Character:GetPivot().Position.X).toBe(222)
+		end)
+
 		t.test(
 			"최초 선택은 대기 없이 즉시 스폰한다(Spawning → Alive), 위치는 패드 위 반경 안",
 			function()

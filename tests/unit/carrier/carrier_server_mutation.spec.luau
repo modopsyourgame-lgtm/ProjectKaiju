@@ -49,6 +49,9 @@ return function(t)
 			carrier = if options.spawn then { fakes = { "ShopService", "PointsService", "MapService" } } else true,
 			patches = options.patches,
 			config = {
+				Debug = function(cfg)
+					cfg.TestSpawn.Enabled = false
+				end,
 				Vehicle = function(section)
 					section.Summon.Cooldown = 0
 				end,

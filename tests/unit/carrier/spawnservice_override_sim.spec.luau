@@ -15,6 +15,11 @@ return function(t)
 		local world = ServiceWorld.new({
 			services = { "FactionService", "SpawnService" },
 			carrier = { fakes = { "ShopService", "PointsService", "MapService" } },
+			config = {
+				Debug = function(cfg)
+					cfg.TestSpawn.Enabled = false
+				end,
+			},
 		})
 		expect(world.init()).toBeNil()
 		expect(world.start()).toBeNil()

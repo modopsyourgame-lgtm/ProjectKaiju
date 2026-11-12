@@ -37,20 +37,63 @@ return {
 		WindowNames = { Eq_Fighter_17 = { Windows = true } }, -- 원본에서 확인한 F-22 캐노피 부품
 		YawById = { Eq_Fighter_17 = 90, Eq_Launcher_10 = 180 }, -- 임시값 (도): 로컬 원본의 전방을 -Z로 맞춘다.
 	},
+	TabOrder = {
+		"Rifle",
+		"Apc",
+		"Tank",
+		"Artillery",
+		"Helicopter",
+		"Launcher",
+		"Radar",
+		"Ship",
+		"Bomber",
+		"Fighter",
+		"CivilVehicle",
+		"CivilWeapon",
+	},
+	LegacyGroups = {
+		Mil_Apc_T1 = "Apc",
+		Mil_Tank_T1 = "Tank",
+		Mil_Artillery_T1 = "Artillery",
+		Mil_Heli_T1 = "Helicopter",
+		Mil_MissileLauncher_T1 = "Launcher",
+		Mil_RadarTruck_T1 = "Radar",
+		Mil_PatrolPlane_T1 = "Radar",
+		Mil_Destroyer_T1 = "Ship",
+		Mil_Battleship_T1 = "Ship",
+		Mil_Carrier_T1 = "Ship",
+		Mil_Bomber_T1 = "Bomber",
+		Mil_Fighter_T1 = "Fighter",
+	},
 	Labels = {
-		Rifle = "소총",
+		Rifle = "총",
 		Apc = "장갑차",
 		Tank = "전차",
 		Artillery = "자주포",
-		Helicopter = "헬리콥터",
-		Launcher = "미사일·로켓 발사차량",
-		Radar = "레이더 차량",
+		Helicopter = "헬기",
+		Launcher = "미사일",
+		Radar = "레이더",
 		Ship = "함선",
 		Bomber = "폭격기",
 		Fighter = "전투기",
+		CivilVehicle = "민간 차량",
+		CivilWeapon = "무기",
 	},
 	StageLabel = "단계 %d",
 	SupportLabel = "지원 장비",
+	BaseStage = "기본형",
+	SummonLabel = "소환 %s",
+	FarmedLabel = "파밍 획득",
+	ModsLabel = "개조 부품",
+	CreditsWidth = 100, -- 임시값 (px)
+	Compact = {
+		MaxScreenHeight = 400, -- 임시값 (px): 낮은 안전 영역에서 접은 헤더를 쓴다
+		Padding = 8, -- 임시값 (px)
+		HeaderHeight = 44, -- 임시값 (px)
+		TabHeight = 44, -- 임시값 (px)
+		MessageHeight = 24, -- 임시값 (px)
+		TitleTextSize = 22, -- 임시값 (px)
+	},
 	CreditsLabel = "모델 크레딧",
 	EquipRifle = "장착",
 	RifleEquipped = "군 소총을 장착했습니다",

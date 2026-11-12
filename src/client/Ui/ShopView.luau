@@ -83,9 +83,12 @@ type ViewFields = {
 	_uiScale: UIScale,
 	_backdrop: TextButton, -- 막(패널 바깥을 누르면 닫는다)
 	_panel: Frame,
+	_header: Frame,
+	_titleBlock: Frame,
 	_title: TextLabel,
 	_points: TextLabel, -- 패널 안의 포인트 문자열(포인트 HUD 와 같은 문자열)
 	_closeButton: TextButton,
+	_creditsButton: TextButton?,
 	_message: TextLabel,
 	_scroll: ScrollingFrame,
 	_list: UIListLayout,
@@ -99,14 +102,11 @@ type ViewFields = {
 	_palette: Palette,
 	_cornerRadius: number,
 	_padding: number, -- 패널 안쪽·행 사이 여백(px)
-	_panelWidth: number, -- 패널 최대 너비(px, UIScale 적용 전)
-	_maxHeightScale: number, -- 패널 최대 높이(화면 높이 비율)
 	_equipment: any,
 	_tabs: ScrollingFrame?,
 	_tabButtons: { [string]: TextButton },
 	_group: string?,
 	_preview: ViewportFrame?,
-	_scrollTop: number, -- 스크롤 영역이 시작하는 세로 위치(패널 위쪽 여백 + 머리 + 메시지)
 	_rowHeight: number, -- 상품 행 최소 높이
 	_upgradeRowHeight: number, -- 업그레이드 행 최소 높이
 	_buttonWidth: number, -- 행 오른쪽 버튼 너비
@@ -322,30 +322,48 @@ local function relayout(self: View)
 	self._backdrop.Size = UDim2.fromScale(inverse, inverse)
 	self._hud.Size = UDim2.fromScale(inverse, inverse)
 
-	local padding = self._padding
-	local screenHeight = viewport.Y / scale
-	local availableWidth = viewport.X / scale - 2 * padding
-	local availableHeight = screenHeight - 2 * padding
-	local width = math.floor(math.max(0, math.min(self._panelWidth, availableWidth)))
-	local maxHeight = math.max(0, math.min(availableHeight, screenHeight * self._maxHeightScale))
-
-	-- 목록 배치가 끝나기 전(내용 높이 0)에는 한도 높이로 두고, 배치가 끝나면 AbsoluteContentSize 신호로 다시 맞춘다.
-	local content = self._list.AbsoluteContentSize.Y / scale
-	local height = maxHeight
-	if content > 0 then
-		height = math.min(
-			self._scrollTop
-				+ (if self._tabs and self._tabs.Visible then self._buttonHeight + padding else 0)
-				+ content
-				+ padding,
-			maxHeight
-		)
+	local tabs = self._tabs
+	local layout = ShopUiState.panelLayout(
+		self._ui,
+		if self._equipment then self._equipment.Compact else nil,
+		viewport.X / scale,
+		viewport.Y / scale,
+		tabs ~= nil and tabs.Visible,
+		self._message.Text ~= "",
+		self._list.AbsoluteContentSize.Y / scale
+	)
+	local padding = layout.Padding
+	local headerHeight = layout.HeaderHeight
+	local messageTop = padding + headerHeight
+	self._panel.Size = UDim2.fromOffset(layout.Width, layout.Height)
+	self._header.Position = UDim2.fromOffset(padding, padding)
+	self._header.Size = UDim2.new(1, -2 * padding, 0, headerHeight)
+	self._closeButton.Size = UDim2.fromOffset(headerHeight, headerHeight)
+	self._title.TextSize = if layout.Compact then self._equipment.Compact.TitleTextSize else self._ui.TitleTextSize
+	local creditWidth = 0
+	local creditsButton = self._creditsButton
+	if creditsButton ~= nil and creditsButton.Visible then
+		creditWidth = self._equipment.CreditsWidth + padding
+		creditsButton.Position = UDim2.new(1, -(headerHeight + padding), 0.5, 0)
+		creditsButton.Size = UDim2.fromOffset(self._equipment.CreditsWidth, headerHeight)
 	end
-	self._panel.Size = UDim2.fromOffset(width, math.ceil(math.max(0, height)))
+	self._titleBlock.Size = UDim2.new(1, -(headerHeight + padding + creditWidth), 0, 0)
+	self._message.Position = UDim2.fromOffset(padding, messageTop)
+	self._message.Size = UDim2.new(1, -2 * padding, 0, layout.MessageHeight)
+	self._message.Visible = layout.MessageHeight > 0
+	self._scroll.Position = UDim2.fromOffset(padding, layout.ListTop)
+	self._scroll.Size = UDim2.new(1, -2 * padding, 1, -(layout.ListTop + padding))
+	if tabs ~= nil then
+		tabs.Position = UDim2.fromOffset(padding, messageTop + layout.MessageHeight)
+		tabs.Size = UDim2.new(1, -2 * padding, 0, layout.TabHeight)
+		for _, button in self._tabButtons do
+			button.Size = UDim2.fromOffset(self._equipment.TabWidth, layout.TabHeight)
+		end
+	end
 
 	-- 정보 칸이 버튼 하나의 너비보다 좁아지면(= 글자가 한두 글자씩 줄바꿈될 만큼) 행을 세로로 쌓는다.
 	-- 행 안쪽 너비 = 패널 너비 - 스크롤 양쪽 여백 - 행 양쪽 여백, 정보 칸 = 행 안쪽 너비 - 버튼 - 간격.
-	local rowInner = width - 4 * padding
+	local rowInner = layout.Width - 2 * padding - 2 * self._padding
 	setCompact(self, rowInner - self._buttonWidth - padding < self._buttonWidth)
 end
 
@@ -481,14 +499,17 @@ local function setMeta(row: RowView, textA: string, textB: string)
 end
 
 local function canEquip(item: ItemRow): boolean
-	return item.EquipmentGroup == "Rifle" and item.State == "Owned"
+	return item.EquipmentGroup == "Rifle" and item.Kind == "Weapon" and item.State == "Owned"
 end
 
 local function applyItemRow(self: View, row: RowView, item: ItemRow)
 	setText(row.NameText, item.Name)
 	setText(row.DescText, item.Desc)
 	setVisible(row.DescText, item.Desc ~= "")
-	setMeta(row, item.PriceText, item.HintText)
+	local meta = if item.TierText and item.PriceText ~= ""
+		then item.TierText .. " · " .. item.PriceText
+		else item.TierText or item.PriceText
+	setMeta(row, meta, item.HintText)
 	local equip = canEquip(item)
 	applyRowButton(
 		self,
@@ -528,40 +549,38 @@ end
 
 -- ViewModel 대로 목록(불러오는 중 문구·구역 제목·행들)을 맞춘다: 없으면 만들고, 순서·내용을 갱신하고, 사라진 것은 지운다.
 -- LayoutOrder 는 그리는 순서대로 1 부터 매긴다(상품 → 괴수 업그레이드). 키는 Instance 이름과 같다.
-local function syncTabs(self: View, model: ViewModel, changed: () -> ())
+local function syncTabs(self: View, model: ViewModel)
 	local equipment = self._equipment
 	if equipment == nil then
 		return
 	end
 	local order, seen = {}, {}
-	for _, item in model.Items do
-		local group = item.EquipmentGroup
-		if group ~= nil and not seen[group] then
-			table.insert(order, group)
+	if model.Tabs ~= nil then
+		order = model.Tabs
+		for _, group in order do
 			seen[group] = true
 		end
+	else
+		for _, item in model.Items do
+			local group = item.EquipmentGroup
+			if group ~= nil and not seen[group] then
+				table.insert(order, group)
+				seen[group] = true
+			end
+		end
 	end
-	if #order > 0 or #EquipmentCredits > 0 then
-		seen.Support = true
-		table.insert(order, "Support")
-	end
-	if #EquipmentCredits > 0 then
-		seen.Credits = true
-		table.insert(order, "Credits")
+	seen.Credits = #EquipmentCredits > 0
+	local creditButton = self._creditsButton
+	if creditButton ~= nil then
+		creditButton.Visible = seen.Credits
 	end
 	local visible = #order > 0
-	if visible then
-		if self._group == nil or not seen[self._group] then
-			self._group = order[1]
-		end
-	else
-		self._group = nil
+	if self._group == nil or not seen[self._group] then
+		self._group = order[1]
 	end
 	if visible and self._tabs == nil then
 		local tabs = Instance.new("ScrollingFrame")
 		tabs.Name = "EquipmentTabs"
-		tabs.Position = UDim2.fromOffset(self._padding, self._scrollTop)
-		tabs.Size = UDim2.new(1, -2 * self._padding, 0, self._buttonHeight)
 		tabs.BackgroundTransparency = 1
 		tabs.BorderSizePixel = 0
 		tabs.CanvasSize = UDim2.fromOffset(0, 0)
@@ -578,12 +597,10 @@ local function syncTabs(self: View, model: ViewModel, changed: () -> ())
 	end
 	local tabs = self._tabs
 	if tabs == nil then
+		relayout(self)
 		return
 	end
 	tabs.Visible = visible
-	local top = self._scrollTop + (if visible then self._buttonHeight + self._padding else 0)
-	self._scroll.Position = UDim2.fromOffset(self._padding, top)
-	self._scroll.Size = UDim2.new(1, -2 * self._padding, 1, -(top + self._padding))
 	for group, button in self._tabButtons do
 		button.Visible = seen[group] == true
 	end
@@ -591,31 +608,24 @@ local function syncTabs(self: View, model: ViewModel, changed: () -> ())
 		local button = self._tabButtons[group]
 		if button == nil then
 			button = newTextButton(group, FONT_BOLD, self._descTextSize, self._palette.Button, self._palette.Text)
-			button.Text = if group == "Credits"
-				then equipment.CreditsLabel
-				else equipment.Labels[group] or equipment.SupportLabel
+			button.Text = equipment.Labels[group] or equipment.SupportLabel
 			button.TextWrapped = true
 			button.Size = UDim2.fromOffset(equipment.TabWidth, self._buttonHeight)
 			addCorner(button, self._cornerRadius)
 			button.Parent = tabs
 			self._tabButtons[group] = button
 			button.Activated:Connect(function()
-				self._group = group
-				self._scroll.CanvasPosition = Vector2.zero
-				changed()
+				self:SelectGroup(group)
 			end)
 		end
 		button.LayoutOrder = index
 		button.BackgroundColor3 = if group == self._group then self._palette.Button else self._palette.Row
 	end
+	relayout(self)
 end
 
 local function syncContent(self: View, model: ViewModel)
-	syncTabs(self, model, function()
-		if self._model then
-			syncContent(self, self._model)
-		end
-	end)
+	syncTabs(self, model)
 	local tier: number? = nil
 	local seen: { [string]: boolean } = {}
 	local order = 0
@@ -639,14 +649,18 @@ local function syncContent(self: View, model: ViewModel)
 		end
 	end
 
-	if not credits and #model.Items > 0 then
+	if self._group == nil and #model.Items > 0 then
 		local header = ensureLabel(self, KEY_ITEMS_HEADER, false)
 		setText(header, model.ItemsHeader)
 		place(header)
 	end
-	for _, item in model.Items do
-		if self._group ~= nil and (item.EquipmentGroup or "Support") ~= self._group then
-			continue
+	local modsHeading = false
+	for _, item in ShopUiState.rowsForGroup(model.Items, self._group) do
+		if item.Kind == "Mod" and self._group == "CivilVehicle" and not modsHeading then
+			local heading = ensureLabel(self, "EquipmentMods", false)
+			setText(heading, self._equipment.ModsLabel)
+			place(heading)
+			modsHeading = true
 		end
 		if item.EquipmentTier ~= nil and tier ~= item.EquipmentTier then
 			tier = item.EquipmentTier
@@ -662,12 +676,12 @@ local function syncContent(self: View, model: ViewModel)
 				local selected = if self._model then self._model.Items else {}
 				for _, entry in selected do
 					if entry.ItemId == itemId then
-						self.PurchaseRequested:Fire(itemId, canEquip(entry))
+						self.PurchaseRequested:Fire(itemId, canEquip(entry), entry.Summon)
 						return
 					end
 				end
 			end)
-			if item.EquipmentGroup ~= nil then
+			if item.Preview then
 				local preview =
 					newTextButton("Preview", FONT_BOLD, self._descTextSize, self._palette.Button, self._palette.Text)
 				preview.Text = self._equipment.Preview
@@ -685,7 +699,7 @@ local function syncContent(self: View, model: ViewModel)
 		place(row.Frame)
 	end
 
-	if not credits and model.ShowUpgrades and #model.UpgradeGroups > 0 then
+	if self._group == nil and model.ShowUpgrades and #model.UpgradeGroups > 0 then
 		local header = ensureLabel(self, KEY_UPGRADES_HEADER, false)
 		setText(header, model.UpgradesHeader)
 		place(header)
@@ -851,6 +865,17 @@ function ShopView.new(options: Options): View
 	addCorner(closeButton, cornerRadius)
 	closeButton.Parent = header
 
+	local creditsButton: TextButton? = nil
+	if config.Equipment ~= nil and #EquipmentCredits > 0 then
+		local button = newTextButton("CreditsButton", FONT_BOLD, descTextSize, palette.Button, palette.Text)
+		button.Text = config.Equipment.CreditsLabel
+		button.AnchorPoint = Vector2.new(1, 0.5)
+		button.TextWrapped = true
+		addCorner(button, cornerRadius)
+		button.Parent = header
+		creditsButton = button
+	end
+
 	-- 결과 메시지 한 줄(머리 바로 아래, 스크롤하지 않는다)
 	local message = newLabel("Message", FONT_REGULAR, descTextSize, palette.Text)
 	message.Position = UDim2.fromOffset(padding, padding + headerRowHeight)
@@ -911,9 +936,12 @@ function ShopView.new(options: Options): View
 		_uiScale = uiScale,
 		_backdrop = backdrop,
 		_panel = panel,
+		_header = header,
+		_titleBlock = titleBlock,
 		_title = title,
 		_points = points,
 		_closeButton = closeButton,
+		_creditsButton = creditsButton,
 		_message = message,
 		_scroll = scroll,
 		_list = list,
@@ -927,11 +955,8 @@ function ShopView.new(options: Options): View
 		_palette = palette,
 		_cornerRadius = cornerRadius,
 		_padding = padding,
-		_panelWidth = numberOf(ui, "PanelWidth"),
-		_maxHeightScale = numberOf(ui, "PanelMaxHeightScale"),
 		_equipment = config.Equipment,
 		_tabButtons = {},
-		_scrollTop = scrollTop,
 		_rowHeight = numberOf(ui, "RowHeight"),
 		_upgradeRowHeight = numberOf(ui, "UpgradeRowHeight"),
 		_buttonWidth = buyButton[1],
@@ -954,6 +979,11 @@ function ShopView.new(options: Options): View
 	janitor:Add(closeButton.Activated:Connect(function()
 		self.CloseRequested:Fire()
 	end))
+	if creditsButton ~= nil then
+		janitor:Add(creditsButton.Activated:Connect(function()
+			self:SelectGroup("Credits")
+		end))
+	end
 	janitor:Add(backdrop.Activated:Connect(function()
 		-- 패널 바깥(막)을 누르면 닫는다. 패널과 스크롤 영역은 Active 라서 안쪽을 눌러도 여기로 오지 않는다.
 		self.CloseRequested:Fire()
@@ -1031,6 +1061,22 @@ function ShopView.SetMessage(self: View, text: string)
 		return
 	end
 	setText(self._message, text)
+	relayout(self)
+end
+
+function ShopView.SelectGroup(self: View, group: string)
+	if self._destroyed or self._group == group then
+		return
+	end
+	if self._preview then
+		self._preview:Destroy()
+		self._preview = nil
+	end
+	self._group = group
+	self._scroll.CanvasPosition = Vector2.zero
+	if self._open and self._model then
+		syncContent(self, self._model)
+	end
 end
 
 -- 요청이 서버 응답을 기다리는 동안 모든 행 버튼을 잠근다(중복 클릭 방지). 푸는 것도 같은 함수.
@@ -1051,6 +1097,7 @@ function ShopView.SetOpen(self: View, open: boolean)
 		return
 	end
 	self._open = open
+	self._gui.DisplayOrder = numberOf(self._ui, if open then "ModalDisplayOrder" else "DisplayOrder")
 	if not open and self._preview then
 		self._preview:Destroy()
 		self._preview = nil

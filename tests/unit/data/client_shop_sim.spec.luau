@@ -157,6 +157,65 @@ return function(t)
 		noProblems(world)
 	end)
 
+	t.test("짧은 모바일 안전 영역에서도 장비 탭과 스크롤 목록이 겹치지 않는다", function()
+		for _, screen in { { 580, 196 }, { 640, 300 }, { 360, 640 } } do
+			local world = bootAs(buildWorld({ equipment = true, touchOnly = true, screen = screen }), "Military")
+			openShop(world)
+			local panel = world.get(SHOP, "Panel")
+			local tabs = world.get(SHOP, "EquipmentTabs")
+			local scroll = world.get(SHOP, "Scroll")
+			expect(world.gui(SHOP).DisplayOrder).toBeGreaterThan(world.config.Ui.FactionSelect.DisplayOrder)
+			expect(panel.Size.XOffset).toBeLessThanOrEqual(screen[1])
+			expect(panel.Size.YOffset).toBeLessThanOrEqual(screen[2])
+			expect(tabs.Position.YOffset + tabs.Size.YOffset).toBeLessThanOrEqual(scroll.Position.YOffset)
+			expect(panel.Size.YOffset + scroll.Size.YOffset).toBeGreaterThanOrEqual(44)
+			expect(tabs:FindFirstChild("Fighter").Size.YOffset).toBeGreaterThanOrEqual(44)
+		end
+	end)
+
+	t.test("같은 장비 줄에서 구매 후 비용을 표시하고 현장 소환을 요청한다", function()
+		local id = "Eq_Tank_03"
+		local world = bootAs(buildWorld({ equipment = true, points = 100000 }), "Military")
+		world.setAttr(Names.Attr.SpawnPhase, "Alive")
+		openShop(world)
+		world.click(world.get(SHOP, "EquipmentTabs"):FindFirstChild("Tank"))
+		expect(rowButton(world, id).Text).toBe(Strings.Shop.Buy)
+		world.click(rowButton(world, id))
+		expect(world.requestsTo(PURCHASE)[1].args[1]).toBe(id)
+		world.fire(PROFILE_CHANGED, viewOf(2, 97500, { Unlocked = { [id] = true } }))
+		expect(rowButton(world, id).Text).toBe("소환 125 P")
+		world.server[Names.Remote.VehicleSummon] = function()
+			return false, "ShortRunway"
+		end
+		world.click(rowButton(world, id))
+		local request = world.requestsTo(Names.Remote.VehicleSummon)[1]
+		expect({ request.args[1], request.args[2] }).toEqual({ id, "Nearby" })
+		expect(world.get(SHOP, "Message").Text).toBe(Strings.Vehicle.Results.ShortRunway)
+	end)
+
+	t.test(
+		"민간 차량과 무기만 탭으로 보이며 파밍 차량도 같은 줄에서 소환할 수 있다",
+		function()
+			local id = "Civ_Vehicle_1"
+			local world = buildWorld()
+			world.server[Names.Remote.FarmGetState] = function()
+				return { Seq = 1, Vehicles = { [id] = 1 }, Mods = {}, CooldownEndsAt = 0 }
+			end
+			bootAs(world, "Civilian")
+			world.setAttr(Names.Attr.SpawnPhase, "Alive")
+			openShop(world)
+			local tabs = world.get(SHOP, "EquipmentTabs")
+			expect(tabs:FindFirstChild("CivilVehicle").Visible).toBe(true)
+			expect(tabs:FindFirstChild("CivilWeapon").Visible).toBe(true)
+			expect(tabs:FindFirstChild("Tank")).toBeNil()
+			expect(string.find(rowButton(world, id).Text, "소환", 1, true) ~= nil).toBe(true)
+			expect(row(world, id):FindFirstChild("Preview", true) ~= nil).toBe(true)
+			world.click(tabs:FindFirstChild("CivilWeapon"))
+			expect(world.gui(SHOP):FindFirstChild("Row_" .. id, true)).toBeNil()
+			expect(row(world, "Wpn_Pistol_T1"):FindFirstChild("Preview", true) ~= nil).toBe(true)
+		end
+	)
+
 	local function sortedKeys(map)
 		local out = {}
 		for key in map do
@@ -547,7 +606,8 @@ return function(t)
 				world.setAttr(Names.Attr.Faction, "Military") -- 진영이 바뀌면 행이 바뀌고 낡은 행은 지워진다
 				expect(world.isDestroyed(oldRow)).toBe(true)
 				expect(#namesWith(world, "UpgradeRow_")).toBe(0)
-				expect(#namesWith(world, "Row_")).toBe(#sortedKeys(MilitaryData))
+				expect(#namesWith(world, "Row_")).toBe(1)
+				world.click(world.get(SHOP, "EquipmentTabs"):FindFirstChild("Tank"))
 				expect(row(world, TANK).Name).toBe("Row_" .. TANK)
 				noProblems(world)
 			end

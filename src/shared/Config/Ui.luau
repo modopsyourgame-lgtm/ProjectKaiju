@@ -84,6 +84,7 @@ return {
 
 	Shop = {
 		DisplayOrder = 45, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 보다 위, 진영 선택 화면 50 보다 아래: 모달 뒤로 가서 진영 패널·막 위로 열기 버튼이 뚫고 나오지 않는다)
+		ModalDisplayOrder = 52, -- 임시값: 열린 장비 창은 진영 변경과 다른 HUD 위에 그린다
 		OpenButtonSize = { 112, 44 }, -- 임시값 (px): '상점' 열기 버튼(포인트 알약 바로 아래, 12단계: 작은 화면에 들어가게 줄임)
 		OpenButtonGap = 4, -- 임시값 (px): 포인트 알약과 열기 버튼 사이 간격
 		PanelWidth = 620, -- 임시값 (px): 상점 패널 너비(화면보다 크면 화면 너비에 맞춘다)

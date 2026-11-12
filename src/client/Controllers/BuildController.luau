@@ -395,6 +395,10 @@ local function openMenu(s: State)
 	if type(farm) == "table" and type(farm.closeWindow) == "function" then
 		farm.closeWindow()
 	end
+	local shop = s.controllers.ShopController
+	if shop and type(shop.closeWindow) == "function" then
+		shop.closeWindow()
+	end
 	s.open = true
 	s.result = nil
 	s.pollAccumulator = 0

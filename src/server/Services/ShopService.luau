@@ -23,7 +23,7 @@ local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local UnlockCatalog = require(Shared:WaitForChild("UnlockCatalog"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
-local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
+local Assets = require(Shared:WaitForChild("Assets"))
 local Catalog = require(Shared:WaitForChild("Logic"):WaitForChild("Catalog"))
 local ProfileSchema = require(Shared:WaitForChild("Logic"):WaitForChild("ProfileSchema"))
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
@@ -193,18 +193,20 @@ function ShopService.Init(ctx: Context)
 	Net.onServerInvoke(Names.Remote.ShopPurchase, handlePurchase)
 	Net.onServerInvoke(Names.Remote.ShopUpgrade, handleUpgrade)
 	Net.onServerInvoke(Names.Remote.EquipmentPreview, function(player: Player, id: any): boolean
-		if
-			not Validate.string(id, MAX_ID_LENGTH, 1)
-			or EquipmentData.ById[id] == nil
-			or factionService.getFaction(player) ~= Names.Faction.Military
-		then
+		if not Validate.string(id, MAX_ID_LENGTH, 1) then
+			return false
+		end
+		local item = UnlockCatalog.Items[id]
+		local faction = factionService.getFaction(player)
+		if item == nil or item.Faction ~= faction or faction == Names.Faction.Monster or item.Kind == "Mod" then
 			return false
 		end
 		local gui = player:FindFirstChildOfClass("PlayerGui")
 		if gui == nil then
 			return false
 		end
-		local model = ModelFactory.create(id)
+		local model = ModelFactory.create(if Assets.has(id) then id else "Debug_Box")
+		model:SetAttribute("AssetId", id)
 		model.Name = "EquipmentPreviewModel"
 		local previous = gui:FindFirstChild(model.Name)
 		if previous then

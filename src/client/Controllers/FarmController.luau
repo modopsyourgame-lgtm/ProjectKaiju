@@ -414,6 +414,10 @@ local function openWindow(s: State)
 	if type(build) == "table" and type(build.closeAll) == "function" then
 		build.closeAll()
 	end
+	local shop = s.controllers.ShopController
+	if shop and type(shop.closeWindow) == "function" then
+		shop.closeWindow()
+	end
 	s.open = true
 	s.result = nil
 	s.pollAccumulator = 0

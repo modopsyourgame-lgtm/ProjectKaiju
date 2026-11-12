@@ -4,7 +4,7 @@
 --          View(PointsHudView, ShopView)에 그려 달라고 한다. 구매·업그레이드 버튼은 서버에 "요청"만 보내고, 화면은 서버 값(프로필 보기)이 돌아와야 바뀐다.
 -- 하지 않는 일: 가격·진영·레벨 판정(서버가 한다. 비활성 버튼은 편의일 뿐이고 서버가 다시 검증한다), 표시 규칙(Logic/ShopUiState).
 -- 클라이언트가 서버에 보내는 값은 상품 ID(와 괴수·업그레이드 ID) 문자열뿐이다(가격·진영·레벨은 서버가 읽는다).
--- 외부에 공개하는 함수는 없다(다른 컨트롤러가 의존하지 않는다). 계약: docs/stages/stage-2a.md §3.12.
+-- 차량 소환 버튼에서 장비 탭을 열고 건설·차고 창을 열 때 패널을 닫을 수 있다. 계약: docs/stages/stage-2a.md §3.12.
 --
 -- 수명주기: Init 에서 View 를 만들고 입력·Attribute·프로필 시그널을 연결한다(대기 금지). PlayerGui 가 아직 없으면 Start 가 기다려서 만든다.
 -- 갱신은 이벤트가 있을 때만 한다: 프로필·Attribute 변경은 같은 프레임 안에서 모아서 한 번만(task.defer). 매 프레임 갱신은 없다.
@@ -16,8 +16,11 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local UnlockCatalog = require(Shared:WaitForChild("UnlockCatalog"))
+local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
 local ShopUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ShopUiState"))
+local FarmUiState = require(Shared:WaitForChild("Logic"):WaitForChild("FarmUiState"))
+local VehicleRules = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleRules"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
@@ -35,6 +38,8 @@ type State = {
 	janitor: Janitor.Janitor, -- 이 컨트롤러가 만든 모든 연결·View 를 모아서 정리한다
 	config: any, -- 집계 Config
 	data: any, -- DataController (getProfile 만 쓴다)
+	controllers: { [string]: any },
+	farm: FarmUiState.Snapshot?,
 	messageClearSeconds: number, -- 결과 메시지를 지우는 시간
 	waitTimeout: number, -- WaitForChild 대기 한도
 	hud: PointsHudView.View?,
@@ -95,6 +100,13 @@ local function refresh(s: State)
 		Strings = s.config.Strings,
 		Profile = s.data.getProfile(),
 		MyFaction = faction,
+		Equipment = s.config.Equipment,
+		Vehicles = Vehicles,
+		FarmVehicles = if s.farm ~= nil then s.farm.Vehicles else nil,
+		SummonCost = function(price)
+			return VehicleRules.summonCost(price, s.config.Vehicle.Summon.CostFraction)
+		end,
+		Alive = s.player:GetAttribute(Names.Attr.SpawnPhase) == "Alive",
 	})
 	local hasFaction = faction ~= nil
 	if not hasFaction and s.open then
@@ -190,16 +202,23 @@ local function sendRequest(s: State, remote: string, ...: string)
 				then s.config.Equipment.RifleEquipped
 				else s.config.Equipment.RifleUnavailable
 		)
+	elseif remote == Names.Remote.VehicleSummon then
+		local results = s.config.Strings.Vehicle.Results
+		setResultMessage(s, results[resultCode(called, accepted, code)] or results.Error)
 	else
 		setResultMessage(s, ShopUiState.messageFor(s.config.Strings, resultCode(called, accepted, code)))
 	end
 end
 
-local function onPurchaseRequested(s: State, itemId: any, equip: boolean?)
+local function onPurchaseRequested(s: State, itemId: any, equip: boolean?, summon: boolean?)
 	if type(itemId) ~= "string" then
 		return
 	end
-	sendRequest(s, if equip then Names.Remote.EquipmentRifle else Names.Remote.ShopPurchase, itemId)
+	if summon then
+		sendRequest(s, Names.Remote.VehicleSummon, itemId, "Nearby")
+	else
+		sendRequest(s, if equip then Names.Remote.EquipmentRifle else Names.Remote.ShopPurchase, itemId)
+	end
 end
 
 local function onUpgradeRequested(s: State, monsterId: any, upgradeId: any)
@@ -209,13 +228,43 @@ local function onUpgradeRequested(s: State, monsterId: any, upgradeId: any)
 	sendRequest(s, Names.Remote.ShopUpgrade, monsterId, upgradeId)
 end
 
-local function onOpenRequested(s: State)
+local function adoptFarm(s: State, raw: any)
+	if s.destroyed or not s.open or readFaction(s.player) ~= Names.Faction.Civilian then
+		return
+	end
+	local snapshot = FarmUiState.parseSnapshot(s.config.Farm.Client, raw)
+	if snapshot and FarmUiState.acceptSnapshot(if s.farm then s.farm.Seq else nil, snapshot.Seq) then
+		s.farm = snapshot
+		requestRefresh(s)
+	end
+end
+
+local function onOpenRequested(s: State, group: string?)
 	if s.destroyed or readFaction(s.player) == nil then
 		return
 	end
+	local build = s.controllers.BuildController
+	if build and type(build.closeAll) == "function" then
+		build.closeAll()
+	end
+	local farm = s.controllers.FarmController
+	if farm and type(farm.closeWindow) == "function" then
+		farm.closeWindow()
+	end
 	s.open = true
+	if group and s.shop then
+		s.shop:SelectGroup(group)
+	end
 	setResultMessage(s, "")
 	refresh(s)
+	if readFaction(s.player) == Names.Faction.Civilian then
+		task.spawn(function()
+			local ok, result = pcall(Net.invokeServer, Names.Remote.FarmGetState)
+			if ok then
+				adoptFarm(s, result)
+			end
+		end)
+	end
 end
 
 local function onCloseRequested(s: State)
@@ -223,6 +272,7 @@ local function onCloseRequested(s: State)
 		return
 	end
 	s.open = false
+	s.farm = nil
 	setResultMessage(s, "")
 	refresh(s)
 end
@@ -240,8 +290,8 @@ local function setupViews(s: State, playerGui: Instance)
 	local shop = ShopView.new({ Parent = playerGui, Config = s.config })
 	s.shop = shop
 	s.janitor:Add(shop)
-	s.janitor:Add(shop.PurchaseRequested:Connect(function(itemId: any, equip: boolean?)
-		onPurchaseRequested(s, itemId, equip)
+	s.janitor:Add(shop.PurchaseRequested:Connect(function(itemId: any, equip: boolean?, summon: boolean?)
+		onPurchaseRequested(s, itemId, equip, summon)
 	end))
 	s.janitor:Add(shop.PreviewRequested:Connect(function(id: string)
 		s.previewToken += 1
@@ -269,6 +319,18 @@ local function setupViews(s: State, playerGui: Instance)
 	s.janitor:Add(shop.CloseRequested:Connect(function()
 		onCloseRequested(s)
 	end))
+	task.spawn(function()
+		local ok, connection = pcall(Net.onClientEvent, Names.Remote.FarmState, function(raw)
+			adoptFarm(s, raw)
+		end)
+		if ok then
+			if s.destroyed then
+				connection:Disconnect()
+			else
+				s.janitor:Add(connection)
+			end
+		end
+	end)
 	refresh(s) -- 접속 직후: 포인트 '-', 불러오는 중(프로필을 받으면 requestRefresh 가 다시 그린다)
 end
 
@@ -300,6 +362,7 @@ function ShopController.Init(ctx: Context)
 		janitor = Janitor.new(),
 		config = config,
 		data = data,
+		controllers = ctx.Controllers,
 		messageClearSeconds = requiredSetting(ui, "MessageClearSeconds"),
 		waitTimeout = requiredSetting(ui, "WaitForChildTimeout"),
 		hud = nil,
@@ -319,6 +382,13 @@ function ShopController.Init(ctx: Context)
 		requestRefresh(s)
 	end))
 	s.janitor:Add(player:GetAttributeChangedSignal(Names.Attr.Faction):Connect(function()
+		s.farm = nil
+		requestRefresh(s)
+	end))
+	s.janitor:Add(player:GetAttributeChangedSignal(Names.Attr.SpawnPhase):Connect(function()
+		if player:GetAttribute(Names.Attr.SpawnPhase) ~= "Alive" then
+			s.farm = nil
+		end
 		requestRefresh(s)
 	end))
 	s.janitor:Add(player.Destroying:Connect(function()
@@ -346,6 +416,22 @@ function ShopController.Start(_ctx: Context)
 		return
 	end
 	setupViews(s, playerGui)
+end
+
+function ShopController.openVehicles(): boolean
+	local s = state
+	if s == nil or s.destroyed or s.shop == nil or readFaction(s.player) ~= Names.Faction.Military then
+		return false
+	end
+	onOpenRequested(s, "Tank")
+	return true
+end
+
+function ShopController.closeWindow()
+	local s = state
+	if s ~= nil and s.open then
+		onCloseRequested(s)
+	end
 end
 
 return ShopController

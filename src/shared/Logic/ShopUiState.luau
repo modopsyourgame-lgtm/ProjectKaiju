@@ -28,6 +28,9 @@ export type ItemRow = {
 	ButtonEnabled: boolean, -- State == "Available"
 	EquipmentGroup: string?,
 	EquipmentTier: number?,
+	TierText: string?,
+	Summon: boolean?,
+	Preview: boolean?,
 }
 
 export type UpgradeRow = {
@@ -63,6 +66,7 @@ export type ViewModel = {
 	UpgradeGroups: { UpgradeGroup }, -- ShowUpgrades 일 때 Catalog 의 괴수(Kind == "Monster") 순서, 아니면 빈 배열
 	OpenButtonText: string, -- Strings.Shop.OpenButton
 	CloseText: string,
+	Tabs: { string }?,
 }
 
 export type Input = {
@@ -71,6 +75,11 @@ export type Input = {
 	Strings: any, -- Config.Strings
 	Profile: any?, -- Logic/ProfileSchema.ClientView (아직 못 받았으면 nil)
 	MyFaction: string?, -- 내 Player Attribute Faction
+	Equipment: any?,
+	Vehicles: any?,
+	FarmVehicles: { [string]: number }?,
+	SummonCost: ((number) -> number)?,
+	Alive: boolean?,
 }
 
 -- 행 상태 값. View 가 상태별로 색을 정할 때 같은 문자열을 쓴다.
@@ -283,10 +292,28 @@ local function buildItemRow(input: Input, item: any, profile: any, loading: bool
 	local strings = input.Strings
 	local state = ShopUiState.itemRowState(input.Shop, item, profile, input.MyFaction)
 	local rowStates = ShopUiState.RowStates
+	local equipment = input.Equipment
+	local equipmentGroup = item.EquipmentGroup
+	local isVehicle = input.Vehicles ~= nil and input.Vehicles.Info[item.Id] ~= nil
+	if equipment ~= nil and item.Faction == input.MyFaction then
+		if item.Faction == "Military" then
+			equipmentGroup = equipmentGroup
+				or equipment.LegacyGroups[item.Id]
+				or (if item.Kind == "Tool" or item.Kind == "Weapon" then "Rifle" else nil)
+		elseif item.Faction == "Civilian" then
+			equipmentGroup = if isVehicle or item.Kind == "Mod" then "CivilVehicle" else "CivilWeapon"
+		end
+	end
+	local farmed = item.Faction == "Civilian" and ((input.FarmVehicles or {})[item.Id] or 0) > 0
+	local canUseVehicle = equipment ~= nil
+		and input.SummonCost ~= nil
+		and isVehicle
+		and item.Faction == input.MyFaction
+		and (state == rowStates.Owned or farmed)
+	local price = priceOf(input.Shop, item)
 
 	local priceText = ""
-	if state ~= rowStates.Owned then
-		local price = priceOf(input.Shop, item)
+	if state ~= rowStates.Owned or equipmentGroup ~= nil then
 		if price ~= nil then
 			priceText = safeFormat(textAt(strings, "Points", "Price"), ShopUiState.formatThousands(price))
 		end
@@ -302,19 +329,99 @@ local function buildItemRow(input: Input, item: any, profile: any, loading: bool
 	elseif state == rowStates.Short and not loading then
 		hintText = textAt(strings, "Shop", "NotEnoughHint")
 	end
+	local summon = canUseVehicle and price ~= nil
+	if summon then
+		local priceOfSummon = (input.SummonCost :: (number) -> number)(price :: number)
+		buttonText = safeFormat(
+			equipment.SummonLabel,
+			safeFormat(textAt(strings, "Points", "Price"), ShopUiState.formatThousands(priceOfSummon))
+		)
+		hintText = if farmed and state ~= rowStates.Owned then equipment.FarmedLabel else ""
+	end
+	local tierText: string? = nil
+	if equipment ~= nil and equipmentGroup ~= nil and item.Kind ~= "Mod" then
+		tierText = if item.EquipmentTier ~= nil
+			then safeFormat(equipment.StageLabel, item.EquipmentTier)
+			else equipment.BaseStage
+	end
 
 	return {
 		ItemId = item.Id,
 		Name = textAt(strings, "Items", item.StringKey, "Name"),
-		Desc = textAt(strings, "Items", item.StringKey, "Desc"),
+		Desc = if tierText ~= nil and item.EquipmentTier ~= nil
+			then ""
+			else textAt(strings, "Items", item.StringKey, "Desc"),
 		Kind = item.Kind,
 		State = state,
 		PriceText = priceText,
 		ButtonText = buttonText,
 		HintText = hintText,
-		ButtonEnabled = state == rowStates.Available,
-		EquipmentGroup = item.EquipmentGroup,
+		ButtonEnabled = if summon then input.Alive == true and not loading else state == rowStates.Available,
+		EquipmentGroup = equipmentGroup,
 		EquipmentTier = item.EquipmentTier,
+		TierText = tierText,
+		Summon = if summon then true else nil,
+		Preview = if equipmentGroup ~= nil and item.Kind ~= "Mod" then true else nil,
+	}
+end
+
+function ShopUiState.rowsForGroup(items: { ItemRow }, group: string?): { ItemRow }
+	if group == nil then
+		return items
+	end
+	local rows: { ItemRow } = {}
+	for _, item in items do
+		if (item.EquipmentGroup or "Support") == group then
+			table.insert(rows, item)
+		end
+	end
+	table.sort(rows, function(a, b)
+		local aTier, bTier = a.EquipmentTier or 0, b.EquipmentTier or 0
+		return if aTier == bTier then a.ItemId < b.ItemId else aTier < bTier
+	end)
+	return rows
+end
+
+-- UI 배율 적용 전의 안전 영역에서 머리, 탭, 목록을 세로로 배치한다.
+function ShopUiState.panelLayout(
+	ui: any,
+	compactCfg: any?,
+	width: number,
+	height: number,
+	tabs: boolean,
+	hasMessage: boolean,
+	contentHeight: number
+): {
+	Width: number,
+	Height: number,
+	Padding: number,
+	HeaderHeight: number,
+	MessageHeight: number,
+	TabHeight: number,
+	ListTop: number,
+	Compact: boolean,
+}
+	local compact = tabs and compactCfg ~= nil and height <= compactCfg.MaxScreenHeight
+	local padding = if compact then compactCfg.Padding else ui.Padding
+	local header = if compact then compactCfg.HeaderHeight else math.max(ui.TitleHeight, ui.BuyButtonSize[2])
+	local message = if compact then (if hasMessage then compactCfg.MessageHeight else 0) else ui.MessageHeight
+	local tabHeight = if tabs then (if compact then compactCfg.TabHeight else ui.BuyButtonSize[2]) else 0
+	local listTop = padding + header + message + (if tabs then tabHeight + padding else 0)
+	local maxHeight = math.max(0, height - 2 * padding)
+	if not compact then
+		maxHeight = math.min(maxHeight, height * ui.PanelMaxHeightScale)
+	end
+	return {
+		Width = math.floor(math.max(0, math.min(ui.PanelWidth, width - 2 * padding))),
+		Height = math.ceil(
+			if contentHeight > 0 then math.min(listTop + contentHeight + padding, maxHeight) else maxHeight
+		),
+		Padding = padding,
+		HeaderHeight = header,
+		MessageHeight = message,
+		TabHeight = tabHeight,
+		ListTop = listTop,
+		Compact = compact,
 	}
 end
 
@@ -394,12 +501,28 @@ function ShopUiState.compute(input: Input): ViewModel
 				table.insert(items, buildItemRow(input, item, profile, loading))
 			end
 		end
-		if shopCfg.ShowOtherFactionRows == true then
+		if shopCfg.ShowOtherFactionRows == true and (input.Equipment == nil or myFaction == MONSTER_FACTION) then
 			for _, id in catalog.Order do
 				local item = catalog.Items[id]
 				if item.Faction ~= myFaction and item.EquipmentLegacy ~= true then
 					table.insert(items, buildItemRow(input, item, profile, loading))
 				end
+			end
+		end
+	end
+
+	local tabs: { string }? = nil
+	if input.Equipment ~= nil and myFaction ~= MONSTER_FACTION then
+		local groups = {}
+		for _, item in items do
+			if item.EquipmentGroup ~= nil then
+				groups[item.EquipmentGroup] = true
+			end
+		end
+		tabs = {}
+		for _, group in input.Equipment.TabOrder do
+			if groups[group] then
+				table.insert(tabs, group)
 			end
 		end
 	end
@@ -443,6 +566,7 @@ function ShopUiState.compute(input: Input): ViewModel
 		UpgradeGroups = groups,
 		OpenButtonText = textAt(strings, "Shop", "OpenButton"),
 		CloseText = textAt(strings, "Shop", "Close"),
+		Tabs = tabs,
 	}
 end
 

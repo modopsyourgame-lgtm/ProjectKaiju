@@ -302,6 +302,10 @@ local function openWindow(s: State)
 	if not computeSummon(s, serverNow()).ButtonVisible then
 		return -- 군대가 아니거나 죽었다
 	end
+	local shop = s.controllers.ShopController
+	if shop ~= nil and type(shop.openVehicles) == "function" and shop.openVehicles() then
+		return
+	end
 	s.open = true
 	s.result = nil
 	view:SetOpen(true)

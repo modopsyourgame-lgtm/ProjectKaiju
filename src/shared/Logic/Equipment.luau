@@ -1,7 +1,7 @@
 --!strict
 local Equipment = {}
 
-export type Entry = { Id: string, Group: string, Tier: number, Base: string, Name: string }
+export type Entry = { Id: string, Group: string, Tier: number, Base: string, Name: string, Appearance: string? }
 export type Hull = {
 	Size: { number },
 	Center: { number },
@@ -224,6 +224,13 @@ function Equipment.appearance(roster: { Entry }, entry: Entry, hasModel: (Entry)
 	if hasModel(entry) then
 		return entry
 	end
+	if entry.Appearance then
+		for _, candidate in roster do
+			if candidate.Id == entry.Appearance and candidate.Group == entry.Group and hasModel(candidate) then
+				return candidate
+			end
+		end
+	end
 	for _, candidate in roster do
 		if candidate.Group == entry.Group and candidate.Tier == entry.Tier and hasModel(candidate) then
 			return candidate
@@ -262,11 +269,17 @@ function Equipment.registries(
 		appearances[id] = modelId
 		local hull = if hulls then hulls.Shapes[modelId or hulls.Sources[id] or id] else nil
 		if dimensions and specs then
+			local correction = if modelId then (corrections or {})[modelId] else nil
+			if correction and modelId == entry.Appearance then
+				-- 지정한 공유 외형의 방향은 빌리되 장비 자체의 길이를 사용한다.
+				correction = table.clone(correction)
+				correction.Scale = nil
+			end
 			hull = Equipment.scaleHull(
 				hull,
 				specs[entry.Base].Size,
 				Equipment.lengthStuds(dimensions, entry),
-				if modelId then (corrections or {})[modelId] else nil,
+				correction,
 				if modelId and autoYaw then autoYaw[modelId] else nil
 			)
 		end

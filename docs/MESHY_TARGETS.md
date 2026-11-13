@@ -1,10 +1,9 @@
 # Meshy 제작 대상
 
-외형이 없는 21개 단계의 대표 장비다. 길이는 기존 Config의 대표 형식 기준이며 육상 장비는 차체 기준을 우선한다. 레이더 3종은 대표 실물 구성의 길이를 확인한 다음 가져오기 JSON에 기록한다.
+외형이 없는 20개 단계의 대표 장비다. 길이는 기존 Config의 대표 형식 기준이며 육상 장비는 차체 기준을 우선한다. 레이더 3종은 대표 실물 구성의 길이를 확인한 다음 가져오기 JSON에 기록한다.
 
 | 장비 ID | 장비 | 종류 | 단계 | 실제 길이(m) | 삼각형 상한 | 파트 상한 |
 |---|---|---|---:|---:|---:|---:|
-| `Eq_Rifle_12` | M4A1 | 소총 | 4 | 0.838 | 15000 | 30 |
 | `Eq_Tank_01` | Renault FT | 전차 | 1 | 5 | 40000 | 150 |
 | `Eq_Tank_14` | Leopard 2A7 | 전차 | 5 | 10.97 | 40000 | 150 |
 | `Eq_Artillery_06` | 2S1 Gvozdika | 자주포 | 2 | 7.26 | 40000 | 150 |
@@ -25,6 +24,16 @@
 | `Eq_Bomber_17` | Il-28 | 폭격기 | 3 | 17.65 | 40000 | 150 |
 | `Eq_Fighter_01` | Sopwith Camel | 전투기 | 1 | 5.72 | 40000 | 150 |
 | `Eq_Fighter_11` | F-4 Phantom | 전투기 | 4 | 19.2 | 40000 | 150 |
+
+## 외형 재사용
+
+| 장비 ID | 장비 | 종류 | 단계 | 실제 길이(m) | 외형 |
+|---|---|---|---:|---:|---|
+| `Eq_Rifle_12` | M4A1 | 소총 | 4 | 0.838 | M16A1 외형 재사용 |
+
+M4A1의 길이는 0.838m에 맞추고 손잡이 보정은 M16A1 값을 그대로 쓴다.
+
+## 길이 기준 참고
 
 - SCR-270은 복수 차량으로 운반되는 레이더다. 이 표는 30피트 K-22-B 안테나 트레일러 길이를 기준으로 삼았다. [미 해병대 장비 표](https://www.ibiblio.org/hyperwar/USMC/ref/Amphibious/Amphibious-5.html)
 - USS Iowa는 미 해군 기록의 887피트 3인치, Il-28은 박물관 제원의 17.65m를 사용한다. [미 해군 USS Iowa 기록](https://www.history.navy.mil/content/history/nhhc/research/histories/ship-histories/danfs/i/iowa-iii.html), [폴란드 항공박물관 Il-28 제원](https://muzeumlotnictwa.pl/en/eksponaty/iljuszyn-sil-28-2/)

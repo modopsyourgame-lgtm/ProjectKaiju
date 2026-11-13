@@ -13,7 +13,7 @@ return {
 	{ Id = "Eq_Rifle_09", Group = "Rifle", Tier = 3, Base = "Wpn_Rifle_T1", Name = "M16A1" },
 	{ Id = "Eq_Rifle_10", Group = "Rifle", Tier = 3, Base = "Wpn_Rifle_T1", Name = "AK-74" },
 	{ Id = "Eq_Rifle_11", Group = "Rifle", Tier = 3, Base = "Wpn_Rifle_T1", Name = "AUG" },
-	{ Id = "Eq_Rifle_12", Group = "Rifle", Tier = 4, Base = "Wpn_Rifle_T1", Name = "M4A1" },
+	{ Id = "Eq_Rifle_12", Group = "Rifle", Tier = 4, Base = "Wpn_Rifle_T1", Name = "M4A1", Appearance = "Eq_Rifle_09" },
 	{ Id = "Eq_Rifle_14", Group = "Rifle", Tier = 5, Base = "Wpn_Rifle_T1", Name = "HK416A5" },
 	{ Id = "Eq_Rifle_15", Group = "Rifle", Tier = 5, Base = "Wpn_Rifle_T1", Name = "AK-12" },
 	{ Id = "Eq_Rifle_16", Group = "Rifle", Tier = 5, Base = "Wpn_Rifle_T1", Name = "XM7" },

@@ -98,7 +98,7 @@ return function(t)
 		end
 	end)
 
-	t.test("Meshy 대상은 외형이 비었던 21개 단계의 대표 장비다", function()
+	t.test("Meshy 대상은 외형이 비어 있는 20개 단계의 대표 장비다", function()
 		local targets = t.load("shared/Data/EquipmentMeshyTargets")
 		local models = t.load("shared/Data/EquipmentModels")
 		local count, totals = 0, {}
@@ -118,7 +118,8 @@ return function(t)
 				error("Meshy 대상 밖의 회색 장비 " .. entry.Id)
 			end
 		end
-		expect(count).toBe(21)
+		expect(count).toBe(20)
+		expect(targets.Eq_Rifle_12).toBeNil()
 		local shop = t.load("shared/Logic/Shop")
 		for _, id in
 			{
@@ -143,6 +144,38 @@ return function(t)
 		for id, name in { Eq_Radar_06 = "SCR-270", Eq_Ship_16 = "USS Iowa", Eq_Bomber_17 = "Il-28" } do
 			expect(registry.ById[id].Name).toBe(name)
 		end
+	end)
+
+	t.test("M4A1은 M16A1 외형을 사용하고 0.838m 길이로 장착된다", function()
+		local models = t.load("shared/Data/EquipmentModels")
+		local dimensions = t.load("shared/Config/EquipmentDimensions")
+		local corrections = t.load("shared/Config/EquipmentCorrections")
+		local specs = util.deepCopy(t.load("shared/Assets/Vehicles"))
+		for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
+			specs[id] = spec
+		end
+		specs.Wpn_Rifle_T1 = t.load("shared/Assets/Combat").Wpn_Rifle_T1
+		local geometry = rules.registries(
+			roster,
+			vehicles,
+			rifles,
+			weapons,
+			t.load("shared/Config/EquipmentHulls"),
+			dimensions,
+			specs,
+			models,
+			nil,
+			corrections
+		)
+		local source, target = "Eq_Rifle_09", "Eq_Rifle_12"
+		local studsPerMeter = dimensions.ReferenceHeightStuds / dimensions.ReferenceHeightMeters
+		expect(geometry.Appearances[target]).toBe(source)
+		expect(geometry.Rifles.Info[target].AssetId).toBe(target)
+		expect(geometry.Items[target].EquipmentTier).toBe(4)
+		expect(geometry.Geometry[target].Size[3]).toBeNear(0.838 * studsPerMeter)
+		expect(geometry.Geometry[source].Size[3]).toBeNear(
+			dimensions.Length[source] * studsPerMeter * corrections[source].Scale
+		)
 	end)
 
 	t.test(

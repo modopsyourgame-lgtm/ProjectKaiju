@@ -22,7 +22,7 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 
 ## Meshy 장비 외형 넣기
 
-1. [Meshy 제작표](docs/MESHY_TARGETS.md)에서 장비 ID와 상한을 확인합니다. Meshy 원본을 `assets_raw/meshy/장비ID.glb`로 저장합니다. 예를 들어 M4A1은 `Eq_Rifle_12.glb`입니다. 포탑·포신이 회전해야 하는 모델은 각각 독립된 메시로 내보내고 파트 이름에 `Turret`, `Barrel`을 붙입니다.
+1. [Meshy 제작표](docs/MESHY_TARGETS.md)에서 제작 대상의 장비 ID와 상한을 확인합니다. Meshy 원본을 `assets_raw/meshy/장비ID.glb`로 저장합니다. 예를 들어 Renault FT는 `Eq_Tank_01.glb`입니다. 포탑·포신이 회전해야 하는 모델은 각각 독립된 메시로 내보내고 파트 이름에 `Turret`, `Barrel`을 붙입니다.
 2. 프로젝트 폴더에서 `lune run scripts/import_meshy --dry-run`으로 GLB 삼각형 수를 검사합니다.
 3. Roblox Studio의 **File → Import**에서 GLB를 엽니다. **Upload to Roblox**를 켜고 게임에서 사용할 수 있는 소유자 계정이나 그룹으로 가져옵니다. [Roblox Studio 가져오기 안내](https://create.roblox.com/docs/studio/importer)
 4. Explorer에서 가져온 외형을 **Model 하나**로 묶고, 모델을 우클릭해 **Save to File**을 선택합니다. `assets_raw/meshy/장비ID.rbxm`으로 저장합니다. 회전할 파트는 합치지 않습니다.

@@ -1,7 +1,6 @@
 --!strict
 -- 단계별 Meshy 제작 대상 장비 ID.
 return {
-	Eq_Rifle_12 = true,
 	Eq_Tank_01 = true,
 	Eq_Tank_14 = true,
 	Eq_Artillery_06 = true,

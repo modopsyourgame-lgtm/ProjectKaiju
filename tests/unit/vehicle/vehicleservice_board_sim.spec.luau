@@ -80,7 +80,7 @@ return function(t)
 		local world = newWorld(function(cfg)
 			cfg.Occupants.HiddenByBase.Mil_Tank_T1 = false
 		end)
-		for i, id in { "Civ_Vehicle_1", "Eq_Tank_03" } do
+		for i, id in { "Civ_Vehicle_1", "Eq_Tank_04" } do
 			local player, character = addPerson(world, "Person" .. i)
 			local vehicle = world.Vehicle.summonForTest(id, CFrame.new(TANK_AT))
 			world.triggerSeat(player, seatOf(vehicle, "SeatDriver"))

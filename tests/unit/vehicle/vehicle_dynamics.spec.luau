@@ -88,7 +88,7 @@ return function(t)
 	end)
 
 	t.test("헬리콥터는 로터 회전수가 올라가기 전에는 뜨지 않는다", function()
-		local stats = cfg.Aircraft.Stats.Eq_Helicopter_09
+		local stats = cfg.Aircraft.Stats.Eq_Helicopter_05
 		local state = aircraft.newState("Rotary", 0, 0, 0, 0)
 		local ctx = { Clearance = 0, Altitude = 0, X = 0, Z = 0 }
 		local input = { Throttle = 0, Lift = 1, Steer = 0 }

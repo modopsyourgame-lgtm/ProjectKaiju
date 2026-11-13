@@ -45,9 +45,15 @@ for _, file in fs.readDir(directory) do
 end
 
 local merged = table.clone(old)
+local pickPath = "assets/equipment-analysis/pick-decisions.json"
+local appliedPicks = if fs.isFile(pickPath) then serde.decode("json", fs.readFile(pickPath)) else {}
 local ids = {}
 for id, entry in latest do
 	local previous = merged[id]
+	local pick = appliedPicks[id]
+	if pick and pick.Decision == "Pick" and pick.Time >= entry.Time then
+		continue
+	end
 	if previous and previous.SavedAt and previous.SavedAt >= entry.Time then
 		continue
 	end

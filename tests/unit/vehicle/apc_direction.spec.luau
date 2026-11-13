@@ -7,7 +7,7 @@ return function(t)
 			local equipment = t.load("shared/Logic/Equipment")
 			local roster = t.load("shared/Data/EquipmentRoster")
 			local models = t.load("shared/Data/EquipmentModels")
-			for _, id in { "Eq_Apc_01", "Eq_Apc_02", "Eq_Apc_05", "Eq_Apc_07", "Eq_Apc_09", "Eq_Apc_13" } do
+			for _, id in { "Eq_Apc_02", "Eq_Apc_05", "Eq_Apc_07", "Eq_Apc_09", "Eq_Apc_13" } do
 				t.expect(corrections[id].Yaw).toBe(180)
 			end
 			for _, entry in roster do
@@ -31,7 +31,7 @@ return function(t)
 			end
 			-- 포탑이 뒤를 보는 모델도 있으므로 포신만 보고 다른 APC를 뒤집지 않는다.
 			t.expect(corrections.Eq_Apc_10.Yaw).toBe(0)
-			t.expect(corrections.Eq_Apc_11.Yaw).toBe(0)
+			t.expect(corrections.Eq_Apc_11).toBeNil()
 		end
 	)
 end

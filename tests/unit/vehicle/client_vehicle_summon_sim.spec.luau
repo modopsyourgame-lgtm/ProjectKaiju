@@ -302,8 +302,12 @@ return function(t)
 						rows += 1
 					end
 				end
-				expect(rows).toBe(138)
+				expect(rows).toBe(114)
 				expect(statusOf(world, "Eq_Fighter_17")).toBe(Strings.StatusLocked)
+				expect(statusOf(world, "Eq_Radar_06")).toBe(Strings.StatusLocked)
+				expect(statusOf(world, "Eq_Ship_16")).toBe(Strings.StatusLocked)
+				expect(statusOf(world, "Eq_Bomber_17")).toBe(Strings.StatusLocked)
+				expect(world.get(GUI, "Scroll"):FindFirstChild("Row_Eq_Ship_10")).toBeNil()
 				expect(world.playerGui:FindFirstChild(GUI):FindFirstChild("Row_Civ_Vehicle_1", true)).toBeNil() -- 민간 차량 줄은 없다
 				expect(world.get(GUI, "Empty").Visible).toBe(false)
 			end

@@ -1,0 +1,42 @@
+{
+  "Eq_Apc_11": {
+    "Asset": "581676509",
+    "Decision": "Pick",
+    "Time": "2026-11-13T20:37:33.914Z"
+  },
+  "Eq_Bomber_08": {
+    "Asset": "-",
+    "Decision": "None",
+    "Time": "2026-11-13T20:37:39.296Z"
+  },
+  "Eq_Bomber_15": {
+    "Asset": "944869430",
+    "Decision": "Pick",
+    "Time": "2026-11-13T20:37:45.811Z"
+  },
+  "Eq_Fighter_04": {
+    "Asset": "119088423225552",
+    "Decision": "Pick",
+    "Time": "2026-11-13T20:38:14.960Z"
+  },
+  "Eq_Helicopter_05": {
+    "Asset": "5645715207",
+    "Decision": "Pick",
+    "Time": "2026-11-13T20:37:52.446Z"
+  },
+  "Eq_Helicopter_09": {
+    "Asset": "-",
+    "Decision": "None",
+    "Time": "2026-11-13T20:38:17.628Z"
+  },
+  "Eq_Tank_04": {
+    "Asset": "6229382969",
+    "Decision": "Pick",
+    "Time": "2026-11-13T20:38:26.261Z"
+  },
+  "Eq_Tank_11": {
+    "Asset": "16081024589",
+    "Decision": "Pick",
+    "Time": "2026-11-13T20:38:09.245Z"
+  }
+}

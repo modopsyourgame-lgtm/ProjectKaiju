@@ -38,13 +38,11 @@ return {
 	Overrides = {
 		Eq_Tank_01 = "Light",
 		Eq_Tank_02 = "Light",
-		Eq_Tank_03 = "Medium",
 		Eq_Tank_05 = "Heavy",
 		Eq_Tank_11 = "VeryHeavy",
 		Eq_Tank_12 = "VeryHeavy",
 		Eq_Tank_14 = "VeryHeavy",
 		Eq_Helicopter_06 = "Light",
-		Eq_Helicopter_09 = "Medium",
 		Eq_Helicopter_14 = "Medium",
 	},
 	ClassById = {}, -- Config 집계 단계에서 채운다.
@@ -54,11 +52,8 @@ return {
 		Mil_Bomber_T1 = 3.4, -- 임시값 (초)
 		Mil_Heli_T1 = 3.2, -- 임시값 (초)
 		Eq_Fighter_01 = 1.2, -- 임시값 (초)
-		Eq_Fighter_02 = 1.2, -- 임시값 (초)
 		Eq_Fighter_17 = 2.5, -- 임시값 (초)
-		Eq_Helicopter_02 = 2.5, -- 임시값 (초)
 		Eq_Helicopter_06 = 2.4, -- 임시값 (초)
-		Eq_Helicopter_09 = 3.6, -- 임시값 (초)
 	}, -- 임시값 (초)
 	RunwayMargin = 1.60, -- 임시값: 회전·물리 오차를 흡수하는 안전 여유
 	BaseTurretDegrees = 105, -- 임시값 (도/초, 0이면 포탑 가동 시간 생략)

@@ -35,7 +35,7 @@ return function(t)
 					},
 				},
 			}
-			local rig = rigModule.attach(model, anchor, "Eq_Tank_03", 1, 0, def)
+			local rig = rigModule.attach(model, anchor, "Eq_Tank_04", 1, 0, def)
 			t.expect(rig ~= nil).toBe(true)
 			local yawMotor = turret:FindFirstChild("EquipmentTurretMotor")
 			local pitchMotor = barrel:FindFirstChild("EquipmentTurretMotor")

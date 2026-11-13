@@ -174,7 +174,7 @@ return function(t)
 	end)
 
 	t.test("같은 장비 줄에서 구매 후 비용을 표시하고 현장 소환을 요청한다", function()
-		local id = "Eq_Tank_03"
+		local id = "Eq_Tank_04"
 		local world = bootAs(buildWorld({ equipment = true, points = 100000 }), "Military")
 		world.setAttr(Names.Attr.SpawnPhase, "Alive")
 		openShop(world)

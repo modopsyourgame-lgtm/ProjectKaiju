@@ -756,12 +756,18 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 
 ## 모델 단위 방향 보정
 
-Studio 로그 반영 후 고유 외형 74개 중 수동값이 있는 외형은 64개다. 수동값이 없는 외형 중 8개는 자동 방향을 적용하며 2개는 아래에서 직접 확인한다. 외형을 공유하는 장비는 같은 보정값을 쓴다.
+현재 순회 대상 8개. 공유 모델은 한 번씩 표시한다.
 
-| 모델 ID | 모델 이름 | 이 외형을 쓰는 장비 | 직접 보정 사유 |
-|---|---|---|---|
-| Eq_Ship_05 | Arleigh Burke급 | Arleigh Burke급 | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
-| Eq_Ship_15 | USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| 모델 ID | 모델 | 사용하는 장비 |
+|---|---|---|
+| Eq_Apc_11 | LAV-25 | LAV-25, Stryker |
+| Eq_Bomber_15 | B-2 Spirit | Tu-160, B-2 Spirit, B-21 Raider |
+| Eq_Fighter_04 | Bf 109 G-6 | Bf 109 G-6 |
+| Eq_Helicopter_05 | AH-1 Cobra | AH-1 Cobra, AH-6 Little Bird, Ka-29 |
+| Eq_Ship_05 | Arleigh Burke급 | Arleigh Burke급 |
+| Eq_Ship_15 | USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz |
+| Eq_Tank_04 | T-34-85 | Panzer II, T-34-85 |
+| Eq_Tank_11 | M1A2 Abrams | M1A2 Abrams |
 
 ## 캐릭터 기준 크기 재설정
 
@@ -914,43 +920,32 @@ Studio R15 실측 키 5.09375 studs를 1.75 m에 대응한다. 머리·몸통·�
 
 ## 포탑·포신 분리 검사
 
-유형 기준 자동 검사 후보는 고유 모델 31개: 자동 적용 2개, 낮은 확신 29개다. 낮은 확신 후보 중 무장이 없는 Nimitz 공용 외형 1개를 제외하면 실제 직접 지정 대상은 28개다. 같은 외형을 쓰는 장비는 이 설정을 공유한다.
+포탑 종류의 고유 모델 20개: 자동 적용 0개, 직접 지정 필요 20개. 같은 외형을 쓰는 장비는 이 설정을 공유한다.
 
-단일 메시 2개(LAV-25, Yamato)는 원본 부품 분리가 필요하다. 차량의 판정·체력·피해는 유지한다.
+포탑과 포신을 분리해 식별하지 못한 외형은 게임의 기존 포탑 판정을 사용한다.
 
 | 모델 ID | 모델 | 사용 장비 | 결과 | 사유 |
 |---|---|---|---|---|
-| Eq_Apc_01 | M3 Half-track | M3 Half-track, BTR-152 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Apc_02 | Sd.Kfz. 251 | Sd.Kfz. 251 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_02 | Sd.Kfz. 251 | Sd.Kfz. 251, BTR-152 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Apc_04 | M113 | M113, MT-LB | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Apc_05 | BTR-60 | BTR-60 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Apc_07 | BTR-70 | BTR-70, BMP-1 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Apc_09 | BTR-80 | BTR-80 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Apc_10 | BMP-2 | BMP-2 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Apc_11 | LAV-25 | LAV-25, Stryker | 포탑 지정 필요 | 단일 메시: 원본 포탑·포신 분리 필요 |
+| Eq_Apc_11 | LAV-25 | LAV-25, Stryker | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Apc_13 | BMP-3 | BMP-3, CV9030, Puma | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Tank_03 | M4 Sherman | Panzer II, M4 Sherman | 자동 적용 | 독립 파트의 포탑 링·포신 경계 일치 |
-| Eq_Tank_04 | T-34-85 | T-34-85 | 자동 적용 | 독립 파트의 포탑 링·포신 경계 일치 |
+| Eq_Tank_04 | T-34-85 | Panzer II, T-34-85 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Tank_05 | Tiger I | Tiger I | 포탑 지정 필요 | 포신 주변의 포탑 후보가 여럿: 회전 중심 직접 지정 |
 | Eq_Tank_06 | Centurion | Centurion, T-55, Leopard 1 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Tank_10 | T-80U | T-72, T-80U, Challenger 2 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Tank_11 | M1A2 Abrams | M1A2 Abrams | 포탑 지정 필요 | 포신 주변의 포탑 후보가 여럿: 회전 중심 직접 지정 |
-| Eq_Tank_15 | T-90M | Type 10, Leopard 2A7, T-90M | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Tank_11 | M1A2 Abrams | M1A2 Abrams | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Artillery_02 | M7 Priest | Grille Ausf. M, M7 Priest | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Artillery_03 | SU-122 | SU-122 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Artillery_04 | ISU-152 | ISU-152 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Artillery_09 | 2S7 Pion | 2S7 Pion | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Artillery_10 | 2S9 Nona | 2S9 Nona | 포탑 지정 필요 | 포신 주변의 포탑 후보가 여럿: 회전 중심 직접 지정 |
 | Eq_Artillery_11 | G6 Rhino | G6 Rhino, 2S19 Msta-S | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Artillery_13 | M109 Paladin | M109 Paladin | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Ship_01 | USS Fletcher | USS Fletcher, Akizuki | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Ship_03 | USS Allen M. Sumner | USS Allen M. Sumner | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Ship_04 | USS Gearing | USS Gearing | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Ship_05 | Arleigh Burke급 | Arleigh Burke급 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Ship_06 | HMS Warspite | HMS Warspite, HMS King George V, Bismarck | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Ship_09 | Yamato | Yamato | 포탑 지정 필요 | 단일 메시: 원본 포탑·포신 분리 필요 |
-| Eq_Ship_10 | USS Iowa | USS Iowa | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
-| Eq_Ship_15 | USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | 포탑 지정 불필요 | 현재 항모 규칙은 무장 없음. 방향 보정만 유지 |
+| Eq_Ship_15 | USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 
 ## 소총 방향·손잡이 보정
 
@@ -1352,3 +1347,7 @@ HK416A5 후보 90344793102326(202,488삼각형), XM7 후보 11687456348(51,984�
 ## 품질 검토 결정과 교체 준비
 
 Studio 검토 74개에서 유지 40개, 교체 24개, 삭제 10개가 기록됐다. [결정, 공유 외형, 교체 후보 및 단계 공백](EQUIPMENT_REVIEW.md)은 후보 선택을 반영할 때 상점과 기존 장비 데이터를 갱신하는 기준이다.
+
+## 후보 선택 상점 반영 (2026-11-14)
+
+선택 외형 6종을 적용하고 장비 28종을 제외했다. 빈 레이더 1단계, 함선 4단계, 폭격기 3단계는 기존 기본 차체를 쓰는 임시 장비로 보충했다. 현행 117종의 가격과 소환비는 [ECONOMY.md](ECONOMY.md), 제외·교체·보충 장비 목록은 [EQUIPMENT_REVIEW.md](EQUIPMENT_REVIEW.md)에 있다. 앞의 편성표와 점검 기록은 당시의 이력을 담고 있다.

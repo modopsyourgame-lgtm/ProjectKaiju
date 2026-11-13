@@ -30,18 +30,18 @@ return function(t)
 		end
 		t.expect(queued).toEqual(ids)
 		for _, row in queue do
-			if row.Model.Id == "Eq_Apc_01" then
-				t.expect(row.Uses).toEqual({ "M3 Half-track", "BTR-152" })
+			if row.Model.Id == "Eq_Apc_11" then
+				t.expect(row.Uses).toEqual({ "LAV-25", "Stryker" })
 			end
 		end
 	end)
 
 	t.test("수동 저장된 모델과 자동 0도 모델은 직접 보정에서 제외한다", function()
 		local rows = equipment.calibrationQueue(roster, appearances, auto, {
-			Eq_Apc_01 = { Yaw = 0 },
+			Eq_Apc_11 = { Yaw = 0 },
 		})
 		for _, row in rows do
-			t.expect(row.Model.Id == "Eq_Apc_01" or auto[row.Model.Id] ~= nil).toBe(false)
+			t.expect(row.Model.Id == "Eq_Apc_11" or auto[row.Model.Id] ~= nil).toBe(false)
 		end
 	end)
 end

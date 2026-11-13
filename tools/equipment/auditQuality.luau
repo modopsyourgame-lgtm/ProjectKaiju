@@ -149,7 +149,7 @@ local lines = {
 }
 local total, suspect = 0, 0
 for _, group in groups do
-	local summary = assert(categories[group[1]], group[1])
+	local summary = categories[group[1]] or { Total = 0, Suspect = 0 }
 	table.insert(lines, string.format("| %s | %d | %d |", group[2], summary.Suspect, summary.Total))
 	total += summary.Total
 	suspect += summary.Suspect

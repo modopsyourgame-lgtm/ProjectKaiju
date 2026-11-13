@@ -1,6 +1,7 @@
 --!nonstrict
 local fs = require("@lune/fs")
 local roblox = require("@lune/roblox")
+local serde = require("@lune/serde")
 
 return function(t)
 	local rules = t.load("shared/Logic/Equipment")
@@ -48,7 +49,7 @@ return function(t)
 			specs.Wpn_Rifle_T1 = t.load("shared/Assets/Combat").Wpn_Rifle_T1
 			local hulls = t.load("shared/Config/EquipmentHulls")
 			local base = rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, models)
-			local direct, fallback = "Eq_Tank_03", "Eq_Tank_02"
+			local direct, fallback = "Eq_Tank_04", "Eq_Tank_02"
 			expect(base.Appearances[direct]).toBe(direct)
 			expect(base.Appearances[fallback]).toBe(direct)
 			local gray
@@ -72,24 +73,57 @@ return function(t)
 		end
 	)
 
-	t.test("편성 142종은 고유 ID이며 각 종류에 4~6개의 가격 단계가 있다", function()
-		expect(#roster).toBe(142)
-		expect(#registry.Vehicles.List - #vehicles.List).toBe(126)
-		expect(#registry.Rifles.List - #rifles.List).toBe(16)
+	t.test("편성 117종은 고유 ID이며 가격표의 모든 단계에 장비가 있다", function()
+		expect(#roster).toBe(117)
+		expect(#registry.Vehicles.List - #vehicles.List).toBe(102)
+		expect(#registry.Rifles.List - #rifles.List).toBe(15)
 		local seen = {}
+		local tiers = {}
 		for _, entry in roster do
 			expect(seen[entry.Id]).toBeNil()
 			seen[entry.Id] = true
+			tiers[entry.Group] = tiers[entry.Group] or {}
+			tiers[entry.Group][entry.Tier] = true
 			expect(registry.Items[entry.Id].Faction).toBe("Military")
 			expect(config.Shop.Prices[entry.Id]).toBe(first[entry.Group][entry.Tier])
 		end
-		for _, prices in first do
+		for group, prices in first do
 			expect(#prices >= 4 and #prices <= 6).toBe(true)
-			for i = 2, #prices do
-				expect(prices[i]).toBeGreaterThan(prices[i - 1])
+			for i, price in prices do
+				expect(tiers[group][i]).toBe(true)
+				if i > 1 then
+					expect(price).toBeGreaterThan(prices[i - 1])
+				end
 			end
 		end
 	end)
+
+	t.test(
+		"검토에서 제외한 장비는 등록하지 않고 선택한 외형은 기존 ID에 연결한다",
+		function()
+			local reviews = serde.decode("json", fs.readFile("assets/equipment-analysis/review-decisions.json"))
+			local picks = serde.decode("json", fs.readFile("assets/equipment-analysis/pick-decisions.json"))
+			local assets = serde.decode("json", fs.readFile("assets/equipment-analysis/alternatives.json"))
+			for id, review in reviews do
+				local pick = picks[id]
+				if pick and pick.Decision == "Pick" then
+					expect(registry.Items[id]).never.toBeNil()
+					expect(assets[id].AssetId).toBe(pick.Asset)
+				elseif review.Decision ~= "Keep" then
+					expect(registry.Items[id]).toBeNil()
+					expect(registry.Vehicles.Info[id]).toBeNil()
+					expect(registry.Rifles.Info[id]).toBeNil()
+					expect(config.Shop.Prices[id]).toBeNil()
+				end
+			end
+			for id, base in
+				{ Eq_Radar_06 = "Mil_RadarTruck_T1", Eq_Ship_16 = "Mil_Battleship_T1", Eq_Bomber_17 = "Mil_Bomber_T1" }
+			do
+				expect(registry.Vehicles.Info[id].EquipmentBase).toBe(base)
+				expect(registry.Items[id].DefaultUnlocked).toBe(false)
+			end
+		end
+	)
 
 	t.test(
 		"첫 단계 가격 순서와 같은 가격대, 전투기 여섯 가격, 망원경 가격을 지킨다",
@@ -151,7 +185,7 @@ return function(t)
 			}
 			expect(vehicleRules.planResummon(v, owned, "Eq_Ship_15")).toEqual({ "carrier" })
 			expect(v.Info.Eq_Ship_15.Deck).toEqual(vehicles.Info.Mil_Carrier_T1.Deck)
-			expect(v.Info.Eq_Radar_05.Radar).toBe("Ground")
+			expect(v.Info.Eq_Radar_06.Radar).toBe("Ground")
 			expect(config.VehicleWeapons[v.Info.Eq_Launcher_01.Weapons[1].WeaponId].Targeting.TurnRate).toBeGreaterThan(
 				0
 			)
@@ -176,13 +210,13 @@ return function(t)
 		function()
 			local hulls = t.load("shared/Config/EquipmentHulls")
 			local fitted = rules.registries(roster, vehicles, rifles, weapons, hulls)
-			local tank = fitted.Vehicles.Info.Eq_Tank_03
+			local tank = fitted.Vehicles.Info.Eq_Tank_05
 			local resized = rules.resizeSpec(t.load("shared/Assets/Vehicles").Mil_Tank_T1, tank.Geometry)
-			expect(resized.Size).toEqual(hulls.Shapes.Eq_Tank_03.Size)
-			expect(resized.Parts[1].Offset).toEqual(hulls.Shapes.Eq_Tank_03.Seats.SeatDriver)
+			expect(resized.Size).toEqual(hulls.Shapes.Eq_Tank_05.Size)
+			expect(resized.Parts[1].Offset).toEqual(hulls.Shapes.Eq_Tank_05.Seats.SeatDriver)
 			expect(resized.Parts[3].Offset).toEqual(rules.hullPoint(tank.Geometry, { 0, 2, -8.5 }))
-			expect(tank.Weapons).toEqual(registry.Vehicles.Info.Eq_Tank_03.Weapons)
-			for _, id in { "Eq_Tank_03", "Eq_Launcher_10", "Eq_Radar_05", "Eq_Radar_01" } do
+			expect(tank.Weapons).toEqual(registry.Vehicles.Info.Eq_Tank_05.Weapons)
+			for _, id in { "Eq_Tank_04", "Eq_Tank_11", "Eq_Launcher_10" } do
 				expect(hulls.Shapes[id]).never.toBeNil()
 			end
 			expect(fitted.Vehicles.Info.Eq_Fighter_18.Geometry).toEqual(hulls.Shapes.Eq_Fighter_17)
@@ -193,7 +227,7 @@ return function(t)
 	)
 
 	t.test(
-		"142종의 길이 기준과 예외가 명시되고 장비별 차체·좌석·창문이 같은 배율을 따른다",
+		"길이 기준과 예외가 명시되고 장비별 차체·좌석·창문이 같은 배율을 따른다",
 		function()
 			local cfg = t.load("shared/Config/EquipmentDimensions")
 			local hulls = t.load("shared/Config/EquipmentHulls")

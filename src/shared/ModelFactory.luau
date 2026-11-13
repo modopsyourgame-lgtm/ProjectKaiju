@@ -18,7 +18,7 @@ local Placeholder = require(Shared:WaitForChild("Util"):WaitForChild("Placeholde
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Names = require(Shared:WaitForChild("Names"))
 
-local AutoYaw = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentAutoYaw"))
+local AutoYaw = EquipmentData.VisualYaws
 
 local ModelFactory = {}
 

@@ -35,7 +35,7 @@ return function(t)
 
 	local function valid()
 		return {
-			Version = 1,
+			Version = Schema.CURRENT_VERSION,
 			Points = 250,
 			Unlocked = { NonBio_Land_T1 = true, Mil_Tank_T1 = true },
 			MonsterUpgrades = { Bio_Land_T1 = { MaxHealth = 2, Regen = 1 } },
@@ -108,7 +108,7 @@ return function(t)
 			expect(profile).never.toBe(raw)
 			expect(profile.Unlocked).never.toBe(raw.Unlocked)
 			expect(report.Repaired).toEqual({})
-			expect(report.FromVersion).toBe(1)
+			expect(report.FromVersion).toBe(Schema.CURRENT_VERSION)
 			expect(report.Migrated).toBe(false)
 			expect(report.WasNew).toBe(false)
 		end)
@@ -351,7 +351,7 @@ return function(t)
 		t.test("Version 없는 옛 데이터를 마이그레이션한다(입력 불변)", function()
 			local raw = { Points = 40, Mystery = "x" }
 			local profile, report = sanitize(raw)
-			expect(profile.Version).toBe(1)
+			expect(profile.Version).toBe(Schema.CURRENT_VERSION)
 			expect(profile.Points).toBe(40)
 			expect(profile.Mystery).toBe("x")
 			expect(report.Migrated).toBe(true)
@@ -362,7 +362,7 @@ return function(t)
 		t.test("이상한 Version 은 0 으로 보고 원본을 Recovered 에 남긴다", function()
 			for _, bad in { "abc", -1, 1.5, 0 / 0 } do
 				local profile, report = sanitize({ Version = bad, Points = 3 })
-				expect(profile.Version).toBe(1)
+				expect(profile.Version).toBe(Schema.CURRENT_VERSION)
 				expect(profile.Points).toBe(3)
 				expect(report.FromVersion).toBe(0)
 				expect(report.Repaired).toEqual({ "Version" })

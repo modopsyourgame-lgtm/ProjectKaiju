@@ -1,7 +1,14 @@
 --!strict
 local CalibrationLog = {}
 
-export type Record = { Model: string, Yaw: number, Scale: number, Seats: { [string]: { number } }?, Rig: any? }
+export type Record = {
+	Model: string,
+	Yaw: number,
+	Scale: number,
+	Seats: { [string]: { number } }?,
+	Rig: any?,
+	Grip: { number }?,
+}
 
 local function numberIn(value: any, low: number, high: number): boolean
 	return type(value) == "number" and value >= low and value <= high
@@ -54,7 +61,17 @@ function CalibrationLog.parse(
 	if raw.Rig ~= nil and (not validateRig or not validateRig(raw.Rig)) then
 		return nil
 	end
-	return { Model = id, Yaw = raw.Yaw, Scale = raw.Scale, Seats = seats, Rig = raw.Rig }
+	if raw.Grip ~= nil then
+		if type(raw.Grip) ~= "table" or #raw.Grip ~= 3 then
+			return nil
+		end
+		for _, v in raw.Grip do
+			if not numberIn(v, -settings.MaxGripOffset, settings.MaxGripOffset) then
+				return nil
+			end
+		end
+	end
+	return { Grip = raw.Grip, Model = id, Yaw = raw.Yaw, Scale = raw.Scale, Seats = seats, Rig = raw.Rig }
 end
 
 function CalibrationLog.latest(

@@ -1011,3 +1011,15 @@ Studio R15 실측 키 5.09375 studs를 1.75 m에 대응한다. 머리·몸통·�
 | Eq_Ship_06 | HMS Warspite | HMS Warspite, HMS King George V, Bismarck | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Ship_09 | Yamato | Yamato | 포탑 지정 필요 | 단일 메시: 원본 포탑·포신 분리 필요 |
 | Eq_Ship_10 | USS Iowa | USS Iowa | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+
+## 소총 방향·손잡이 보정
+
+| 모델 | 사용 장비 | 방향 | 손잡이 | 사유 |
+|---|---|---|---|---|
+| Lee–Enfield (Eq_Rifle_02) | Mosin–Nagant, Lee–Enfield | 180° 자동 | 직접 보정 | 방향 확인, 오른손 손잡이 위치 직접 지정 |
+| Kar98k (Eq_Rifle_03) | Kar98k | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
+| M1 Garand (Eq_Rifle_04) | M1 Garand | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
+| FN FAL (Eq_Rifle_07) | StG 44, AK-47, FN FAL, G3A3 | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
+| M16A1 (Eq_Rifle_09) | M16A1, AK-74 | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
+| AUG (Eq_Rifle_11) | AUG | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
+| G36 (Eq_Rifle_13) | M4A1, G36 | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |

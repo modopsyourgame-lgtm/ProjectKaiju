@@ -22,6 +22,7 @@ return {
 		AllowedUserIds = { 11966953940, 2392673440 }, -- 임시값: modops_yourgame, Dark_Dragon2024
 		PanelKey = "F8",
 		Calibration = {
+			MaxGripOffset = 1, -- 임시값: 원본 모델 길이로 정규화
 			Turret = {
 				BodyColor = { 120, 120, 120 }, -- 임시값
 				TurretColor = { 60, 160, 255 }, -- 임시값

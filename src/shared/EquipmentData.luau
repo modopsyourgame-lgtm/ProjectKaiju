@@ -10,7 +10,13 @@ end
 specs.Wpn_Rifle_T1 = require(assets:WaitForChild("Combat")).Wpn_Rifle_T1
 local rules = require(shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 
-return rules.registries(
+local yaws = table.clone(require(data:WaitForChild("EquipmentAutoYaw")))
+for id, grip in require(data:WaitForChild("EquipmentGrips")) do
+	if grip.Yaw ~= nil then
+		yaws[id] = grip.Yaw
+	end
+end
+local result = rules.registries(
 	require(data:WaitForChild("EquipmentRoster")),
 	require(data:WaitForChild("Vehicles")),
 	require(data:WaitForChild("Weapons")),
@@ -19,6 +25,8 @@ return rules.registries(
 	require(config:WaitForChild("EquipmentDimensions")),
 	specs,
 	require(data:WaitForChild("EquipmentModels")),
-	require(data:WaitForChild("EquipmentAutoYaw")),
+	yaws,
 	require(config:WaitForChild("EquipmentCorrections"))
 )
+
+return result

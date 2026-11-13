@@ -55,6 +55,7 @@ for id, entry in latest do
 		Yaw = entry.Record.Yaw,
 		Scale = entry.Record.Scale,
 		Seats = entry.Record.Seats,
+		Grip = entry.Record.Grip or (previous and previous.Grip),
 		Rig = entry.Record.Rig or (previous and previous.Rig),
 		SavedAt = entry.Time,
 	}
@@ -107,6 +108,12 @@ for _, id in ids do
 			table.insert(lines, "\t\t\t},")
 		end
 		table.insert(lines, "\t\t} },")
+	end
+	if record.Grip then
+		table.insert(
+			lines,
+			string.format("\t\tGrip = { %.5f, %.5f, %.5f }, -- 고정값(수동 보정)", table.unpack(record.Grip))
+		)
 	end
 	if record.Seats then
 		table.insert(lines, "\t\tSeats = {")

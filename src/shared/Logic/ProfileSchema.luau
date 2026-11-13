@@ -23,7 +23,7 @@
 local ProfileSchema = {}
 
 -- 현재 스키마 버전. 필드를 바꾸는 단계는 이 값을 올리고 ProfileSchema.Steps[이전버전] 에 마이그레이션 함수를 추가한다.
-ProfileSchema.CURRENT_VERSION = 1
+ProfileSchema.CURRENT_VERSION = 2
 
 -- 직렬화 규격 상수(게임플레이 수치가 아니라 DataStore/JSON 형식에서 온 값이다)
 local MAX_DEPTH = 64 -- 테이블 중첩 깊이 한도
@@ -50,6 +50,7 @@ export type Profile = {
 	Unlocked: { [string]: boolean }, -- 구매로 해금한 상품 ID 집합 { [id] = true } (기본 해금 상품은 저장하지 않는다)
 	MonsterUpgrades: { [string]: { [string]: number } }, -- [괴수ID][업그레이드ID] = 레벨(0 이상 정수). 괴수마다 따로
 
+	SelectedMilitaryRifle: string?, -- 마지막 선택한 군 소총; 해금·진영 검사는 WeaponService
 	Stats: Stats,
 	Recovered: { [string]: any }, -- 손상돼서 대체한 값의 원본(보존용, 게임 로직은 읽지 않는다)
 	-- 그 밖의 알 수 없는 최상위 필드는 같은 테이블에 그대로 남는다(타입 시스템에는 적지 않는다).
@@ -88,6 +89,12 @@ ProfileSchema.Steps = {} :: { [number]: (raw: { [string]: any }) -> { [string]: 
 ProfileSchema.Steps[0] = function(raw: { [string]: any }): { [string]: any }
 	local migrated = table.clone(raw)
 	migrated.Version = 1
+	return migrated
+end
+
+ProfileSchema.Steps[1] = function(raw: { [string]: any }): { [string]: any }
+	local migrated = table.clone(raw)
+	migrated.Version = 2
 	return migrated
 end
 
@@ -384,6 +391,13 @@ end
 ----------------------------------------------------------------------
 
 -- 기본 프로필(모든 필드가 채워진 새 테이블). now = 현재 epoch 초
+-- WeaponService가 군 소총·해금을 검증한 뒤 DataService.mutate 안에서만 호출한다.
+function ProfileSchema.selectMilitaryRifle(profile: Profile, id: string): boolean
+	local changed = profile.SelectedMilitaryRifle ~= id
+	profile.SelectedMilitaryRifle = id
+	return changed
+end
+
 function ProfileSchema.new(now: number): Profile
 	local stamp = if isFiniteNumber(now) then math.max(0, now) else 0
 	return {
@@ -473,6 +487,7 @@ local KNOWN_FIELDS: { [string]: boolean } = {
 	Points = true,
 	Unlocked = true,
 	MonsterUpgrades = true,
+	SelectedMilitaryRifle = true,
 	ClanIds = true, -- 예전 서버의 클랜 소속은 조용히 버린다.
 	Stats = true,
 	Recovered = true,
@@ -698,6 +713,13 @@ function ProfileSchema.sanitize(raw: any, opts: SanitizeOptions): (Profile, Repo
 	profile.Points = sanitizePoints(ctx, working.Points)
 	profile.Unlocked = sanitizeUnlocked(ctx, working.Unlocked)
 	profile.MonsterUpgrades = sanitizeUpgrades(ctx, working.MonsterUpgrades)
+	if working.SelectedMilitaryRifle ~= nil then
+		if isGoodKey(working.SelectedMilitaryRifle) then
+			profile.SelectedMilitaryRifle = working.SelectedMilitaryRifle
+		else
+			recover(ctx, "SelectedMilitaryRifle", working.SelectedMilitaryRifle)
+		end
+	end
 	profile.Stats = sanitizeStats(ctx, working.Stats)
 
 	-- 알 수 없는 최상위 필드는 그대로 보존한다

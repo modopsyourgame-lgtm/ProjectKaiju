@@ -9,7 +9,9 @@ local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Names = require(Shared:WaitForChild("Names"))
 local Roster = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRoster"))
-local AutoYaw = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentAutoYaw"))
+local AutoYaw = EquipmentData.VisualYaws
+local Grip = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentGrip"))
+local GripData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentGrips"))
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local TurretEditor = require(script.Parent:WaitForChild("TurretEditor"))
 local TurretData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRigs"))
@@ -19,7 +21,8 @@ local settings = Config.Debug.DevTools.Calibration
 local Calibration = {}
 
 function Calibration.new(player, updateTour)
-	local queue = Equipment.calibrationQueue(Roster, EquipmentData.Appearances, AutoYaw, Config.EquipmentCorrections)
+	local queue =
+		Equipment.calibrationQueue(Roster, EquipmentData.Appearances, AutoYaw, Config.EquipmentCorrections, GripData)
 	local sessionValues = {}
 	local index
 	local function showTour(message)
@@ -40,11 +43,35 @@ function Calibration.new(player, updateTour)
 		end
 	end
 	local render
+	local function gripMarker()
+		local marker = Instance.new("Part")
+		marker.Name = "EquipmentCalibrationGrip"
+		marker.Shape = Enum.PartType.Ball
+		marker.Size = Vector3.one * Config.EquipmentGrip.MarkerSize
+		marker.Color = Color3.fromRGB(table.unpack(Config.EquipmentGrip.MarkerColor))
+		marker.Anchored, marker.CanCollide, marker.CanTouch, marker.CanQuery = true, false, false, false
+		return marker
+	end
+	local function updateGrip()
+		if not active or not active.GripMarker then
+			return
+		end
+		local point = Grip.localPoint(active.Id, active.Length * active.Scale, active.Yaw, active.Grip)
+		active.GripMarker.CFrame = active.Preview.PrimaryPart.CFrame * CFrame.new(point)
+			+ Vector3.yAxis * (active.GripLift or 0)
+	end
 	local function clearPreview()
 		stopEditor()
 		if render then
 			render:Disconnect()
 			render = nil
+		end
+		if active and active.Hidden then
+			for p, previous in active.Hidden do
+				if p.Parent then
+					p.LocalTransparencyModifier = previous
+				end
+			end
 		end
 		if active and active.Preview then
 			active.Preview:Destroy()
@@ -121,8 +148,10 @@ function Calibration.new(player, updateTour)
 					item.Anchored = true
 				end
 			end
+			active.GripLift = lift
 			skin:PivotTo(skin:GetPivot() + Vector3.yAxis * lift)
 		end
+		updateGrip()
 	end
 	local function startRifle(character)
 		if not character then
@@ -155,6 +184,9 @@ function Calibration.new(player, updateTour)
 		local scale = if saved then saved.Scale or 1 else 1
 		active = {
 			EditedRig = nil,
+			Grip = table.clone(Grip.point(source)),
+			GripMarker = gripMarker(),
+			Hidden = {},
 			Character = character,
 			Held = held,
 			Preview = preview,
@@ -164,6 +196,13 @@ function Calibration.new(player, updateTour)
 			Scale = scale,
 			Yaw = held:GetAttribute("EquipmentVisualYaw") or 0,
 		}
+		active.GripMarker.Parent = preview
+		for _, p in held:GetDescendants() do
+			if p:IsA("BasePart") then
+				active.Hidden[p] = p.LocalTransparencyModifier
+				p.LocalTransparencyModifier = 1
+			end
+		end
 		refreshPreview()
 		preview.Parent = Workspace
 		render = RunService.RenderStepped:Connect(function()
@@ -175,7 +214,14 @@ function Calibration.new(player, updateTour)
 				stop()
 				return
 			end
-			root.CFrame = active.Held.PrimaryPart.CFrame * CFrame.new(0, settings.RiflePreviewHeight, 0)
+			local originalPoint = Grip.localPoint(
+				active.Id,
+				active.Held:GetAttribute("EquipmentVisualLength"),
+				active.Held:GetAttribute("EquipmentVisualYaw") or 0
+			)
+			local point = Grip.localPoint(active.Id, active.Length * active.Scale, active.Yaw, active.Grip)
+			root.CFrame = active.Held.PrimaryPart.CFrame * CFrame.new(originalPoint) * CFrame.new(-point)
+			updateGrip()
 		end)
 		return source .. " · 소총 미리보기"
 	end
@@ -268,6 +314,11 @@ function Calibration.new(player, updateTour)
 		clearPreview()
 		index = target
 		active = {
+			Grip = if model.Group == "Rifle"
+				then table.clone((values and values.Grip) or Grip.point(model.Id))
+				else nil,
+			GripLift = 0,
+			GripMarker = if model.Group == "Rifle" then gripMarker() else nil,
 			EditedRig = values and values.Rig,
 			Preview = preview,
 			Template = template,
@@ -277,6 +328,9 @@ function Calibration.new(player, updateTour)
 			Scale = values and values.Scale or 1,
 			Yaw = yaw,
 		}
+		if active.GripMarker then
+			active.GripMarker.Parent = preview
+		end
 		refreshPreview()
 		render = RunService.RenderStepped:Connect(function()
 			if player.Character ~= character or character.Parent == nil then
@@ -362,7 +416,7 @@ function Calibration.new(player, updateTour)
 		return active.Seats[active.Index]
 	end
 	function api.move(key)
-		if not active or not active.Marker then
+		if not active or (not active.Marker and not active.GripMarker) then
 			return false
 		end
 		local deltas = {
@@ -376,6 +430,17 @@ function Calibration.new(player, updateTour)
 		local delta = deltas[key]
 		if not delta then
 			return false
+		end
+		if active.Grip then
+			local vector = Vector3.new(table.unpack(active.Grip)) + delta * Config.EquipmentGrip.Step
+			local limit = Config.EquipmentGrip.MaxOffset
+			active.Grip = {
+				math.clamp(vector.X, -limit, limit),
+				math.clamp(vector.Y, -limit, limit),
+				math.clamp(vector.Z, -limit, limit),
+			}
+			updateGrip()
+			return true, string.format("손잡이 %.3f, %.3f, %.3f", table.unpack(active.Grip))
 		end
 		local name = active.Seats[active.Index]
 		local position = active.Positions[name] + delta * settings.SeatStep
@@ -451,7 +516,7 @@ function Calibration.new(player, updateTour)
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
-		local values = { Yaw = active.Yaw, Scale = tonumber(string.format("%.3f", active.Scale)) }
+		local values = { Grip = active.Grip, Yaw = active.Yaw, Scale = tonumber(string.format("%.3f", active.Scale)) }
 		values.Rig = if editor
 			then editor:Values()
 			else active.EditedRig or (sessionValues[active.Id] or Config.EquipmentCorrections[active.Id] or {}).Rig

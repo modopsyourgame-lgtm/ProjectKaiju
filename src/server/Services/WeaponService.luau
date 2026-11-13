@@ -76,6 +76,9 @@ type Record = {
 	Janitor: Janitor.Janitor, -- 캐릭터 하나의 수명 동안 유지되는 연결
 }
 
+local ProfileSchema = require(Shared:WaitForChild("Logic"):WaitForChild("ProfileSchema"))
+local EquipmentGrip = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentGrip"))
+
 local WeaponService = {}
 WeaponService.Name = "WeaponService"
 WeaponService.Priority = 55
@@ -111,6 +114,7 @@ local tickElapsed = 0
 -- Init 에서 채운다(없을 수 있다: 시험 세계)
 local factionService: any = nil
 local shopService: any = nil
+local dataService: any = nil
 
 local function serverNow(): number
 	return workspace:GetServerTimeNow()
@@ -277,7 +281,7 @@ local function refreshHeld(record: Record)
 	end
 
 	local offset: { number } = Config.Combat.HeldOffset[offsetKey]
-	model:PivotTo(anchor.CFrame * CFrame.new(offset[1], offset[2], offset[3]))
+	model:PivotTo(anchor.CFrame * CFrame.new(offset[1], offset[2], offset[3]) * EquipmentGrip.offset(model))
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = anchor
 	weld.Part1 = primary
@@ -486,6 +490,26 @@ end
 -- 이벤트 처리
 ----------------------------------------------------------------------
 
+local function savedMilitaryRifle(player: Player): string?
+	if not dataService then
+		return nil
+	end
+	local ok, id = dataService.query(player, function(profile)
+		return profile.SelectedMilitaryRifle
+	end)
+	local info = if ok and type(id) == "string" then WeaponData.Info[id] else nil
+	if
+		info
+		and info.Faction == Names.Faction.Military
+		and info.Class == "Rifle"
+		and shopService
+		and shopService.isUnlocked(player, id)
+	then
+		return id
+	end
+	return nil
+end
+
 local function onCharacterSpawned(player: Player, character: Model, faction: string)
 	-- 낡은 호출(그 사이 다른 캐릭터로 바뀌었거나 플레이어가 나갔다)은 무시한다
 	if player.Parent ~= Players or typeof(character) ~= "Instance" or player.Character ~= character then
@@ -506,7 +530,8 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 		local ok, unlocked = pcall(shopService.isUnlocked, player, itemId)
 		return ok and unlocked == true
 	end, makeSlotFactory(now))
-	local selected = record.MilitaryRifle
+	local selected = savedMilitaryRifle(player)
+	record.MilitaryRifle = selected
 	if
 		faction == Names.Faction.Military
 		and selected ~= nil
@@ -585,6 +610,15 @@ local function selectMilitaryRifle(player: Player, weaponId: any): boolean
 	end
 	for index, entry in record.State.Entries do
 		if WeaponData.Info[entry.WeaponId].Class == "Rifle" then
+			if not dataService then
+				return false
+			end
+			local saved = dataService.mutate(player, function(profile)
+				return ProfileSchema.selectMilitaryRifle(profile, weaponId)
+			end, { Reason = "RifleSelection", Priority = true, Transactional = true })
+			if not saved then
+				return false
+			end
 			record.MilitaryRifle = weaponId
 			if entry.WeaponId ~= weaponId or record.State.Equipped ~= index then
 				entry.WeaponId = weaponId
@@ -629,6 +663,7 @@ local function onProfileLoaded(player: Player, _info: any)
 	end
 	local faction = currentFactionOf(player, record)
 	if faction == Names.Faction.Military then
+		record.MilitaryRifle = savedMilitaryRifle(player)
 		if record.MilitaryRifle ~= nil then
 			selectMilitaryRifle(player, record.MilitaryRifle)
 		end
@@ -751,7 +786,7 @@ function WeaponService.Init(ctx: Context)
 	local spawnService = ctx.Services.SpawnService
 	factionService = ctx.Services.FactionService
 	shopService = ctx.Services.ShopService
-	local dataService = ctx.Services.DataService
+	dataService = ctx.Services.DataService
 
 	-- 클라이언트가 WaitForChild 하는 이벤트는 첫 사용 전에 미리 만들어 둔다
 	Net.event(Names.Remote.CombatState)

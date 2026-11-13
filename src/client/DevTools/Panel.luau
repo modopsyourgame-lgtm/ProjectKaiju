@@ -537,6 +537,27 @@ local function openPanel()
 	action(fitSeats, "다음 좌석", 1, 1, function()
 		showCalibration(calibration.seat())
 	end)
+	local gripMove = row()
+	for i, control in
+		{
+			{ "←", "Left" },
+			{ "→", "Right" },
+			{ "앞", "Up" },
+			{ "뒤", "Down" },
+			{ "위", "PageUp" },
+			{
+				"아래",
+				"PageDown",
+			},
+		}
+	do
+		action(gripMove, "손잡이 " .. control[1], i, 6, function()
+			local moved, message = calibration.move(control[2])
+			if moved then
+				showCalibration(message)
+			end
+		end)
+	end
 	local fitSize = row()
 	action(fitSize, "크기 줄이기", 1, 3, function()
 		showCalibration(calibration.scale(-1))

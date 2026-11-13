@@ -679,7 +679,22 @@ function CombatWorld.newDataService(world)
 		return "None"
 	end
 
+	fake.profiles = {}
+	function fake.query(player, fn)
+		if not fake.loaded[player] then
+			return false, "NotLoaded"
+		end
+		return true, fn(fake.profiles[player])
+	end
+	function fake.mutate(player, fn)
+		if not fake.loaded[player] then
+			return false, "NotLoaded"
+		end
+		return true, fn(fake.profiles[player])
+	end
+
 	function fake.loadProfile(player, info)
+		fake.profiles[player] = fake.profiles[player] or {}
 		fake.loaded[player] = true
 		fake.ProfileLoaded:Fire(player, info or { WasNew = false, Stole = false, Sessions = 1 })
 	end

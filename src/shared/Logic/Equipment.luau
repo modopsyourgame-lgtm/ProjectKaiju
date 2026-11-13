@@ -299,6 +299,7 @@ function Equipment.registries(
 		Legacy = legacy,
 		Geometry = geometry,
 		Appearances = appearances,
+		VisualYaws = autoYaw or {},
 	}
 end
 
@@ -308,7 +309,8 @@ function Equipment.calibrationQueue(
 	roster: { Entry },
 	appearances: { [string]: string },
 	autoYaw: any,
-	corrections: any
+	corrections: any,
+	grips: any?
 ): { CalibrationEntry }
 	local uses: { [string]: { string } } = {}
 	for _, entry in roster do
@@ -323,7 +325,12 @@ function Equipment.calibrationQueue(
 	for _, entry in roster do
 		local names = uses[entry.Id]
 		local correction = corrections[entry.Id]
-		if names and autoYaw[entry.Id] == nil and (not correction or correction.Yaw == nil) then
+		local needsYaw = autoYaw[entry.Id] == nil and (not correction or correction.Yaw == nil)
+		local needsGrip = grips
+			and entry.Group == "Rifle"
+			and not (correction and correction.Grip)
+			and not (grips[entry.Id] and grips[entry.Id].Point)
+		if names and (needsYaw or needsGrip) then
 			table.insert(queue, { Model = entry, Uses = names })
 		end
 	end

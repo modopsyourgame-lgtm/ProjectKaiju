@@ -16,7 +16,17 @@ return function(t)
 		local ship = { box(-3, 3, -3, 10, 0, 2), box(-1, 1, -10, -3, 0, 2) }
 		t.expect(orientation.infer("Ship", ship, cfg)).toBe(0)
 		local truck = { box(-10, 10, -3, 3, 0, 2), box(5, 7, -1, 1, 2, 3, "Glass") }
+		truck[2].Driver = true
 		t.expect(orientation.infer("Launcher", truck, cfg)).toBe(90)
+	end)
+	t.test("뒤 유리나 투명 장식 하나만으로 앞을 확정하지 않는다", function()
+		local hull = box(-3, 3, -10, 10, 0, 3)
+		local glass = box(-1, 1, -7, -5, 3, 4, "Glass")
+		t.expect(orientation.infer("Apc", { hull, glass }, cfg)).toBeNil()
+		local front = box(-1, 1, 5, 7, 3, 4, "Driver")
+		t.expect(orientation.infer("Apc", { hull, glass, front }, cfg)).toBeNil()
+		glass.Driver = true
+		t.expect(orientation.infer("Apc", { hull, glass }, cfg)).toBe(0)
 	end)
 	t.test("직각 보정이면 차체 가로와 세로를 교환해 길이를 맞춘다", function()
 		local equipment = t.load("shared/Logic/Equipment")

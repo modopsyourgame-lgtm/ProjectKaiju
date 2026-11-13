@@ -62,6 +62,7 @@ for _, id in ids do
 			Glass = part.Material == roblox.Enum.Material.Glass or (part.Transparency > 0 and part.Transparency < 1),
 			Barrel = has("barrel") or has("muzzle") or has("gun tube"),
 			Nose = has("nose") or has("radome"),
+			Driver = has("driver") or has("windshield") or has("windscreen"),
 		})
 	end
 	local yaw, reason = Orientation.infer(entry.Group, boxes, cfg)
@@ -106,10 +107,15 @@ if table.find(process.args, "--write") then
 	local path = "docs/EQUIPMENT_ROSTER.md"
 	local old = fs.readFile(path)
 	local start = string.find(old, "\n" .. heading, 1, true)
+	local suffix = ""
 	if start then
+		local nextSection = string.find(old, "\n## ", start + 2, true)
+		if nextSection then
+			suffix = old:sub(nextSection)
+		end
 		old = old:sub(1, start - 1)
 	end
-	fs.writeFile(path, old:gsub("%s+$", "") .. "\n\n" .. table.concat(docs, "\n") .. "\n")
+	fs.writeFile(path, old:gsub("%s+$", "") .. "\n\n" .. table.concat(docs, "\n") .. "\n" .. suffix)
 end
 print(
 	string.format(

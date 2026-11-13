@@ -7,6 +7,7 @@ export type Box = {
 	Glass: boolean?,
 	Barrel: boolean?,
 	Nose: boolean?,
+	Driver: boolean?,
 }
 
 local function extent(boxes: { Box }, axis: number, sampleAxis: number?, from: number?, to: number?): (number, number)
@@ -69,6 +70,8 @@ function EquipmentOrientation.infer(group: string, boxes: { Box }, cfg: any): (n
 				isClue = aboveHull
 					and thin
 					and (box.Barrel == true or math.abs(offset) + boxLength / 2 >= length * cfg.BarrelTip)
+			elseif clue == "Driver" then
+				isClue = box.Driver == true
 			elseif clue == "Nose" then
 				isClue = box.Nose == true and boxWidth < width * cfg.GlassMaxWidth
 			else
@@ -123,10 +126,19 @@ function EquipmentOrientation.infer(group: string, boxes: { Box }, cfg: any): (n
 			else "차체에서 포신이 뻗은 방향을 분리하기 어려움"
 	else
 		first, conflict = partVote("Glass")
-		if first ~= 0 then
-			second = first
+		local driver, driverConflict = partVote("Driver")
+		local nose, noseConflict = partVote("Nose")
+		second = taper(cfg.OuterSample)
+		conflict = conflict or driverConflict or noseConflict
+		for _, clue in { driver, nose } do
+			if clue ~= 0 then
+				conflict = conflict or (first ~= 0 and first ~= clue) or (second ~= 0 and second ~= clue)
+				if second == 0 then
+					second = clue
+				end
+			end
 		end
-		missing = "한쪽 운전석 유리를 분리하기 어려움"
+		missing = "유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요"
 	end
 	if conflict or (first ~= 0 and second ~= 0 and first ~= second) then
 		return nil, "앞쪽 단서가 서로 반대임"

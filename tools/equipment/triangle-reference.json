@@ -1,0 +1,298 @@
+{
+  "Eq_Apc_01": {
+    "Count": 10424,
+    "Source": "Import"
+  },
+  "Eq_Apc_02": {
+    "Count": 10286,
+    "Source": "Import"
+  },
+  "Eq_Apc_04": {
+    "Count": 9323,
+    "Source": "Import"
+  },
+  "Eq_Apc_05": {
+    "Count": 9304,
+    "Source": "Import"
+  },
+  "Eq_Apc_07": {
+    "Count": 10083,
+    "Source": "Import"
+  },
+  "Eq_Apc_09": {
+    "Count": 6113,
+    "Source": "Import"
+  },
+  "Eq_Apc_10": {
+    "Count": 9204,
+    "Source": "Import"
+  },
+  "Eq_Apc_11": {
+    "Count": 6649,
+    "Source": "Import"
+  },
+  "Eq_Apc_13": {
+    "Count": 16955,
+    "Source": "Import"
+  },
+  "Eq_Artillery_02": {
+    "Count": 27644,
+    "Source": "Import"
+  },
+  "Eq_Artillery_03": {
+    "Count": 6762,
+    "Source": "Import"
+  },
+  "Eq_Artillery_04": {
+    "Count": 15010,
+    "Source": "Import"
+  },
+  "Eq_Artillery_09": {
+    "Count": 14798,
+    "Source": "Import"
+  },
+  "Eq_Artillery_10": {
+    "Count": 39635,
+    "Source": "Import"
+  },
+  "Eq_Artillery_11": {
+    "Count": 18668,
+    "Source": "Import"
+  },
+  "Eq_Artillery_13": {
+    "Count": 21988,
+    "Source": "Import"
+  },
+  "Eq_Bomber_01": {
+    "Count": 7728,
+    "Source": "Import"
+  },
+  "Eq_Bomber_03": {
+    "Count": 39238,
+    "Source": "Import"
+  },
+  "Eq_Bomber_04": {
+    "Count": 11636,
+    "Source": "Import"
+  },
+  "Eq_Bomber_05": {
+    "Count": 15872,
+    "Source": "Import"
+  },
+  "Eq_Bomber_07": {
+    "Count": 37466,
+    "Source": "Import"
+  },
+  "Eq_Bomber_08": {
+    "Count": 36403,
+    "Source": "Import"
+  },
+  "Eq_Bomber_09": {
+    "Count": 9286,
+    "Source": "Import"
+  },
+  "Eq_Bomber_11": {
+    "Count": 4886,
+    "Source": "Import"
+  },
+  "Eq_Bomber_12": {
+    "Count": 19599,
+    "Source": "Import"
+  },
+  "Eq_Bomber_15": {
+    "Count": 4812,
+    "Source": "Import"
+  },
+  "Eq_Fighter_02": {
+    "Count": 3508,
+    "Source": "Import"
+  },
+  "Eq_Fighter_03": {
+    "Count": 26134,
+    "Source": "Import"
+  },
+  "Eq_Fighter_04": {
+    "Count": 5810,
+    "Source": "Import"
+  },
+  "Eq_Fighter_05": {
+    "Count": 10527,
+    "Source": "Import"
+  },
+  "Eq_Fighter_07": {
+    "Count": 558,
+    "Source": "Import"
+  },
+  "Eq_Fighter_08": {
+    "Count": 5197,
+    "Source": "Import"
+  },
+  "Eq_Fighter_13": {
+    "Count": 8452,
+    "Source": "Import"
+  },
+  "Eq_Fighter_14": {
+    "Count": 4504,
+    "Source": "Import"
+  },
+  "Eq_Fighter_15": {
+    "Count": 11161,
+    "Source": "Import"
+  },
+  "Eq_Fighter_17": {
+    "Count": 1840,
+    "Source": "Import"
+  },
+  "Eq_Fighter_19": {
+    "Count": 14420,
+    "Source": "Import"
+  },
+  "Eq_Fighter_20": {
+    "Count": 5190,
+    "Source": "Import"
+  },
+  "Eq_Helicopter_02": {
+    "Count": 12478,
+    "Source": "ImportLimit"
+  },
+  "Eq_Helicopter_05": {
+    "Count": 1530,
+    "Source": "Import"
+  },
+  "Eq_Helicopter_07": {
+    "Count": 4237,
+    "Source": "Import"
+  },
+  "Eq_Helicopter_09": {
+    "Count": 26286,
+    "Source": "Import"
+  },
+  "Eq_Helicopter_10": {
+    "Count": 18866,
+    "Source": "Import"
+  },
+  "Eq_Helicopter_13": {
+    "Count": 23658,
+    "Source": "Import"
+  },
+  "Eq_Launcher_03": {
+    "Count": 3318,
+    "Source": "Import"
+  },
+  "Eq_Launcher_05": {
+    "Count": 3006,
+    "Source": "Import"
+  },
+  "Eq_Launcher_06": {
+    "Count": 6986,
+    "Source": "Import"
+  },
+  "Eq_Launcher_09": {
+    "Count": 2308,
+    "Source": "Import"
+  },
+  "Eq_Launcher_10": {
+    "Count": 30135,
+    "Source": "Import"
+  },
+  "Eq_Radar_01": {
+    "Count": 2256,
+    "Source": "Import"
+  },
+  "Eq_Radar_05": {
+    "Count": 19402,
+    "Source": "Import"
+  },
+  "Eq_Rifle_02": {
+    "Count": 6394,
+    "Source": "Import"
+  },
+  "Eq_Rifle_03": {
+    "Count": 12988,
+    "Source": "Import"
+  },
+  "Eq_Rifle_04": {
+    "Count": 11756,
+    "Source": "Import"
+  },
+  "Eq_Rifle_07": {
+    "Count": 12444,
+    "Source": "Import"
+  },
+  "Eq_Rifle_09": {
+    "Count": 12882,
+    "Source": "Import"
+  },
+  "Eq_Rifle_11": {
+    "Count": 13661,
+    "Source": "Import"
+  },
+  "Eq_Rifle_13": {
+    "Count": 928,
+    "Source": "Import"
+  },
+  "Eq_Rifle_15": {
+    "Count": 6023,
+    "Source": "ImportLimit"
+  },
+  "Eq_Ship_01": {
+    "Count": 30486,
+    "Source": "Import"
+  },
+  "Eq_Ship_03": {
+    "Count": 19090,
+    "Source": "Import"
+  },
+  "Eq_Ship_04": {
+    "Count": 9026,
+    "Source": "Import"
+  },
+  "Eq_Ship_05": {
+    "Count": 75872,
+    "Source": "PackLimit"
+  },
+  "Eq_Ship_06": {
+    "Count": 5716,
+    "Source": "Import"
+  },
+  "Eq_Ship_09": {
+    "Count": 1258,
+    "Source": "Import"
+  },
+  "Eq_Ship_10": {
+    "Count": 57598,
+    "Source": "Import"
+  },
+  "Eq_Ship_15": {
+    "Count": 75872,
+    "Source": "PackLimit"
+  },
+  "Eq_Tank_03": {
+    "Count": 1350,
+    "Source": "Import"
+  },
+  "Eq_Tank_04": {
+    "Count": 10847,
+    "Source": "Import"
+  },
+  "Eq_Tank_05": {
+    "Count": 22292,
+    "Source": "Import"
+  },
+  "Eq_Tank_06": {
+    "Count": 22843,
+    "Source": "Import"
+  },
+  "Eq_Tank_10": {
+    "Count": 10367,
+    "Source": "Import"
+  },
+  "Eq_Tank_11": {
+    "Count": 7452,
+    "Source": "Import"
+  },
+  "Eq_Tank_15": {
+    "Count": 33578,
+    "Source": "Import"
+  }
+}

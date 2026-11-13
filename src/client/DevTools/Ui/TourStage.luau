@@ -80,7 +80,9 @@ function TourStage.create(character, id, template, yaw)
 	local maximumLength = size.Z
 		* Config.Debug.DevTools.Calibration.MaxScale
 		/ ((Config.EquipmentCorrections[id] or {}).Scale or 1)
-	local personHeight = settings.PersonMeters / Config.EquipmentDimensions.MetersPerStud
+	local personHeight = settings.PersonMeters
+		/ Config.EquipmentDimensions.ReferenceHeightMeters
+		* Config.EquipmentDimensions.ReferenceHeightStuds
 	local extents = template:GetExtentsSize()
 	local crosswise = yaw % 180 ~= 0
 	local width, length = if crosswise then extents.Z else extents.X, if crosswise then extents.X else extents.Z

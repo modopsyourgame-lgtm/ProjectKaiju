@@ -1,7 +1,8 @@
 --!strict
 -- 대표 형식의 길이(m). 차량은 포신을 제외한 차체 길이를 우선한다.
 return {
-	MetersPerStud = 0.28, -- 고정값(사양)
+	ReferenceHeightStuds = 5.09375, -- 임시값: Studio R15 실측(장신구 제외)
+	ReferenceHeightMeters = 1.75, -- 고정값(사양)
 	ShipScale = 0.4, -- 고정값(사양)
 	Length = {
 		Eq_Rifle_01 = 1.232, -- 임시값 (m): Mosin–Nagant

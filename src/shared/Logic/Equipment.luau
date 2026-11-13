@@ -20,7 +20,10 @@ function Equipment.lengthStuds(settings: any, entry: Entry): number?
 	if type(length) ~= "number" or length <= 0 then
 		return nil
 	end
-	return length / settings.MetersPerStud * (if entry.Group == "Ship" then settings.ShipScale else 1)
+	return length
+		/ settings.ReferenceHeightMeters
+		* settings.ReferenceHeightStuds
+		* (if entry.Group == "Ship" then settings.ShipScale else 1)
 end
 
 function Equipment.scaleHull(

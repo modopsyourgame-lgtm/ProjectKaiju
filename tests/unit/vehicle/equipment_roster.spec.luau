@@ -205,21 +205,26 @@ return function(t)
 			for _, item in roster do
 				expect(cfg.Length[item.Id] ~= nil).toBe(true)
 			end
-			expect(rules.lengthStuds(cfg, registry.ById.Eq_Fighter_17)).toBeNear(18.9 / 0.28)
-			expect(rules.lengthStuds(cfg, registry.ById.Eq_Ship_15)).toBeNear(332.8 / 0.28 * 0.4)
+			expect(rules.lengthStuds(cfg, registry.ById.Eq_Fighter_17)).toBeNear(
+				18.9 / cfg.ReferenceHeightMeters * cfg.ReferenceHeightStuds
+			)
+			expect(rules.lengthStuds(cfg, registry.ById.Eq_Ship_15)).toBeNear(
+				332.8 / cfg.ReferenceHeightMeters * cfg.ReferenceHeightStuds * 0.4
+			)
 			expect(rules.lengthStuds(cfg, registry.ById.Eq_Bomber_16)).toBeNil()
 			local before = hulls.Shapes.Eq_Fighter_17
-			local fitted = rules.scaleHull(before, before.Size, 18.9 / 0.28)
+			local fitted =
+				rules.scaleHull(before, before.Size, 18.9 / cfg.ReferenceHeightMeters * cfg.ReferenceHeightStuds)
 			local factor = fitted.Size[3] / before.Size[3]
 			expect(fitted.Seats.SeatDriver[3]).toBeNear(before.Seats.SeatDriver[3] * factor)
 			expect(fitted.Windows[1].Size[2]).toBeNear(before.Windows[1].Size[2] * factor)
 			local corrected = rules.scaleHull(
 				before,
 				before.Size,
-				18.9 / 0.28,
+				18.9 / cfg.ReferenceHeightMeters * cfg.ReferenceHeightStuds,
 				{ Scale = 1.05, Seats = { SeatDriver = { 1, 2, 3 } } }
 			)
-			expect(corrected.Size[3]).toBeNear(18.9 / 0.28 * 1.05)
+			expect(corrected.Size[3]).toBeNear(18.9 / cfg.ReferenceHeightMeters * cfg.ReferenceHeightStuds * 1.05)
 			expect(corrected.Seats.SeatDriver).toEqual({ 1, 2, 3 })
 		end
 	)

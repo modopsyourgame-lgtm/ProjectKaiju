@@ -14,6 +14,7 @@ local cfg = Config.Debug.DevTools
 local player = Players.LocalPlayer
 
 local Calibration = require(script.Parent:WaitForChild("Ui"):WaitForChild("Calibration"))
+local QualityTour = require(script.Parent:WaitForChild("Ui"):WaitForChild("QualityTour"))
 local Nameplates = require(script.Parent:WaitForChild("Ui"):WaitForChild("Nameplates"))
 
 local Panel = {}
@@ -158,7 +159,12 @@ local function openPanel()
 		end
 	end
 	local rigBar, rigTitle
+	local reviewBar, quality
 	local function toggle()
+		if reviewBar and reviewBar.Visible then
+			quality.stop()
+			return
+		end
 		if rigBar and rigBar.Visible then
 			calibration.turret()
 			rigBar.Visible = false
@@ -411,10 +417,73 @@ local function openPanel()
 		end
 	end)
 
-	local function refreshOpener()
-		touchOpen.Visible = Input.TouchEnabled and not (panel.Visible or tour.Visible or rigBar.Visible)
+	local reviewHeader = tourCfg.ReviewHeaderHeight
+	local reviewHeight = reviewHeader + cfg.RowHeight
+	reviewBar = make("Frame", gui, {
+		Name = "EquipmentQualityReview",
+		Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, tourCfg.HudGap),
+		Size = UDim2.new(0.96, 0, 0, reviewHeight),
+		BackgroundColor3 = panel.BackgroundColor3,
+	})
+	make("UISizeConstraint", reviewBar, { MaxSize = Vector2.new(tourCfg.HudWidth, reviewHeight) })
+	local reviewLabels = {}
+	for index, name in { "Progress", "Reasons", "Uses" } do
+		local label = make("TextLabel", reviewBar, {
+			Name = name,
+			Position = UDim2.fromOffset(0, (index - 1) * reviewHeader / 3),
+			Size = UDim2.new(1, 0, 0, reviewHeader / 3),
+			BackgroundTransparency = 1,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextScaled = true,
+		})
+		make("UITextSizeConstraint", label, { MaxTextSize = tourCfg.ReviewTextSize })
+		reviewLabels[name] = label
 	end
-	for _, surface in { panel, tour, rigBar } do
+	quality = QualityTour.new(player, function(entry, index, count, message)
+		reviewBar.Visible = entry ~= nil
+		panel.Visible = entry == nil
+		if entry then
+			reviewLabels.Progress.Text = string.format("%s · %d/%d", entry.Model.Name, index, count)
+			reviewLabels.Reasons.Text = if #entry.Reasons > 0
+				then table.concat(entry.Reasons, ", ")
+				else "자동 의심 없음"
+			reviewLabels.Uses.Text = table.concat(entry.Uses, ", ")
+		else
+			showCalibration(message)
+		end
+	end, reviewHeight + tourCfg.HudGap)
+	local decisions =
+		{ { "유지 (1)", "Keep" }, { "교체 (2)", "Replace" }, { "삭제 (3)", "Delete" }, { "종료" } }
+	for index, item in decisions do
+		button(reviewBar, item[1], function()
+			if item[2] then
+				quality.decide(item[2])
+			else
+				quality.stop()
+			end
+		end, {
+			Position = UDim2.new((index - 1) / #decisions, 0, 0, reviewHeader),
+			Size = UDim2.new(1 / #decisions, -1, 0, cfg.RowHeight),
+		})
+	end
+	local decisionKeys = { One = "Keep", Two = "Replace", Three = "Delete" }
+	Actions:BindActionAtPriority("EquipmentQualityDecision", function(_, state, input)
+		if not reviewBar.Visible or Input:GetFocusedTextBox() then
+			return Enum.ContextActionResult.Pass
+		end
+		if state == Enum.UserInputState.Begin then
+			quality.decide(decisionKeys[input.KeyCode.Name])
+		end
+		return Enum.ContextActionResult.Sink
+	end, false, cfg.Calibration.InputPriority, Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three)
+
+	local function refreshOpener()
+		touchOpen.Visible = Input.TouchEnabled
+			and not (panel.Visible or tour.Visible or rigBar.Visible or reviewBar.Visible)
+	end
+	for _, surface in { panel, tour, rigBar, reviewBar } do
 		surface:GetPropertyChangedSignal("Visible"):Connect(refreshOpener)
 	end
 	refreshOpener()
@@ -561,6 +630,11 @@ local function openPanel()
 	action(fit, "순회 모드", 3, 3, function()
 		showCalibration(calibration.startTour())
 	end)
+	action(row(), "품질 검토", 1, 1, function()
+		calibration.stop()
+		showCalibration(quality.start())
+	end)
+
 	for _, axis in axes do
 		local rotationRow = row()
 		for column, delta in

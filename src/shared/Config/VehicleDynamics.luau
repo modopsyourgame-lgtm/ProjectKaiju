@@ -43,7 +43,6 @@ return {
 		Eq_Tank_12 = "VeryHeavy",
 		Eq_Tank_14 = "VeryHeavy",
 		Eq_Helicopter_06 = "Light",
-		Eq_Helicopter_14 = "Medium",
 	},
 	ClassById = {}, -- Config 집계 단계에서 채운다.
 	EngineSpoolSeconds = {

@@ -6,6 +6,7 @@ return function(t)
 	local models = t.load("shared/Data/EquipmentModels")
 	local auto = t.load("shared/Data/EquipmentAutoYaw")
 	local corrections = t.load("shared/Config/EquipmentCorrections")
+	local meshyTargets = t.load("shared/Data/EquipmentMeshyTargets")
 	local appearances = {}
 	for _, entry in roster do
 		local model = equipment.appearance(roster, entry, function(candidate)
@@ -21,12 +22,16 @@ return function(t)
 		local following = docs:find("\n## ", section + 1)
 		local body = docs:sub(section, if following then following - 1 else #docs)
 		for id in body:gmatch("| (Eq_[%w_]+) |") do
-			table.insert(ids, id)
+			if not meshyTargets[id] then
+				table.insert(ids, id)
+			end
 		end
 		local queue = equipment.calibrationQueue(roster, appearances, auto, corrections)
 		local queued = {}
 		for _, entry in queue do
-			table.insert(queued, entry.Model.Id)
+			if not meshyTargets[entry.Model.Id] then
+				table.insert(queued, entry.Model.Id)
+			end
 		end
 		t.expect(queued).toEqual(ids)
 		for _, row in queue do

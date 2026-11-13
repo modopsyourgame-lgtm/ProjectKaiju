@@ -73,9 +73,9 @@ return function(t)
 		end
 	)
 
-	t.test("편성 117종은 고유 ID이며 가격표의 모든 단계에 장비가 있다", function()
-		expect(#roster).toBe(117)
-		expect(#registry.Vehicles.List - #vehicles.List).toBe(102)
+	t.test("편성 104종은 고유 ID이며 가격표의 모든 단계에 장비가 있다", function()
+		expect(#roster).toBe(104)
+		expect(#registry.Vehicles.List - #vehicles.List).toBe(89)
 		expect(#registry.Rifles.List - #rifles.List).toBe(15)
 		local seen = {}
 		local tiers = {}
@@ -95,6 +95,53 @@ return function(t)
 					expect(price).toBeGreaterThan(prices[i - 1])
 				end
 			end
+		end
+	end)
+
+	t.test("Meshy 대상은 외형이 비었던 21개 단계의 대표 장비다", function()
+		local targets = t.load("shared/Data/EquipmentMeshyTargets")
+		local models = t.load("shared/Data/EquipmentModels")
+		local count, totals = 0, {}
+		for _, entry in roster do
+			local tier = entry.Group .. ":" .. entry.Tier
+			totals[tier] = (totals[tier] or 0) + 1
+		end
+		for _, entry in roster do
+			if targets[entry.Id] then
+				count += 1
+				expect(totals[entry.Group .. ":" .. entry.Tier]).toBe(1)
+			elseif
+				not rules.appearance(roster, entry, function(candidate)
+					return models[candidate.Id] == true
+				end)
+			then
+				error("Meshy 대상 밖의 회색 장비 " .. entry.Id)
+			end
+		end
+		expect(count).toBe(21)
+		local shop = t.load("shared/Logic/Shop")
+		for _, id in
+			{
+				"Eq_Tank_13",
+				"Eq_Artillery_05",
+				"Eq_Artillery_07",
+				"Eq_Artillery_08",
+				"Eq_Artillery_14",
+				"Eq_Helicopter_01",
+				"Eq_Helicopter_04",
+				"Eq_Helicopter_14",
+				"Eq_Launcher_04",
+				"Eq_Ship_07",
+				"Eq_Ship_12",
+				"Eq_Fighter_10",
+				"Eq_Fighter_12",
+			}
+		do
+			expect(registry.Items[id]).toBeNil()
+			expect(shop.isUnlocked({ Catalog = registry }, { Unlocked = { [id] = true } }, id)).toBe(false)
+		end
+		for id, name in { Eq_Radar_06 = "SCR-270", Eq_Ship_16 = "USS Iowa", Eq_Bomber_17 = "Il-28" } do
+			expect(registry.ById[id].Name).toBe(name)
 		end
 	end)
 

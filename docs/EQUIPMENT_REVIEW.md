@@ -183,3 +183,7 @@ Creator Store 검색 562건에서 같은 기종·무료·삼각형 상한과 공
 | 구축함 | 예 | 2단계 · Arleigh Burke급 |
 | 전함 | 아니오 | 없음 |
 | 항공모함 | 예 | 6단계 · USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz |
+
+## 단계별 Meshy 제작 대상 확정
+
+회색 장비 34종 중 13종을 정리해 군 장비 104종을 유지한다. 실제 외형이 없는 21개 단계는 대표 장비 하나씩을 남겼다. 세 기존 ID는 SCR-270, USS Iowa, Il-28로 이름을 바꿨다. 단계·가격과 제작 상한은 [Meshy 제작표](MESHY_TARGETS.md)에서 확인한다.

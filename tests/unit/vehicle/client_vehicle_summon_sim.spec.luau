@@ -302,7 +302,7 @@ return function(t)
 						rows += 1
 					end
 				end
-				expect(rows).toBe(114)
+				expect(rows).toBe(101)
 				expect(statusOf(world, "Eq_Fighter_17")).toBe(Strings.StatusLocked)
 				expect(statusOf(world, "Eq_Radar_06")).toBe(Strings.StatusLocked)
 				expect(statusOf(world, "Eq_Ship_16")).toBe(Strings.StatusLocked)

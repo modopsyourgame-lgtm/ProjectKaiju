@@ -20,6 +20,17 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 
 지형 장식은 프로젝트 빌드에서 기본 꺼짐이며, Studio 편집 모드의 **Explorer(탐색기) → Workspace → Terrain → Properties(속성) → Appearance(모양) → Decoration**에서 바꿉니다(빈 Baseplate를 Rojo에 연결한 경우 이곳에서 직접 체크를 해제합니다).
 
+## Meshy 장비 외형 넣기
+
+1. [Meshy 제작표](docs/MESHY_TARGETS.md)에서 장비 ID와 상한을 확인합니다. Meshy 원본을 `assets_raw/meshy/장비ID.glb`로 저장합니다. 예를 들어 M4A1은 `Eq_Rifle_12.glb`입니다. 포탑·포신이 회전해야 하는 모델은 각각 독립된 메시로 내보내고 파트 이름에 `Turret`, `Barrel`을 붙입니다.
+2. 프로젝트 폴더에서 `lune run scripts/import_meshy --dry-run`으로 GLB 삼각형 수를 검사합니다.
+3. Roblox Studio의 **File → Import**에서 GLB를 엽니다. **Upload to Roblox**를 켜고 게임에서 사용할 수 있는 소유자 계정이나 그룹으로 가져옵니다. [Roblox Studio 가져오기 안내](https://create.roblox.com/docs/studio/importer)
+4. Explorer에서 가져온 외형을 **Model 하나**로 묶고, 모델을 우클릭해 **Save to File**을 선택합니다. `assets_raw/meshy/장비ID.rbxm`으로 저장합니다. 회전할 파트는 합치지 않습니다.
+5. 프로젝트 폴더에서 `lune run scripts/import_meshy`를 실행합니다. 한 모델만 적용하려면 뒤에 장비 ID를 붙입니다. GLB와 RBXM은 같은 모델의 짝이어야 합니다. 원본 GLB가 없으면 동일 이름의 `.json`에 검증한 삼각형 총수를 `{"Triangles":12000}` 형식으로 적습니다. 표에서 길이가 미확인인 레이더는 확인한 실물 길이를 같은 JSON의 `LengthMeters` 항목에 넣습니다.
+6. Studio를 Rojo에 연결해 가까이와 멀리서 외형을 확인합니다. 방향 자동 추정이 어려우면 Studio에서 앞이 **−Z**, 위가 **+Y**를 향하도록 정렬해 가져오거나 F8에서 보정합니다.
+
+가져오기 명령은 외형의 크기와 판정 상자를 맞추고 스크립트·좌석·표면 이미지와 충돌을 제거합니다. 포탑 분리가 가능한 부분을 자동으로 찾으며 원거리에서는 기존 간략 외형 규칙을 사용합니다.
+
 ## 차량 탑승
 
 장비 가까이에서 화면 중앙으로 차체의 어느 부분이든 가리키면 **E 운전석 / F 승객석**이 나타납니다. 운전석이 차 있으면 `사용 중`, 승객석은 전체 좌석 수와 빈자리 수를 표시합니다. 탑승 중 **F**는 다음 빈 승객석(사수석 포함)으로 이동하며 항공기는 **X**, 지상 차량·함선은 **Space**로 하차합니다. 모바일은 같은 조건에서 **운전석 / 승객석** 버튼을 누릅니다.

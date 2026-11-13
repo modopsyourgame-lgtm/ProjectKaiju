@@ -1,5 +1,7 @@
 # Rojo 빌드 산출물
 /build/
+/assets_raw/meshy/*
+!/assets_raw/meshy/.gitkeep
 *.rbxl
 *.rbxlx
 *.rbxl.lock

@@ -21,40 +21,40 @@
 | 전차 | 2 | Panzer II, T-34-85, Tiger I | 2,500P | 125P |
 | 전차 | 3 | Centurion, T-55, Leopard 1 | 4,200P | 210P |
 | 전차 | 4 | T-72, T-80U, M1A2 Abrams, Challenger 2 | 6,200P | 310P |
-| 전차 | 5 | Type 10, Leopard 2A7 | 9,000P | 450P |
+| 전차 | 5 | Leopard 2A7 | 9,000P | 450P |
 | 자주포 | 1 | Grille Ausf. M, M7 Priest, ISU-152 | 1,200P | 60P |
-| 자주포 | 2 | Bandkanon 1C, 2S1 Gvozdika, 2S3M Akatsiya, Type 75 | 2,500P | 125P |
+| 자주포 | 2 | 2S1 Gvozdika | 2,500P | 125P |
 | 자주포 | 3 | 2S7 Pion, 2S9 Nona | 4,200P | 210P |
 | 자주포 | 4 | G6 Rhino, 2S19 Msta-S | 6,200P | 310P |
-| 자주포 | 5 | PzH 2000, K9 Thunder | 9,000P | 450P |
-| 헬리콥터 | 1 | Mi-4, UH-1 Huey, Mi-8 | 1,400P | 70P |
+| 자주포 | 5 | K9 Thunder | 9,000P | 450P |
+| 헬리콥터 | 1 | UH-1 Huey | 1,400P | 70P |
 | 헬리콥터 | 2 | AH-1 Cobra, AH-6 Little Bird, Mi-24 Hind, Ka-29 | 2,800P | 140P |
 | 헬리콥터 | 3 | Mi-28 Havoc | 4,800P | 240P |
 | 헬리콥터 | 4 | EC-665 Tiger, Mi-35 | 6,800P | 340P |
-| 헬리콥터 | 5 | AH-1Z Viper, Ka-52 | 9,800P | 490P |
+| 헬리콥터 | 5 | Ka-52 | 9,800P | 490P |
 | 미사일·로켓 발사차량 | 1 | BM-13 Katyusha | 1,600P | 80P |
-| 미사일·로켓 발사차량 | 2 | BM-21 Grad, M113 TOW | 3,800P | 190P |
+| 미사일·로켓 발사차량 | 2 | BM-21 Grad | 3,800P | 190P |
 | 미사일·로켓 발사차량 | 3 | BM-30 Smerch, Patriot | 6,500P | 325P |
 | 미사일·로켓 발사차량 | 4 | HIMARS, S-400 | 9,500P | 475P |
-| 레이더 차량 | 1 | 초기형 레이더차 (임시) | 1,600P | 80P |
+| 레이더 차량 | 1 | SCR-270 | 1,600P | 80P |
 | 레이더 차량 | 2 | P-18 | 3,700P | 185P |
 | 레이더 차량 | 3 | Parol-4 IFF | 6,100P | 305P |
 | 레이더 차량 | 4 | Type 03 레이더차 | 9,000P | 450P |
 | 함선 | 1 | Akizuki | 1,600P | 80P |
 | 함선 | 2 | Arleigh Burke급 | 3,500P | 175P |
-| 함선 | 3 | HMS King George V, Bismarck | 5,500P | 275P |
-| 함선 | 4 | 전함 4단계 (임시) | 7,500P | 375P |
-| 함선 | 5 | USS Enterprise CV-6, USS Midway | 9,500P | 475P |
+| 함선 | 3 | Bismarck | 5,500P | 275P |
+| 함선 | 4 | USS Iowa | 7,500P | 375P |
+| 함선 | 5 | USS Enterprise CV-6 | 9,500P | 475P |
 | 함선 | 6 | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | 12,500P | 625P |
 | 폭격기 | 1 | Handley Page O/400, Gotha G.IV | 2,000P | 100P |
 | 폭격기 | 2 | He 111, Avro Lancaster | 3,800P | 190P |
-| 폭격기 | 3 | 초기형 제트 폭격기 (임시) | 5,900P | 295P |
+| 폭격기 | 3 | Il-28 | 5,900P | 295P |
 | 폭격기 | 4 | B-52 Stratofortress, Tu-95, B-1 Lancer | 8,600P | 430P |
 | 폭격기 | 5 | Tu-160, B-2 Spirit, B-21 Raider | 12,000P | 600P |
 | 전투기 | 1 | Sopwith Camel | 2,500P | 125P |
 | 전투기 | 2 | P-40 Warhawk, Bf 109 G-6, A6M5 Zero, P-51 Mustang | 4,500P | 225P |
 | 전투기 | 3 | MiG-15, F-86 Sabre | 6,500P | 325P |
-| 전투기 | 4 | MiG-21, F-4 Phantom, F-5E Tiger II | 8,500P | 425P |
+| 전투기 | 4 | F-4 Phantom | 8,500P | 425P |
 | 전투기 | 5 | F-14 Tomcat, F-16C Fighting Falcon, Rafale, Su-35 | 11,500P | 575P |
 | 전투기 | 6 | F-22 Raptor, F-35A Lightning II, J-20, s-57 | 15,000P | 750P |
 

@@ -20,6 +20,56 @@ return function(t)
 	local first = config.Equipment.Price
 	local performance = t.load("shared/Logic/PerfBudget")
 
+	t.test(
+		"저장한 외형 모델만 보정 대상으로 삼고 대체 장비에 같은 배율을 적용한다",
+		function()
+			local models = t.load("shared/Data/EquipmentModels")
+			local count = 0
+			for _, group in fs.readDir("assets/equipment") do
+				for _, filename in fs.readDir("assets/equipment/" .. group) do
+					local id = filename:match("^(Eq_[%w_]+)%.rbxm$")
+					if id then
+						expect(models[id]).toBe(true)
+						count += 1
+					end
+				end
+			end
+			local registered = 0
+			for _ in models do
+				registered += 1
+			end
+			expect(registered).toBe(count)
+
+			local dimensions = util.deepCopy(t.load("shared/Config/EquipmentDimensions"))
+			local specs = util.deepCopy(t.load("shared/Assets/Vehicles"))
+			for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
+				specs[id] = spec
+			end
+			specs.Wpn_Rifle_T1 = t.load("shared/Assets/Combat").Wpn_Rifle_T1
+			local hulls = t.load("shared/Config/EquipmentHulls")
+			local base = rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, models)
+			local direct, fallback = "Eq_Tank_03", "Eq_Tank_02"
+			expect(base.Appearances[direct]).toBe(direct)
+			expect(base.Appearances[fallback]).toBe(direct)
+			local gray
+			for _, entry in roster do
+				if not base.Appearances[entry.Id] and base.Geometry[entry.Id] then
+					gray = entry.Id
+					break
+				end
+			end
+			assert(gray, "회색 외형 차량이 필요하다")
+			dimensions.Corrections[direct] = { Scale = 1.1 }
+			dimensions.Corrections[fallback] = { Scale = 1.2 }
+			dimensions.Corrections[gray] = { Scale = 1.2 }
+			local updated = rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, models)
+			for _, id in { direct, fallback } do
+				expect(updated.Geometry[id].Size[3]).toBeNear(base.Geometry[id].Size[3] * 1.1, 1e-6)
+			end
+			expect(updated.Geometry[gray].Size[3]).toBe(base.Geometry[gray].Size[3])
+		end
+	)
+
 	t.test("편성 142종은 고유 ID이며 각 종류에 4~6개의 가격 단계가 있다", function()
 		expect(#roster).toBe(142)
 		expect(#registry.Vehicles.List - #vehicles.List).toBe(126)

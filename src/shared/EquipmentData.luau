@@ -17,5 +17,6 @@ return rules.registries(
 	require(data:WaitForChild("VehicleWeapons")),
 	require(config:WaitForChild("EquipmentHulls")),
 	require(config:WaitForChild("EquipmentDimensions")),
-	specs
+	specs,
+	require(data:WaitForChild("EquipmentModels"))
 )

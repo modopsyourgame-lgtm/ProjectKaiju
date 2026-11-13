@@ -147,5 +147,5 @@ return {
 		Eq_Fighter_19 = 20.4, -- 임시값 (m): J-20
 		Eq_Fighter_20 = false, -- 원형 길이 미확인: s-57
 	},
-	Corrections = {}, -- 장비 ID별 { Yaw, Scale, Seats = { [좌석명] = { x, y, z } } }
+	Corrections = {}, -- 외형 모델 ID별 { Yaw, Scale, Seats = { [좌석명] = { x, y, z } } }
 }

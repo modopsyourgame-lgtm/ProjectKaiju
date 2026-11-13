@@ -3,7 +3,6 @@ local CollectionService = game:GetService("CollectionService")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
-local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local Names = require(Shared:WaitForChild("Names"))
 local settings = Config.Debug.DevTools.Calibration
 
@@ -42,7 +41,7 @@ function Calibration.new(player)
 					model:IsA("Model")
 					and model.PrimaryPart
 					and model:GetAttribute(Names.Attr.OwnerUserId) == player.UserId
-					and EquipmentData.ById[model:GetAttribute(Names.Attr.VehicleId)]
+					and type(model:GetAttribute(Names.Attr.EquipmentAppearance)) == "string"
 				then
 					local delta = (model.PrimaryPart.Position - origin).Magnitude
 					if delta < distance then
@@ -56,10 +55,10 @@ function Calibration.new(player)
 	local function begin()
 		local vehicle = selectVehicle()
 		if not vehicle then
-			return "가까운 곳에 편성 장비를 소환하세요"
+			return "가까운 곳에 실제 외형이 있는 내 장비를 소환하세요"
 		end
 		local body = vehicle.PrimaryPart
-		local id = vehicle:GetAttribute(Names.Attr.VehicleId)
+		local id = vehicle:GetAttribute(Names.Attr.EquipmentAppearance)
 		local seats, positions = {}, {}
 		for _, item in vehicle:GetDescendants() do
 			if item:IsA("Seat") or item:IsA("VehicleSeat") then

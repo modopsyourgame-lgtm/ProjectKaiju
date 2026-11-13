@@ -14,8 +14,6 @@ local Shared = script.Parent
 local Assets = require(Shared:WaitForChild("Assets"))
 local Config = require(Shared:WaitForChild("Config"))
 local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
-local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
-local Roster = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRoster"))
 local Placeholder = require(Shared:WaitForChild("Util"):WaitForChild("Placeholder"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Names = require(Shared:WaitForChild("Names"))
@@ -30,17 +28,15 @@ local function removeNameplates(model: Model)
 	end
 end
 
-local function attachEquipment(model: Model, entry: Equipment.Entry, chassisOnly: boolean?)
-	local source = Equipment.appearance(Roster, entry, function(candidate)
-		return EquipmentVisual.template(candidate.Group, candidate.Id) ~= nil
-	end)
-	local stored = if source then EquipmentVisual.template(source.Group, source.Id) else nil
+local function attachEquipment(model: Model, entry: { Id: string, Group: string }, chassisOnly: boolean?)
+	local modelId = EquipmentData.Appearances[entry.Id]
+	local stored = if modelId then EquipmentVisual.template(entry.Group, modelId) else nil
 	local body = model.PrimaryPart
-	if source == nil or stored == nil or body == nil then
+	if modelId == nil or stored == nil or body == nil then
 		return
 	end
-	model:SetAttribute(Names.Attr.EquipmentAppearance, source.Id)
-	local correction = Config.EquipmentDimensions.Corrections[entry.Id]
+	model:SetAttribute(Names.Attr.EquipmentAppearance, modelId)
+	local correction = Config.EquipmentDimensions.Corrections[modelId]
 	local yaw = if correction then correction.Yaw else nil
 	local geometry = EquipmentData.Geometry[entry.Id]
 	local length = if geometry then geometry.Size[3] else nil

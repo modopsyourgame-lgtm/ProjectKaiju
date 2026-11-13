@@ -173,6 +173,18 @@ local function copyRegistry(registry: any): any
 	return copy
 end
 
+function Equipment.appearance(roster: { Entry }, entry: Entry, hasModel: (Entry) -> boolean): Entry?
+	if hasModel(entry) then
+		return entry
+	end
+	for _, candidate in roster do
+		if candidate.Group == entry.Group and candidate.Tier == entry.Tier and hasModel(candidate) then
+			return candidate
+		end
+	end
+	return nil
+end
+
 function Equipment.registries(
 	roster: { Entry },
 	baseVehicles: any,
@@ -180,10 +192,11 @@ function Equipment.registries(
 	baseWeapons: any,
 	hulls: any?,
 	dimensions: any?,
-	specs: any?
+	specs: any?,
+	models: { [string]: boolean }?
 ): { [string]: any }
 	local vehicles, rifles, weapons = copyRegistry(baseVehicles), copyRegistry(baseRifles), copyRegistry(baseWeapons)
-	local items, byId, legacy, geometry = {}, {}, {}, {}
+	local items, byId, legacy, geometry, appearances = {}, {}, {}, {}, {}
 	for index, entry in roster do
 		local id = entry.Id
 		local rifle = entry.Group == "Rifle"
@@ -191,13 +204,20 @@ function Equipment.registries(
 		local info = table.clone(base)
 		info.Sort = index
 		info.EquipmentBase = entry.Base
-		local hull = if hulls then hulls.Shapes[hulls.Sources[id] or id] else nil
+		local appearance = if models
+			then Equipment.appearance(roster, entry, function(candidate)
+				return models[candidate.Id] == true
+			end)
+			else nil
+		local modelId = if appearance then appearance.Id else nil
+		appearances[id] = modelId
+		local hull = if hulls then hulls.Shapes[modelId or hulls.Sources[id] or id] else nil
 		if dimensions and specs then
 			hull = Equipment.scaleHull(
 				hull,
 				specs[entry.Base].Size,
 				Equipment.lengthStuds(dimensions, entry),
-				dimensions.Corrections[id]
+				if modelId then dimensions.Corrections[modelId] else nil
 			)
 		end
 		geometry[id] = hull
@@ -255,19 +275,8 @@ function Equipment.registries(
 		ById = byId,
 		Legacy = legacy,
 		Geometry = geometry,
+		Appearances = appearances,
 	}
-end
-
-function Equipment.appearance(roster: { Entry }, entry: Entry, hasModel: (Entry) -> boolean): Entry?
-	if hasModel(entry) then
-		return entry
-	end
-	for _, candidate in roster do
-		if candidate.Group == entry.Group and candidate.Tier == entry.Tier and hasModel(candidate) then
-			return candidate
-		end
-	end
-	return nil
 end
 
 export type DetailCandidate = { Key: any, Distance: number, Parts: number, Active: boolean }

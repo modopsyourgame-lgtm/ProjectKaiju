@@ -1,6 +1,10 @@
 --!strict
 -- 실제 외형이 저장된 모델 ID. 새 외형을 추가할 때 이 목록에도 등록한다.
 return {
+	Eq_Ship_15 = true,
+	Eq_Ship_05 = true,
+	Eq_Helicopter_02 = true,
+	Eq_Rifle_15 = true,
 	Eq_Apc_01 = true,
 	Eq_Apc_02 = true,
 	Eq_Apc_04 = true,

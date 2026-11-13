@@ -499,7 +499,7 @@ local function forget(record: VehicleRecord)
 end
 
 -- 등록된 차량이면 탑승자를 내려놓고 제거한다. 돌려주는 값: 제거했는가
-local function despawnVehicle(vehicle: Instance, reason: string): boolean
+local function despawnVehicle(vehicle: Instance, reason: string, alreadyDestroying: boolean?): boolean
 	local record = vehicles[vehicle]
 	if record == nil then
 		return false
@@ -516,7 +516,10 @@ local function despawnVehicle(vehicle: Instance, reason: string): boolean
 	verbose("%s 디스폰(%s)", record.Id, reason)
 	VehicleService.Despawned:Fire(record.Model, record.Owner, reason)
 	record.Janitor:Cleanup()
-	record.Model:Destroy()
+	-- Destroying 이벤트에서는 엔진이 이미 삭제 중이다. 재호출하면 잠긴 Parent 오류가 난다.
+	if not alreadyDestroying then
+		record.Model:Destroy()
+	end
 	return true
 end
 
@@ -837,7 +840,7 @@ local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOpti
 	end
 	-- 밖에서 모델을 지워도(Destroy) 장부가 남지 않게 한다
 	record.Janitor:Add(model.Destroying:Connect(function()
-		despawnVehicle(model, REASON_SERVER)
+		despawnVehicle(model, REASON_SERVER, true)
 	end))
 	vehicles[model] = record
 	if owner ~= nil then

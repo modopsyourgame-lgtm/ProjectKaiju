@@ -3,12 +3,37 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = script.Parent.Parent
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
+local Lod = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentLod"))
 
 local EquipmentVisual = {}
 local coveredParts = { Body = true, Turret = true, Wing = true, Tail = true, Rotor = true, TailBoom = true }
 
 function EquipmentVisual.isCovered(part: Instance): boolean
-	return coveredParts[part.Name] == true and part:IsA("BasePart")
+	return part:IsA("BasePart") and (coveredParts[part.Name] == true or part:IsA("Seat") or part:IsA("VehicleSeat"))
+end
+
+function EquipmentVisual.coarse(template: Model, cap: number): (Model, number)
+	local clone = template:Clone()
+	clone:SetAttribute("EquipmentSourceOrigin", template:GetPivot())
+	clone:SetAttribute("EquipmentSourceSize", template:GetExtentsSize())
+	local candidates = {}
+	for index, part in clone:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			table.insert(candidates, { Key = part, Index = index, Volume = part.Size.X * part.Size.Y * part.Size.Z })
+		end
+	end
+	local selected = Lod.largest(candidates, cap)
+	local count = 0
+	for _, part in clone:GetDescendants() do
+		if part:IsA("BasePart") then
+			if selected[part] then
+				count += 1
+			else
+				part:Destroy()
+			end
+		end
+	end
+	return clone, count
 end
 
 function EquipmentVisual.template(group: string, id: string): (Model?, number)
@@ -44,9 +69,9 @@ function EquipmentVisual.attach(
 ): Model
 	local skin = template:Clone()
 	skin.Name = "EquipmentVisual"
-	local origin = skin:GetPivot()
+	local origin = skin:GetAttribute("EquipmentSourceOrigin") or skin:GetPivot()
 	local rotation = CFrame.Angles(0, math.rad(yaw or 0), 0)
-	local size = skin:GetExtentsSize()
+	local size = skin:GetAttribute("EquipmentSourceSize") or skin:GetExtentsSize()
 	local length = if (yaw or 0) % 180 == 0 then size.Z else size.X
 	local factor = if targetLength and length > 0 then targetLength / length else 1
 	for _, part in skin:GetDescendants() do

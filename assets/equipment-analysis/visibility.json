@@ -1,0 +1,2015 @@
+{
+  "DateUTC": "2026-11-13",
+  "Logs": [
+    "0.747.0.7471481_20261113T130948Z_Studio_CD414_last.log",
+    "0.747.0.7471481_20261113T130957Z_Studio_B4B13_last.log",
+    "0.747.0.7471481_20261113T130958Z_Studio_9FF88_last.log"
+  ],
+  "CompleteLine": "2026-11-13T13:13:08.794Z,200.794846,6eb8,6,Info [FLog::CreatorOutput] [LOD-2P] COMPLETE 142 rows near/far both clients / cleanup / preload",
+  "Rows": [
+    {
+      "Id": "Eq_Rifle_01",
+      "Appearance": "Eq_Rifle_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_02",
+      "Appearance": "Eq_Rifle_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_03",
+      "Appearance": "Eq_Rifle_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_04",
+      "Appearance": "Eq_Rifle_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_05",
+      "Appearance": "Eq_Rifle_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_06",
+      "Appearance": "Eq_Rifle_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_07",
+      "Appearance": "Eq_Rifle_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_08",
+      "Appearance": "Eq_Rifle_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_09",
+      "Appearance": "Eq_Rifle_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_10",
+      "Appearance": "Eq_Rifle_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_11",
+      "Appearance": "Eq_Rifle_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_12",
+      "Appearance": "Eq_Rifle_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_13",
+      "Appearance": "Eq_Rifle_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_14",
+      "Appearance": "Eq_Rifle_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_15",
+      "Appearance": "Eq_Rifle_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Rifle_16",
+      "Appearance": "Eq_Rifle_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_01",
+      "Appearance": "Eq_Apc_01",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_02",
+      "Appearance": "Eq_Apc_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_03",
+      "Appearance": "Eq_Apc_01",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_04",
+      "Appearance": "Eq_Apc_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_05",
+      "Appearance": "Eq_Apc_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_06",
+      "Appearance": "Eq_Apc_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_07",
+      "Appearance": "Eq_Apc_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_08",
+      "Appearance": "Eq_Apc_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_09",
+      "Appearance": "Eq_Apc_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_10",
+      "Appearance": "Eq_Apc_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_11",
+      "Appearance": "Eq_Apc_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_12",
+      "Appearance": "Eq_Apc_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_13",
+      "Appearance": "Eq_Apc_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_14",
+      "Appearance": "Eq_Apc_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Apc_15",
+      "Appearance": "Eq_Apc_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_01",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_02",
+      "Appearance": "Eq_Tank_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_03",
+      "Appearance": "Eq_Tank_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_04",
+      "Appearance": "Eq_Tank_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_05",
+      "Appearance": "Eq_Tank_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_06",
+      "Appearance": "Eq_Tank_06",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_07",
+      "Appearance": "Eq_Tank_06",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_08",
+      "Appearance": "Eq_Tank_06",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_09",
+      "Appearance": "Eq_Tank_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_10",
+      "Appearance": "Eq_Tank_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_11",
+      "Appearance": "Eq_Tank_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_12",
+      "Appearance": "Eq_Tank_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_13",
+      "Appearance": "Eq_Tank_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_14",
+      "Appearance": "Eq_Tank_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Tank_15",
+      "Appearance": "Eq_Tank_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_01",
+      "Appearance": "Eq_Artillery_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_02",
+      "Appearance": "Eq_Artillery_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_03",
+      "Appearance": "Eq_Artillery_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_04",
+      "Appearance": "Eq_Artillery_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_05",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_06",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_07",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_08",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_09",
+      "Appearance": "Eq_Artillery_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_10",
+      "Appearance": "Eq_Artillery_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_11",
+      "Appearance": "Eq_Artillery_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_12",
+      "Appearance": "Eq_Artillery_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_13",
+      "Appearance": "Eq_Artillery_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_14",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Artillery_15",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_01",
+      "Appearance": "Eq_Helicopter_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_02",
+      "Appearance": "Eq_Helicopter_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_03",
+      "Appearance": "Eq_Helicopter_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_04",
+      "Appearance": "Eq_Helicopter_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_05",
+      "Appearance": "Eq_Helicopter_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_06",
+      "Appearance": "Eq_Helicopter_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_07",
+      "Appearance": "Eq_Helicopter_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_08",
+      "Appearance": "Eq_Helicopter_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_09",
+      "Appearance": "Eq_Helicopter_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_10",
+      "Appearance": "Eq_Helicopter_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_11",
+      "Appearance": "Eq_Helicopter_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_12",
+      "Appearance": "Eq_Helicopter_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_13",
+      "Appearance": "Eq_Helicopter_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_14",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Helicopter_15",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_01",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_02",
+      "Appearance": "Eq_Launcher_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_03",
+      "Appearance": "Eq_Launcher_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_04",
+      "Appearance": "Eq_Launcher_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_05",
+      "Appearance": "Eq_Launcher_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_06",
+      "Appearance": "Eq_Launcher_06",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_07",
+      "Appearance": "Eq_Launcher_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_08",
+      "Appearance": "Eq_Launcher_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_09",
+      "Appearance": "Eq_Launcher_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Launcher_10",
+      "Appearance": "Eq_Launcher_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Radar_01",
+      "Appearance": "Eq_Radar_01",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Radar_02",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Radar_03",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Radar_04",
+      "Appearance": "Eq_Radar_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Radar_05",
+      "Appearance": "Eq_Radar_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_01",
+      "Appearance": "Eq_Ship_01",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_02",
+      "Appearance": "Eq_Ship_01",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_03",
+      "Appearance": "Eq_Ship_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_04",
+      "Appearance": "Eq_Ship_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_05",
+      "Appearance": "Eq_Ship_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_06",
+      "Appearance": "Eq_Ship_06",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_07",
+      "Appearance": "Eq_Ship_06",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_08",
+      "Appearance": "Eq_Ship_06",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_09",
+      "Appearance": "Eq_Ship_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_10",
+      "Appearance": "Eq_Ship_10",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_11",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_12",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_13",
+      "Appearance": "Eq_Ship_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_14",
+      "Appearance": "Eq_Ship_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Ship_15",
+      "Appearance": "Eq_Ship_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_01",
+      "Appearance": "Eq_Bomber_01",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_02",
+      "Appearance": "Eq_Bomber_01",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_03",
+      "Appearance": "Eq_Bomber_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_04",
+      "Appearance": "Eq_Bomber_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_05",
+      "Appearance": "Eq_Bomber_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_06",
+      "Appearance": "Eq_Bomber_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_07",
+      "Appearance": "Eq_Bomber_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_08",
+      "Appearance": "Eq_Bomber_08",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_09",
+      "Appearance": "Eq_Bomber_09",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_10",
+      "Appearance": "Eq_Bomber_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_11",
+      "Appearance": "Eq_Bomber_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_12",
+      "Appearance": "Eq_Bomber_12",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_13",
+      "Appearance": "Eq_Bomber_11",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_14",
+      "Appearance": "Eq_Bomber_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_15",
+      "Appearance": "Eq_Bomber_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Bomber_16",
+      "Appearance": "Eq_Bomber_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_01",
+      "Appearance": "Eq_Fighter_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_02",
+      "Appearance": "Eq_Fighter_02",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_03",
+      "Appearance": "Eq_Fighter_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_04",
+      "Appearance": "Eq_Fighter_04",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_05",
+      "Appearance": "Eq_Fighter_05",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_06",
+      "Appearance": "Eq_Fighter_03",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_07",
+      "Appearance": "Eq_Fighter_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_08",
+      "Appearance": "Eq_Fighter_08",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_09",
+      "Appearance": "Eq_Fighter_07",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_10",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_11",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_12",
+      "Appearance": "Placeholder",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_13",
+      "Appearance": "Eq_Fighter_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_14",
+      "Appearance": "Eq_Fighter_14",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_15",
+      "Appearance": "Eq_Fighter_15",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_16",
+      "Appearance": "Eq_Fighter_13",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_17",
+      "Appearance": "Eq_Fighter_17",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_18",
+      "Appearance": "Eq_Fighter_17",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_19",
+      "Appearance": "Eq_Fighter_19",
+      "NearFarBothClients": "Passed"
+    },
+    {
+      "Id": "Eq_Fighter_20",
+      "Appearance": "Eq_Fighter_20",
+      "NearFarBothClients": "Passed"
+    }
+  ],
+  "Clients": {
+    "Player2": {
+      "PreloadInstances": 1632,
+      "PreloadFailures": 0,
+      "Vehicles": {
+        "Eq_Apc_01": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_02": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_03": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_04": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 5
+        },
+        "Eq_Apc_05": {
+          "Near": 142,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_06": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 5
+        },
+        "Eq_Apc_07": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Apc_08": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Apc_09": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_10": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_11": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Apc_12": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Apc_13": {
+          "Near": 20,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_14": {
+          "Near": 20,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_15": {
+          "Near": 20,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_01": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Tank_02": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_03": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_04": {
+          "Near": 19,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_05": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_06": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_07": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_08": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_09": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 4
+        },
+        "Eq_Tank_10": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 4
+        },
+        "Eq_Tank_11": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_12": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 4
+        },
+        "Eq_Tank_13": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_14": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_15": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_01": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_02": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_03": {
+          "Near": 110,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_04": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Artillery_05": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_06": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_07": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_08": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_09": {
+          "Near": 26,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_10": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_11": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_12": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_13": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_14": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_15": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Helicopter_01": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_02": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_03": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_04": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_05": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_06": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_07": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_08": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_09": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_10": {
+          "Near": 38,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_11": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_12": {
+          "Near": 16,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_13": {
+          "Near": 16,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_14": {
+          "Near": 6,
+          "Far": 6,
+          "LiveLodParts": 0
+        },
+        "Eq_Helicopter_15": {
+          "Near": 6,
+          "Far": 6,
+          "LiveLodParts": 0
+        },
+        "Eq_Launcher_01": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Launcher_02": {
+          "Near": 124,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_03": {
+          "Near": 124,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_04": {
+          "Near": 124,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_05": {
+          "Near": 77,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_06": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 3
+        },
+        "Eq_Launcher_07": {
+          "Near": 77,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_08": {
+          "Near": 47,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_09": {
+          "Near": 47,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_10": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Radar_01": {
+          "Near": 93,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Radar_02": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 0
+        },
+        "Eq_Radar_03": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 0
+        },
+        "Eq_Radar_04": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Radar_05": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_01": {
+          "Near": 294,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_02": {
+          "Near": 294,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_03": {
+          "Near": 264,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_04": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_05": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 5
+        },
+        "Eq_Ship_06": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_07": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_08": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_09": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Ship_10": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_11": {
+          "Near": 13,
+          "Far": 13,
+          "LiveLodParts": 0
+        },
+        "Eq_Ship_12": {
+          "Near": 13,
+          "Far": 13,
+          "LiveLodParts": 0
+        },
+        "Eq_Ship_13": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Ship_14": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Ship_15": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Bomber_01": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_02": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_03": {
+          "Near": 83,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_04": {
+          "Near": 76,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_05": {
+          "Near": 113,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_06": {
+          "Near": 83,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_07": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_08": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_09": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_10": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_11": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_12": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_13": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_14": {
+          "Near": 30,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_15": {
+          "Near": 30,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_16": {
+          "Near": 30,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_01": {
+          "Near": 109,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_02": {
+          "Near": 109,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_03": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_04": {
+          "Near": 13,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_05": {
+          "Near": 19,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_06": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_07": {
+          "Near": 53,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_08": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 3
+        },
+        "Eq_Fighter_09": {
+          "Near": 53,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_10": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Fighter_11": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Fighter_12": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Fighter_13": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Fighter_14": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Fighter_15": {
+          "Near": 27,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_16": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Fighter_17": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_18": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_19": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_20": {
+          "Near": 32,
+          "Far": 6,
+          "LiveLodParts": 7
+        }
+      },
+      "RiflesPassedByServerAcknowledgement": 16
+    },
+    "Player1": {
+      "PreloadInstances": 1632,
+      "PreloadFailures": 0,
+      "Vehicles": {
+        "Eq_Apc_01": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_02": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_03": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_04": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 5
+        },
+        "Eq_Apc_05": {
+          "Near": 142,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_06": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 5
+        },
+        "Eq_Apc_07": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Apc_08": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Apc_09": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_10": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_11": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Apc_12": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Apc_13": {
+          "Near": 20,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_14": {
+          "Near": 20,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Apc_15": {
+          "Near": 20,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_01": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Tank_02": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_03": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_04": {
+          "Near": 19,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_05": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_06": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_07": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_08": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_09": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 4
+        },
+        "Eq_Tank_10": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 4
+        },
+        "Eq_Tank_11": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_12": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 4
+        },
+        "Eq_Tank_13": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_14": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Tank_15": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_01": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_02": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_03": {
+          "Near": 110,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_04": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Artillery_05": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_06": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_07": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_08": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_09": {
+          "Near": 26,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_10": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_11": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_12": {
+          "Near": 7,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_13": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Artillery_14": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Artillery_15": {
+          "Near": 3,
+          "Far": 3,
+          "LiveLodParts": 0
+        },
+        "Eq_Helicopter_01": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_02": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_03": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_04": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_05": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_06": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_07": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_08": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Helicopter_09": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_10": {
+          "Near": 38,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_11": {
+          "Near": 22,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_12": {
+          "Near": 16,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_13": {
+          "Near": 16,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Helicopter_14": {
+          "Near": 6,
+          "Far": 6,
+          "LiveLodParts": 0
+        },
+        "Eq_Helicopter_15": {
+          "Near": 6,
+          "Far": 6,
+          "LiveLodParts": 0
+        },
+        "Eq_Launcher_01": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Launcher_02": {
+          "Near": 124,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_03": {
+          "Near": 124,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_04": {
+          "Near": 124,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_05": {
+          "Near": 77,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_06": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 3
+        },
+        "Eq_Launcher_07": {
+          "Near": 77,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_08": {
+          "Near": 47,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_09": {
+          "Near": 47,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Launcher_10": {
+          "Near": 8,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Radar_01": {
+          "Near": 93,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Radar_02": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 0
+        },
+        "Eq_Radar_03": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 0
+        },
+        "Eq_Radar_04": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Radar_05": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_01": {
+          "Near": 294,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_02": {
+          "Near": 294,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_03": {
+          "Near": 264,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_04": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_05": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 5
+        },
+        "Eq_Ship_06": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_07": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_08": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_09": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Ship_10": {
+          "Near": 300,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Ship_11": {
+          "Near": 13,
+          "Far": 13,
+          "LiveLodParts": 0
+        },
+        "Eq_Ship_12": {
+          "Near": 13,
+          "Far": 13,
+          "LiveLodParts": 0
+        },
+        "Eq_Ship_13": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Ship_14": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Ship_15": {
+          "Near": 5,
+          "Far": 5,
+          "LiveLodParts": 6
+        },
+        "Eq_Bomber_01": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_02": {
+          "Near": 15,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_03": {
+          "Near": 83,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_04": {
+          "Near": 76,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_05": {
+          "Near": 113,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_06": {
+          "Near": 83,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_07": {
+          "Near": 150,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_08": {
+          "Near": 24,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_09": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_10": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_11": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_12": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_13": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Bomber_14": {
+          "Near": 30,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_15": {
+          "Near": 30,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Bomber_16": {
+          "Near": 30,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_01": {
+          "Near": 109,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_02": {
+          "Near": 109,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_03": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_04": {
+          "Near": 13,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_05": {
+          "Near": 19,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_06": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_07": {
+          "Near": 53,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_08": {
+          "Near": 2,
+          "Far": 2,
+          "LiveLodParts": 3
+        },
+        "Eq_Fighter_09": {
+          "Near": 53,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_10": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Fighter_11": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Fighter_12": {
+          "Near": 4,
+          "Far": 4,
+          "LiveLodParts": 0
+        },
+        "Eq_Fighter_13": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Fighter_14": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Fighter_15": {
+          "Near": 27,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_16": {
+          "Near": 1,
+          "Far": 1,
+          "LiveLodParts": 2
+        },
+        "Eq_Fighter_17": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_18": {
+          "Near": 11,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_19": {
+          "Near": 62,
+          "Far": 6,
+          "LiveLodParts": 7
+        },
+        "Eq_Fighter_20": {
+          "Near": 32,
+          "Far": 6,
+          "LiveLodParts": 7
+        }
+      },
+      "RiflesPassedByServerAcknowledgement": 16
+    }
+  },
+  "Checks": [
+    "142 rows on each client",
+    "near/far visible parts > 0",
+    "coarse visible parts <= 6",
+    "original colors",
+    "placeholder seats hidden",
+    "live LOD parts <= 1500",
+    "destroyed vehicle visual cleanup",
+    "mesh preload without failures"
+  ],
+  "Output": {
+    "ProjectErrors": 0,
+    "KnownRobloxWarnings": [
+      "Studio asset type mismatch 203785492",
+      "Player2 CoreGui CreatorType and dependent Roblox module initialization"
+    ],
+    "Fixed": "VehicleService recursive Destroy from Destroying callback; full 142-row rerun has no server CreatorError"
+  }
+}

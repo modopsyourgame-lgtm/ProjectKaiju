@@ -23,7 +23,14 @@ local count = 0
 for _, entry in roster do
 	local sample = surfaces[entry.Id]
 	if not sample then
-		continue
+		local path = "assets/equipment/" .. entry.Group .. "/" .. entry.Id .. ".rbxm"
+		if entry.Group == "Rifle" or not fs.isFile(path) then
+			continue
+		end
+		local model = rbx.deserializeModel(fs.readFile(path))[1]
+		local lo, hi = Geometry.bounds(Geometry.parts(model), rbx.CFrame.identity)
+		local size = hi - lo
+		sample = { Points = {}, Size = { size.X, size.Y, size.Z } }
 	end
 	local atoms = {}
 	for _, p in sample.Points do

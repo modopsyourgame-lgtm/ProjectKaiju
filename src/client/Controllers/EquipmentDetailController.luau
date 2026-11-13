@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local Lod = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentLod"))
 local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local EquipmentRig = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentRig"))
@@ -13,9 +13,10 @@ local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("Vehicle
 local VehicleDynamics = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDynamics"))
 local Names = require(Shared:WaitForChild("Names"))
 
-type Visual = { Template: Model, Parts: number }
+type Visual = { Template: Model, Parts: number, Coarse: Model, CoarseParts: number }
 type Detail = {
 	Holder: Model,
+	Mode: string,
 	Anchor: Part,
 	Body: BasePart,
 	Hidden: { [BasePart]: number },
@@ -52,9 +53,10 @@ function Controller.Start(ctx: { Config: any })
 		detail.Holder:Destroy()
 	end
 
-	local function add(vehicle: Model, body: BasePart, visual: Visual)
+	local function add(vehicle: Model, body: BasePart, visual: Visual, mode: string)
 		local holder = Instance.new("Model")
 		holder.Name = vehicle.Name
+		holder:SetAttribute("EquipmentLod", mode)
 		local anchor = Instance.new("Part")
 		anchor.Name = "DetailOrigin"
 		anchor.Transparency = 1
@@ -67,7 +69,7 @@ function Controller.Start(ctx: { Config: any })
 		local length = vehicle:GetAttribute("EquipmentVisualLength")
 		local yaw = vehicle:GetAttribute("EquipmentVisualYaw")
 		local skin = EquipmentVisual.attach(
-			visual.Template,
+			if mode == "Detail" then visual.Template else visual.Coarse,
 			holder,
 			anchor,
 			if type(length) == "number" then length else nil,
@@ -78,7 +80,9 @@ function Controller.Start(ctx: { Config: any })
 		source.Value = vehicle
 		source.Parent = holder
 		local id = vehicle:GetAttribute(Names.Attr.EquipmentAppearance)
-		local rig = if type(id) == "string" and type(length) == "number"
+		local rig = if mode == "Detail"
+				and type(id) == "string"
+				and type(length) == "number"
 			then EquipmentRig.attach(skin, anchor, id, length, yaw or 0)
 			else nil
 		local hidden: { [BasePart]: number } = {}
@@ -88,14 +92,22 @@ function Controller.Start(ctx: { Config: any })
 				part.LocalTransparencyModifier = 1
 			end
 		end
-		active[vehicle] =
-			{ Holder = holder, Anchor = anchor, Body = body, Hidden = hidden, Length = length, Yaw = yaw, Rig = rig }
+		active[vehicle] = {
+			Holder = holder,
+			Mode = mode,
+			Anchor = anchor,
+			Body = body,
+			Hidden = hidden,
+			Length = length,
+			Yaw = yaw,
+			Rig = rig,
+		}
 		holder.Parent = folder
 	end
 
 	local function refresh()
 		local camera = workspace.CurrentCamera
-		local candidates: { Equipment.DetailCandidate } = {}
+		local candidates = {}
 		local visuals: { [Model]: Visual } = {}
 		if camera then
 			for _, vehicle in CollectionService:GetTagged(Names.Tag.Vehicle) do
@@ -108,30 +120,37 @@ function Controller.Start(ctx: { Config: any })
 				if not body or not entry then
 					continue
 				end
-				local distance = (camera.CFrame.Position - body.Position).Magnitude
-				if distance > config.ExitDistance then
-					continue
-				end
+				local point = body.CFrame:PointToObjectSpace(camera.CFrame.Position)
+				local distance = Lod.surfaceDistance(
+					{ point.X, point.Y, point.Z },
+					{ body.Size.X, body.Size.Y, body.Size.Z }
+				)
 				local visual = templates[entry.Id]
 				if visual == nil then
 					local template, parts = EquipmentVisual.template(entry.Group, entry.Id)
 					if template == nil then
 						continue
 					end
-					visual = { Template = template, Parts = parts + 1 } -- 투명 고정점도 예산에 센다.
+					local coarse, coarseParts = EquipmentVisual.coarse(template, config.CoarseMaxParts)
+					visual = { Template = template, Parts = parts + 1, Coarse = coarse, CoarseParts = coarseParts + 1 } -- 투명 고정점도 예산에 센다.
 					templates[entry.Id] = visual
 				end
 				visuals[vehicle] = visual
-				table.insert(
-					candidates,
-					{ Key = vehicle, Distance = distance, Parts = visual.Parts, Active = active[vehicle] ~= nil }
-				)
+				table.insert(candidates, {
+					Key = vehicle,
+					Index = #candidates + 1,
+					Distance = distance,
+					Parts = visual.Parts,
+					CoarseParts = visual.CoarseParts,
+					Active = if active[vehicle] then active[vehicle].Mode else nil,
+				})
 			end
 		end
-		local selected = Equipment.selectDetail(candidates, config)
+		local selected = Lod.select(candidates, config)
 		for vehicle, detail in active do
 			if
 				not selected[vehicle]
+				or selected[vehicle] ~= detail.Mode
 				or vehicle:GetAttribute("EquipmentVisualLength") ~= detail.Length
 				or vehicle:GetAttribute("EquipmentVisualYaw") ~= detail.Yaw
 			then
@@ -141,7 +160,7 @@ function Controller.Start(ctx: { Config: any })
 		for vehicle, visual in visuals do
 			local body = vehicle.PrimaryPart
 			if selected[vehicle] and body and not active[vehicle] then
-				add(vehicle, body, visual)
+				add(vehicle, body, visual, selected[vehicle])
 			end
 		end
 	end

@@ -86,3 +86,13 @@ Bf 109 G-6의 수정 외형 사본은 원본과 동일한 CC BY-SA 4.0 조건으
 | Su-35 | EternalNitemareFiend (사용 시 게시자 표기 요청) | [143358238](https://create.roblox.com/store/asset/143358238) |
 | P-18 | Letaij · 차체 [t_urkic](https://www.roblox.com/users/157819759/profile) | [4803627011](https://create.roblox.com/store/asset/4803627011) |
 | Parol-4 IFF | Letaij · 차체 [t_urkic](https://www.roblox.com/users/157819759/profile) | [4851570309](https://create.roblox.com/store/asset/4851570309) |
+
+## 2026-11-13 대체 외형 추가
+
+| 장비 | 게시자·원작자 | Creator Store |
+|---|---|---|
+| AK-12 | 게시자 emanuelbayah. Warbound 팩에서 가져왔으며 원작자는 모른다고 게시자가 명시 | [10511055569](https://create.roblox.com/store/asset/10511055569) |
+| OH-6 Cayuse | Mattdr1 | [105503466](https://create.roblox.com/store/asset/105503466) |
+| Arleigh Burke급 / USS Nimitz | 게시자 terran4629. 원작 Bandai Namco / Ace Combat 7(게시 설명) | [90221610186938](https://create.roblox.com/store/asset/90221610186938) |
+
+의심스러운 표식을 포함할 수 있는 표면 이미지도 제거했다. 제거한 부품/이미지 경로와 원래 좌석, 게시자, 삼각형 상한은 `assets/equipment-analysis/alternatives.json`에 기록한다. 메시에 포함된 형상 자체는 유지한다.

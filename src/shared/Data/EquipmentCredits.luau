@@ -1,6 +1,9 @@
 --!strict
 -- Studio에서 가져와 정리한 실제 적용 모델의 게시자와 원작자.
 return {
+	"AK-12 · 게시자 emanuelbayah · Warbound 원작자 미상(게시자 명시)",
+	"OH-6 Cayuse · Mattdr1",
+	"Arleigh Burke / USS Nimitz · 게시자 terran4629 · Bandai Namco / Ace Combat 7",
 	"Lee–Enfield · Bulbasaur8724_xpro",
 	"Kar98k · LynxWay",
 	"M1 Garand · XBACKON1",

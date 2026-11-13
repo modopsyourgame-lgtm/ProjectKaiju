@@ -756,7 +756,7 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 
 ## 모델 단위 방향 보정
 
-실제 외형 70개 중 **직접 보정 56개**, 자동 방향 적용 8개, 수동 저장 완료 6개다.
+실제 외형 74개 중 **직접 보정 59개**, 자동 방향 적용 9개, 수동 저장 완료 6개다.
 같은 외형을 사용하는 편성 장비는 보정값을 공유한다. 회색 외형은 집계에서 제외한다.
 
 위의 142종 표는 외형 표시 점검 당시 기록이다. 밀폐 장비의 현재 보정 대상은 아래 목록을 따른다.
@@ -795,6 +795,7 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 | Eq_Fighter_15 | Rafale | Rafale | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
 | Eq_Fighter_17 | F-22 Raptor | F-22 Raptor, F-35A Lightning II | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
 | Eq_Fighter_19 | J-20 | J-20 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Helicopter_02 | OH-6 Cayuse | Mi-4, OH-6 Cayuse, UH-1 Huey, Mi-8 | 가장 긴 수평 축을 구분하기 어려움 |
 | Eq_Helicopter_05 | AH-1 Cobra | AH-1 Cobra, AH-6 Little Bird, Ka-29 | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
 | Eq_Helicopter_07 | Mi-24 Hind | Mi-24 Hind | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
 | Eq_Helicopter_09 | AH-64 Apache | AH-64 Apache, Mi-28 Havoc | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
@@ -817,8 +818,10 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 | Eq_Ship_01 | USS Fletcher | USS Fletcher, Akizuki | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
 | Eq_Ship_03 | USS Allen M. Sumner | USS Allen M. Sumner | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
 | Eq_Ship_04 | USS Gearing | USS Gearing | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Eq_Ship_05 | Arleigh Burke급 | Arleigh Burke급 | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
 | Eq_Ship_06 | HMS Warspite | HMS Warspite, HMS King George V, Bismarck | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
 | Eq_Ship_09 | Yamato | Yamato | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Eq_Ship_15 | USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
 | Eq_Tank_03 | M4 Sherman | Panzer II, M4 Sherman | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
 | Eq_Tank_10 | T-80U | T-72, T-80U, Challenger 2 | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
 
@@ -973,7 +976,7 @@ Studio R15 실측 키 5.09375 studs를 1.75 m에 대응한다. 머리·몸통·�
 
 ## 포탑·포신 분리 검사
 
-포탑 종류의 고유 모델 29개: 자동 적용 2개, 직접 지정 필요 27개. 같은 외형을 쓰는 장비는 이 설정을 공유한다.
+유형 기준 자동 검사 후보는 고유 모델 31개: 자동 적용 2개, 낮은 확신 29개다. 낮은 확신 후보 중 무장이 없는 Nimitz 공용 외형 1개를 제외하면 실제 직접 지정 대상은 28개다. 같은 외형을 쓰는 장비는 이 설정을 공유한다.
 
 단일 메시 2개(LAV-25, Yamato)는 원본 부품 분리가 필요하다. 차량의 판정·체력·피해는 유지한다.
 
@@ -1005,9 +1008,11 @@ Studio R15 실측 키 5.09375 studs를 1.75 m에 대응한다. 머리·몸통·�
 | Eq_Ship_01 | USS Fletcher | USS Fletcher, Akizuki | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Ship_03 | USS Allen M. Sumner | USS Allen M. Sumner | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Ship_04 | USS Gearing | USS Gearing | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Ship_05 | Arleigh Burke급 | Arleigh Burke급 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Ship_06 | HMS Warspite | HMS Warspite, HMS King George V, Bismarck | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
 | Eq_Ship_09 | Yamato | Yamato | 포탑 지정 필요 | 단일 메시: 원본 포탑·포신 분리 필요 |
 | Eq_Ship_10 | USS Iowa | USS Iowa | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Ship_15 | USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | 포탑 지정 불필요 | 현재 항모 규칙은 무장 없음. 방향 보정만 유지 |
 
 ## 소총 방향·손잡이 보정
 
@@ -1020,6 +1025,7 @@ Studio R15 실측 키 5.09375 studs를 1.75 m에 대응한다. 머리·몸통·�
 | M16A1 (Eq_Rifle_09) | M16A1, AK-74 | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
 | AUG (Eq_Rifle_11) | AUG | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
 | G36 (Eq_Rifle_13) | M4A1, G36 | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
+| AK-12 (Eq_Rifle_15) | HK416A5, AK-12, XM7 | 직접 보정 | 직접 보정 | 독립 총열·개머리 단서를 모두 확인하지 못함 |
 
 ## 장갑차 앞 방향 재검사 (피드백 2차)
 
@@ -1040,3 +1046,297 @@ Studio R15 실측 키 5.09375 studs를 1.75 m에 대응한다. 머리·몸통·�
 위 180도 보정은 수평 방향만 바꾸므로 길이·체력·가속·무장 피해는 유지한다. 충돌 상자·좌석·창문·무장 기준은 동일한 모델별 회전을 사용한다.
 
 검증: Lune 방향·모델 공유 검사 통과. Studio 서버+2클라이언트에서 9개 모델의 회전값·복제를 확인하고 수정된 M3/Sd.Kfz.251 앞부분이 -Z 화살표와 일치함을 확인했다(2026-11-13 12:11 UTC, [APC-2P] COMPLETE).
+
+## 피드백 2차 최종 외형 분류 (2026-11-13)
+
+실제 보관 모델 70 → 74개. 같은 단계 대체 외형 포함 114 → 125종, 회색 플레이스홀더 28 → 17종. 아래 결과가 이전 시점의 표시 표보다 최신이다.
+
+| 종류 | 전체 | 외형 적용 전→후 | 고유 모델 | 플레이스홀더 전→후 |
+|---|---:|---:|---:|---:|
+| Apc | 15 | 15 → 15 | 9 | 0 → 0 |
+| Artillery | 15 | 9 → 9 | 7 | 6 → 6 |
+| Bomber | 16 | 16 → 16 | 10 | 0 → 0 |
+| Fighter | 20 | 17 → 17 | 12 | 3 → 3 |
+| Helicopter | 15 | 9 → 13 | 6 | 6 → 2 |
+| Launcher | 10 | 9 → 9 | 5 | 1 → 1 |
+| Radar | 5 | 3 → 3 | 2 | 2 → 2 |
+| Rifle | 16 | 13 → 16 | 8 | 3 → 0 |
+| Ship | 15 | 9 → 13 | 8 | 6 → 2 |
+| Tank | 15 | 14 → 14 | 7 | 1 → 1 |
+
+원인 분류: (a) 검증된 모델 없음, (b) 거리/예산에 따른 외형 전환, (c) 가져오기 회전 문제, (d) 대체 연결 누락, (e) 회색 좌석 등 기본 부품 노출. Rojo 빌드에서 메시 데이터가 손실되는 사례와 대체 연결 누락은 이번 검사에서 발견하지 못했다. (c)의 10개는 원본과 일치하는 위쪽 축을 복원했다.
+
+| 장비 | 현재 외형 | 원인·조치 | 근거리 / 원거리 표시 |
+|---|---|---|---|
+| Mosin–Nagant (Eq_Rifle_01) | Eq_Rifle_02 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| Lee–Enfield (Eq_Rifle_02) | Eq_Rifle_02 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| Kar98k (Eq_Rifle_03) | Eq_Rifle_03 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| M1 Garand (Eq_Rifle_04) | Eq_Rifle_04 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| StG 44 (Eq_Rifle_05) | Eq_Rifle_07 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| AK-47 (Eq_Rifle_06) | Eq_Rifle_07 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| FN FAL (Eq_Rifle_07) | Eq_Rifle_07 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| G3A3 (Eq_Rifle_08) | Eq_Rifle_07 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| M16A1 (Eq_Rifle_09) | Eq_Rifle_09 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| AK-74 (Eq_Rifle_10) | Eq_Rifle_09 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| AUG (Eq_Rifle_11) | Eq_Rifle_11 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| M4A1 (Eq_Rifle_12) | Eq_Rifle_13 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| G36 (Eq_Rifle_13) | Eq_Rifle_13 | 근접 회색 미재현; 손잡이/선택 저장 수정, 실제 외형 유지 | 2명 정상 / 2명 정상 |
+| HK416A5 (Eq_Rifle_14) | Eq_Rifle_15 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| AK-12 (Eq_Rifle_15) | Eq_Rifle_15 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| XM7 (Eq_Rifle_16) | Eq_Rifle_15 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| M3 Half-track (Eq_Apc_01) | Eq_Apc_01 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Sd.Kfz. 251 (Eq_Apc_02) | Eq_Apc_02 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| BTR-152 (Eq_Apc_03) | Eq_Apc_01 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| M113 (Eq_Apc_04) | Eq_Apc_04 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| BTR-60 (Eq_Apc_05) | Eq_Apc_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| MT-LB (Eq_Apc_06) | Eq_Apc_04 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| BTR-70 (Eq_Apc_07) | Eq_Apc_07 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| BMP-1 (Eq_Apc_08) | Eq_Apc_07 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| BTR-80 (Eq_Apc_09) | Eq_Apc_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| BMP-2 (Eq_Apc_10) | Eq_Apc_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| LAV-25 (Eq_Apc_11) | Eq_Apc_11 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Stryker (Eq_Apc_12) | Eq_Apc_11 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| BMP-3 (Eq_Apc_13) | Eq_Apc_13 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| CV9030 (Eq_Apc_14) | Eq_Apc_13 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Puma (Eq_Apc_15) | Eq_Apc_13 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Renault FT (Eq_Tank_01) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| Panzer II (Eq_Tank_02) | Eq_Tank_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| M4 Sherman (Eq_Tank_03) | Eq_Tank_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| T-34-85 (Eq_Tank_04) | Eq_Tank_04 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Tiger I (Eq_Tank_05) | Eq_Tank_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Centurion (Eq_Tank_06) | Eq_Tank_06 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| T-55 (Eq_Tank_07) | Eq_Tank_06 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Leopard 1 (Eq_Tank_08) | Eq_Tank_06 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| T-72 (Eq_Tank_09) | Eq_Tank_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| T-80U (Eq_Tank_10) | Eq_Tank_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| M1A2 Abrams (Eq_Tank_11) | Eq_Tank_11 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Challenger 2 (Eq_Tank_12) | Eq_Tank_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Type 10 (Eq_Tank_13) | Eq_Tank_15 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Leopard 2A7 (Eq_Tank_14) | Eq_Tank_15 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| T-90M (Eq_Tank_15) | Eq_Tank_15 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Grille Ausf. M (Eq_Artillery_01) | Eq_Artillery_02 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| M7 Priest (Eq_Artillery_02) | Eq_Artillery_02 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| SU-122 (Eq_Artillery_03) | Eq_Artillery_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| ISU-152 (Eq_Artillery_04) | Eq_Artillery_04 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Bandkanon 1C (Eq_Artillery_05) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| 2S1 Gvozdika (Eq_Artillery_06) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| 2S3M Akatsiya (Eq_Artillery_07) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| Type 75 (Eq_Artillery_08) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| 2S7 Pion (Eq_Artillery_09) | Eq_Artillery_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| 2S9 Nona (Eq_Artillery_10) | Eq_Artillery_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| G6 Rhino (Eq_Artillery_11) | Eq_Artillery_11 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| 2S19 Msta-S (Eq_Artillery_12) | Eq_Artillery_11 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| M109 Paladin (Eq_Artillery_13) | Eq_Artillery_13 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| PzH 2000 (Eq_Artillery_14) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| K9 Thunder (Eq_Artillery_15) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| Mi-4 (Eq_Helicopter_01) | Eq_Helicopter_02 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| OH-6 Cayuse (Eq_Helicopter_02) | Eq_Helicopter_02 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| UH-1 Huey (Eq_Helicopter_03) | Eq_Helicopter_02 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| Mi-8 (Eq_Helicopter_04) | Eq_Helicopter_02 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| AH-1 Cobra (Eq_Helicopter_05) | Eq_Helicopter_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| AH-6 Little Bird (Eq_Helicopter_06) | Eq_Helicopter_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Mi-24 Hind (Eq_Helicopter_07) | Eq_Helicopter_07 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Ka-29 (Eq_Helicopter_08) | Eq_Helicopter_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| AH-64 Apache (Eq_Helicopter_09) | Eq_Helicopter_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Ka-50 (Eq_Helicopter_10) | Eq_Helicopter_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Mi-28 Havoc (Eq_Helicopter_11) | Eq_Helicopter_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| EC-665 Tiger (Eq_Helicopter_12) | Eq_Helicopter_13 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Mi-35 (Eq_Helicopter_13) | Eq_Helicopter_13 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| AH-1Z Viper (Eq_Helicopter_14) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| Ka-52 (Eq_Helicopter_15) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| BM-13 Katyusha (Eq_Launcher_01) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| BM-21 Grad (Eq_Launcher_02) | Eq_Launcher_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Scud (Eq_Launcher_03) | Eq_Launcher_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| M113 TOW (Eq_Launcher_04) | Eq_Launcher_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| M270 MLRS (Eq_Launcher_05) | Eq_Launcher_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| BM-30 Smerch (Eq_Launcher_06) | Eq_Launcher_06 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Patriot (Eq_Launcher_07) | Eq_Launcher_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| HIMARS (Eq_Launcher_08) | Eq_Launcher_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Iskander (Eq_Launcher_09) | Eq_Launcher_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| S-400 (Eq_Launcher_10) | Eq_Launcher_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| RMAR (Eq_Radar_01) | Eq_Radar_01 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| P-18 (Eq_Radar_02) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| Parol-4 IFF (Eq_Radar_03) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| Type 03 레이더차 (Eq_Radar_04) | Eq_Radar_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| S-300PMU1 레이더차 (Eq_Radar_05) | Eq_Radar_05 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| USS Fletcher (Eq_Ship_01) | Eq_Ship_01 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Akizuki (Eq_Ship_02) | Eq_Ship_01 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| USS Allen M. Sumner (Eq_Ship_03) | Eq_Ship_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| USS Gearing (Eq_Ship_04) | Eq_Ship_04 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Arleigh Burke급 (Eq_Ship_05) | Eq_Ship_05 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| HMS Warspite (Eq_Ship_06) | Eq_Ship_06 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| HMS King George V (Eq_Ship_07) | Eq_Ship_06 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Bismarck (Eq_Ship_08) | Eq_Ship_06 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Yamato (Eq_Ship_09) | Eq_Ship_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| USS Iowa (Eq_Ship_10) | Eq_Ship_10 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| USS Enterprise CV-6 (Eq_Ship_11) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| USS Midway (Eq_Ship_12) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| USS Forrestal (Eq_Ship_13) | Eq_Ship_15 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| USS John F. Kennedy CV-67 (Eq_Ship_14) | Eq_Ship_15 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| USS Nimitz (Eq_Ship_15) | Eq_Ship_15 | (a) 해소: 새 정리 모델 또는 같은 단계 대체 연결 | 2명 정상 / 2명 정상 |
+| Handley Page O/400 (Eq_Bomber_01) | Eq_Bomber_01 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Gotha G.IV (Eq_Bomber_02) | Eq_Bomber_01 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| He 111 (Eq_Bomber_03) | Eq_Bomber_03 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| B-25 Mitchell (Eq_Bomber_04) | Eq_Bomber_04 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| B-17 Flying Fortress (Eq_Bomber_05) | Eq_Bomber_05 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| Avro Lancaster (Eq_Bomber_06) | Eq_Bomber_03 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| B-29 Superfortress (Eq_Bomber_07) | Eq_Bomber_07 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| Ar 234 (Eq_Bomber_08) | Eq_Bomber_08 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Il-28 (Eq_Bomber_09) | Eq_Bomber_09 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| B-52 Stratofortress (Eq_Bomber_10) | Eq_Bomber_11 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Tu-95 (Eq_Bomber_11) | Eq_Bomber_11 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Tu-22M3 (Eq_Bomber_12) | Eq_Bomber_12 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| B-1 Lancer (Eq_Bomber_13) | Eq_Bomber_11 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Tu-160 (Eq_Bomber_14) | Eq_Bomber_15 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| B-2 Spirit (Eq_Bomber_15) | Eq_Bomber_15 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| B-21 Raider (Eq_Bomber_16) | Eq_Bomber_15 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Sopwith Camel (Eq_Fighter_01) | Eq_Fighter_02 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| Fokker Dr.I (Eq_Fighter_02) | Eq_Fighter_02 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| P-40 Warhawk (Eq_Fighter_03) | Eq_Fighter_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Bf 109 G-6 (Eq_Fighter_04) | Eq_Fighter_04 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| A6M5 Zero (Eq_Fighter_05) | Eq_Fighter_05 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| P-51 Mustang (Eq_Fighter_06) | Eq_Fighter_03 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Me 262 (Eq_Fighter_07) | Eq_Fighter_07 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| MiG-15 (Eq_Fighter_08) | Eq_Fighter_08 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| F-86 Sabre (Eq_Fighter_09) | Eq_Fighter_07 | (c) 원본 위쪽 축 복원; (b) 원색 간략 외형 | 2명 정상 / 2명 정상 |
+| MiG-21 (Eq_Fighter_10) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| F-4 Phantom (Eq_Fighter_11) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| F-5E Tiger II (Eq_Fighter_12) | 회색 플레이스홀더 | (a) 성능·동일 형식을 확인한 대체 모델 미확보 → 회색 유지 | 2명 정상 / 2명 정상 |
+| F-14 Tomcat (Eq_Fighter_13) | Eq_Fighter_13 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| F-16C Fighting Falcon (Eq_Fighter_14) | Eq_Fighter_14 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Rafale (Eq_Fighter_15) | Eq_Fighter_15 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| Su-35 (Eq_Fighter_16) | Eq_Fighter_13 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| F-22 Raptor (Eq_Fighter_17) | Eq_Fighter_17 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| F-35A Lightning II (Eq_Fighter_18) | Eq_Fighter_17 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| J-20 (Eq_Fighter_19) | Eq_Fighter_19 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+| s-57 (Eq_Fighter_20) | Eq_Fighter_20 | (b) 원색 간략 외형; (e) 외형 아래 회색 좌석 숨김 | 2명 정상 / 2명 정상 |
+
+### 추가 모델 및 제거 기록
+
+| 슬롯 | 모델 / 게시자 | 파트 | 삼각형 수·상한 | 결과 |
+|---|---|---:|---:|---|
+| Eq_Helicopter_02 | OH-6 Cayuse / Mattdr1 | 24 | 12,478 | 시각 전용·표식 이미지 제거, 원본 좌석 1개 기록 |
+| Eq_Rifle_15 | AK-12 / emanuelbayah | 5 | 6,023 | 시각 전용·표식 이미지 제거, 원본 좌석 0개 기록 |
+| Eq_Ship_05 | Arleigh Burke급 / terran4629 | 4 | 75,872 (전체 팩의 보수적 상한) | 시각 전용·표식 이미지 제거, 원본 좌석 0개 기록 |
+| Eq_Ship_15 | USS Nimitz / terran4629 | 5 | 75,872 (전체 팩의 보수적 상한) | 시각 전용·표식 이미지 제거, 원본 좌석 0개 기록 |
+
+추가 모델의 스크립트·기능 부품·의심 이미지 제거 경로는 `assets/equipment-analysis/alternatives.json`에 보관한다. AK-12의 원작자는 게시자도 미상이라고 명시했다. 함선은 Bandai Namco / Ace Combat 7 원작 표기를 게임 크레딧과 CREDITS.md에 남겼다.
+
+### 회색으로 남는 17종
+
+| 장비 | 확인 결과 |
+|---|---|
+| Renault FT (Eq_Tank_01) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| Bandkanon 1C (Eq_Artillery_05) | 검색 결과 12126959220은 Decal이며 모델이 아님 |
+| 2S1 Gvozdika (Eq_Artillery_06) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| 2S3M Akatsiya (Eq_Artillery_07) | 후보 13423438711은 2S3 네 형식 묶음 184,919삼각형. 2S3M 단독 40,000 이하를 확인하지 못함 |
+| Type 75 (Eq_Artillery_08) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| PzH 2000 (Eq_Artillery_14) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| K9 Thunder (Eq_Artillery_15) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| AH-1Z Viper (Eq_Helicopter_14) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| Ka-52 (Eq_Helicopter_15) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| BM-13 Katyusha (Eq_Launcher_01) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| P-18 (Eq_Radar_02) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| Parol-4 IFF (Eq_Radar_03) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| USS Enterprise CV-6 (Eq_Ship_11) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| USS Midway (Eq_Ship_12) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| MiG-21 (Eq_Fighter_10) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+| F-4 Phantom (Eq_Fighter_11) | 후보 209782491은 Muv Luv 로봇이며 요청한 항공기가 아님 |
+| F-5E Tiger II (Eq_Fighter_12) | Creator Store 검색에서 같은 형식·성능 상한을 검증할 후보를 확보하지 못함 |
+
+HK416A5 후보 90344793102326(202,488삼각형), XM7 후보 11687456348(51,984삼각형), UH-1 후보 11558230762(82,857삼각형)은 상한을 초과해 적용하지 않았다. 해당 편성은 새 같은 단계 대체 외형으로 표시한다. 검색에서 확보하지 못했다는 것은 모델이 존재하지 않는다는 뜻은 아니다.
+
+## 피드백 2차 새 직접 보정 목록
+
+방향 52개 고유 차량 모델, 소총 손잡이 8개 고유 모델, 포탑 지정 28개 고유 모델이다. 항목끼리 중복되므로 합산하지 않는다. F8 순회에는 방향 또는 손잡이가 남은 고유 모델 60개가 들어간다. 좌석은 밀폐 장비의 직접 보정 항목에서 제외한다.
+
+실제 길이 미확인 장비는 8종(적용 외형 기준 고유 5개 + 회색 2종, 같은 외형 중복 포함)이다. 알려진 134종은 캐릭터 키 기준 길이 오차 5% 이내 검사 대상이다. 미확인 크기를 추측해 확정하지 않는다.
+
+| 종류 | 직접 방향 | 손잡이 | 포탑 지정 |
+|---|---:|---:|---:|
+| Apc | 3 | 0 | 9 |
+| Artillery | 6 | 0 | 7 |
+| Bomber | 10 | 0 | 0 |
+| Fighter | 11 | 0 | 0 |
+| Helicopter | 6 | 0 | 0 |
+| Launcher | 5 | 0 | 0 |
+| Radar | 2 | 0 | 0 |
+| Rifle | 0 | 8 | 0 |
+| Ship | 7 | 0 | 7 |
+| Tank | 2 | 0 | 5 |
+
+### 차량 방향 (52개)
+
+| 모델 | 사용하는 장비 | 사유 |
+|---|---|---|
+| M113 (Eq_Apc_04) | M113, MT-LB | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| BMP-2 (Eq_Apc_10) | BMP-2 | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| LAV-25 (Eq_Apc_11) | LAV-25, Stryker | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| M4 Sherman (Eq_Tank_03) | Panzer II, M4 Sherman | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| T-80U (Eq_Tank_10) | T-72, T-80U, Challenger 2 | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| M7 Priest (Eq_Artillery_02) | Grille Ausf. M, M7 Priest | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| SU-122 (Eq_Artillery_03) | SU-122 | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| ISU-152 (Eq_Artillery_04) | ISU-152 | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| 2S9 Nona (Eq_Artillery_10) | 2S9 Nona | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| G6 Rhino (Eq_Artillery_11) | G6 Rhino, 2S19 Msta-S | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| M109 Paladin (Eq_Artillery_13) | M109 Paladin | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| OH-6 Cayuse (Eq_Helicopter_02) | Mi-4, OH-6 Cayuse, UH-1 Huey, Mi-8 | 가장 긴 수평 축을 구분하기 어려움 |
+| AH-1 Cobra (Eq_Helicopter_05) | AH-1 Cobra, AH-6 Little Bird, Ka-29 | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Mi-24 Hind (Eq_Helicopter_07) | Mi-24 Hind | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| AH-64 Apache (Eq_Helicopter_09) | AH-64 Apache, Mi-28 Havoc | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Ka-50 (Eq_Helicopter_10) | Ka-50 | 가장 긴 수평 축을 구분하기 어려움 |
+| Mi-35 (Eq_Helicopter_13) | EC-665 Tiger, Mi-35 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Scud (Eq_Launcher_03) | BM-21 Grad, Scud, M113 TOW | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| M270 MLRS (Eq_Launcher_05) | M270 MLRS, Patriot | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| BM-30 Smerch (Eq_Launcher_06) | BM-30 Smerch | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| Iskander (Eq_Launcher_09) | HIMARS, Iskander | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| S-400 (Eq_Launcher_10) | S-400 | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| RMAR (Eq_Radar_01) | RMAR | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| S-300PMU1 레이더차 (Eq_Radar_05) | Type 03 레이더차, S-300PMU1 레이더차 | 유리만으로 운전석을 확정할 수 없음: 운전석·전면 형상 교차 확인 필요 |
+| USS Fletcher (Eq_Ship_01) | USS Fletcher, Akizuki | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| USS Allen M. Sumner (Eq_Ship_03) | USS Allen M. Sumner | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| USS Gearing (Eq_Ship_04) | USS Gearing | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Arleigh Burke급 (Eq_Ship_05) | Arleigh Burke급 | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| HMS Warspite (Eq_Ship_06) | HMS Warspite, HMS King George V, Bismarck | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Yamato (Eq_Ship_09) | Yamato | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| USS Nimitz (Eq_Ship_15) | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Handley Page O/400 (Eq_Bomber_01) | Handley Page O/400, Gotha G.IV | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| He 111 (Eq_Bomber_03) | He 111, Avro Lancaster | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| B-25 Mitchell (Eq_Bomber_04) | B-25 Mitchell | 앞쪽 단서가 서로 반대임 |
+| B-17 Flying Fortress (Eq_Bomber_05) | B-17 Flying Fortress | 앞쪽 단서가 서로 반대임 |
+| B-29 Superfortress (Eq_Bomber_07) | B-29 Superfortress | 가장 긴 수평 축을 구분하기 어려움 |
+| Ar 234 (Eq_Bomber_08) | Ar 234 | 가장 긴 수평 축을 구분하기 어려움 |
+| Il-28 (Eq_Bomber_09) | Il-28 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Tu-95 (Eq_Bomber_11) | B-52 Stratofortress, Tu-95, B-1 Lancer | 가장 긴 수평 축을 구분하기 어려움 |
+| Tu-22M3 (Eq_Bomber_12) | Tu-22M3 | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| B-2 Spirit (Eq_Bomber_15) | Tu-160, B-2 Spirit, B-21 Raider | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Fokker Dr.I (Eq_Fighter_02) | Sopwith Camel, Fokker Dr.I | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| P-40 Warhawk (Eq_Fighter_03) | P-40 Warhawk, P-51 Mustang | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Bf 109 G-6 (Eq_Fighter_04) | Bf 109 G-6 | 가장 긴 수평 축을 구분하기 어려움 |
+| A6M5 Zero (Eq_Fighter_05) | A6M5 Zero | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Me 262 (Eq_Fighter_07) | Me 262, F-86 Sabre | 가장 긴 수평 축을 구분하기 어려움 |
+| MiG-15 (Eq_Fighter_08) | MiG-15 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| F-14 Tomcat (Eq_Fighter_13) | F-14 Tomcat, Su-35 | 가장 긴 수평 축을 구분하기 어려움 |
+| F-16C Fighting Falcon (Eq_Fighter_14) | F-16C Fighting Falcon | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Rafale (Eq_Fighter_15) | Rafale | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| F-22 Raptor (Eq_Fighter_17) | F-22 Raptor, F-35A Lightning II | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| J-20 (Eq_Fighter_19) | J-20 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+
+### 길이 기준 확인 필요 (8종)
+
+| 장비 | 현재 외형 | 사유 |
+|---|---|---|
+| Patriot (Eq_Launcher_07) | Eq_Launcher_05 | 원형·형식의 실제 길이 미확인 |
+| RMAR (Eq_Radar_01) | Eq_Radar_01 | 원형·형식의 실제 길이 미확인 |
+| P-18 (Eq_Radar_02) | 회색 | 원형·형식의 실제 길이 미확인 |
+| Parol-4 IFF (Eq_Radar_03) | 회색 | 원형·형식의 실제 길이 미확인 |
+| Type 03 레이더차 (Eq_Radar_04) | Eq_Radar_05 | 원형·형식의 실제 길이 미확인 |
+| S-300PMU1 레이더차 (Eq_Radar_05) | Eq_Radar_05 | 원형·형식의 실제 길이 미확인 |
+| B-21 Raider (Eq_Bomber_16) | Eq_Bomber_15 | 원형·형식의 실제 길이 미확인 |
+| s-57 (Eq_Fighter_20) | Eq_Fighter_20 | 원형·형식의 실제 길이 미확인 |
+
+소총 8개 손잡이 목록은 위의 `소총 방향·손잡이 보정`, 포탑 28개 목록은 `포탑·포신 분리 검사` 표를 따른다. 같은 모델을 사용하는 장비는 보정값을 공유한다.
+
+최종 Studio 서버+클라이언트 2명에서 142종을 처음부터 다시 소환해 근/원거리 가시 파트, 원색 유지, 좌석 숨김, 1,500파트 상한 및 삭제 후 외형 정리를 통과했다. 두 클라이언트 각각 메시/CSG 인스턴스 1,632개 사전 로드 실패는 0건이다. 실제 측정값과 로그 식별자는 `assets/equipment-analysis/visibility.json`에 보관한다. 회색 17종도 누락 없이 플레이스홀더로 표시된다.
+
+포탑 자동 생성 자료의 낮은 확신 후보 29개에는 무장 없는 항모 공용 모델 Eq_Ship_15가 포함된다. 현재 게임 규칙(Data/Vehicles의 Mil_Carrier_T1)상 포탑 지정을 할 필요가 없어 사용자 작업에서는 제외했다. 장비 3종이 이 한 모델을 공유하며 회색 항모 2종은 원래 모델 보정 대상이 아니다. 게임 동작이나 검사 기준을 바꾼 것이 아닌 보고서 분류의 정정이다.

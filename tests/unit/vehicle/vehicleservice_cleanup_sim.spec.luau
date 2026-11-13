@@ -201,7 +201,17 @@ return function(t)
 				local rider = addSoldier(world, "Rider", vehicle:FindFirstChild("SeatP1").Position)
 				world.triggerSeat(rider, vehicle:FindFirstChild("SeatP1"))
 				local despawned = record(world.Vehicle.Despawned)
+				-- 실제 Studio 엔진은 Destroying 중 같은 모델 재삭제를 거부한다.
+				local destroy = vehicle.Destroy
+				local calls = 0
+				rawset(vehicle, "Destroy", function(self)
+					calls += 1
+					assert(calls == 1, "recursive Destroy while Parent is locked")
+					destroy(self)
+				end)
 				vehicle:Destroy()
+				expect(calls).toBe(1)
+				expect(#world.taskErrors).toBe(0)
 				expect(#despawned).toBe(1)
 				expect(despawned[1][3]).toBe("Server")
 				expect(world.Vehicle.getCounters().Live).toBe(0)

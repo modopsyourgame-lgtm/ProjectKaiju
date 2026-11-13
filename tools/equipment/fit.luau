@@ -264,6 +264,10 @@ for _, entry in roster do
 		)
 		for _, child in part:GetChildren() do
 			assert(child:IsA("SpecialMesh") and #child:GetChildren() == 0, "Unexpected visual part child")
+			assert(
+				child.MeshType ~= rbx.Enum.MeshType.FileMesh,
+				"Convert FileMesh to MeshPart in Studio before fitting"
+			)
 		end
 		if part:IsA("MeshPart") then
 			assert(

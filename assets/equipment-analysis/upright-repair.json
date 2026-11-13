@@ -1,0 +1,972 @@
+{
+  "Eq_Apc_01": {
+    "Matches": 104,
+    "Name": "M3 Half-track",
+    "Parts": 150,
+    "Status": "Upright",
+    "Up": [
+      -0.0004030929412692785,
+      0.9999861717224121,
+      -0.005232901778072119
+    ]
+  },
+  "Eq_Apc_02": {
+    "Matches": 7,
+    "Name": "Sd.Kfz. 251",
+    "Parts": 7,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Apc_04": {
+    "Matches": 4,
+    "Name": "M113",
+    "Parts": 4,
+    "Rotation": [
+      0,
+      0,
+      0,
+      -4.371138828673793e-8,
+      -1,
+      0,
+      1,
+      -4.371138828673793e-8,
+      0,
+      0,
+      0,
+      0.9999999403953552
+    ],
+    "Scale": 1.0419592627377212,
+    "Size": [
+      7.7881622314453125,
+      11.834732055664062,
+      14.146072387695312
+    ],
+    "Status": "Rotated",
+    "Up": [
+      1,
+      0,
+      0
+    ]
+  },
+  "Eq_Apc_05": {
+    "Matches": 101,
+    "Name": "BTR-60",
+    "Parts": 142,
+    "Status": "Upright",
+    "Up": [
+      0.00009335791401099414,
+      1,
+      -0.00003753147029783577
+    ]
+  },
+  "Eq_Apc_07": {
+    "Matches": 5,
+    "Name": "BTR-70",
+    "Parts": 5,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Apc_09": {
+    "Matches": 11,
+    "Name": "BTR-80",
+    "Parts": 11,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Apc_10": {
+    "Matches": 7,
+    "Name": "BMP-2",
+    "Parts": 7,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Apc_11": {
+    "Matches": 1,
+    "Name": "LAV-25",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Apc_13": {
+    "Matches": 20,
+    "Name": "BMP-3",
+    "Parts": 20,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Artillery_02": {
+    "Matches": 15,
+    "Name": "M7 Priest",
+    "Parts": 15,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Artillery_03": {
+    "Matches": 108,
+    "Name": "SU-122",
+    "Parts": 110,
+    "Status": "Upright",
+    "Up": [
+      2.1520941473340827e-8,
+      1.0000007152557373,
+      -9.873183444142342e-7
+    ]
+  },
+  "Eq_Artillery_04": {
+    "Matches": 5,
+    "Name": "ISU-152",
+    "Parts": 5,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Artillery_09": {
+    "Matches": 26,
+    "Name": "2S7 Pion",
+    "Parts": 26,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Artillery_10": {
+    "Matches": 11,
+    "Name": "2S9 Nona",
+    "Parts": 11,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Artillery_11": {
+    "Matches": 7,
+    "Name": "G6 Rhino",
+    "Parts": 7,
+    "Rotation": [
+      0,
+      0,
+      0,
+      -1,
+      8.742277657347586e-8,
+      0,
+      -8.742277657347586e-8,
+      -1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "Scale": 1.5810002345814498,
+    "Size": [
+      10.836395263671875,
+      14.548545837402344,
+      30.27142333984375
+    ],
+    "Status": "Rotated",
+    "Up": [
+      0,
+      -1,
+      0
+    ]
+  },
+  "Eq_Artillery_13": {
+    "Matches": 140,
+    "Name": "M109 Paladin",
+    "Parts": 150,
+    "Rotation": [
+      0,
+      0,
+      0,
+      -1,
+      8.742277657347586e-8,
+      0,
+      -8.742277657347586e-8,
+      -1,
+      0,
+      0,
+      0,
+      1
+    ],
+    "Scale": 1.2682512929763547,
+    "Size": [
+      10.508880615234375,
+      10.3992919921875,
+      26.545719146728516
+    ],
+    "Status": "Rotated",
+    "Up": [
+      0,
+      -1,
+      0
+    ]
+  },
+  "Eq_Bomber_01": {
+    "Matches": 15,
+    "Name": "Handley Page O/400",
+    "Parts": 15,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Bomber_03": {
+    "Matches": 55,
+    "Name": "He 111",
+    "Parts": 83,
+    "Rotation": [
+      0,
+      0,
+      0,
+      0.984808087348938,
+      0.17364628612995148,
+      0,
+      -0.17364628612995148,
+      0.984808087348938,
+      -0.0,
+      -0.0,
+      0,
+      1
+    ],
+    "Scale": 1.430303845739604,
+    "Size": [
+      36.624969482421875,
+      11.601755142211914,
+      47.7357177734375
+    ],
+    "Status": "Rotated",
+    "Up": [
+      -0.17364501953125,
+      0.98480224609375,
+      0
+    ]
+  },
+  "Eq_Bomber_04": {
+    "Matches": 24,
+    "Name": "B-25 Mitchell",
+    "Parts": 76,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Bomber_05": {
+    "Matches": 67,
+    "Name": "B-17 Flying Fortress",
+    "Parts": 113,
+    "Rotation": [
+      0,
+      0,
+      0,
+      0.981393575668335,
+      0.19200673699378967,
+      0.00008459825767204165,
+      -0.19200673699378967,
+      0.9813932180404663,
+      0.0008730027475394309,
+      0.00008459825767204165,
+      -0.0008730027475394309,
+      0.9999996423721313
+    ],
+    "Scale": 2.1009576617326924,
+    "Size": [
+      50.3399658203125,
+      12.615514755249023,
+      65.956787109375
+    ],
+    "Status": "Rotated",
+    "Up": [
+      -0.1920069307088852,
+      0.9813932180404663,
+      0.0008730035624466836
+    ]
+  },
+  "Eq_Bomber_07": {
+    "Matches": 22,
+    "Name": "B-29 Superfortress",
+    "Parts": 150,
+    "Rotation": [
+      0,
+      0,
+      0,
+      0.9990774393081665,
+      -0.042915042489767075,
+      0.0015956077259033918,
+      0.042915042489767075,
+      0.9963177442550659,
+      -0.0742243304848671,
+      0.0015956077259033918,
+      0.0742243304848671,
+      0.9972403049468994
+    ],
+    "Scale": 2.6052052331488094,
+    "Size": [
+      77.75008392333984,
+      16.92857551574707,
+      87.84537506103516
+    ],
+    "Status": "Rotated",
+    "Up": [
+      0.04291515424847603,
+      0.9963117837905884,
+      -0.07422453165054321
+    ]
+  },
+  "Eq_Bomber_08": {
+    "Matches": 24,
+    "Name": "Ar 234",
+    "Parts": 24,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Bomber_09": {
+    "Matches": 42,
+    "Name": "Il-28",
+    "Parts": 62,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Bomber_11": {
+    "Matches": 1,
+    "Name": "Tu-95",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Bomber_12": {
+    "Matches": 1,
+    "Name": "Tu-22M3",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Bomber_15": {
+    "Matches": 30,
+    "Name": "B-2 Spirit",
+    "Parts": 30,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Fighter_02": {
+    "Matches": 82,
+    "Name": "Fokker Dr.I",
+    "Parts": 109,
+    "Rotation": [
+      0,
+      0,
+      0,
+      -0.00002626660352689214,
+      -0.23827852308750153,
+      0.9711968302726746,
+      0.00021693299640901387,
+      0.9711968302726746,
+      0.23827852308750153,
+      -1,
+      0.00021694341558031738,
+      0.000026180439817835577
+    ],
+    "Scale": 0.7247030585496477,
+    "Size": [
+      11.883259773254395,
+      5.453142166137695,
+      16.794822692871094
+    ],
+    "Status": "Rotated",
+    "Up": [
+      0.00021693375310860574,
+      0.9711989164352417,
+      0.23827935755252838
+    ]
+  },
+  "Eq_Fighter_03": {
+    "Matches": 11,
+    "Name": "P-40 Warhawk",
+    "Parts": 11,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Fighter_04": {
+    "Matches": 13,
+    "Name": "Bf 109 G-6",
+    "Parts": 13,
+    "Rotation": [
+      0,
+      0,
+      0,
+      0.005777908489108086,
+      0.12533356249332428,
+      0.9920978546142578,
+      0.09164214134216309,
+      0.9878730773925781,
+      -0.12533356249332428,
+      -0.9957752227783203,
+      0.09164213389158249,
+      -0.005777995102107525
+    ],
+    "Scale": 1.4633665275195522,
+    "Size": [
+      22.95648956298828,
+      8.680425643920898,
+      26.050907135009766
+    ],
+    "Status": "Rotated",
+    "Up": [
+      0.09164219349622726,
+      0.9878729581832886,
+      -0.12533363699913025
+    ]
+  },
+  "Eq_Fighter_05": {
+    "Matches": 19,
+    "Name": "A6M5 Zero",
+    "Parts": 19,
+    "Rotation": [
+      0,
+      0,
+      0,
+      0.9876883625984192,
+      -0.1564343273639679,
+      0,
+      0.1564343273639679,
+      0.9876883625984192,
+      0,
+      0,
+      0,
+      1
+    ],
+    "Scale": 1.1652681693819003,
+    "Size": [
+      20.241336822509766,
+      6.209465980529785,
+      26.54571533203125
+    ],
+    "Status": "Rotated",
+    "Up": [
+      0.15643444657325745,
+      0.9876883625984192,
+      0
+    ]
+  },
+  "Eq_Fighter_07": {
+    "Matches": 11,
+    "Name": "Me 262",
+    "Parts": 53,
+    "Rotation": [
+      0,
+      0,
+      0,
+      4.371138828673793e-8,
+      -3.82137093032941e-15,
+      1,
+      -8.742277657347586e-8,
+      -1,
+      0,
+      1,
+      -8.742277657347586e-8,
+      -4.371138828673793e-8
+    ],
+    "Scale": 1.2672674683274627,
+    "Size": [
+      29.678802490234375,
+      5.951148986816406,
+      30.85356903076172
+    ],
+    "Status": "Rotated",
+    "Up": [
+      0,
+      -1,
+      0
+    ]
+  },
+  "Eq_Fighter_08": {
+    "Matches": 2,
+    "Name": "MiG-15",
+    "Parts": 2,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Fighter_13": {
+    "Matches": 1,
+    "Name": "F-14 Tomcat",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Fighter_14": {
+    "Matches": 1,
+    "Name": "F-16C Fighting Falcon",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Fighter_15": {
+    "Matches": 25,
+    "Name": "Rafale",
+    "Parts": 27,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1.0000061988830566,
+      1.7136335372924805e-6
+    ]
+  },
+  "Eq_Fighter_17": {
+    "Matches": 11,
+    "Name": "F-22 Raptor",
+    "Parts": 11,
+    "Status": "Upright",
+    "Up": [
+      -3.7840725326532265e-6,
+      1,
+      1.11239125549778e-11
+    ]
+  },
+  "Eq_Fighter_19": {
+    "Matches": 62,
+    "Name": "J-20",
+    "Parts": 62,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Fighter_20": {
+    "Matches": 31,
+    "Name": "s-57",
+    "Parts": 32,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Helicopter_05": {
+    "Matches": 1,
+    "Name": "AH-1 Cobra",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Helicopter_07": {
+    "Matches": 1,
+    "Name": "Mi-24 Hind",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Helicopter_09": {
+    "Matches": 22,
+    "Name": "AH-64 Apache",
+    "Parts": 22,
+    "Status": "Upright",
+    "Up": [
+      0,
+      0.9999978542327881,
+      0
+    ]
+  },
+  "Eq_Helicopter_10": {
+    "Matches": 38,
+    "Name": "Ka-50",
+    "Parts": 38,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1.0000035762786865,
+      4.887580871582031e-6
+    ]
+  },
+  "Eq_Helicopter_13": {
+    "Matches": 16,
+    "Name": "Mi-35",
+    "Parts": 16,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Launcher_03": {
+    "Matches": 116,
+    "Name": "Scud",
+    "Parts": 124,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Launcher_05": {
+    "Matches": 77,
+    "Name": "M270 MLRS",
+    "Parts": 77,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Launcher_06": {
+    "Matches": 2,
+    "Name": "BM-30 Smerch",
+    "Parts": 2,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Launcher_09": {
+    "Matches": 47,
+    "Name": "Iskander",
+    "Parts": 47,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Launcher_10": {
+    "Matches": 8,
+    "Name": "S-400",
+    "Parts": 8,
+    "Status": "Upright",
+    "Up": [
+      0,
+      0.9999973773956299,
+      -3.732740879058838e-6
+    ]
+  },
+  "Eq_Radar_01": {
+    "Matches": 69,
+    "Name": "RMAR",
+    "Parts": 93,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Radar_05": {
+    "Matches": 56,
+    "Name": "S-300PMU1 레이더차",
+    "Parts": 62,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1.0000038146972656,
+      0
+    ]
+  },
+  "Eq_Rifle_02": {
+    "Matches": 15,
+    "Name": "Lee–Enfield",
+    "Parts": 15,
+    "Status": "Upright",
+    "Up": [
+      -1.7695127141337252e-8,
+      1,
+      0
+    ]
+  },
+  "Eq_Rifle_03": {
+    "Matches": 6,
+    "Name": "Kar98k",
+    "Parts": 6,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      -5.759316081821453e-6
+    ]
+  },
+  "Eq_Rifle_04": {
+    "Matches": 5,
+    "Name": "M1 Garand",
+    "Parts": 5,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Rifle_07": {
+    "Matches": 6,
+    "Name": "FN FAL",
+    "Parts": 6,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Rifle_09": {
+    "Matches": 12,
+    "Name": "M16A1",
+    "Parts": 12,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Rifle_11": {
+    "Matches": 13,
+    "Name": "AUG",
+    "Parts": 13,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Rifle_13": {
+    "Matches": 28,
+    "Name": "G36",
+    "Parts": 30,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1.0000061988830566,
+      -4.887580871582031e-6
+    ]
+  },
+  "Eq_Ship_01": {
+    "Matches": 218,
+    "Name": "USS Fletcher",
+    "Parts": 294,
+    "Status": "Upright",
+    "Up": [
+      1.3574607464761357e-6,
+      1.0000026226043701,
+      -1.2516975402832031e-6
+    ]
+  },
+  "Eq_Ship_03": {
+    "Matches": 210,
+    "Name": "USS Allen M. Sumner",
+    "Parts": 264,
+    "Status": "Upright",
+    "Up": [
+      1.927770796328332e-7,
+      1.0000004768371582,
+      -1.0444993758795817e-9
+    ]
+  },
+  "Eq_Ship_04": {
+    "Matches": 42,
+    "Name": "USS Gearing",
+    "Parts": 300,
+    "Status": "Upright",
+    "Up": [
+      3.9108338095728e-11,
+      1,
+      -1.5081022541885147e-10
+    ]
+  },
+  "Eq_Ship_06": {
+    "Matches": 246,
+    "Name": "HMS Warspite",
+    "Parts": 300,
+    "Status": "Upright",
+    "Up": [
+      -7.330101694895397e-13,
+      1,
+      2.938290886642103e-13
+    ]
+  },
+  "Eq_Ship_09": {
+    "Matches": 1,
+    "Name": "Yamato",
+    "Parts": 1,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Ship_10": {
+    "Matches": 260,
+    "Name": "USS Iowa",
+    "Parts": 300,
+    "Status": "Upright",
+    "Up": [
+      -3.817248739323986e-10,
+      1,
+      4.96302199337606e-9
+    ]
+  },
+  "Eq_Tank_03": {
+    "Matches": 22,
+    "Name": "M4 Sherman",
+    "Parts": 22,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Tank_04": {
+    "Matches": 16,
+    "Name": "T-34-85",
+    "Parts": 19,
+    "Status": "Upright",
+    "Up": [
+      1.455194992283637e-11,
+      0.9999997615814209,
+      -2.6469432502898588e-23
+    ]
+  },
+  "Eq_Tank_05": {
+    "Matches": 148,
+    "Name": "Tiger I",
+    "Parts": 150,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Tank_06": {
+    "Matches": 8,
+    "Name": "Centurion",
+    "Parts": 8,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Tank_10": {
+    "Matches": 3,
+    "Name": "T-80U",
+    "Parts": 3,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Tank_11": {
+    "Matches": 95,
+    "Name": "M1A2 Abrams",
+    "Parts": 150,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  },
+  "Eq_Tank_15": {
+    "Matches": 146,
+    "Name": "T-90M",
+    "Parts": 150,
+    "Status": "Upright",
+    "Up": [
+      0,
+      1,
+      0
+    ]
+  }
+}

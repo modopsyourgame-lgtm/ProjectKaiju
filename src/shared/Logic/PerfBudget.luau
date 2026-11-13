@@ -244,7 +244,7 @@ local RECOMMENDATIONS: { [string]: string } = {
 	Map = "나무·도로 조각 수가 대부분이다. 모바일에서 문제면 나무 파트를 합치거나(MeshPart 하나로) 표시 거리 밖은 스트리밍에 맡기는 쪽을 검토한다(수치는 바꾸지 않았다).",
 	Buildings = "건물은 평소 프록시 파트 하나라서 수가 적다. 늘리기 전에 PartsBuildings 예산과 MapBuild.Budget.MaxParts 를 함께 본다.",
 	Pieces = "맞닿은 플레이스홀더 조각은 파트를 공유한다. 파괴가 집중되는 장면의 partsPieces 로 실제 파트 수를 확인한다.",
-	Vehicles = "서버 소환 상한과 종류별 차체 파트 수, 클라이언트 한 명의 상세 외형 파트 상한을 함께 확인한다.",
+	Vehicles = "서버 소환 상한과 종류별 차체 파트 수, 클라이언트 한 명의 상세/간략 외형 파트 상한을 함께 확인한다.",
 	Builds = "건설물 상한(Limits.MaxTotal)이 파트 수의 상한이다. 트립와이어는 기둥 파트가 더 붙는다.",
 	Other = "정적으로 계산할 수 없다(캐릭터·방공 포탑·잔해 등). Studio 실측 PartsOther 로 확인한다.",
 	Total = "전체 파트 수는 범주 합이다. 초과하면 가장 점수가 높은 범주부터 본다.",
@@ -336,7 +336,7 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 		)
 		localVehicleParts = requireNumber(config.Equipment, { "Detail", "MaxLiveParts" })
 		vehicleBasis = string.format(
-			"서버 차체 %d 파트(전체 %d대 및 종류별 상한) + 클라이언트 상세 외형 %d 파트",
+			"서버 차체 %d 파트(전체 %d대 및 종류별 상한) + 클라이언트 상세/간략 외형 %d 파트",
 			serverVehicleParts,
 			maxVehicles,
 			localVehicleParts
@@ -557,7 +557,7 @@ function PerfBudget.renderMarkdown(estimate: Estimate): string
 		"> 이 문서의 1~4절은 `lune run tools/perf/budget` 이 **설정(Config)과 맵 계획에서 계산한 상한·예상**을 쓴 것이다(측정값이 아니다). 같은 설정이면 같은 문서가 나온다(날짜 없음)."
 	)
 	add(
-		"> 차량 파트 예상치는 월드에 배치되는 서버 차체와 클라이언트 한 명의 상세 외형 상한을 합산한다. 보관용 Rojo 모델과 상점 미리보기는 월드 차량 합계와 별도로 존재한다. 도구를 다시 돌려도 5절의 Studio 실측 내용은 보존된다."
+		"> 차량 파트 예상치는 월드에 배치되는 서버 차체와 클라이언트 한 명의 상세/간략 외형 상한을 합산한다. 보관용 Rojo 모델과 상점 미리보기는 월드 차량 합계와 별도로 존재한다. 도구를 다시 돌려도 5절의 Studio 실측 내용은 보존된다."
 	)
 	add("")
 

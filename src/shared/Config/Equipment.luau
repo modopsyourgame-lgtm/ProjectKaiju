@@ -21,10 +21,11 @@ return {
 	MaxParts = { Rifle = 30, Vehicle = 150, Ship = 300 }, -- 임시값: 외형 원본의 BasePart 수 상한
 	Decoration = { MaxRelativeExtent = 0.16, MaxVolumeRatio = 0.002 }, -- 임시값: 같은 재질·색에서 덜어낼 작은 장식의 크기 상한
 	Detail = {
+		CoarseMaxParts = 6, -- 임시값: 원거리 외형은 원래 색의 큰 파트만 남긴다(고정점 별도).
 		EnterDistance = 340, -- 임시값 (studs): 이 거리 안으로 들어오면 상세 외형 후보
 		ExitDistance = 400, -- 임시값 (studs): 상세 외형을 유지하는 최대 거리
 		RefreshSeconds = 0.25, -- 임시값 (초): 카메라 거리와 파트 예산 재평가 간격
-		MaxLiveParts = 1500, -- 임시값: 클라이언트 한 명의 상세 외형과 각 외형의 고정점 합계 상한
+		MaxLiveParts = 1500, -- 임시값: 클라이언트 한 명의 상세/간략 외형과 모든 고정점 합계 상한
 	},
 	Resize = {
 		Reference = {

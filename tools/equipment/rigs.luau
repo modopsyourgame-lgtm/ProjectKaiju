@@ -136,7 +136,8 @@ if write then
 		heading,
 		"",
 		string.format(
-			"포탑 종류의 고유 모델 29개: 자동 적용 %d개, 직접 지정 필요 %d개. 같은 외형을 쓰는 장비는 이 설정을 공유한다.",
+			"포탑 종류의 고유 모델 %d개: 자동 적용 %d개, 직접 지정 필요 %d개. 같은 외형을 쓰는 장비는 이 설정을 공유한다.",
+			auto + pending,
 			auto,
 			pending
 		),

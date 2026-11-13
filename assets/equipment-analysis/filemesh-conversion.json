@@ -1,0 +1,72 @@
+{
+  "Eq_Artillery_03": {
+    "Parts": 110,
+    "Size": [
+      7.790557861328125,
+      6.437442302703857,
+      20.22947883605957
+    ],
+    "MeshPartsAfter": 1,
+    "FileMeshesConverted": 1
+  },
+  "Eq_Artillery_13": {
+    "Parts": 150,
+    "Size": [
+      10.508880615234375,
+      10.3992919921875,
+      26.545719146728516
+    ],
+    "MeshPartsAfter": 2,
+    "FileMeshesConverted": 2
+  },
+  "Eq_Bomber_07": {
+    "Parts": 150,
+    "Size": [
+      77.75008392333984,
+      16.92857551574707,
+      87.84534454345703
+    ],
+    "MeshPartsAfter": 5,
+    "FileMeshesConverted": 5
+  },
+  "Eq_Fighter_02": {
+    "Parts": 109,
+    "Size": [
+      11.883256912231445,
+      5.453141212463379,
+      16.794824600219727
+    ],
+    "MeshPartsAfter": 2,
+    "FileMeshesConverted": 2
+  },
+  "Eq_Fighter_15": {
+    "Parts": 27,
+    "Size": [
+      31.92425537109375,
+      14.733421325683594,
+      44.44660949707031
+    ],
+    "MeshPartsAfter": 25,
+    "FileMeshesConverted": 4
+  },
+  "Eq_Helicopter_02": {
+    "Parts": 24,
+    "Size": [
+      21.661540985107422,
+      7.466649055480957,
+      21.801071166992188
+    ],
+    "MeshPartsAfter": 4,
+    "FileMeshesConverted": 4
+  },
+  "Eq_Launcher_09": {
+    "Parts": 47,
+    "Size": [
+      11.336204528808594,
+      11.736495971679688,
+      38.04303741455078
+    ],
+    "MeshPartsAfter": 2,
+    "FileMeshesConverted": 2
+  }
+}

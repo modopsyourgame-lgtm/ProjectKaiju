@@ -1,7 +1,7 @@
 --!nonstrict
 -- VehicleService 탑승·하차 시뮬레이션 스펙(실제 소스를 ServiceWorld 의 가짜 세계에서 실행, D-020). 계약: docs/stages/stage-6a.md §3.6 탑승·좌석 점유 변화·하차, §6 Vehicle.Exit, §9.2.
 -- 사양 문장: "군 차량에 민간인이 탈 수 있고, 민간 차량에 군인이 탈 수 있다."(괴수는 불가) / "서버 권한 ... 클라이언트 요청은 전부 서버에서 검증한다."
--- 탑승 요청은 ProximityPrompt.Triggered(서버 이벤트)이고, 좌석은 비어 있는 동안 늘 Disabled = true(접촉 앉기 차단), 승인 없는 점유는 즉시 내려놓는다.
+-- 탑승 요청은 서버에서 검증하며, 좌석은 비어 있는 동안 늘 Disabled = true(접촉 앉기 차단), 승인 없는 점유는 즉시 내려놓는다.
 -- 운전자에게 네트워크 소유권이 가고 하차하면 서버로 돌아온다. 하차는 안전한 위치로(후보 순서·막힘·Top), 방금 내려놓은 사람은 ReseatLockSeconds 동안 못 앉는다.
 return function(t)
 	local ServiceWorld = require("../../support/ServiceWorld")
@@ -305,7 +305,8 @@ return function(t)
 				world.triggerSeat(a, seat)
 				world.triggerSeat(b, seat) -- 같은 구간의 두 번째 요청
 				world.triggerSeat(a, seat) -- 본인의 연타도 승인을 다시 쓰지 않는다
-				expect(rejected(world, "Occupied")).toBe(2)
+				expect(rejected(world, "Occupied")).toBe(1)
+				expect(rejected(world, "Locked")).toBe(1)
 				seat.Sit = realSit
 				realSit(seat, humanoidA) -- 엔진이 뒤늦게 A 를 앉힌다
 				expect(world.seatOf(a)).toBe(seat)

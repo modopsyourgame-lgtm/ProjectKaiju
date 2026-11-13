@@ -264,19 +264,16 @@ return function(t)
 			end
 		)
 
-		t.test(
-			"탑승: 괴수는 탑승 불가, 군·민간 교차 탑승 가능(사양), 프롬프트 거리 ≤ 서버 거리 상한",
-			function()
-				t.expect(keysOf(Vehicle.Board.AllowedFactions)).toEqual(keysOf(Names.Faction))
-				t.expect(Vehicle.Board.AllowedFactions.Monster).toBe(false)
-				t.expect(Vehicle.Board.AllowedFactions.Military).toBe(true)
-				t.expect(Vehicle.Board.AllowedFactions.Civilian).toBe(true)
-				t.expect(isPositive(Vehicle.Board.PromptActivationDistance)).toBe(true)
-				t.expect(Vehicle.Board.PromptActivationDistance <= Vehicle.Board.MaxDistance).toBe(true)
-				t.expect(type(Vehicle.Board.DriverOwnerOnly)).toBe("boolean")
-				t.expect(type(Vehicle.Board.PromptKey)).toBe("string")
-			end
-		)
+		t.test("탑승: 괴수 불가, 군·민간 교차 탑승, E/F와 표면 거리 판정", function()
+			t.expect(keysOf(Vehicle.Board.AllowedFactions)).toEqual(keysOf(Names.Faction))
+			t.expect(Vehicle.Board.AllowedFactions.Monster).toBe(false)
+			t.expect(Vehicle.Board.AllowedFactions.Military).toBe(true)
+			t.expect(Vehicle.Board.AllowedFactions.Civilian).toBe(true)
+			t.expect(isPositive(Vehicle.Board.MaxDistance)).toBe(true)
+			t.expect(type(Vehicle.Board.DriverOwnerOnly)).toBe("boolean")
+			t.expect(Vehicle.Board.DriverKey).toBe("E")
+			t.expect(Vehicle.Board.PassengerKey).toBe("F")
+		end)
 
 		t.test("하차 후보 이름은 정해진 다섯 가지 안에 있다", function()
 			for _, name in Vehicle.Exit.Candidates do

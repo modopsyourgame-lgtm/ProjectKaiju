@@ -247,7 +247,7 @@ return function(t)
 					t.expect(type(Strings.Aircraft.KeyNames[name])).toBe("string")
 				end
 				t.expect(#keys.Slot).toBe(2)
-				t.expect(keys.Exit ~= Vehicle.Board.PromptKey).toBe(true)
+				t.expect(keys.Exit ~= Vehicle.Board.DriverKey).toBe(true)
 				t.expect(type(Aircraft.Client.SinkJumpKeys)).toBe("boolean")
 				t.expect(Aircraft.Client.SinkPriority >= 2000).toBe(true) -- 기본 조작 모듈(Medium 2000)보다 높게
 				t.expect(type(Aircraft.Client.SinkActionName)).toBe("string")

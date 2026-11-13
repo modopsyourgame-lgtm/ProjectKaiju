@@ -64,7 +64,7 @@ local filter = nil
 local verbose = false
 local serial = false
 local parallel = false
-local parallelCount = nil
+local parallelCount = tonumber(process.env.PROJECTKAIJU_TEST_WORKERS) -- 노트북에서 검사 동시 수만 낮출 수 있다. --parallel 인자가 우선한다.
 local exact = false
 local jsonOutput = false
 

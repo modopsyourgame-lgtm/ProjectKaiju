@@ -286,13 +286,11 @@ return function(t)
 				expect(added.Tagged).toBe(true)
 				expect(added.Attrs.VehicleId).toBe("Mil_Tank_T1")
 				expect(added.SeatCount).toBe(2)
-				expect(added.PromptCount).toBe(2)
+				expect(added.PromptCount).toBe(0)
 				for _, name in { "SeatDriver", "SeatP1" } do
 					local seat = vehicle:FindFirstChild(name)
 					expect(seat.Disabled).toBe(true) -- 접촉 앉기 차단
-					local prompt = world.seatPrompt(seat)
-					expect(prompt.ActionText).toBe(world.Config.Strings.Vehicle.Prompt.Action)
-					expect(prompt.MaxActivationDistance).toBe(cfg.Board.PromptActivationDistance)
+					expect(world.seatPrompt(seat)).toBeNil()
 				end
 				expect(vehicle:FindFirstChild("SeatDriver"):GetAttribute("VehicleSeatRole")).toBe("Driver")
 				expect(vehicle:FindFirstChild("SeatP1"):GetAttribute("VehicleSeatRole")).toBe("Passenger")

@@ -629,7 +629,7 @@ function ProjectileWorld.installServer(world, projectileOpts, hooks)
 		end
 		world.moveCharacter(character, seat.Position + Vector3.new(0, BOARD_RISE, 0))
 		local service = world.Services.VehicleService
-		if service ~= nil and o.force ~= true and world.seatPrompt(seat) ~= nil then
+		if service ~= nil and o.force ~= true and service.getVehicleInfo(seat.Parent) ~= nil then
 			world.triggerSeat(player, seat)
 		else
 			world.touchSit(player, seat)

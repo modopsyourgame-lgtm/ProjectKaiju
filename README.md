@@ -20,6 +20,10 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 
 지형 장식은 프로젝트 빌드에서 기본 꺼짐이며, Studio 편집 모드의 **Explorer(탐색기) → Workspace → Terrain → Properties(속성) → Appearance(모양) → Decoration**에서 바꿉니다(빈 Baseplate를 Rojo에 연결한 경우 이곳에서 직접 체크를 해제합니다).
 
+## 차량 탑승
+
+장비 가까이에서 화면 중앙으로 차체의 어느 부분이든 가리키면 **E 운전석 / F 승객석**이 나타납니다. 운전석이 차 있으면 `사용 중`, 승객석은 전체 좌석 수와 빈자리 수를 표시합니다. 탑승 중 **F**는 다음 빈 승객석(사수석 포함)으로 이동하며 항공기는 **X**, 지상 차량·함선은 **Space**로 하차합니다. 모바일은 같은 조건에서 **운전석 / 승객석** 버튼을 누릅니다.
+
 ## 테스트 도구
 
 Studio에서 **F8**을 누르거나 모바일 화면의 **테스트** 버튼을 눌러 엽니다. 게시된 서버에서는 `Config.Debug.DevTools.AllowedUserIds`에 등록된 UserId `11966953940`, `2392673440`과 게임 소유자의 UserId를 허용합니다. 그룹 게임은 그룹 소유자의 UserId를 확인합니다.
@@ -36,6 +40,8 @@ Studio에서 **F8**을 누르거나 모바일 화면의 **테스트** 버튼을 
 출시 전 `Config.Debug.DevTools.Enabled`를 `false`로 바꾸면 공용 테스트 스폰도 꺼집니다. `src` 아래의 `DevTools` 폴더를 모두 제거한 뒤 `lune run scripts/release_check`를 실행합니다. `lune run scripts/check`는 별도 복사본에서 폴더가 빠진 빌드와 게임 테스트도 실행합니다.
 
 ## 개발자용 명령 (Claude 가 사용)
+
+노트북에서 검사 중 시간 초과가 반복되면 PowerShell에서 `$env:PROJECTKAIJU_TEST_WORKERS = '4'`로 동시 검사 수를 낮춥니다. 검사 항목과 제한 시간은 바뀌지 않습니다.
 
 ```
 lune run scripts/check          # 포맷 검사 → 린트 → 단위 테스트 → 정적 점검(requires·apinames) → rojo build (모두 통과해야 함)

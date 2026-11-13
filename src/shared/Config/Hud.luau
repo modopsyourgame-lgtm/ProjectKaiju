@@ -36,6 +36,7 @@ return {
 		{
 			Id = "CivilianWalk",
 			Groups = {
+				"Boarding",
 				"RadarHuman",
 				"Core",
 				"Combat",
@@ -53,6 +54,7 @@ return {
 		{
 			Id = "CivilianVehicle",
 			Groups = {
+				"Boarding",
 				"RadarHuman",
 				"Core",
 				"VehicleHud",
@@ -66,11 +68,21 @@ return {
 		},
 		{
 			Id = "MilitaryWalk",
-			Groups = { "RadarHuman", "Core", "Combat", "VehicleSummonOpen", "SpawnChoiceOpen", "Radio", "BaseToast" },
+			Groups = {
+				"Boarding",
+				"RadarHuman",
+				"Core",
+				"Combat",
+				"VehicleSummonOpen",
+				"SpawnChoiceOpen",
+				"Radio",
+				"BaseToast",
+			},
 		},
 		{
 			Id = "MilitaryGroundVehicle",
 			Groups = {
+				"Boarding",
 				"RadarHuman",
 				"Core",
 				"VehicleHud",
@@ -84,6 +96,7 @@ return {
 		{
 			Id = "MilitaryAircraft",
 			Groups = {
+				"Boarding",
 				"RadarHuman",
 				"Core",
 				"VehicleHud",
@@ -98,6 +111,7 @@ return {
 		{
 			Id = "MilitaryShip",
 			Groups = {
+				"Boarding",
 				"RadarHuman",
 				"Core",
 				"VehicleHud",

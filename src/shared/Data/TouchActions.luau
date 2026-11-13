@@ -152,8 +152,24 @@ TouchActions.List = {
 	{
 		Id = "Vehicle.Board",
 		Context = "Walk",
-		Pc = { Kind = "Prompt", ConfigPath = "Vehicle.Board.PromptKey" },
-		Touch = { Kind = "Auto", Note = "ProximityPrompt 는 화면 탭으로도 동작한다" },
+		Pc = { Kind = "Key", ConfigPath = "Vehicle.Board.DriverKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "Boarding.Driver",
+			Source = "src/client/Controllers/VehicleBoardingController.luau",
+			Marker = "buttons.Driver",
+		},
+	},
+	{
+		Id = "Vehicle.Passenger",
+		Context = "Vehicle",
+		Pc = { Kind = "Key", ConfigPath = "Vehicle.Board.PassengerKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "Boarding.Passenger",
+			Source = "src/client/Controllers/VehicleBoardingController.luau",
+			Marker = "buttons.Passenger",
+		},
 	},
 	{
 		Id = "Vehicle.Drive",

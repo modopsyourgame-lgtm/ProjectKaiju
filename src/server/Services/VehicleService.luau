@@ -2,11 +2,11 @@
 -- [서버 서비스 · Priority 76] VehicleService: 차량 소환·소유 규칙·좌석 탑승/하차(교차 탑승)·내구도/파괴·맵 기본 차량·서버 속도 점검·정리. 계약: docs/stages/stage-6a.md §3.6·§6·§7, 결정 D-129~D-140.
 --
 -- 이 파일은 얇은 연결부다. 규칙(소환 검증 순서·패드 선택·플레이어당 1대·탑승 판정·하차 후보·내구도·속도 점검)은 순수 모듈 Logic/Vehicle* 가 하고,
--- 여기서는 Roblox 사건(Vehicle.* 리모트·ProximityPrompt.Triggered·좌석 Occupant 변화·FactionChanged·PlayerRemoving·Heartbeat) ↔ 규칙 호출 + 결과 적용(좌석·소유권·Attribute·시그널·로그)만 한다.
--- 차량 몸은 server/Vehicle/VehicleBody(ModelFactory 모델 → 좌석·프롬프트·Attribute·태그)가, 맵 기본 차량의 스폰·방치·리스폰은 server/Vehicle/DefaultVehicles 가 맡는다(둘 다 서비스 폴더 밖이라 모듈 로드 시점에 읽는다).
+-- 여기서는 Roblox 사건(Vehicle.* 리모트·Vehicle.Board·좌석 Occupant 변화·FactionChanged·PlayerRemoving·Heartbeat) ↔ 규칙 호출 + 결과 적용(좌석·소유권·Attribute·시그널·로그)만 한다.
+-- 차량 몸은 server/Vehicle/VehicleBody(ModelFactory 모델 → 좌석·충돌·Attribute·태그)가, 맵 기본 차량의 스폰·방치·리스폰은 server/Vehicle/DefaultVehicles 가 맡는다(둘 다 서비스 폴더 밖이라 모듈 로드 시점에 읽는다).
 --
 -- 서버 권한: 클라이언트가 보내는 것은 소환 요청(itemId)·하차 요청(인자 없음)·상태 조회뿐이다. 소환 가능 여부·해금·패드·쿨다운·탑승·내구도·속도 판정은 전부 서버 상태로 정한다.
--- 탑승 요청은 리모트가 아니라 ProximityPrompt.Triggered(서버 이벤트)다. 좌석은 비어 있는 동안 늘 Disabled = true 라서 접촉으로는 앉지 못하고, 승인된 탑승만 잠깐 풀고 seat:Sit 한다.
+-- 탑승 요청은 Vehicle.Board 리모트에서 거리·조준·좌석 상태를 검증한다. 좌석은 비어 있는 동안 늘 Disabled = true 라서 접촉으로는 앉지 못하고, 승인된 탑승만 잠깐 풀고 seat:Sit 한다.
 -- 주행은 클라이언트 물리(운전자에게 네트워크 소유권)라서 서버의 방어는 Heartbeat 한 곳의 속도·높이 점검(VehicleCheck)뿐이다.
 -- 차량 Attribute·소유 규칙은 이 서비스만 바꾼다. 차량 피해는 CombatService.applyDamage 가 차량 분기에서 VehicleService.damage 로 넘긴다(직접 VehicleHealth 쓰기 금지).
 -- 서비스끼리 require 하지 않고 ctx.Services 로 쓴다(FactionService 필수, 나머지는 없으면 건너뛴다: ShopService 없으면 NotUnlocked, MapService 없으면 NotReady).
@@ -43,6 +43,9 @@ local VehicleCheck = require(Logic:WaitForChild("VehicleCheck"))
 local VehicleDamage = require(Logic:WaitForChild("VehicleDamage"))
 local VehicleDrive = require(Logic:WaitForChild("VehicleDrive"))
 local VehicleRules = require(Logic:WaitForChild("VehicleRules"))
+local Boarding = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleBoarding"))
+local BoardingUtil = require(Shared:WaitForChild("Util"):WaitForChild("VehicleBoardingUtil"))
+
 local ProfileSchema = require(Logic:WaitForChild("ProfileSchema"))
 local FarmSummon = require(Logic:WaitForChild("FarmSummon"))
 local Assets = require(Shared:WaitForChild("Assets"))
@@ -71,7 +74,6 @@ type SeatRecord = {
 	Part: BasePart,
 	Name: string,
 	Role: string,
-	Prompt: ProximityPrompt,
 	Occupant: Player?, -- 승인되어 앉은 사람
 	Humanoid: Humanoid?,
 	RestoreVisibility: (() -> ())?,
@@ -214,7 +216,7 @@ local FACTION_SWITCH_REASON = "Switch"
 local vehicles: { [Instance]: VehicleRecord } = {}
 local owned: { [number]: { Model } } = {} -- UserId → 소유한 살아 있는 차량(소환 순서)
 local players: { [Player]: PlayerState } = {}
-local pendingBoard: { [BasePart]: Player } = {} -- 탑승 승인 표시(Triggered 검증을 통과해 seat:Sit 를 부른 좌석)
+local pendingBoard: { [BasePart]: Player } = {} -- 탑승 승인 표시(탑승 검증을 통과해 seat:Sit 를 부른 좌석)
 local pendingExit: { [BasePart]: string } = {} -- 서버가 시작한 하차의 사유(좌석 점유 변화 처리기가 읽는다)
 local janitor = Janitor.new() -- 서비스 수명 동안 유지되는 연결(Init 을 다시 불러도 겹치지 않게 모아 둔다)
 local checkElapsed = 0
@@ -519,7 +521,7 @@ local function despawnVehicle(vehicle: Instance, reason: string): boolean
 end
 
 ----------------------------------------------------------------------
--- 탑승(ProximityPrompt.Triggered)과 좌석 점유 변화
+-- 탑승(Vehicle.Board)과 좌석 점유 변화
 ----------------------------------------------------------------------
 
 local function seatAvailable(seat: BasePart): boolean
@@ -533,15 +535,23 @@ local function healthOf(model: Model): number
 end
 
 -- 탑승 요청 한 건. 한 동기 구간이다(판정 → seat:Sit).
-local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, player: Player)
+local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, player: Player, transfer: boolean?): string
 	local state = players[player]
 	local character = player.Character
 	local humanoid = humanoidOf(character)
 	local root = if character ~= nil then rootOf(character) else nil
 	local seat = seatRec.Part
+	local previous = if humanoid then humanoid.SeatPart else nil
+	local canTransfer = transfer == true and previous ~= nil and record.Seats[previous] ~= nil and previous ~= seat
 	if state == nil or player.Parent ~= Players or character == nil or humanoid == nil or root == nil then
 		bump(counters.BoardRejected, BOARD_CODE.NoBody)
-		return
+		return BOARD_CODE.NoBody
+	end
+	for _, applicant in pendingBoard do
+		if applicant == player then
+			bump(counters.BoardRejected, BOARD_CODE.Locked)
+			return BOARD_CODE.Locked
+		end
 	end
 	local code = VehicleRules.canBoard(Config.Vehicle, {
 		HasBody = true,
@@ -549,11 +559,11 @@ local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, playe
 		Alive = isAlive(player, humanoid),
 		SpawnHeld = spawnService ~= nil and spawnService.isSpawnHeld() == true,
 		VehicleAlive = not record.Destroyed and healthOf(record.Model) > 0,
-		Distance = (root.Position - seat.Position).Magnitude,
+		Distance = if canTransfer then 0 else BoardingUtil.distance(record.Model, root.Position),
 		Role = seatRec.Role,
 		-- 이미 승인되어 앉는 중인 사람이 있는 좌석(엔진이 Occupant 를 아직 못 채운 구간)도 점유로 본다(승인 덮어쓰기·탑승 방해 방지)
 		SeatOccupied = not seatAvailable(seat) or pendingBoard[seat] ~= nil,
-		AlreadySeated = humanoid.SeatPart ~= nil,
+		AlreadySeated = humanoid.SeatPart ~= nil and not canTransfer,
 		DriveLockedUntil = state.DriveLockedUntil,
 		ReseatLockedUntil = state.ReseatLockedUntil,
 		Now = serverNow(),
@@ -562,9 +572,19 @@ local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, playe
 	})
 	if code ~= BOARD_CODE.Ok then
 		bump(counters.BoardRejected, code)
-		return
+		return code
 	end
 
+	if canTransfer and previous then
+		pendingExit[previous] = "Transfer"
+		local weld = previous:FindFirstChild(SEAT_WELD)
+		if weld then
+			weld:Destroy()
+		end
+		humanoid.Sit = false
+		releaseSeat(record, record.Seats[previous], "Transfer")
+		pendingExit[previous] = nil
+	end
 	-- 승인: 좌석을 잠깐 풀고 앉힌다. 점유 변화 처리기가 승인 표시를 보고 탑승을 확정한다.
 	pendingBoard[seat] = player
 	setSeatDisabled(seat, false);
@@ -581,6 +601,54 @@ local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, playe
 			end
 		end)
 	end
+	return BOARD_CODE.Ok
+end
+
+-- 서버 내부에서도 같은 거리·진영·점유 검사를 사용한다.
+function VehicleService.boardSeat(player: Player, vehicle: Model, seatName: string): (boolean, string)
+	local record = vehicles[vehicle]
+	if not record then
+		return false, "Invalid"
+	end
+	for _, seat in record.SeatOrder do
+		if seat.Name == seatName then
+			local code = onSeatTriggered(record, seat, player)
+			return code == BOARD_CODE.Ok, code
+		end
+	end
+	return false, "Invalid"
+end
+
+function VehicleService.board(player: Player, vehicle: any, role: any, point: any): (boolean, string)
+	if typeof(vehicle) ~= "Instance" or not vehicle:IsA("Model") then
+		return false, "Invalid"
+	end
+	local record = vehicles[vehicle]
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	local root = if character then rootOf(character) else nil
+	if not record or not character or not humanoid or not root then
+		return false, "NoBody"
+	end
+	local current, seats = nil, {}
+	for index, seat in record.SeatOrder do
+		if humanoid.SeatPart == seat.Part then
+			current = index
+		end
+		table.insert(
+			seats,
+			{ Role = seat.Role, Occupied = not seatAvailable(seat.Part) or pendingBoard[seat.Part] ~= nil }
+		)
+	end
+	if not current and not BoardingUtil.aimAllowed(vehicle, character, root, point, Config.Vehicle.Board) then
+		return false, "Blocked"
+	end
+	local index, code = Boarding.choose(seats, role, current)
+	if not index then
+		return false, code
+	end
+	code = onSeatTriggered(record, record.SeatOrder[index], player, role == "Passenger" and current ~= nil)
+	return code == BOARD_CODE.Ok, code
 end
 
 -- 항공기 점검·충돌 표본을 지금 상태로 새로 시작한다(운전자가 앉은 순간·강제 정지 뒤). 항공기가 아니면 아무것도 안 한다.
@@ -758,15 +826,11 @@ local function createVehicle(vehicleId: string, cframe: CFrame, opts: CreateOpti
 			Part = entry.Part,
 			Name = entry.Name,
 			Role = entry.Role,
-			Prompt = entry.Prompt,
 			Occupant = nil,
 			Humanoid = nil,
 		}
 		record.Seats[entry.Part] = seatRec
 		table.insert(record.SeatOrder, seatRec)
-		record.Janitor:Add(entry.Prompt.Triggered:Connect(function(triggerer: Player)
-			onSeatTriggered(record, seatRec, triggerer)
-		end))
 		record.Janitor:Add(entry.Part:GetPropertyChangedSignal("Occupant"):Connect(function()
 			onOccupantChanged(record, seatRec)
 		end))
@@ -1273,7 +1337,7 @@ end
 -- 내구도·파괴
 ----------------------------------------------------------------------
 
--- 파괴 처리(이번에 내구도 0). 순서가 계약이다: 시그널 → 프롬프트 끄기 → 탑승자 처리 → 폭발 이펙트 → 잔해 제거 예약.
+-- 파괴 처리(이번에 내구도 0). 순서가 계약이다: 시그널 → 탑승자 처리 → 폭발 이펙트 → 잔해 제거 예약.
 local function destroyVehicle(record: VehicleRecord, info: DamageInfo)
 	record.Destroyed = true
 	counters.Destroyed += 1
@@ -1293,7 +1357,6 @@ local function destroyVehicle(record: VehicleRecord, info: DamageInfo)
 	VehicleService.Destroyed:Fire(model, info.Attacker, record.Owner)
 
 	for _, seatRec in record.SeatOrder do
-		seatRec.Prompt.Enabled = false
 		setSeatDisabled(seatRec.Part, true)
 	end
 
@@ -2149,6 +2212,10 @@ function VehicleService.Init(ctx: Context)
 			return rejectSummon(CODE.Invalid)
 		end
 		return VehicleService.summon(player, itemId, mode == "Nearby")
+	end)
+
+	Net.onServerInvoke(Names.Remote.VehicleBoard, function(player: Player, vehicle: any, role: any, point: any)
+		return VehicleService.board(player, vehicle, role, point)
 	end)
 	Net.onServerInvoke(Names.Remote.VehicleGetState, function(player: Player): any?
 		return getSnapshot(player)

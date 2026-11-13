@@ -41,6 +41,7 @@ return {
 		["Equipment.SelectRifle"] = { PerSecond = 2, Burst = 3 }, -- 임시값
 		["Equipment.Preview"] = { PerSecond = 3, Burst = 4 }, -- 임시값
 		["Vehicle.Summon"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 차량 소환 요청
+		["Vehicle.Board"] = { PerSecond = 3, Burst = 4 }, -- 임시값: 좌석 전환 연타 제한
 		["Vehicle.Exit"] = { PerSecond = 3, Burst = 5 }, -- 임시값: 터치 하차 버튼(연타해도 서버는 좌석이 있을 때만 처리)
 		["Vehicle.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 소환 창 상태 조회
 		-- 6b 차량 무기. 발사는 가장 빠른 차량 무기의 분당 발사수/60 × 여유보다 커야 한다(tests/unit/projectile/projectile_config.spec 가 검사). 조준은 Config.Projectile.Client.AimSendInterval 마다.

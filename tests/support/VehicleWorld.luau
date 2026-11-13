@@ -1030,11 +1030,9 @@ function VehicleWorld.installServer(world, vehicleOpts, hooks)
 	end
 
 	function world.triggerSeat(player, seat)
-		local prompt = world.seatPrompt(seat)
-		if prompt == nil then
-			error("world.triggerSeat: 좌석에 SeatPrompt 가 없다: " .. tostring(seat.Name), 2)
-		end
-		return world.trigger(prompt, player)
+		local accepted, code = world.Services.VehicleService.boardSeat(player, seat.Parent, seat.Name)
+		world.flush()
+		return accepted, code
 	end
 
 	----- 차량 도우미 -----

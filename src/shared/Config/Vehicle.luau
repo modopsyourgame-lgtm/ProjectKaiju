@@ -67,12 +67,31 @@ return {
 	----------------------------------------------------------------------
 	Board = {
 		AllowedFactions = { Monster = false, Military = true, Civilian = true }, -- 임시값(불리언): 탑승할 수 있는 진영(사양: 군 차량에 민간인, 민간 차량에 군인. 괴수는 불가)
-		MaxDistance = 16, -- 임시값 (studs): 서버가 재는 플레이어 루트와 좌석 파트 사이 거리 상한(프롬프트 거리보다 크게 — 지연 여유)
+		MaxDistance = 16, -- 임시값 (studs): 서버가 재는 플레이어 루트와 장비 표면 사이 거리 상한
 		DriverOwnerOnly = false, -- 임시값(불리언): true 면 소유자 있는 차량의 운전석은 소유자만 앉을 수 있다(기본 끔 = 먼저 앉은 사람)
-		PromptActivationDistance = 12, -- 임시값 (studs): ProximityPrompt.MaxActivationDistance (MaxDistance 이하)
-		PromptHoldSeconds = 0, -- 임시값 (초): ProximityPrompt.HoldDuration (0 = 즉시)
-		PromptKey = "E", -- 임시값: ProximityPrompt.KeyboardKeyCode 의 Enum.KeyCode 항목 이름
-		PromptRequiresLineOfSight = false, -- 임시값(불리언): ProximityPrompt.RequiresLineOfSight (차체가 시선을 가릴 수 있어 끔)
+		DriverKey = "E",
+		PassengerKey = "F",
+		AimRange = 1600, -- 임시값 (studs): 3인칭 카메라 중앙 레이 범위
+		AimTolerance = 1, -- 임시값 (studs): 클라이언트 표면 좌표의 서버 오차 허용
+		RefreshSeconds = 0.1, -- 임시값 (초)
+		NoticeSeconds = 3, -- 임시값 (초)
+		Messages = {
+			Invalid = "올바른 탑승 대상이 아닙니다",
+			NoBody = "지금은 탑승할 수 없습니다",
+			WrongFaction = "이 진영은 탑승할 수 없습니다",
+			NotAlive = "살아 있을 때 탑승할 수 있습니다",
+			SpawnHeld = "맵 준비 후 탑승할 수 있습니다",
+			Destroyed = "파괴된 장비입니다",
+			AlreadySeated = "이미 다른 좌석에 타고 있습니다",
+			Locked = "잠시 후 다시 탑승하세요",
+			TooFar = "장비에 더 가까이 가세요",
+			Occupied = "운전석은 사용 중입니다",
+			DriverReserved = "소유자 전용 운전석입니다",
+			NoPassenger = "승객석이 없는 장비입니다",
+			Full = "빈 승객석이 없습니다",
+			Blocked = "장비를 직접 바라보세요. 벽 너머로는 탈 수 없습니다",
+			Error = "탑승 요청을 처리하지 못했습니다",
+		},
 		ReseatLockSeconds = 1, -- 임시값 (초): 서버가 강제로 내려놓은 플레이어(하차 요청·디스폰·점검 위반)가 이 시간 동안 어떤 좌석에도 다시 못 앉게 한다(VehicleRules.canBoard Locked). 좌석은 비어 있는 동안 늘 Seat.Disabled = true 라 접촉으로는 앉지 못한다
 	},
 	Exit = {

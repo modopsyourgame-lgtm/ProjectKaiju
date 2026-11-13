@@ -1,8 +1,8 @@
 --!strict
--- [Roblox · 서버] VehicleBody: ModelFactory 모델 → 차량 몸(좌석·탑승 프롬프트·Attribute·태그·배치). 계약: docs/stages/stage-6a.md §3.8, 결정 D-129~D-140.
+-- [Roblox · 서버] VehicleBody: ModelFactory 모델 → 차량 몸(좌석·탑승 역할·Attribute·태그·배치). 계약: docs/stages/stage-6a.md §3.8, 결정 D-129~D-140.
 -- Services 폴더 밖이라 서비스로 자동 로드되지 않는다(VehicleService 가 읽어 쓴다, MonsterBody 와 같은 규약). 3D 디자인은 만들지 않는다: 모양은 Assets/Vehicles 의 회색 박스 + 이름표(ModelFactory)이고,
--- 여기서는 그 모델의 좌석에 역할·탑승 프롬프트를 붙이고 Attribute·태그를 설정한 뒤 Workspace/Vehicles 아래에 놓을 뿐이다. 코드에서 Instance.new("Part") 로 차량을 즉석에서 만들지 않는다(폴더·프롬프트·폭발 제외).
--- 순서가 계약이다: 좌석·프롬프트 → Attribute → 태그 → ModelStreamingMode → PivotTo → Parent(맨 마지막) → 서버 네트워크 소유권.
+-- 여기서는 그 모델의 좌석에 역할·탑승 역할를 붙이고 Attribute·태그를 설정한 뒤 Workspace/Vehicles 아래에 놓을 뿐이다. 코드에서 Instance.new("Part") 로 차량을 즉석에서 만들지 않는다(폴더·프롬프트·폭발 제외).
+-- 순서가 계약이다: 좌석·충돌 → Attribute → 태그 → ModelStreamingMode → PivotTo → Parent(맨 마지막) → 서버 네트워크 소유권.
 -- 모든 수치는 Config.Vehicle(Board·Service·Stats). 차량 위치 높이는 호출자(VehicleService·DefaultVehicles)가 정하고, 여기서는 바닥 오프셋만 잰다(bottomOffset).
 
 local CollectionService = game:GetService("CollectionService")
@@ -90,10 +90,9 @@ export type Env = { Parent: Instance? }
 export type Options = { Owner: number?, Default: boolean?, Lift: number?, Farmed: number? }
 
 -- 좌석 한 칸(VehicleService 가 SeatRecord 를 만드는 재료)
-export type SeatEntry = { Part: BasePart, Name: string, Role: string, Prompt: ProximityPrompt }
+export type SeatEntry = { Part: BasePart, Name: string, Role: string }
 
 local LOG_TAG = "Vehicle"
-local PROMPT_NAME = "SeatPrompt"
 local ROLE_DRIVER = "Driver"
 local SEAT_CLASS_DRIVER = "VehicleSeat"
 local SEAT_CLASS_PASSENGER = "Seat"
@@ -120,26 +119,8 @@ function VehicleBody.bottomOffset(model: Model): number
 	return model:GetPivot().Position.Y - (boxCFrame.Position.Y - boxSize.Y / 2)
 end
 
-local function setupPrompt(seat: BasePart, role: string, vehicleLabel: string): ProximityPrompt
-	local board = Config.Vehicle.Board
-	local prompts = Config.Strings.Vehicle.Prompt
-	local roleLabel = if role == ROLE_DRIVER then prompts.Driver else prompts.Passenger
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = PROMPT_NAME
-	prompt.ActionText = prompts.Action
-	prompt.ObjectText = vehicleLabel .. " · " .. roleLabel
-	prompt.HoldDuration = board.PromptHoldSeconds
-	prompt.MaxActivationDistance = board.PromptActivationDistance
-	prompt.KeyboardKeyCode = Enum.KeyCode[board.PromptKey]
-	prompt.RequiresLineOfSight = board.PromptRequiresLineOfSight
-	prompt.Parent = seat -- Parent 는 마지막(속성을 다 정한 뒤)
-	return prompt
-end
-
--- 좌석마다 종류 확인 → 역할 Attribute·Disabled = true·탑승 프롬프트. 없거나 종류가 다른 좌석은 경고 후 건너뛴다.
+-- 좌석마다 종류 확인 → 역할 Attribute·Disabled = true·탑승 역할. 없거나 종류가 다른 좌석은 경고 후 건너뛴다.
 local function setupSeats(model: Model, vehicleId: string): { SeatEntry }
-	local item = Config.Strings.Items[vehicleId]
-	local vehicleLabel = if item then item.Name else vehicleId
 	local seats: { SeatEntry } = {}
 	local capacity = (Config.Vehicle.Stats[vehicleId] :: any).SeatCapacity
 	for index, name in VehicleRules.seatNames(VehiclesData, vehicleId) do
@@ -167,7 +148,6 @@ local function setupSeats(model: Model, vehicleId: string): { SeatEntry }
 					Part = seat,
 					Name = name,
 					Role = role,
-					Prompt = setupPrompt(seat, role, vehicleLabel),
 				})
 			end
 		end
@@ -196,7 +176,7 @@ function VehicleBody.create(env: Env?, vehicleId: string, cframe: CFrame, opts: 
 			end
 		end
 
-		-- 1) 좌석·프롬프트
+		-- 1) 좌석·충돌
 		CollisionBody.apply(made)
 		local seats = setupSeats(made, vehicleId)
 

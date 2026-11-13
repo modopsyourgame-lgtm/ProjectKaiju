@@ -59,6 +59,7 @@ type GroupSpec = {
 -- 안전 영역 ScreenGui(View 머리말에 ScreenInsets = CoreUISafeInsets): PointsHud·Shop·Clan 열기 버튼·FactionSelect(= Core), 열기 버튼 ScreenGui 들, 토스트, 무전 버튼, 괴수 경고 알약.
 -- None ScreenGui: 전투·괴수 공격·비행·운전·무기·항공·함선 HUD, 건설 모드 막대(조준선을 화면 정중앙에 두려는 것들).
 HudLayout.GROUPS = {
+	Boarding = { SafeInset = false },
 	Core = { SafeInset = true },
 	CoreCountdown = { SafeInset = true }, -- 카운트다운 알약(Id "Core.Countdown"): 사망·전환 대기 장면 전용
 	MonsterSelectOpen = { SafeInset = true },
@@ -834,6 +835,20 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	toasts("BaseToast", ctx.ToastSlots.Base)
 	toasts("BuildToast", ctx.ToastSlots.Build)
 	toasts("FarmToast", ctx.ToastSlots.Farm)
+
+	if want.Boarding and ui.Boarding then
+		local avoid = {}
+		for _, element in builder.elements do
+			table.insert(avoid, element.Rect)
+		end
+		local empty = { x = 0, y = 0, w = 0, h = 0 }
+		for _, role in (if want.VehicleHud then { "Passenger" } else { "Driver", "Passenger" }) do
+			local rect =
+				mods.RadioUiState.buttonRect(ui.Boarding, screen, touch, avoid, { Jump = empty, Thumbstick = empty })
+			add(builder, "Boarding", role, "Button", rect)
+			table.insert(avoid, rect)
+		end
+	end
 
 	return builder.elements
 end

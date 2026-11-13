@@ -122,7 +122,8 @@ return function(t)
 				expect(destroyed[1][3]).toBe(owner.UserId)
 				expect(world.Vehicle.getCounters().Destroyed).toBe(1)
 				for _, name in { "SeatDriver", "SeatP1" } do
-					expect(world.seatPrompt(seatOf(vehicle, name)).Enabled).toBe(false)
+					expect(seatOf(vehicle, name).Disabled).toBe(true)
+					expect(world.seatPrompt(seatOf(vehicle, name))).toBeNil()
 					expect(seatOf(vehicle, name).Disabled).toBe(true)
 				end
 				local info = world.Vehicle.getVehicleInfo(vehicle)

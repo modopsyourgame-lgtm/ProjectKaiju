@@ -3,6 +3,18 @@
 -- 모바일은 Config.Platform.Mobile.UiScale 배율을 UIScale 로 곱한다. 터치 대상은 충분히 크게(높이 100px 이상) 둔다.
 
 return {
+	Boarding = {
+		TouchButtonSize = { 104, 44 }, -- 임시값 (px)
+		PcButtonSize = { 152, 52 }, -- 임시값 (px)
+		ButtonMargin = 4, -- 임시값 (px)
+		ScanStep = 4, -- 임시값 (px)
+		PreferredAnchorTouch = { 0.5, 0.7 }, -- 임시값
+		PreferredAnchorPc = { 0.5, 0.7 }, -- 임시값
+		DisplayOrder = 25, -- 임시값
+		TextSize = 13, -- 임시값
+		Background = { 35, 42, 52 }, -- 임시값
+		Foreground = { 255, 255, 255 }, -- 임시값
+	},
 	RadarCompass = {
 		Width = 276, -- 임시값
 		MinWidth = 42, -- 임시값: 중앙의 남은 폭이 작을 때 다음 줄로 이동

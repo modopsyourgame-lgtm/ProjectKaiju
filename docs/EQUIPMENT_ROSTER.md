@@ -1340,3 +1340,73 @@ HK416A5 후보 90344793102326(202,488삼각형), XM7 후보 11687456348(51,984�
 최종 Studio 서버+클라이언트 2명에서 142종을 처음부터 다시 소환해 근/원거리 가시 파트, 원색 유지, 좌석 숨김, 1,500파트 상한 및 삭제 후 외형 정리를 통과했다. 두 클라이언트 각각 메시/CSG 인스턴스 1,632개 사전 로드 실패는 0건이다. 실제 측정값과 로그 식별자는 `assets/equipment-analysis/visibility.json`에 보관한다. 회색 17종도 누락 없이 플레이스홀더로 표시된다.
 
 포탑 자동 생성 자료의 낮은 확신 후보 29개에는 무장 없는 항모 공용 모델 Eq_Ship_15가 포함된다. 현재 게임 규칙(Data/Vehicles의 Mil_Carrier_T1)상 포탑 지정을 할 필요가 없어 사용자 작업에서는 제외했다. 장비 3종이 이 한 모델을 공유하며 회색 항모 2종은 원래 모델 보정 대상이 아니다. 게임 동작이나 검사 기준을 바꾼 것이 아닌 보고서 분류의 정정이다.
+
+
+## 세 축·미세 회전 자동 조사 (2026-11-14)
+
+현재 직접 보정 순회 60개 고유 모델을 실제 파일의 파트 모서리로 조사했다. 수평 사전 정렬 13개, 추가 뒤집힘 확정 0개다.
+사전값은 순회 미리보기에 적용하며 수동 저장값을 덮어쓰지 않는다. 전투 장비의 확정 보정은 기존처럼 CALIB 수집으로 반영한다. 수평 긴 축은 앞뒤 부호나 항공기의 기수와 같다는 보장이 없으므로 화살표 눈 확인 후 저장한다. 10° 이상 어긋나도 거의 원형인 분포는 자동 정렬하지 않는다.
+이름이 없는 단일 메시의 바퀴·선체 바닥은 파트 경계만으로 확정할 수 없다. 하부 단서 부족은 정상 판정이 아니다. G6는 이전 복구 파일과 추가 롤 180°를 Studio에서 비교했고, 현재 파일의 바퀴가 아래에 있으므로 추가 반전을 보류했다.
+
+| 모델 | 이 외형을 쓰는 장비 | 수평 오차 / 축 분리도(확신) | 위아래 조사 | 사전 회전 수평 / 롤 / 피치 |
+|---|---|---|---|---|
+| Eq_Apc_04 · M113 | M113, MT-LB | -0.0° / 0.56 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Apc_10 · BMP-2 | BMP-2 | 0.1° / 0.69 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Apc_11 · LAV-25 | LAV-25, Stryker | 0.0° / 0.73 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Artillery_02 · M7 Priest | Grille Ausf. M, M7 Priest | 0.6° / 0.73 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Artillery_03 · SU-122 | SU-122 | -0.5° / 0.70 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Artillery_04 · ISU-152 | ISU-152 | 0.9° / 0.70 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Artillery_10 · 2S9 Nona | 2S9 Nona | -0.0° / 0.60 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Artillery_11 · G6 Rhino | G6 Rhino, 2S19 Msta-S | 0.2° / 0.68 (중간) | 기존 파일의 180° 복구 유지. Studio 추가 180° 비교 시 역전됨 | 추가 회전 없음 |
+| Eq_Artillery_13 · M109 Paladin | M109 Paladin | 2.8° / 0.61 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Bomber_01 · Handley Page O/400 | Handley Page O/400, Gotha G.IV | 0.0° / 0.21 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Bomber_03 · He 111 | He 111, Avro Lancaster | -89.3° / 0.44 (중간) | 하부 단서 부족/불일치 | 271 / 0 / 0 |
+| Eq_Bomber_04 · B-25 Mitchell | B-25 Mitchell | -0.7° / 0.06 (낮음) | 하부 단서 아래쪽 | 추가 회전 없음 |
+| Eq_Bomber_05 · B-17 Flying Fortress | B-17 Flying Fortress | 89.9° / 0.16 (낮음) | 하부 단서 부족/불일치 | 90 / 0 / 0 |
+| Eq_Bomber_07 · B-29 Superfortress | B-29 Superfortress | -89.5° / 0.14 (낮음) | 하부 단서 부족/불일치 | 270 / 0 / 0 |
+| Eq_Bomber_08 · Ar 234 | Ar 234 | -89.7° / 0.24 (중간) | 하부 단서 부족/불일치 | 270 / 0 / 0 |
+| Eq_Bomber_09 · Il-28 | Il-28 | -89.7° / 0.12 (낮음) | 하부 단서 부족/불일치 | 270 / 0 / 0 |
+| Eq_Bomber_11 · Tu-95 | B-52 Stratofortress, Tu-95, B-1 Lancer | 0.0° / 0.09 (낮음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Bomber_12 · Tu-22M3 | Tu-22M3 | 0.0° / 0.21 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Bomber_15 · B-2 Spirit | Tu-160, B-2 Spirit, B-21 Raider | -35.0° / 0.32 (중간) | 하부 단서 부족/불일치 | 325 / 0 / 0 |
+| Eq_Fighter_02 · Fokker Dr.I | Sopwith Camel, Fokker Dr.I | -2.2° / 0.11 (낮음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Fighter_03 · P-40 Warhawk | P-40 Warhawk, P-51 Mustang | -33.7° / 0.09 (낮음) | 하부 단서 부족/불일치 | 326 / 0 / 0 |
+| Eq_Fighter_04 · Bf 109 G-6 | Bf 109 G-6 | -86.9° / 0.30 (중간) | 하부 단서 부족/불일치 | 273 / 0 / 0 |
+| Eq_Fighter_05 · A6M5 Zero | A6M5 Zero | -90.0° / 0.27 (중간) | 하부 단서 부족/불일치 | 270 / 0 / 0 |
+| Eq_Fighter_07 · Me 262 | Me 262, F-86 Sabre | -0.4° / 0.44 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Fighter_08 · MiG-15 | MiG-15 | 90.0° / 0.29 (중간) | 하부 단서 부족/불일치 | 90 / 0 / 0 |
+| Eq_Fighter_13 · F-14 Tomcat | F-14 Tomcat, Su-35 | 0.0° / 0.02 (낮음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Fighter_14 · F-16C Fighting Falcon | F-16C Fighting Falcon | -90.0° / 0.42 (중간) | 하부 단서 부족/불일치 | 270 / 0 / 0 |
+| Eq_Fighter_15 · Rafale | Rafale | -4.3° / 0.28 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Fighter_17 · F-22 Raptor | F-22 Raptor, F-35A Lightning II | -0.0° / 0.52 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Fighter_19 · J-20 | J-20 | 85.2° / 0.81 (높음) | 하부 단서 아래쪽 | 85 / 0 / 0 |
+| Eq_Helicopter_02 · OH-6 Cayuse | Mi-4, OH-6 Cayuse, UH-1 Huey, Mi-8 | -11.8° / 0.07 (낮음) | 하부 단서 부족/불일치 | 348 / 0 / 0 |
+| Eq_Helicopter_05 · AH-1 Cobra | AH-1 Cobra, AH-6 Little Bird, Ka-29 | 0.0° / 0.78 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Helicopter_07 · Mi-24 Hind | Mi-24 Hind | 0.0° / 0.20 (낮음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Helicopter_09 · AH-64 Apache | AH-64 Apache, Mi-28 Havoc | -0.2° / 0.72 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Helicopter_10 · Ka-50 | Ka-50 | -0.5° / 0.52 (중간) | 하부 단서 아래쪽 | 추가 회전 없음 |
+| Eq_Helicopter_13 · Mi-35 | EC-665 Tiger, Mi-35 | 2.6° / 0.31 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Launcher_03 · Scud | BM-21 Grad, Scud, M113 TOW | 0.3° / 0.80 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Launcher_05 · M270 MLRS | M270 MLRS, Patriot | 0.0° / 0.69 (중간) | 하부 단서 아래쪽 | 추가 회전 없음 |
+| Eq_Launcher_06 · BM-30 Smerch | BM-30 Smerch | -0.2° / 0.76 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Launcher_09 · Iskander | HIMARS, Iskander | -0.1° / 0.73 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Launcher_10 · S-400 | S-400 | 0.1° / 0.89 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Radar_01 · RMAR | RMAR | 0.3° / 0.65 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Radar_05 · S-300PMU1 레이더차 | Type 03 레이더차, S-300PMU1 레이더차 | -1.0° / 0.74 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_02 · Lee–Enfield | Mosin–Nagant, Lee–Enfield | -0.0° / 1.00 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_03 · Kar98k | Kar98k | -0.2° / 0.95 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_04 · M1 Garand | M1 Garand | 0.1° / 0.99 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_07 · FN FAL | StG 44, AK-47, FN FAL, G3A3 | -0.1° / 0.98 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_09 · M16A1 | M16A1, AK-74 | -0.3° / 0.98 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_11 · AUG | AUG | -0.5° / 0.98 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_13 · G36 | M4A1, G36 | -0.1° / 0.93 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Rifle_15 · AK-12 | HK416A5, AK-12, XM7 | 0.0° / 0.99 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Ship_01 · USS Fletcher | USS Fletcher, Akizuki | -0.0° / 0.98 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Ship_03 · USS Allen M. Sumner | USS Allen M. Sumner | -0.2° / 0.97 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Ship_04 · USS Gearing | USS Gearing | 0.0° / 0.98 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Ship_05 · Arleigh Burke급 | Arleigh Burke급 | -0.0° / 0.96 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Ship_06 · HMS Warspite | HMS Warspite, HMS King George V, Bismarck | -0.5° / 0.95 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Ship_09 · Yamato | Yamato | 0.0° / 0.96 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Ship_15 · USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz | -3.2° / 0.85 (높음) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Tank_03 · M4 Sherman | Panzer II, M4 Sherman | 2.4° / 0.55 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |
+| Eq_Tank_10 · T-80U | T-72, T-80U, Challenger 2 | 0.2° / 0.63 (중간) | 하부 단서 부족/불일치 | 추가 회전 없음 |

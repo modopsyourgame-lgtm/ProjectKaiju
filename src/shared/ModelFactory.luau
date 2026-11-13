@@ -18,6 +18,8 @@ local Placeholder = require(Shared:WaitForChild("Util"):WaitForChild("Placeholde
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Names = require(Shared:WaitForChild("Names"))
 
+local AutoYaw = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentAutoYaw"))
+
 local ModelFactory = {}
 
 local function removeNameplates(model: Model)
@@ -37,7 +39,7 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 	end
 	model:SetAttribute(Names.Attr.EquipmentAppearance, modelId)
 	local correction = Config.EquipmentDimensions.Corrections[modelId]
-	local yaw = if correction then correction.Yaw else nil
+	local yaw = if correction and correction.Yaw ~= nil then correction.Yaw else AutoYaw[modelId]
 	local geometry = EquipmentData.Geometry[entry.Id]
 	local length = if geometry then geometry.Size[3] else nil
 	model:SetAttribute("EquipmentVisualLength", length)

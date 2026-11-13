@@ -753,3 +753,74 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 | `Eq_Fighter_18` | F-35A Lightning II | 15.7 | F-22 Raptor | 11 | 4 | 보정 필요 |
 | `Eq_Fighter_19` | J-20 | 20.4 | 자체 모델 | 62 | 4 | 보정 필요 |
 | `Eq_Fighter_20` | s-57 | 미확인 | 자체 모델 | 32 | 4 | 보정 필요 |
+
+## 모델 단위 방향 보정
+
+실제 외형 70개 중 **직접 보정 59개**, 자동 방향 적용 11개, 수동 저장 완료 0개다.
+같은 외형을 사용하는 편성 장비는 보정값을 공유한다. 회색 외형은 집계에서 제외한다.
+
+위의 142종 표는 외형 표시 점검 당시 기록이다. 밀폐 장비의 현재 보정 대상은 아래 목록을 따른다.
+
+모델을 구성하는 파트의 경계와 재질로 방향을 판단한다. 한 덩어리로 합쳐진 메시는 내부 형상을 구분할 수 없으므로 검토 목록에 남길 수 있다.
+
+| 모델 ID | 모델 이름 | 이 외형을 쓰는 장비 | 직접 보정 사유 |
+|---|---|---|---|
+| Eq_Apc_01 | M3 Half-track | M3 Half-track, BTR-152 | 앞쪽 단서가 서로 반대임 |
+| Eq_Apc_02 | Sd.Kfz. 251 | Sd.Kfz. 251 | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Apc_04 | M113 | M113, MT-LB | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Apc_07 | BTR-70 | BTR-70, BMP-1 | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Apc_09 | BTR-80 | BTR-80 | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Apc_10 | BMP-2 | BMP-2 | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Apc_11 | LAV-25 | LAV-25, Stryker | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Eq_Apc_13 | BMP-3 | BMP-3, CV9030, Puma | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Artillery_02 | M7 Priest | Grille Ausf. M, M7 Priest | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| Eq_Artillery_03 | SU-122 | SU-122 | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| Eq_Artillery_04 | ISU-152 | ISU-152 | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| Eq_Artillery_10 | 2S9 Nona | 2S9 Nona | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| Eq_Artillery_11 | G6 Rhino | G6 Rhino, 2S19 Msta-S | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| Eq_Artillery_13 | M109 Paladin | M109 Paladin | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| Eq_Bomber_01 | Handley Page O/400 | Handley Page O/400, Gotha G.IV | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Bomber_03 | He 111 | He 111, Avro Lancaster | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Bomber_04 | B-25 Mitchell | B-25 Mitchell | 앞쪽 단서가 서로 반대임 |
+| Eq_Bomber_05 | B-17 Flying Fortress | B-17 Flying Fortress | 앞쪽 단서가 서로 반대임 |
+| Eq_Bomber_07 | B-29 Superfortress | B-29 Superfortress | 가장 긴 수평 축을 구분하기 어려움 |
+| Eq_Bomber_08 | Ar 234 | Ar 234 | 가장 긴 수평 축을 구분하기 어려움 |
+| Eq_Bomber_09 | Il-28 | Il-28 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Bomber_11 | Tu-95 | B-52 Stratofortress, Tu-95, B-1 Lancer | 가장 긴 수평 축을 구분하기 어려움 |
+| Eq_Bomber_12 | Tu-22M3 | Tu-22M3 | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Eq_Bomber_15 | B-2 Spirit | Tu-160, B-2 Spirit, B-21 Raider | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Fighter_02 | Fokker Dr.I | Sopwith Camel, Fokker Dr.I | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Fighter_03 | P-40 Warhawk | P-40 Warhawk, P-51 Mustang | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Fighter_04 | Bf 109 G-6 | Bf 109 G-6 | 가장 긴 수평 축을 구분하기 어려움 |
+| Eq_Fighter_05 | A6M5 Zero | A6M5 Zero | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Fighter_07 | Me 262 | Me 262, F-86 Sabre | 가장 긴 수평 축을 구분하기 어려움 |
+| Eq_Fighter_08 | MiG-15 | MiG-15 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Fighter_13 | F-14 Tomcat | F-14 Tomcat, Su-35 | 가장 긴 수평 축을 구분하기 어려움 |
+| Eq_Fighter_14 | F-16C Fighting Falcon | F-16C Fighting Falcon | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Eq_Fighter_15 | Rafale | Rafale | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Fighter_17 | F-22 Raptor | F-22 Raptor, F-35A Lightning II | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Fighter_19 | J-20 | J-20 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Helicopter_05 | AH-1 Cobra | AH-1 Cobra, AH-6 Little Bird, Ka-29 | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Eq_Helicopter_07 | Mi-24 Hind | Mi-24 Hind | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Eq_Helicopter_09 | AH-64 Apache | AH-64 Apache, Mi-28 Havoc | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Helicopter_10 | Ka-50 | Ka-50 | 가장 긴 수평 축을 구분하기 어려움 |
+| Eq_Helicopter_13 | Mi-35 | EC-665 Tiger, Mi-35 | 조종석 유리와 기수 폭으로 같은 방향을 확인하기 어려움 |
+| Eq_Launcher_05 | M270 MLRS | M270 MLRS, Patriot | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Launcher_06 | BM-30 Smerch | BM-30 Smerch | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Launcher_09 | Iskander | HIMARS, Iskander | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Launcher_10 | S-400 | S-400 | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Radar_01 | RMAR | RMAR | 한쪽 운전석 유리를 분리하기 어려움 |
+| Eq_Rifle_02 | Lee–Enfield | Mosin–Nagant, Lee–Enfield | 총열과 총구 쪽 폭으로 앞을 확인하기 어려움 |
+| Eq_Rifle_03 | Kar98k | Kar98k | 총열과 총구 쪽 폭으로 앞을 확인하기 어려움 |
+| Eq_Rifle_04 | M1 Garand | M1 Garand | 총열과 총구 쪽 폭으로 앞을 확인하기 어려움 |
+| Eq_Rifle_07 | FN FAL | StG 44, AK-47, FN FAL, G3A3 | 총열과 총구 쪽 폭으로 앞을 확인하기 어려움 |
+| Eq_Rifle_09 | M16A1 | M16A1, AK-74 | 총열과 총구 쪽 폭으로 앞을 확인하기 어려움 |
+| Eq_Rifle_11 | AUG | AUG | 총열과 총구 쪽 폭으로 앞을 확인하기 어려움 |
+| Eq_Rifle_13 | G36 | M4A1, G36 | 총열과 총구 쪽 폭으로 앞을 확인하기 어려움 |
+| Eq_Ship_01 | USS Fletcher | USS Fletcher, Akizuki | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Eq_Ship_03 | USS Allen M. Sumner | USS Allen M. Sumner | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Eq_Ship_04 | USS Gearing | USS Gearing | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Eq_Ship_06 | HMS Warspite | HMS Warspite, HMS King George V, Bismarck | 뱃머리 폭이 두 구간에서 뚜렷하게 좁아지지 않음 |
+| Eq_Ship_09 | Yamato | Yamato | 한 파트에 외형이 합쳐져 양쪽 끝의 형상을 분리하기 어려움 |
+| Eq_Tank_03 | M4 Sherman | Panzer II, M4 Sherman | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |
+| Eq_Tank_10 | T-80U | T-72, T-80U, Challenger 2 | 차체에서 포신이 뻗은 방향을 분리하기 어려움 |

@@ -23,15 +23,32 @@ function Equipment.lengthStuds(settings: any, entry: Entry): number?
 	return length / settings.MetersPerStud * (if entry.Group == "Ship" then settings.ShipScale else 1)
 end
 
-function Equipment.scaleHull(hull: Hull?, baseSize: { number }, targetLength: number?, correction: any?): Hull?
-	if targetLength == nil and correction == nil then
+function Equipment.scaleHull(
+	hull: Hull?,
+	baseSize: { number },
+	targetLength: number?,
+	correction: any?,
+	autoYaw: number?
+): Hull?
+	if targetLength == nil and correction == nil and autoYaw == nil then
 		return hull
 	end
 	local source: Hull = hull or { Size = baseSize, Center = { 0, 0, 0 }, Scale = { 1, 1, 1 } }
-	local factor = (targetLength or source.Size[3]) / source.Size[3] * (if correction then correction.Scale or 1 else 1)
+	local yaw = if correction and correction.Yaw ~= nil then correction.Yaw else autoYaw
+	local crosswise = yaw ~= nil and yaw % 180 ~= 0
+	local oriented = if crosswise then { source.Size[3], source.Size[2], source.Size[1] } else source.Size
+	local factor = (targetLength or oriented[3]) / oriented[3] * (if correction then correction.Scale or 1 else 1)
+	local size = multiply(oriented, factor)
+	local function resize(values: { number }): { number }
+		return {
+			values[1] * size[1] / source.Size[1],
+			values[2] * size[2] / source.Size[2],
+			values[3] * size[3] / source.Size[3],
+		}
+	end
 	local seats: { [string]: { number } } = {}
 	for name, position in source.Seats or {} do
-		seats[name] = multiply(position, factor)
+		seats[name] = resize(position)
 	end
 	if correction and correction.Seats then
 		for name, position in correction.Seats do
@@ -40,12 +57,12 @@ function Equipment.scaleHull(hull: Hull?, baseSize: { number }, targetLength: nu
 	end
 	local windows = {}
 	for _, window in source.Windows or {} do
-		table.insert(windows, { Offset = multiply(window.Offset, factor), Size = multiply(window.Size, factor) })
+		table.insert(windows, { Offset = resize(window.Offset), Size = resize(window.Size) })
 	end
 	return {
-		Size = multiply(source.Size, factor),
+		Size = size,
 		Center = source.Center,
-		Scale = multiply(source.Scale, factor),
+		Scale = resize(source.Scale),
 		Seats = seats,
 		Windows = windows,
 		SeatYaw = source.SeatYaw,
@@ -193,7 +210,8 @@ function Equipment.registries(
 	hulls: any?,
 	dimensions: any?,
 	specs: any?,
-	models: { [string]: boolean }?
+	models: { [string]: boolean }?,
+	autoYaw: { [string]: number }?
 ): { [string]: any }
 	local vehicles, rifles, weapons = copyRegistry(baseVehicles), copyRegistry(baseRifles), copyRegistry(baseWeapons)
 	local items, byId, legacy, geometry, appearances = {}, {}, {}, {}, {}
@@ -217,7 +235,8 @@ function Equipment.registries(
 				hull,
 				specs[entry.Base].Size,
 				Equipment.lengthStuds(dimensions, entry),
-				if modelId then dimensions.Corrections[modelId] else nil
+				if modelId then dimensions.Corrections[modelId] else nil,
+				if modelId and autoYaw then autoYaw[modelId] else nil
 			)
 		end
 		geometry[id] = hull

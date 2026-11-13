@@ -8,6 +8,8 @@ local Roster = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRoster
 local DevTools = Shared:WaitForChild("DevTools")
 local Review = require(DevTools:WaitForChild("QualityReview"))
 local Flags = require(DevTools:WaitForChild("EquipmentQualityFlags"))
+local Candidates = require(DevTools:WaitForChild("EquipmentCandidates"))
+local CandidateModels = DevTools:WaitForChild("CandidateModels")
 local Stage = require(script.Parent:WaitForChild("TourStage"))
 local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
 local turnStep = Config.Debug.DevTools.Calibration.Tour.ReviewTurnDegrees
@@ -16,6 +18,14 @@ local QualityTour = {}
 function QualityTour.new(player, update, hudHeight)
 	local queue = Review.queue(Roster, Equipment.Appearances, Flags)
 	local index = 1
+	local comparison = {}
+	for _, row in queue do
+		if Candidates[row.Model.Id] then
+			table.insert(comparison, row)
+		end
+	end
+	local compareIndex, candidateIndex = 1, 1
+	local comparing = false
 	local preview, restore, watch
 	local originalPivot, frame, angle
 	local api = {}
@@ -40,23 +50,33 @@ function QualityTour.new(player, update, hudHeight)
 		update(nil, nil, nil, message)
 	end
 
-	function api.start()
+	local function show()
 		local character = player.Character
 		if not character then
 			return "캐릭터가 준비되면 다시 시도하세요"
 		end
-		local entry = queue[index]
+		local entries = if comparing then comparison else queue
+		local current = if comparing then compareIndex else index
+		local entry = entries[current]
 		if not entry then
+			if comparing then
+				compareIndex, candidateIndex = 1, 1
+				return "후보 비교를 마쳤습니다"
+			end
 			index = 1
 			return "품질 검토를 마쳤습니다"
 		end
 		local model = entry.Model
-		local template = Visual.template(model.Group, model.Id)
+		local options = comparing and Candidates[model.Id]
+		local candidate = options and options[candidateIndex]
+		local template = if candidate
+			then CandidateModels:FindFirstChild(candidate.Model)
+			else Visual.template(model.Group, model.Id)
 		if not template then
 			return "외형을 불러오는 중입니다. 다시 시도하세요"
 		end
 		clear()
-		local correction = Config.EquipmentCorrections[model.Id] or {}
+		local correction = candidate or Config.EquipmentCorrections[model.Id] or {}
 		local yaw = correction.Yaw or Equipment.VisualYaws[model.Id] or 0
 		local roll, pitch = correction.Roll or 0, correction.Pitch or 0
 		local stage, _, size = Stage.create(character, model.Id, template, yaw, roll, pitch, false)
@@ -70,8 +90,13 @@ function QualityTour.new(player, update, hudHeight)
 				api.stop()
 			end
 		end)
-		update(entry, index, #queue)
+		update(entry, current, #entries, nil, candidate, candidateIndex, if options then #options else nil)
 		return nil
+	end
+
+	function api.start(compare)
+		comparing = compare == true
+		return show()
 	end
 
 	function api.rotate(direction)
@@ -86,13 +111,32 @@ function QualityTour.new(player, update, hudHeight)
 		if not preview then
 			return
 		end
+		if comparing then
+			local id = comparison[compareIndex].Model.Id
+			local options = Candidates[id]
+			if decision == "Next" then
+				candidateIndex = candidateIndex % #options + 1
+			elseif decision == "Pick" or decision == "None" then
+				local asset = if decision == "Pick" then options[candidateIndex].Asset else "-"
+				print(string.format("[PICK] %s %s %s", id, decision, asset))
+				compareIndex += 1
+				candidateIndex = 1
+			else
+				return
+			end
+			local message = show()
+			if message then
+				api.stop(message)
+			end
+			return
+		end
 		local record = Review.record(queue[index].Model.Id, decision)
 		if not record then
 			return
 		end
 		print(record)
 		index += 1
-		local message = api.start()
+		local message = show()
 		if message then
 			api.stop(message)
 		end

@@ -1,0 +1,298 @@
+{
+  "Eq_Apc_01": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:58:04.688Z"
+  },
+  "Eq_Apc_02": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:06.873Z"
+  },
+  "Eq_Apc_04": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:07.822Z"
+  },
+  "Eq_Apc_05": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:10.771Z"
+  },
+  "Eq_Apc_07": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:12.454Z"
+  },
+  "Eq_Apc_09": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:13.855Z"
+  },
+  "Eq_Apc_10": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:15.721Z"
+  },
+  "Eq_Apc_11": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:58:17.653Z"
+  },
+  "Eq_Apc_13": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:19.472Z"
+  },
+  "Eq_Artillery_02": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:58:20.638Z"
+  },
+  "Eq_Artillery_03": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T19:58:22.705Z"
+  },
+  "Eq_Artillery_04": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:55.047Z"
+  },
+  "Eq_Artillery_09": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:59:28.852Z"
+  },
+  "Eq_Artillery_10": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:59:30.235Z"
+  },
+  "Eq_Artillery_11": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:59:31.335Z"
+  },
+  "Eq_Artillery_13": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:59:33.269Z"
+  },
+  "Eq_Bomber_01": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:57.296Z"
+  },
+  "Eq_Bomber_03": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:58.449Z"
+  },
+  "Eq_Bomber_04": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T19:59:34.751Z"
+  },
+  "Eq_Bomber_05": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T19:59:35.717Z"
+  },
+  "Eq_Bomber_07": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T19:59:36.484Z"
+  },
+  "Eq_Bomber_08": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:59:39.253Z"
+  },
+  "Eq_Bomber_09": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T20:01:00.481Z"
+  },
+  "Eq_Bomber_11": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:59:40.950Z"
+  },
+  "Eq_Bomber_12": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:59:42.918Z"
+  },
+  "Eq_Bomber_15": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:59:44.652Z"
+  },
+  "Eq_Fighter_02": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T19:59:46.434Z"
+  },
+  "Eq_Fighter_03": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:03.616Z"
+  },
+  "Eq_Fighter_04": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:01:05.082Z"
+  },
+  "Eq_Fighter_05": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:06.683Z"
+  },
+  "Eq_Fighter_07": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T19:59:50.168Z"
+  },
+  "Eq_Fighter_08": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:07.830Z"
+  },
+  "Eq_Fighter_13": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:59:51.985Z"
+  },
+  "Eq_Fighter_14": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T19:59:53.166Z"
+  },
+  "Eq_Fighter_15": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:08.932Z"
+  },
+  "Eq_Fighter_17": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:10.015Z"
+  },
+  "Eq_Fighter_19": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:14.914Z"
+  },
+  "Eq_Fighter_20": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:16.082Z"
+  },
+  "Eq_Helicopter_02": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:59:55.117Z"
+  },
+  "Eq_Helicopter_05": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T19:59:57.217Z"
+  },
+  "Eq_Helicopter_07": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:00.117Z"
+  },
+  "Eq_Helicopter_09": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:01:19.065Z"
+  },
+  "Eq_Helicopter_10": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:01:20.314Z"
+  },
+  "Eq_Helicopter_13": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:22.299Z"
+  },
+  "Eq_Launcher_03": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:01.751Z"
+  },
+  "Eq_Launcher_05": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T20:00:03.400Z"
+  },
+  "Eq_Launcher_06": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:07.585Z"
+  },
+  "Eq_Launcher_09": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:08.852Z"
+  },
+  "Eq_Launcher_10": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:11.017Z"
+  },
+  "Eq_Radar_01": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:14.183Z"
+  },
+  "Eq_Radar_05": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:15.433Z"
+  },
+  "Eq_Rifle_02": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:24.529Z"
+  },
+  "Eq_Rifle_03": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:26.181Z"
+  },
+  "Eq_Rifle_04": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:27.298Z"
+  },
+  "Eq_Rifle_07": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:17.367Z"
+  },
+  "Eq_Rifle_09": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:19.133Z"
+  },
+  "Eq_Rifle_11": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:20.267Z"
+  },
+  "Eq_Rifle_13": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T20:00:22.483Z"
+  },
+  "Eq_Rifle_15": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:24.116Z"
+  },
+  "Eq_Ship_01": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:26.716Z"
+  },
+  "Eq_Ship_03": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:28.832Z"
+  },
+  "Eq_Ship_04": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:30.882Z"
+  },
+  "Eq_Ship_05": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:32.682Z"
+  },
+  "Eq_Ship_06": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:33.734Z"
+  },
+  "Eq_Ship_09": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:35.784Z"
+  },
+  "Eq_Ship_10": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:40.300Z"
+  },
+  "Eq_Ship_15": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:43.298Z"
+  },
+  "Eq_Tank_03": {
+    "Decision": "Delete",
+    "Time": "2026-11-13T20:00:45.382Z"
+  },
+  "Eq_Tank_04": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:01:29.347Z"
+  },
+  "Eq_Tank_05": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:47.015Z"
+  },
+  "Eq_Tank_06": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:01:31.429Z"
+  },
+  "Eq_Tank_10": {
+    "Decision": "Keep",
+    "Time": "2026-11-13T20:00:48.615Z"
+  },
+  "Eq_Tank_11": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:50.281Z"
+  },
+  "Eq_Tank_15": {
+    "Decision": "Replace",
+    "Time": "2026-11-13T20:00:53.665Z"
+  }
+}

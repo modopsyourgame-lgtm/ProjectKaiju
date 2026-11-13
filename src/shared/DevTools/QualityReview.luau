@@ -68,4 +68,30 @@ function Review.collect(contents, models, selected, file)
 	end
 end
 
+function Review.collectPicks(contents, candidates, selected, file)
+	local fixture = false
+	for line in contents:gmatch("[^\r\n]+") do
+		local time = line:match("^(%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d%.%d+Z),")
+		if line:match("%[FLog::CreatorOutput%]%s+%[PICK%-FIXTURE%] begin%s*$") then
+			fixture = true
+		elseif line:match("%[FLog::CreatorOutput%]%s+%[PICK%-FIXTURE%] end%s*$") then
+			fixture = false
+		end
+		local id, decision, asset = line:match("%[FLog::CreatorOutput%]%s+%[PICK%] (Eq_[%w_]+) (%a+) (%S+)%s*$")
+		if fixture or not time or not id or not candidates[id] then
+			continue
+		end
+		local valid = decision == "None" and asset == "-"
+		if decision == "Pick" then
+			for _, option in candidates[id] do
+				valid = valid or option.Asset == asset
+			end
+		end
+		local previous = selected[id]
+		if valid and (not previous or time > previous.Time or (time == previous.Time and file >= previous.File)) then
+			selected[id] = { Decision = decision, Asset = asset, Time = time, File = file }
+		end
+	end
+end
+
 return Review

@@ -160,6 +160,7 @@ local function openPanel()
 	end
 	local rigBar, rigTitle
 	local reviewBar, quality
+	local comparing = false
 	local function toggle()
 		if reviewBar and reviewBar.Visible then
 			quality.stop()
@@ -441,7 +442,10 @@ local function openPanel()
 		make("UITextSizeConstraint", label, { MaxTextSize = tourCfg.ReviewTextSize })
 		reviewLabels[name] = label
 	end
-	quality = QualityTour.new(player, function(entry, index, count, message)
+	local decisionButtons = {}
+	local reviewText = { "유지 (1)", "교체 (2)", "삭제 (3)" }
+	local candidateText = { "이걸로 (1)", "다음 후보 (2)", "모두 별로 (3)" }
+	quality = QualityTour.new(player, function(entry, index, count, message, candidate, candidateIndex, candidateCount)
 		reviewBar.Visible = entry ~= nil
 		panel.Visible = entry == nil
 		if entry then
@@ -450,10 +454,29 @@ local function openPanel()
 				then table.concat(entry.Reasons, ", ")
 				else "자동 의심 없음"
 			reviewLabels.Uses.Text = table.concat(entry.Uses, ", ")
+			for i, object in decisionButtons do
+				object.Text = if candidate then candidateText[i] else reviewText[i]
+			end
+			if candidate then
+				if candidate.Name then
+					reviewLabels.Progress.Text = string.format("%s · %d/%d", candidate.Name, index, count)
+				end
+				reviewLabels.Reasons.Text = string.format(
+					"후보 %d/%d · %s · %s",
+					candidateIndex,
+					candidateCount,
+					if candidate.Creator then "@" .. candidate.Creator else "Creator Store #" .. candidate.Asset,
+					if #candidate.Reasons == 0 then "자동 의심 없음" else table.concat(candidate.Reasons, ", ")
+				)
+			end
 		else
 			showCalibration(message)
 		end
 	end, reviewHeight + tourCfg.HudGap)
+	local candidateKeys = { Keep = "Pick", Replace = "Next", Delete = "None" }
+	local function choose(decision)
+		quality.decide(if comparing then candidateKeys[decision] else decision)
+	end
 	local decisions = {
 		{ "왼쪽 (Q)", -1 },
 		{ "오른쪽 (E)", 1 },
@@ -463,11 +486,11 @@ local function openPanel()
 		{ "종료" },
 	}
 	for index, item in decisions do
-		button(reviewBar, item[1], function()
+		local object = button(reviewBar, item[1], function()
 			if type(item[2]) == "number" then
 				quality.rotate(item[2])
 			elseif item[2] then
-				quality.decide(item[2])
+				choose(item[2])
 			else
 				quality.stop()
 			end
@@ -475,6 +498,9 @@ local function openPanel()
 			Position = UDim2.new((index - 1) / #decisions, 0, 0, reviewHeader),
 			Size = UDim2.new(1 / #decisions, -1, 0, cfg.RowHeight),
 		})
+		if index >= 3 and index <= 5 then
+			decisionButtons[index - 2] = object
+		end
 	end
 	local decisionKeys = { One = "Keep", Two = "Replace", Three = "Delete" }
 	Actions:BindActionAtPriority(
@@ -488,7 +514,7 @@ local function openPanel()
 				if key == Enum.KeyCode.Q or key == Enum.KeyCode.E then
 					quality.rotate(if key == Enum.KeyCode.Q then -1 else 1)
 				else
-					quality.decide(decisionKeys[key.Name])
+					choose(decisionKeys[key.Name])
 				end
 			end
 			return Enum.ContextActionResult.Sink
@@ -653,10 +679,14 @@ local function openPanel()
 	action(fit, "순회 모드", 3, 3, function()
 		showCalibration(calibration.startTour())
 	end)
-	action(row(), "품질 검토", 1, 1, function()
-		calibration.stop()
-		showCalibration(quality.start())
-	end)
+	local reviewRow = row()
+	for index, label in { "품질 검토", "후보 비교" } do
+		action(reviewRow, label, index, 2, function()
+			calibration.stop()
+			comparing = index == 2
+			showCalibration(quality.start(comparing))
+		end)
+	end
 
 	for _, axis in axes do
 		local rotationRow = row()

@@ -2,6 +2,28 @@
 return function(t)
 	local review = t.load("shared/DevTools/QualityReview")
 	local cfg = t.load("shared/Config/EquipmentQuality")
+	t.test("후보 선택은 해당 장비 후보와 모두 별로만 수집한다", function()
+		local selected = {}
+		local candidates = { Eq_Tank_04 = { { Asset = "42" } }, Eq_Apc_11 = { { Asset = "43" } } }
+		local function line(ms, message)
+			return string.format("2026-11-14T01:01:01.%03dZ,1,2,6,Info [FLog::CreatorOutput] %s\n", ms, message)
+		end
+		review.collectPicks(
+			line(1, "[PICK] Eq_Tank_04 Pick 42")
+				.. line(2, "[PICK] Eq_Tank_04 Pick 43")
+				.. line(3, "[PICK-FIXTURE] begin")
+				.. line(4, "[PICK] Eq_Tank_04 None -")
+				.. line(5, "[PICK-FIXTURE] end")
+				.. line(6, "[PICK] Eq_Apc_11 None -")
+				.. line(7, "[PICK] Eq_Unknown_01 None -"),
+			candidates,
+			selected,
+			"test"
+		)
+		t.expect(selected.Eq_Tank_04.Asset).toBe("42")
+		t.expect(selected.Eq_Apc_11.Decision).toBe("None")
+		t.expect(selected.Eq_Unknown_01).toBeNil()
+	end)
 	t.test("회색 단색 저상세 기본 도형과 텍스처 있는 단일 메시를 구분한다", function()
 		t.expect(review.reasons({ Gray = true, Primitives = 4, Visible = 4, Triangles = 48 }, cfg))
 			.toEqual({ "무색", "블록 위주", "디테일 부족" })

@@ -3,6 +3,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Collision = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentCollision"))
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
 local Names = require(Shared:WaitForChild("Names"))
 local CollisionBody = {}
 
@@ -14,11 +16,20 @@ function CollisionBody.boxes(model: Model): { Collision.Box }?
 	end
 	local yaw = model:GetAttribute("EquipmentVisualYaw") or 0
 	local length = model:GetAttribute("EquipmentVisualLength")
-	local original = if yaw % 180 == 0 then source.SourceSize[3] else source.SourceSize[1]
+	local roll, pitch = model:GetAttribute("EquipmentVisualRoll") or 0, model:GetAttribute("EquipmentVisualPitch") or 0
+	local original = Equipment.orientedSize(source.SourceSize, yaw, roll, pitch)[3]
 	local factor = if type(length) == "number" then length / original else 1
 	local boxes = {}
 	for _, box in source.Boxes do
-		table.insert(boxes, Collision.transform(box, yaw, factor))
+		table.insert(boxes, Collision.transform(box, yaw, factor, roll, pitch, Rotation.point))
+	end
+	if model.PrimaryPart then
+		local low = Collision.bounds(boxes).Lo[2]
+		local lift = -model.PrimaryPart.Size.Y / 2 - low
+		for _, box in boxes do
+			box.Lo[2] += lift
+			box.Hi[2] += lift
+		end
 	end
 	return boxes
 end

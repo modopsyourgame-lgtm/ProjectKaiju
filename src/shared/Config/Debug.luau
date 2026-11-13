@@ -22,6 +22,12 @@ return {
 		AllowedUserIds = { 11966953940, 2392673440 }, -- 임시값: modops_yourgame, Dark_Dragon2024
 		PanelKey = "F8",
 		Calibration = {
+			RotationStep = 90, -- 고정값(사양): R/T/Y
+			InputPriority = 3000, -- 임시값: 보정 키가 게임 조작보다 우선
+			FineRotationStep = 5, -- 고정값(사양): Q/E, Shift+T/Y, 버튼
+			PreciseRotationStep = 1, -- 고정값(사양): Shift+Q/E
+			AxisMisalignmentDegrees = 10, -- 고정값(사양): 자동 축 조사 기준
+
 			MaxGripOffset = 1, -- 임시값: 원본 모델 길이로 정규화
 			Turret = {
 				BodyColor = { 120, 120, 120 }, -- 임시값

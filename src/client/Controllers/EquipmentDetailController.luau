@@ -22,6 +22,8 @@ type Detail = {
 	Hidden: { [BasePart]: number },
 	Length: any,
 	Yaw: any,
+	Roll: any,
+	Pitch: any,
 	Gear: boolean?,
 	Rig: any?,
 	TurretYaw: number?,
@@ -68,12 +70,16 @@ function Controller.Start(ctx: { Config: any })
 		anchor.Parent = holder
 		local length = vehicle:GetAttribute("EquipmentVisualLength")
 		local yaw = vehicle:GetAttribute("EquipmentVisualYaw")
+		local roll, pitch = vehicle:GetAttribute("EquipmentVisualRoll"), vehicle:GetAttribute("EquipmentVisualPitch")
 		local skin = EquipmentVisual.attach(
 			if mode == "Detail" then visual.Template else visual.Coarse,
 			holder,
 			anchor,
 			if type(length) == "number" then length else nil,
-			if type(yaw) == "number" then yaw else nil
+			if type(yaw) == "number" then yaw else nil,
+			roll,
+			pitch,
+			-body.Size.Y / 2
 		)
 		local source = Instance.new("ObjectValue")
 		source.Name = "SourceVehicle"
@@ -83,7 +89,7 @@ function Controller.Start(ctx: { Config: any })
 		local rig = if mode == "Detail"
 				and type(id) == "string"
 				and type(length) == "number"
-			then EquipmentRig.attach(skin, anchor, id, length, yaw or 0)
+			then EquipmentRig.attach(skin, anchor, id, length, yaw or 0, nil, roll, pitch)
 			else nil
 		local hidden: { [BasePart]: number } = {}
 		for _, part in vehicle:GetChildren() do
@@ -100,6 +106,8 @@ function Controller.Start(ctx: { Config: any })
 			Hidden = hidden,
 			Length = length,
 			Yaw = yaw,
+			Roll = roll,
+			Pitch = pitch,
 			Rig = rig,
 		}
 		holder.Parent = folder
@@ -153,6 +161,8 @@ function Controller.Start(ctx: { Config: any })
 				or selected[vehicle] ~= detail.Mode
 				or vehicle:GetAttribute("EquipmentVisualLength") ~= detail.Length
 				or vehicle:GetAttribute("EquipmentVisualYaw") ~= detail.Yaw
+				or vehicle:GetAttribute("EquipmentVisualRoll") ~= detail.Roll
+				or vehicle:GetAttribute("EquipmentVisualPitch") ~= detail.Pitch
 			then
 				remove(vehicle)
 			end

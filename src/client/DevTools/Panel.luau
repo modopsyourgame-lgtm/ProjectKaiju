@@ -1,6 +1,8 @@
 --!nonstrict
 local Players = game:GetService("Players")
 local Input = game:GetService("UserInputService")
+local Actions = game:GetService("ContextActionService")
+local RotationInput = require(script.Parent:WaitForChild("Ui"):WaitForChild("RotationInput"))
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -54,15 +56,17 @@ local function openPanel()
 	})
 	make("UISizeConstraint", panel, { MaxSize = Vector2.new(cfg.MaxPanelWidth, cfg.MaxPanelHeight) })
 	local tourCfg = cfg.Calibration.Tour
+	local axes = { { "Yaw", "수평" }, { "Roll", "롤" }, { "Pitch", "피치" } }
+	local tourHeight = tourCfg.HeaderHeight + cfg.RowHeight * (1 + #axes)
 	local tour = make("Frame", gui, {
 		Name = "CalibrationTour",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.new(0.5, 0, 0, tourCfg.HudGap),
-		Size = UDim2.new(0.96, 0, 0, tourCfg.HeaderHeight + cfg.RowHeight),
+		Size = UDim2.new(0.96, 0, 0, tourHeight),
 		BackgroundColor3 = panel.BackgroundColor3,
 		Visible = false,
 	})
-	make("UISizeConstraint", tour, { MaxSize = Vector2.new(tourCfg.HudWidth, tourCfg.HeaderHeight + cfg.RowHeight) })
+	make("UISizeConstraint", tour, { MaxSize = Vector2.new(tourCfg.HudWidth, tourHeight) })
 	local tourTitle = make("TextLabel", tour, {
 		Name = "Progress",
 		Size = UDim2.new(1, 0, 0, tourCfg.HeaderHeight),
@@ -140,6 +144,19 @@ local function openPanel()
 			Size = UDim2.new(1 / #controls, -1, 0, cfg.RowHeight),
 		})
 	end
+
+	for rowIndex, axis in axes do
+		for column, delta in
+			{ cfg.Calibration.RotationStep, -cfg.Calibration.FineRotationStep, cfg.Calibration.FineRotationStep }
+		do
+			button(tour, axis[2] .. " " .. string.format("%+d°", delta), function()
+				tourTitle.Text = progressText .. "\n" .. calibration.rotate(false, axis[1], delta)
+			end, {
+				Position = UDim2.new((column - 1) / 3, 0, 0, tourCfg.HeaderHeight + cfg.RowHeight * rowIndex),
+				Size = UDim2.new(1 / 3, -1, 0, cfg.RowHeight),
+			})
+		end
+	end
 	local rigBar, rigTitle
 	local function toggle()
 		if rigBar and rigBar.Visible then
@@ -157,7 +174,7 @@ local function openPanel()
 			calibration.stop()
 		end
 	end
-	button(gui, "테스트", toggle, {
+	local touchOpen = button(gui, "테스트", toggle, {
 		Name = "TouchOpen",
 		Visible = Input.TouchEnabled,
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -381,11 +398,6 @@ local function openPanel()
 		local key = input.KeyCode.Name
 		if tour.Visible and (key == "N" or key == "B") then
 			calibration.stepTour(if key == "N" then 1 else -1)
-		elseif key == "R" then
-			local message = calibration.rotate(true)
-			if message then
-				showCalibration(message)
-			end
 		elseif key == "Minus" or key == "Equals" then
 			local message = calibration.scale(if key == "Minus" then -1 else 1, true)
 			if message then
@@ -398,6 +410,42 @@ local function openPanel()
 			end
 		end
 	end)
+
+	local function refreshOpener()
+		touchOpen.Visible = Input.TouchEnabled and not (panel.Visible or tour.Visible or rigBar.Visible)
+	end
+	for _, surface in { panel, tour, rigBar } do
+		surface:GetPropertyChangedSignal("Visible"):Connect(refreshOpener)
+	end
+	refreshOpener()
+
+	Actions:BindActionAtPriority(
+		"EquipmentCalibrationRotation",
+		function(_, state, input)
+			if
+				not calibration.isActive()
+				or (not panel.Visible and not tour.Visible and not rigBar.Visible)
+				or Input:GetFocusedTextBox()
+			then
+				return Enum.ContextActionResult.Pass
+			end
+			if state == Enum.UserInputState.Begin then
+				local shift = Input:IsKeyDown(Enum.KeyCode.LeftShift) or Input:IsKeyDown(Enum.KeyCode.RightShift)
+				local axis, delta = RotationInput.rotation(input.KeyCode.Name, shift, cfg.Calibration)
+				if axis then
+					showCalibration(calibration.rotate(true, axis, delta))
+				end
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		cfg.Calibration.InputPriority,
+		Enum.KeyCode.R,
+		Enum.KeyCode.T,
+		Enum.KeyCode.Y,
+		Enum.KeyCode.Q,
+		Enum.KeyCode.E
+	)
 
 	local peopleRow = row()
 	local chosenPlayer = picker(peopleRow, "플레이어 목록", function()
@@ -513,6 +561,17 @@ local function openPanel()
 	action(fit, "순회 모드", 3, 3, function()
 		showCalibration(calibration.startTour())
 	end)
+	for _, axis in axes do
+		local rotationRow = row()
+		for column, delta in
+			{ cfg.Calibration.RotationStep, -cfg.Calibration.FineRotationStep, cfg.Calibration.FineRotationStep }
+		do
+			action(rotationRow, axis[2] .. " " .. string.format("%+d°", delta), column, 3, function()
+				showCalibration(calibration.rotate(false, axis[1], delta))
+			end)
+		end
+	end
+
 	local fitTurret = row()
 	action(fitTurret, "포탑 지정 시작/종료", 1, 3, function()
 		local message = calibration.turret()

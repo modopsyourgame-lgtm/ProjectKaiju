@@ -18,6 +18,7 @@ local TurretData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRi
 local TourStage = require(script.Parent:WaitForChild("TourStage"))
 local settings = Config.Debug.DevTools.Calibration
 
+local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
 local Calibration = {}
 
 function Calibration.new(player, updateTour)
@@ -25,13 +26,29 @@ function Calibration.new(player, updateTour)
 		Equipment.calibrationQueue(Roster, EquipmentData.Appearances, AutoYaw, Config.EquipmentCorrections, GripData)
 	local sessionValues = {}
 	local index
+	local active
+	local function angles()
+		return if active
+			then string.format(
+				"외형 회전 수평 %d° · 롤 %d° · 피치 %d°",
+				active.Yaw,
+				active.Roll,
+				active.Pitch
+			)
+			else ""
+	end
 	local function showTour(message)
 		if updateTour then
 			local entry = index and queue[index]
-			updateTour(entry, index, #queue, entry and sessionValues[entry.Model.Id] ~= nil, message)
+			updateTour(
+				entry,
+				index,
+				#queue,
+				entry and sessionValues[entry.Model.Id] ~= nil,
+				angles() .. (if message then " · " .. message else "")
+			)
 		end
 	end
-	local active
 	local editor
 	local function stopEditor()
 		if editor then
@@ -56,7 +73,8 @@ function Calibration.new(player, updateTour)
 		if not active or not active.GripMarker then
 			return
 		end
-		local point = Grip.localPoint(active.Id, active.Length * active.Scale, active.Yaw, active.Grip)
+		local point =
+			Grip.localPoint(active.Id, active.Length * active.Scale, active.Yaw, active.Grip, active.Roll, active.Pitch)
 		active.GripMarker.CFrame = active.Preview.PrimaryPart.CFrame * CFrame.new(point)
 			+ Vector3.yAxis * (active.GripLift or 0)
 	end
@@ -78,6 +96,8 @@ function Calibration.new(player, updateTour)
 		elseif active then
 			active.Vehicle:SetAttribute("EquipmentVisualLength", active.PreviousLength)
 			active.Vehicle:SetAttribute("EquipmentVisualYaw", active.PreviousYaw)
+			active.Vehicle:SetAttribute("EquipmentVisualRoll", active.PreviousRoll)
+			active.Vehicle:SetAttribute("EquipmentVisualPitch", active.PreviousPitch)
 			if active.Marker then
 				active.Marker:Destroy()
 			end
@@ -136,21 +156,12 @@ function Calibration.new(player, updateTour)
 			active.Preview,
 			active.Preview.PrimaryPart,
 			active.Length * active.Scale,
-			active.Yaw
+			active.Yaw,
+			active.Roll,
+			active.Pitch,
+			if active.Floor then active.Preview.PrimaryPart.CFrame:PointToObjectSpace(active.Floor.Position).Y else nil
 		)
-		if active.Floor then
-			local bounds, size = skin:GetBoundingBox()
-			local lift = active.Floor.Position.Y - (bounds.Position.Y - size.Y / 2)
-			for _, item in skin:GetDescendants() do
-				if item:IsA("WeldConstraint") then
-					item:Destroy()
-				elseif item:IsA("BasePart") then
-					item.Anchored = true
-				end
-			end
-			active.GripLift = lift
-			skin:PivotTo(skin:GetPivot() + Vector3.yAxis * lift)
-		end
+		active.GripLift = skin:GetAttribute("EquipmentVisualLift") or 0
 		updateGrip()
 	end
 	local function startRifle(character)
@@ -195,6 +206,8 @@ function Calibration.new(player, updateTour)
 			Length = (held:GetAttribute("EquipmentVisualLength") or held.PrimaryPart.Size.Z) / scale,
 			Scale = scale,
 			Yaw = held:GetAttribute("EquipmentVisualYaw") or 0,
+			Roll = held:GetAttribute("EquipmentVisualRoll") or 0,
+			Pitch = held:GetAttribute("EquipmentVisualPitch") or 0,
 		}
 		active.GripMarker.Parent = preview
 		for _, p in held:GetDescendants() do
@@ -217,9 +230,19 @@ function Calibration.new(player, updateTour)
 			local originalPoint = Grip.localPoint(
 				active.Id,
 				active.Held:GetAttribute("EquipmentVisualLength"),
-				active.Held:GetAttribute("EquipmentVisualYaw") or 0
+				active.Held:GetAttribute("EquipmentVisualYaw") or 0,
+				nil,
+				active.Held:GetAttribute("EquipmentVisualRoll"),
+				active.Held:GetAttribute("EquipmentVisualPitch")
 			)
-			local point = Grip.localPoint(active.Id, active.Length * active.Scale, active.Yaw, active.Grip)
+			local point = Grip.localPoint(
+				active.Id,
+				active.Length * active.Scale,
+				active.Yaw,
+				active.Grip,
+				active.Roll,
+				active.Pitch
+			)
 			root.CFrame = active.Held.PrimaryPart.CFrame * CFrame.new(originalPoint) * CFrame.new(-point)
 			updateGrip()
 		end)
@@ -282,10 +305,14 @@ function Calibration.new(player, updateTour)
 			Changed = table.clone(if marker and saved then saved.Seats or {} else {}),
 			PreviousLength = previousLength,
 			PreviousYaw = previousYaw,
+			PreviousRoll = vehicle:GetAttribute("EquipmentVisualRoll"),
+			PreviousPitch = vehicle:GetAttribute("EquipmentVisualPitch"),
 			Marker = marker,
 			Length = (previousLength or body.Size.Z) / startingScale,
 			Scale = startingScale,
 			Yaw = previousYaw or 0,
+			Roll = vehicle:GetAttribute("EquipmentVisualRoll") or 0,
+			Pitch = vehicle:GetAttribute("EquipmentVisualPitch") or 0,
 		}
 		show()
 		render = RunService.RenderStepped:Connect(show)
@@ -304,8 +331,8 @@ function Calibration.new(player, updateTour)
 			return "외형을 불러오는 중입니다. 다시 시도하세요"
 		end
 		local original = Config.EquipmentCorrections[model.Id]
-		local values = sessionValues[model.Id] or original
-		local yaw = values and values.Yaw or 0
+		local values = sessionValues[model.Id] or original or Config.EquipmentRotationPresets[model.Id]
+		local yaw = values and values.Yaw or AutoYaw[model.Id] or 0
 		local preview, floor, size = TourStage.create(character, model.Id, template, yaw)
 		if not preview then
 			showTour("앞에 충분한 공간이 없습니다. 빈 공터를 향한 뒤 다시 시도하세요")
@@ -327,6 +354,8 @@ function Calibration.new(player, updateTour)
 			Length = size.Z / (original and original.Scale or 1),
 			Scale = values and values.Scale or 1,
 			Yaw = yaw,
+			Roll = values and values.Roll or 0,
+			Pitch = values and values.Pitch or 0,
 		}
 		if active.GripMarker then
 			active.GripMarker.Parent = preview
@@ -338,10 +367,15 @@ function Calibration.new(player, updateTour)
 			end
 		end)
 		showTour()
-		return model.Name
+		return model.Name .. " · " .. angles()
 	end
 
-	local api = { stop = stop }
+	local api = {
+		stop = stop,
+		isActive = function()
+			return active ~= nil
+		end,
+	}
 	function api.startTour()
 		if index then
 			stop()
@@ -370,9 +404,10 @@ function Calibration.new(player, updateTour)
 			stop()
 			return "장비 보정 종료"
 		end
-		return begin()
+		local message = begin()
+		return message .. (if active then " · " .. angles() else "")
 	end
-	function api.rotate(keyboard)
+	function api.rotate(keyboard, axis, delta)
 		if keyboard and not active then
 			return nil
 		end
@@ -380,13 +415,18 @@ function Calibration.new(player, updateTour)
 			return "장비 보정을 먼저 여세요"
 		end
 		stopEditor()
-		active.Yaw = (active.Yaw + 90) % 360
+		axis = axis or "Yaw"
+		if axis ~= "Yaw" and axis ~= "Roll" and axis ~= "Pitch" then
+			return nil
+		end
+		active[axis] = Rotation.advance(active[axis], delta or settings.RotationStep)
 		if active.Preview then
 			refreshPreview()
 		else
-			active.Vehicle:SetAttribute("EquipmentVisualYaw", active.Yaw)
+			active.Vehicle:SetAttribute("EquipmentVisual" .. axis, active[axis])
 		end
-		return string.format("외형 회전 %d°", active.Yaw)
+		showTour()
+		return angles()
 	end
 	function api.scale(direction, keyboard)
 		if keyboard and not active then
@@ -489,7 +529,9 @@ function Calibration.new(player, updateTour)
 			active.Id,
 			active.Length * active.Scale,
 			active.Yaw,
-			active.EditedRig or (sessionValues[active.Id] or {}).Rig
+			active.EditedRig or (sessionValues[active.Id] or {}).Rig,
+			active.Roll,
+			active.Pitch
 		)
 		return editor:Status()
 	end
@@ -516,7 +558,13 @@ function Calibration.new(player, updateTour)
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
-		local values = { Grip = active.Grip, Yaw = active.Yaw, Scale = tonumber(string.format("%.3f", active.Scale)) }
+		local values = {
+			Grip = active.Grip,
+			Yaw = active.Yaw,
+			Roll = active.Roll,
+			Pitch = active.Pitch,
+			Scale = tonumber(string.format("%.3f", active.Scale)),
+		}
 		values.Rig = if editor
 			then editor:Values()
 			else active.EditedRig or (sessionValues[active.Id] or Config.EquipmentCorrections[active.Id] or {}).Rig

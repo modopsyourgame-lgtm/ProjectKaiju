@@ -7,6 +7,35 @@ local Names = require(Shared:WaitForChild("Names"))
 local Lod = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentLod"))
 
 local EquipmentVisual = {}
+local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
+local originals = setmetatable({}, { __mode = "k" })
+local cornerCache = setmetatable({}, { __mode = "k" })
+function EquipmentVisual.rotation(yaw: number?, roll: number?, pitch: number?): CFrame
+	return CFrame.Angles(0, math.rad(yaw or 0), 0) * CFrame.Angles(math.rad(pitch or 0), 0, math.rad(roll or 0))
+end
+local function corners(template: Model)
+	local source = originals[template] or template
+	if cornerCache[source] then
+		return cornerCache[source]
+	end
+	local result = {}
+	local origin = source:GetPivot()
+	for _, part in source:GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local frame = origin:ToObjectSpace(part.CFrame)
+			for _, x in { -1, 1 } do
+				for _, y in { -1, 1 } do
+					for _, z in { -1, 1 } do
+						local p = frame * (part.Size * Vector3.new(x, y, z) / 2)
+						table.insert(result, { p.X, p.Y, p.Z })
+					end
+				end
+			end
+		end
+	end
+	cornerCache[source] = result
+	return result
+end
 local coveredParts = { Body = true, Turret = true, Wing = true, Tail = true, Rotor = true, TailBoom = true }
 
 function EquipmentVisual.isCovered(part: Instance): boolean
@@ -15,6 +44,7 @@ end
 
 function EquipmentVisual.coarse(template: Model, cap: number): (Model, number)
 	local clone = template:Clone()
+	originals[clone] = template
 	clone:SetAttribute("EquipmentSourceOrigin", template:GetPivot())
 	clone:SetAttribute("EquipmentSourceSize", template:GetExtentsSize())
 	local candidates = {}
@@ -66,19 +96,27 @@ function EquipmentVisual.attach(
 	parent: Instance,
 	body: BasePart,
 	targetLength: number?,
-	yaw: number?
+	yaw: number?,
+	roll: number?,
+	pitch: number?,
+	floorY: number?
 ): Model
 	local skin = template:Clone()
 	skin.Name = "EquipmentVisual"
 	local origin = skin:GetAttribute("EquipmentSourceOrigin") or skin:GetPivot()
-	local rotation = CFrame.Angles(0, math.rad(yaw or 0), 0)
+	local rotation = EquipmentVisual.rotation(yaw, roll, pitch)
 	local size = skin:GetAttribute("EquipmentSourceSize") or skin:GetExtentsSize()
-	local length = Equipment.orientedSize({ size.X, size.Y, size.Z }, yaw or 0)[3]
+	local length = Equipment.orientedSize({ size.X, size.Y, size.Z }, yaw or 0, roll, pitch)[3]
 	local factor = if targetLength and length > 0 then targetLength / length else 1
+	local lift = if floorY ~= nil
+		then Rotation.floorOffset(corners(template), yaw or 0, roll or 0, pitch or 0, factor, floorY)
+		else 0
+	skin:SetAttribute("EquipmentVisualLift", lift)
+	skin:SetAttribute("EquipmentFloorY", floorY)
 	for _, part in skin:GetDescendants() do
 		if part:IsA("BasePart") then
 			local offset = rotation * origin:ToObjectSpace(part.CFrame)
-			part.CFrame = body.CFrame * CFrame.new(offset.Position * factor) * offset.Rotation
+			part.CFrame = body.CFrame * CFrame.new(offset.Position * factor + Vector3.yAxis * lift) * offset.Rotation
 			if factor ~= 1 then
 				part.Size *= factor
 				for _, mesh in part:GetChildren() do

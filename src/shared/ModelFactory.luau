@@ -40,10 +40,13 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 	model:SetAttribute(Names.Attr.EquipmentAppearance, modelId)
 	local correction = Config.EquipmentCorrections[modelId]
 	local yaw = if correction and correction.Yaw ~= nil then correction.Yaw else AutoYaw[modelId]
+	local roll, pitch = correction and correction.Roll or 0, correction and correction.Pitch or 0
 	local geometry = EquipmentData.Geometry[entry.Id]
 	local length = if geometry then geometry.Size[3] else nil
 	model:SetAttribute("EquipmentVisualLength", length)
 	model:SetAttribute("EquipmentVisualYaw", yaw)
+	model:SetAttribute("EquipmentVisualRoll", roll)
+	model:SetAttribute("EquipmentVisualPitch", pitch)
 	removeNameplates(model)
 	if chassisOnly then
 		return
@@ -51,7 +54,16 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 	local hull, size = model:GetBoundingBox()
 	model:SetAttribute("EquipmentHullOffset", body.CFrame:ToObjectSpace(hull))
 	model:SetAttribute("EquipmentHullSize", size)
-	EquipmentVisual.attach(stored, model, body, length, yaw)
+	EquipmentVisual.attach(
+		stored,
+		model,
+		body,
+		length,
+		yaw,
+		roll,
+		pitch,
+		if entry.Group == "Rifle" then nil else -body.Size.Y / 2
+	)
 	removeNameplates(model)
 	for _, part in model:GetChildren() do
 		if part:IsA("BasePart") and EquipmentVisual.isCovered(part) then

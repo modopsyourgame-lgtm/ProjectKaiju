@@ -5,23 +5,34 @@ local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment")
 local Config = require(Shared:WaitForChild("Config"))
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRigs"))
 local Logic = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRig"))
+local Visual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Rig = {}
 function Rig.definition(id: string): any
 	local saved = Config.EquipmentCorrections[id]
 	return if saved and saved.Rig then saved.Rig else Data[id]
 end
-function Rig.scale(id: string, length: number, yaw: number): number
+function Rig.scale(id: string, length: number, yaw: number, roll: number?, pitch: number?): number
 	local size = Data[id].Size
-	return length / Equipment.orientedSize(size, yaw)[3]
+	return length / Equipment.orientedSize(size, yaw, roll, pitch)[3]
 end
-function Rig.attach(skin: Model, anchor: BasePart, id: string, length: number, yaw: number, definition: any?): any
+function Rig.attach(
+	skin: Model,
+	anchor: BasePart,
+	id: string,
+	length: number,
+	yaw: number,
+	definition: any?,
+	roll: number?,
+	pitch: number?
+): any
 	local config = Config.EquipmentRig
 	local spec = definition or Rig.definition(id)
 	if not Data[id] or not spec or not Logic.validate(spec, config) then
 		return nil
 	end
-	local factor = Rig.scale(id, length, yaw)
-	local rotation = CFrame.Angles(0, math.rad(yaw), 0)
+	local factor = Rig.scale(id, length, yaw, roll, pitch)
+	local rotation = Visual.rotation(yaw, roll, pitch)
+	local lift = Vector3.yAxis * (skin:GetAttribute("EquipmentVisualLift") or 0)
 	local indexed = {}
 	for _, part in skin:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -30,8 +41,8 @@ function Rig.attach(skin: Model, anchor: BasePart, id: string, length: number, y
 	end
 	local entries = {}
 	for _, group in spec.Groups do
-		local yawPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.YawPivot)) * factor)
-		local pitchPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.PitchPivot)) * factor)
+		local yawPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.YawPivot)) * factor) + lift
+		local pitchPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.PitchPivot)) * factor) + lift
 		for _, field in { "Turret", "Barrel" } do
 			for _, partId in group[field] do
 				local part = indexed[partId]

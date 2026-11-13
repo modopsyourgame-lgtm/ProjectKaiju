@@ -53,6 +53,8 @@ for id, entry in latest do
 	end
 	merged[id] = {
 		Yaw = entry.Record.Yaw,
+		Roll = entry.Record.Roll,
+		Pitch = entry.Record.Pitch,
 		Scale = entry.Record.Scale,
 		Seats = entry.Record.Seats,
 		Grip = entry.Record.Grip or (previous and previous.Grip),
@@ -68,7 +70,17 @@ end
 table.sort(ids)
 for _, id in updated do
 	local record = merged[id]
-	print(string.format("%s Yaw=%d Scale=%.3f %s", id, record.Yaw, record.Scale, record.SavedAt))
+	print(
+		string.format(
+			"%s Yaw=%d Roll=%d Pitch=%d Scale=%.3f %s",
+			id,
+			record.Yaw,
+			record.Roll or 0,
+			record.Pitch or 0,
+			record.Scale,
+			record.SavedAt
+		)
+	)
 end
 print(string.format("최근 보정값 %d개", #updated))
 if not apply or #updated == 0 then
@@ -80,6 +92,9 @@ for _, id in ids do
 	local record = merged[id]
 	table.insert(lines, string.format("\t%s = {", id))
 	table.insert(lines, string.format("\t\tYaw = %d, -- 고정값(수동 보정)", record.Yaw))
+	for _, axis in { "Roll", "Pitch" } do
+		table.insert(lines, string.format("\t\t%s = %d, -- 고정값(수동 보정)", axis, record[axis] or 0))
+	end
 	table.insert(lines, string.format("\t\tScale = %.3f, -- 고정값(수동 보정)", record.Scale))
 	if record.SavedAt then
 		table.insert(lines, string.format("\t\tSavedAt = %q,", record.SavedAt))

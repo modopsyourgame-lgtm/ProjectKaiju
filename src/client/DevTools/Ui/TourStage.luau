@@ -5,6 +5,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Assets = require(Shared:WaitForChild("Assets"))
 local settings = Config.Debug.DevTools.Calibration.Tour
 
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local TourStage = {}
 
 local function part(parent, name, frame, size, color)
@@ -84,8 +85,8 @@ function TourStage.create(character, id, template, yaw)
 		/ Config.EquipmentDimensions.ReferenceHeightMeters
 		* Config.EquipmentDimensions.ReferenceHeightStuds
 	local extents = template:GetExtentsSize()
-	local crosswise = yaw % 180 ~= 0
-	local width, length = if crosswise then extents.Z else extents.X, if crosswise then extents.X else extents.Z
+	local oriented = Equipment.orientedSize({ extents.X, extents.Y, extents.Z }, yaw)
+	local width, length = oriented[1], oriented[3]
 	local reserved = Vector3.new(
 		maximumLength * width / length,
 		math.max(maximumLength * extents.Y / length, personHeight),

@@ -18,7 +18,7 @@ local function copy(value)
 	end
 	return result
 end
-function Editor.new(template, original, follow, id, length, yaw, initial)
+function Editor.new(template, original, follow, id, length, yaw, initial, roll, pitch)
 	local janitor = Janitor.new()
 	local holder = Instance.new("Model")
 	holder.Name = "TurretCalibrationPreview"
@@ -31,7 +31,8 @@ function Editor.new(template, original, follow, id, length, yaw, initial)
 	anchor.CanQuery = false
 	anchor.CFrame = follow.CFrame
 	anchor.Parent = holder
-	local skin = Visual.attach(template, holder, anchor, length, yaw)
+	local floorY = original:GetAttribute("EquipmentFloorY")
+	local skin = Visual.attach(template, holder, anchor, length, yaw, roll, pitch, floorY)
 	holder.Parent = workspace
 	janitor:Add(holder)
 	local hidden = {}
@@ -119,9 +120,11 @@ function Editor.new(template, original, follow, id, length, yaw, initial)
 		if mode == "Parts" then
 			Selection.cycle(definition.Groups, groupIndex, partId)
 		else
-			local inverse = CFrame.Angles(0, math.rad(yaw), 0):Inverse()
-			local point = inverse:VectorToWorldSpace(anchor.CFrame:PointToObjectSpace(position))
-				/ Rig.scale(id, length, yaw)
+			local inverse = Visual.rotation(yaw, roll, pitch):Inverse()
+			local point = inverse:VectorToWorldSpace(
+				anchor.CFrame:PointToObjectSpace(position)
+					- Vector3.yAxis * (skin:GetAttribute("EquipmentVisualLift") or 0)
+			) / Rig.scale(id, length, yaw, roll, pitch)
 			g[mode] = { point.X, point.Y, point.Z }
 		end
 		draw()
@@ -155,7 +158,7 @@ function Editor.new(template, original, follow, id, length, yaw, initial)
 	end
 	function api:Preview()
 		stopRotation()
-		liveRig = Rig.attach(skin, anchor, id, length, yaw, self:Values())
+		liveRig = Rig.attach(skin, anchor, id, length, yaw, self:Values(), roll, pitch)
 		if liveRig then
 			liveRig:Apply(settings.PreviewYaw, settings.PreviewPitch)
 		end
@@ -185,11 +188,13 @@ function Editor.new(template, original, follow, id, length, yaw, initial)
 		end
 		anchor.CFrame = follow.CFrame
 		local g = group()
-		local rotation = CFrame.Angles(0, math.rad(yaw), 0)
+		local rotation = Visual.rotation(yaw, roll, pitch)
 		for kind, marker in markers do
-			local localPoint =
-				rotation:VectorToWorldSpace(Vector3.new(table.unpack(g[kind .. "Pivot"])) * Rig.scale(id, length, yaw))
-			marker.CFrame = anchor.CFrame * CFrame.new(localPoint)
+			local localPoint = rotation:VectorToWorldSpace(
+				Vector3.new(table.unpack(g[kind .. "Pivot"])) * Rig.scale(id, length, yaw, roll, pitch)
+			)
+			marker.CFrame = anchor.CFrame
+				* CFrame.new(localPoint + Vector3.yAxis * (skin:GetAttribute("EquipmentVisualLift") or 0))
 		end
 	end))
 	draw()

@@ -4,6 +4,8 @@ local CalibrationLog = {}
 export type Record = {
 	Model: string,
 	Yaw: number,
+	Roll: number,
+	Pitch: number,
 	Scale: number,
 	Seats: { [string]: { number } }?,
 	Rig: any?,
@@ -29,11 +31,19 @@ function CalibrationLog.parse(
 	if
 		not ok
 		or type(raw) ~= "table"
-		or not numberIn(raw.Yaw, 0, 270)
-		or raw.Yaw % 90 ~= 0
+		or not numberIn(raw.Yaw, 0, 359)
+		or raw.Yaw % 1 ~= 0
 		or not numberIn(raw.Scale, settings.MinScale, settings.MaxScale)
 	then
 		return nil
+	end
+	for _, axis in { "Roll", "Pitch" } do
+		if raw[axis] == nil then
+			raw[axis] = 0
+		end
+		if not numberIn(raw[axis], 0, 359) or raw[axis] % 1 ~= 0 then
+			return nil
+		end
 	end
 	local seats = nil
 	if raw.Seats ~= nil then
@@ -71,7 +81,16 @@ function CalibrationLog.parse(
 			end
 		end
 	end
-	return { Grip = raw.Grip, Model = id, Yaw = raw.Yaw, Scale = raw.Scale, Seats = seats, Rig = raw.Rig }
+	return {
+		Grip = raw.Grip,
+		Model = id,
+		Yaw = raw.Yaw,
+		Roll = raw.Roll,
+		Pitch = raw.Pitch,
+		Scale = raw.Scale,
+		Seats = seats,
+		Rig = raw.Rig,
+	}
 end
 
 function CalibrationLog.latest(

@@ -16,7 +16,23 @@ local function multiply(values: { number }, factor: number): { number }
 end
 
 -- 회전된 원본 경계의 투영 길이. 미세 각도를 직각으로 반올림하지 않는다.
-function Equipment.orientedSize(size: { number }, yaw: number): { number }
+function Equipment.orientedSize(size: { number }, yaw: number, roll: number?, pitch: number?): { number }
+	if (roll or 0) ~= 0 or (pitch or 0) ~= 0 then
+		local h, r, p = math.rad(yaw), math.rad(roll or 0), math.rad(pitch or 0)
+		local ch, sh, cr, sr, cp, sp = math.cos(h), math.sin(h), math.cos(r), math.sin(r), math.cos(p), math.sin(p)
+		local columns = {
+			{ ch * cr + sh * sp * sr, cp * sr, -sh * cr + ch * sp * sr },
+			{ -ch * sr + sh * sp * cr, cp * cr, sh * sr + ch * sp * cr },
+			{ sh * cp, -sp, ch * cp },
+		}
+		local result = { 0, 0, 0 }
+		for axis = 1, 3 do
+			for column = 1, 3 do
+				result[axis] += math.abs(columns[column][axis]) * size[column]
+			end
+		end
+		return result
+	end
 	local angle = math.rad(yaw)
 	local c, s = math.abs(math.cos(angle)), math.abs(math.sin(angle))
 	-- 직각에서 부동소수점 잔여값이 기존 정확한 크기를 바꾸지 않게 한다.
@@ -49,7 +65,8 @@ function Equipment.scaleHull(
 	end
 	local source: Hull = hull or { Size = baseSize, Center = { 0, 0, 0 }, Scale = { 1, 1, 1 } }
 	local yaw = if correction and correction.Yaw ~= nil then correction.Yaw else autoYaw
-	local oriented = Equipment.orientedSize(source.Size, yaw or 0)
+	local oriented =
+		Equipment.orientedSize(source.Size, yaw or 0, correction and correction.Roll, correction and correction.Pitch)
 	local factor = (targetLength or oriented[3]) / oriented[3] * (if correction then correction.Scale or 1 else 1)
 	local size = multiply(oriented, factor)
 	local function resize(values: { number }): { number }

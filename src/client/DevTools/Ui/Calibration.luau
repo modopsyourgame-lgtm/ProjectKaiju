@@ -8,14 +8,27 @@ local Config = require(Shared:WaitForChild("Config"))
 local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Names = require(Shared:WaitForChild("Names"))
+local Roster = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRoster"))
+local AutoYaw = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentAutoYaw"))
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local TourStage = require(script.Parent:WaitForChild("TourStage"))
 local settings = Config.Debug.DevTools.Calibration
 
 local Calibration = {}
 
-function Calibration.new(player)
+function Calibration.new(player, updateTour)
+	local queue = Equipment.calibrationQueue(Roster, EquipmentData.Appearances, AutoYaw, Config.EquipmentCorrections)
+	local sessionValues = {}
+	local index
+	local function showTour(message)
+		if updateTour then
+			local entry = index and queue[index]
+			updateTour(entry, index, #queue, entry and sessionValues[entry.Model.Id] ~= nil, message)
+		end
+	end
 	local active
 	local render
-	local function stop()
+	local function clearPreview()
 		if render then
 			render:Disconnect()
 			render = nil
@@ -28,8 +41,13 @@ function Calibration.new(player)
 			if active.Marker then
 				active.Marker:Destroy()
 			end
-			active = nil
 		end
+		active = nil
+	end
+	local function stop()
+		clearPreview()
+		index = nil
+		showTour()
 	end
 	local function show()
 		if active.Preview then
@@ -73,13 +91,25 @@ function Calibration.new(player)
 		if previous then
 			previous:Destroy()
 		end
-		EquipmentVisual.attach(
+		local skin = EquipmentVisual.attach(
 			active.Template,
 			active.Preview,
 			active.Preview.PrimaryPart,
 			active.Length * active.Scale,
 			active.Yaw
 		)
+		if active.Floor then
+			local bounds, size = skin:GetBoundingBox()
+			local lift = active.Floor.Position.Y - (bounds.Position.Y - size.Y / 2)
+			for _, item in skin:GetDescendants() do
+				if item:IsA("WeldConstraint") then
+					item:Destroy()
+				elseif item:IsA("BasePart") then
+					item.Anchored = true
+				end
+			end
+			skin:PivotTo(skin:GetPivot() + Vector3.yAxis * lift)
+		end
 	end
 	local function startRifle(character)
 		if not character then
@@ -200,7 +230,71 @@ function Calibration.new(player)
 		render = RunService.RenderStepped:Connect(show)
 		return if marker then id .. " · " .. seats[active.Index] else id .. " · 회전 및 크기"
 	end
+	local function previewAt(target)
+		local entry = queue[target]
+		local character = player.Character
+		if not entry or not character then
+			return "캐릭터가 준비되면 다시 시도하세요"
+		end
+		local model = entry.Model
+		local template = EquipmentVisual.template(model.Group, model.Id)
+		if not template then
+			showTour("외형을 불러오는 중입니다. 다시 시도하세요")
+			return "외형을 불러오는 중입니다. 다시 시도하세요"
+		end
+		local original = Config.EquipmentCorrections[model.Id]
+		local values = sessionValues[model.Id] or original
+		local yaw = values and values.Yaw or 0
+		local preview, floor, size = TourStage.create(character, model.Id, template, yaw)
+		if not preview then
+			showTour("앞에 충분한 공간이 없습니다. 빈 공터를 향한 뒤 다시 시도하세요")
+			return "앞에 충분한 공간이 없습니다. 빈 공터를 향한 뒤 다시 시도하세요"
+		end
+		clearPreview()
+		index = target
+		active = {
+			Preview = preview,
+			Template = template,
+			Id = model.Id,
+			Floor = floor,
+			Length = size.Z / (original and original.Scale or 1),
+			Scale = values and values.Scale or 1,
+			Yaw = yaw,
+		}
+		refreshPreview()
+		render = RunService.RenderStepped:Connect(function()
+			if player.Character ~= character or character.Parent == nil then
+				stop()
+			end
+		end)
+		showTour()
+		return model.Name
+	end
+
 	local api = { stop = stop }
+	function api.startTour()
+		if index then
+			stop()
+			return "순회 모드를 종료했습니다"
+		end
+		if #queue == 0 then
+			return "직접 보정할 모델이 없습니다"
+		end
+		return previewAt(1)
+	end
+
+	function api.stepTour(direction)
+		if not index then
+			return nil
+		end
+		local target = index + direction
+		if target < 1 or target > #queue then
+			showTour(if target < 1 then "첫 모델입니다" else "마지막 모델입니다")
+			return nil
+		end
+		previewAt(target)
+		return nil
+	end
 	function api.toggle()
 		if active then
 			stop()
@@ -281,6 +375,12 @@ function Calibration.new(player)
 			values.Seats = active.Changed
 		end
 		print("[CALIB] " .. active.Id .. " " .. HttpService:JSONEncode(values))
+		sessionValues[active.Id] = values
+		if index then
+			showTour()
+			api.stepTour(1)
+			return nil
+		end
 		return "Output에 보정값을 출력했습니다"
 	end
 	return api

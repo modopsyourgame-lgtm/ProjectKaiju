@@ -299,6 +299,37 @@ function Equipment.registries(
 	}
 end
 
+export type CalibrationEntry = { Model: Entry, Uses: { string } }
+
+function Equipment.calibrationQueue(
+	roster: { Entry },
+	appearances: { [string]: string },
+	autoYaw: any,
+	corrections: any
+): { CalibrationEntry }
+	local uses: { [string]: { string } } = {}
+	for _, entry in roster do
+		local modelId = appearances[entry.Id]
+		if modelId then
+			local names = uses[modelId] or {}
+			table.insert(names, entry.Name)
+			uses[modelId] = names
+		end
+	end
+	local queue = {}
+	for _, entry in roster do
+		local names = uses[entry.Id]
+		local correction = corrections[entry.Id]
+		if names and autoYaw[entry.Id] == nil and (not correction or correction.Yaw == nil) then
+			table.insert(queue, { Model = entry, Uses = names })
+		end
+	end
+	table.sort(queue, function(a, b)
+		return a.Model.Id < b.Model.Id
+	end)
+	return queue
+end
+
 export type DetailCandidate = { Key: any, Distance: number, Parts: number, Active: boolean }
 
 function Equipment.selectDetail(candidates: { DetailCandidate }, config: any): { [any]: boolean }

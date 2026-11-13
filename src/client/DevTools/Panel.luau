@@ -38,7 +38,6 @@ local function button(parent, title, callback, props)
 end
 
 local function openPanel()
-	local calibration = Calibration.new(player)
 	local gui = make("ScreenGui", player:WaitForChild("PlayerGui"), {
 		Name = "DevTools",
 		ResetOnSpawn = false,
@@ -54,7 +53,98 @@ local function openPanel()
 		Visible = false,
 	})
 	make("UISizeConstraint", panel, { MaxSize = Vector2.new(cfg.MaxPanelWidth, cfg.MaxPanelHeight) })
+	local tourCfg = cfg.Calibration.Tour
+	local tour = make("Frame", gui, {
+		Name = "CalibrationTour",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, tourCfg.HudGap),
+		Size = UDim2.new(0.96, 0, 0, tourCfg.HeaderHeight + cfg.RowHeight),
+		BackgroundColor3 = panel.BackgroundColor3,
+		Visible = false,
+	})
+	make("UISizeConstraint", tour, { MaxSize = Vector2.new(tourCfg.HudWidth, tourCfg.HeaderHeight + cfg.RowHeight) })
+	local tourTitle = make("TextLabel", tour, {
+		Name = "Progress",
+		Size = UDim2.new(1, 0, 0, tourCfg.HeaderHeight),
+		BackgroundTransparency = 1,
+		TextWrapped = true,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextSize = 14,
+	})
+	local progressText = ""
+	local calibration = Calibration.new(player, function(entry, index, count, saved, message)
+		local wasVisible = tour.Visible
+		tour.Visible = entry ~= nil
+		if entry then
+			panel.Visible = false
+			progressText = string.format(
+				"%s · %s · %d/%d · %s",
+				entry.Model.Name,
+				table.concat(entry.Uses, ", "),
+				index,
+				count,
+				if saved then "저장됨" else "미저장"
+			)
+			tourTitle.Text = if message then progressText .. "\n" .. message else progressText
+		elseif wasVisible then
+			panel.Visible = true
+		end
+	end)
+	local controls = {
+		{
+			"이전",
+			function()
+				calibration.stepTour(-1)
+			end,
+		},
+		{
+			"다음",
+			function()
+				calibration.stepTour(1)
+			end,
+		},
+		{
+			"90°",
+			function()
+				tourTitle.Text = progressText .. "\n" .. calibration.rotate()
+			end,
+		},
+		{
+			"−",
+			function()
+				tourTitle.Text = progressText .. "\n" .. calibration.scale(-1)
+			end,
+		},
+		{
+			"+",
+			function()
+				tourTitle.Text = progressText .. "\n" .. calibration.scale(1)
+			end,
+		},
+		{
+			"저장",
+			function()
+				calibration.save()
+			end,
+		},
+		{
+			"종료",
+			function()
+				calibration.stop()
+			end,
+		},
+	}
+	for index, control in controls do
+		button(tour, control[1], control[2], {
+			Position = UDim2.new((index - 1) / #controls, 0, 0, tourCfg.HeaderHeight),
+			Size = UDim2.new(1 / #controls, -1, 0, cfg.RowHeight),
+		})
+	end
 	local function toggle()
+		if tour.Visible then
+			calibration.stop()
+			return
+		end
 		panel.Visible = not panel.Visible
 		if not panel.Visible then
 			calibration.stop()
@@ -188,15 +278,21 @@ local function openPanel()
 	end
 
 	local function showCalibration(message)
+		if tour.Visible then
+			tourTitle.Text = progressText .. "\n" .. message
+			return
+		end
 		status.TextColor3 = Color3.new(1, 1, 1)
 		status.Text = message
 	end
 	Input.InputBegan:Connect(function(input, consumed)
-		if consumed or not panel.Visible or Input:GetFocusedTextBox() ~= nil then
+		if consumed or (not panel.Visible and not tour.Visible) or Input:GetFocusedTextBox() ~= nil then
 			return
 		end
 		local key = input.KeyCode.Name
-		if key == "R" then
+		if tour.Visible and (key == "N" or key == "B") then
+			calibration.stepTour(if key == "N" then 1 else -1)
+		elseif key == "R" then
 			local message = calibration.rotate(true)
 			if message then
 				showCalibration(message)
@@ -325,7 +421,11 @@ local function openPanel()
 	action(fit, "외형 90° 회전", 2, 3, function()
 		showCalibration(calibration.rotate())
 	end)
-	action(fit, "다음 좌석", 3, 3, function()
+	action(fit, "순회 모드", 3, 3, function()
+		showCalibration(calibration.startTour())
+	end)
+	local fitSeats = row()
+	action(fitSeats, "다음 좌석", 1, 1, function()
 		showCalibration(calibration.seat())
 	end)
 	local fitSize = row()

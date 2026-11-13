@@ -22,6 +22,24 @@ return {
 		AllowedUserIds = { 11966953940, 2392673440 }, -- 임시값: modops_yourgame, Dark_Dragon2024
 		PanelKey = "F8",
 		Calibration = {
+			Tour = {
+				PersonMeters = 1.75, -- 임시값 (m)
+				FrontGap = 14, -- 임시값 (studs)
+				MarkerGap = 2, -- 임시값 (studs)
+				ArrowMinLength = 6, -- 임시값 (studs)
+				ArrowMaxLength = 18, -- 임시값 (studs)
+				ArrowRatio = 0.3, -- 임시값
+				ArrowThickness = 0.24, -- 임시값 (studs)
+				PoleWidth = 0.25, -- 임시값 (studs)
+				SearchStep = 24, -- 임시값 (studs)
+				SearchAttempts = 8, -- 임시값
+				ProbeUp = 12, -- 임시값 (studs)
+				ProbeDown = 40, -- 임시값 (studs)
+				MaxFloorDelta = 2.5, -- 임시값 (studs)
+				HudWidth = 720, -- 임시값 (px)
+				HeaderHeight = 55, -- 임시값 (px)
+				HudGap = 6, -- 임시값 (px)
+			},
 			MarkerSize = 0.55, -- 임시값 (studs)
 			SelectionDistance = 120, -- 임시값 (studs): 가까운 내 차량을 먼저 선택
 			RiflePreviewHeight = 3, -- 임시값 (studs): 손에 든 소총 위에 미리보기 표시

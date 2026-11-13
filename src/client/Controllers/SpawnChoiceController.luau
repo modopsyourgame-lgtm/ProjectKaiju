@@ -386,6 +386,13 @@ local function onInputBegan(s: State, input: InputObject, gameProcessed: boolean
 	if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil or s.destroyed then
 		return
 	end
+	-- B는 보정 순회 화면이 열려 있는 동안 이전 모델에 쓴다.
+	local playerGui = s.player:FindFirstChild("PlayerGui")
+	local tools = if playerGui then playerGui:FindFirstChild("DevTools") else nil
+	local tour = if tools then tools:FindFirstChild("CalibrationTour") else nil
+	if tour and tour:IsA("GuiObject") and tour.Visible then
+		return
+	end
 	if s.open then
 		onClosePressed(s)
 	else

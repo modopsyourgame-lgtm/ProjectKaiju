@@ -1,0 +1,45 @@
+--!nonstrict
+local fs = require("@lune/fs")
+return function(t)
+	local equipment = t.load("shared/Logic/Equipment")
+	local roster = t.load("shared/Data/EquipmentRoster")
+	local models = t.load("shared/Data/EquipmentModels")
+	local auto = t.load("shared/Data/EquipmentAutoYaw")
+	local corrections = t.load("shared/Config/EquipmentCorrections")
+	local appearances = {}
+	for _, entry in roster do
+		local model = equipment.appearance(roster, entry, function(candidate)
+			return models[candidate.Id] == true
+		end)
+		appearances[entry.Id] = model and model.Id
+	end
+
+	t.test("순회 순서와 사용 장비가 문서의 직접 보정 목록과 같다", function()
+		local docs = fs.readFile("docs/EQUIPMENT_ROSTER.md")
+		local section = assert(docs:find("## 모델 단위 방향 보정", 1, true), "직접 보정 표 없음")
+		local ids = {}
+		for id in docs:sub(section):gmatch("| (Eq_[%w_]+) |") do
+			table.insert(ids, id)
+		end
+		local queue = equipment.calibrationQueue(roster, appearances, auto, corrections)
+		local queued = {}
+		for _, entry in queue do
+			table.insert(queued, entry.Model.Id)
+		end
+		t.expect(queued).toEqual(ids)
+		for _, row in queue do
+			if row.Model.Id == "Eq_Apc_01" then
+				t.expect(row.Uses).toEqual({ "M3 Half-track", "BTR-152" })
+			end
+		end
+	end)
+
+	t.test("수동 저장된 모델과 자동 0도 모델은 직접 보정에서 제외한다", function()
+		local rows = equipment.calibrationQueue(roster, appearances, auto, {
+			Eq_Apc_01 = { Yaw = 0 },
+		})
+		for _, row in rows do
+			t.expect(row.Model.Id == "Eq_Apc_01" or auto[row.Model.Id] ~= nil).toBe(false)
+		end
+	end)
+end

@@ -22,6 +22,17 @@ return {
 		AllowedUserIds = { 11966953940, 2392673440 }, -- 임시값: modops_yourgame, Dark_Dragon2024
 		PanelKey = "F8",
 		Calibration = {
+			Turret = {
+				BodyColor = { 120, 120, 120 }, -- 임시값
+				TurretColor = { 60, 160, 255 }, -- 임시값
+				BarrelColor = { 255, 80, 80 }, -- 임시값
+				RayDistance = 10000, -- 임시값 (studs)
+				PivotSize = 0.6, -- 임시값 (studs)
+				YawColor = { 70, 255, 220 }, -- 임시값
+				PitchColor = { 255, 220, 70 }, -- 임시값
+				PreviewYaw = 35, -- 임시값 (도)
+				PreviewPitch = 15, -- 임시값 (도)
+			},
 			Tour = {
 				PersonMeters = 1.75, -- 임시값 (m)
 				FrontGap = 14, -- 임시값 (studs)

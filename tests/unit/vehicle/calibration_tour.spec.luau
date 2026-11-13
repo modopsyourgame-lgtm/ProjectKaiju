@@ -18,7 +18,9 @@ return function(t)
 		local docs = fs.readFile("docs/EQUIPMENT_ROSTER.md")
 		local section = assert(docs:find("## 모델 단위 방향 보정", 1, true), "직접 보정 표 없음")
 		local ids = {}
-		for id in docs:sub(section):gmatch("| (Eq_[%w_]+) |") do
+		local following = docs:find("\n## ", section + 1)
+		local body = docs:sub(section, if following then following - 1 else #docs)
+		for id in body:gmatch("| (Eq_[%w_]+) |") do
 			table.insert(ids, id)
 		end
 		local queue = equipment.calibrationQueue(roster, appearances, auto, corrections)

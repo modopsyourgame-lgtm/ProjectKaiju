@@ -1,7 +1,7 @@
 --!strict
 local CalibrationLog = {}
 
-export type Record = { Model: string, Yaw: number, Scale: number, Seats: { [string]: { number } }? }
+export type Record = { Model: string, Yaw: number, Scale: number, Seats: { [string]: { number } }?, Rig: any? }
 
 local function numberIn(value: any, low: number, high: number): boolean
 	return type(value) == "number" and value >= low and value <= high
@@ -11,7 +11,8 @@ function CalibrationLog.parse(
 	line: string,
 	models: { [string]: boolean },
 	settings: any,
-	decode: (string) -> any
+	decode: (string) -> any,
+	validateRig: ((any) -> boolean)?
 ): Record?
 	local id, payload = line:match("^.*%[CALIB%] (Eq_[%w_]+) (%b{})%s*$")
 	if not id or not models[id] then
@@ -50,7 +51,10 @@ function CalibrationLog.parse(
 			seats[name] = { point[1], point[2], point[3] }
 		end
 	end
-	return { Model = id, Yaw = raw.Yaw, Scale = raw.Scale, Seats = seats }
+	if raw.Rig ~= nil and (not validateRig or not validateRig(raw.Rig)) then
+		return nil
+	end
+	return { Model = id, Yaw = raw.Yaw, Scale = raw.Scale, Seats = seats, Rig = raw.Rig }
 end
 
 function CalibrationLog.latest(
@@ -59,14 +63,15 @@ function CalibrationLog.latest(
 	settings: any,
 	decode: (string) -> any,
 	selected: { [string]: { Record: Record, Time: string, File: string } },
-	file: string
+	file: string,
+	validateRig: ((any) -> boolean)?
 )
 	for line in text:gmatch("[^\r\n]+") do
 		local time = line:match("^(%d%d%d%d%-%d%d%-%d%dT%d%d:%d%d:%d%d%.%d+Z),")
 		if not time or not line:find("[FLog::CreatorOutput]", 1, true) then
 			continue
 		end
-		local record = CalibrationLog.parse(line, models, settings, decode)
+		local record = CalibrationLog.parse(line, models, settings, decode, validateRig)
 		if not record then
 			continue
 		end

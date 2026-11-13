@@ -140,7 +140,14 @@ local function openPanel()
 			Size = UDim2.new(1 / #controls, -1, 0, cfg.RowHeight),
 		})
 	end
+	local rigBar, rigTitle
 	local function toggle()
+		if rigBar and rigBar.Visible then
+			calibration.turret()
+			rigBar.Visible = false
+			panel.Visible = true
+			return
+		end
 		if tour.Visible then
 			calibration.stop()
 			return
@@ -278,6 +285,13 @@ local function openPanel()
 	end
 
 	local function showCalibration(message)
+		if not message then
+			return
+		end
+		if rigBar and rigBar.Visible then
+			rigTitle.Text = message
+			return
+		end
 		if tour.Visible then
 			tourTitle.Text = progressText .. "\n" .. message
 			return
@@ -285,8 +299,83 @@ local function openPanel()
 		status.TextColor3 = Color3.new(1, 1, 1)
 		status.Text = message
 	end
+	rigBar = make("Frame", gui, {
+		Name = "RigCalibration",
+		Visible = false,
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.fromScale(0.5, 0),
+		Size = UDim2.new(1, 0, 0, tourCfg.HeaderHeight + cfg.RowHeight),
+		BackgroundColor3 = Color3.fromRGB(25, 28, 35),
+	})
+	make("UISizeConstraint", rigBar, { MaxSize = Vector2.new(tourCfg.HudWidth, tourCfg.HeaderHeight + cfg.RowHeight) })
+	rigTitle = make("TextLabel", rigBar, {
+		Size = UDim2.new(1, 0, 0, tourCfg.HeaderHeight),
+		BackgroundTransparency = 1,
+		TextColor3 = Color3.new(1, 1, 1),
+		TextSize = 14,
+		TextWrapped = true,
+	})
+	local rigActions = {
+		{
+			"부품/중심",
+			function()
+				showCalibration(calibration.turretMode())
+			end,
+		},
+		{
+			"다음 포탑",
+			function()
+				showCalibration(calibration.turretGroup())
+			end,
+		},
+		{
+			"회전 보기",
+			function()
+				showCalibration(calibration.turretPreview())
+			end,
+		},
+		{
+			"저장",
+			function()
+				rigBar.Visible = false
+				local message = calibration.save()
+				if not tour.Visible then
+					panel.Visible = true
+				end
+				showCalibration(message)
+			end,
+		},
+		{
+			"종료",
+			function()
+				calibration.turret()
+				rigBar.Visible = false
+				panel.Visible = true
+			end,
+		},
+	}
+	for i, item in rigActions do
+		button(rigBar, item[1], item[2], {
+			Position = UDim2.new((i - 1) / #rigActions, 0, 0, tourCfg.HeaderHeight),
+			Size = UDim2.new(1 / #rigActions, -1, 0, cfg.RowHeight),
+		})
+	end
 	Input.InputBegan:Connect(function(input, consumed)
-		if consumed or (not panel.Visible and not tour.Visible) or Input:GetFocusedTextBox() ~= nil then
+		if
+			consumed
+			or (not panel.Visible and not tour.Visible and not rigBar.Visible)
+			or Input:GetFocusedTextBox() ~= nil
+		then
+			return
+		end
+		if
+			input.UserInputType == Enum.UserInputType.MouseButton1
+			or input.UserInputType == Enum.UserInputType.Touch
+		then
+			local message = calibration.turretClick(input.Position)
+			if message then
+				showCalibration(message)
+			end
 			return
 		end
 		local key = input.KeyCode.Name
@@ -423,6 +512,26 @@ local function openPanel()
 	end)
 	action(fit, "순회 모드", 3, 3, function()
 		showCalibration(calibration.startTour())
+	end)
+	local fitTurret = row()
+	action(fitTurret, "포탑 지정 시작/종료", 1, 3, function()
+		local message = calibration.turret()
+		if message:find("포탑 %d") then
+			panel.Visible = false
+			tour.Visible = false
+			rigBar.Visible = true
+		end
+		showCalibration(message)
+	end)
+	action(fitTurret, "부품/회전 중심", 2, 3, function()
+		showCalibration(calibration.turretMode())
+	end)
+	action(fitTurret, "다음 포탑 그룹", 3, 3, function()
+		showCalibration(calibration.turretGroup())
+	end)
+	local rigPreview = row()
+	action(rigPreview, "포탑 회전 미리보기", 1, 1, function()
+		showCalibration(calibration.turretPreview())
 	end)
 	local fitSeats = row()
 	action(fitSeats, "다음 좌석", 1, 1, function()

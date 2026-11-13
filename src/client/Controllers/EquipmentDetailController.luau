@@ -8,6 +8,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
+local EquipmentRig = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentRig"))
+local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
+local VehicleDynamics = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDynamics"))
 local Names = require(Shared:WaitForChild("Names"))
 
 type Visual = { Template: Model, Parts: number }
@@ -19,6 +22,9 @@ type Detail = {
 	Length: any,
 	Yaw: any,
 	Gear: boolean?,
+	Rig: any?,
+	TurretYaw: number?,
+	TurretPitch: number?,
 }
 
 local Controller = { Name = "EquipmentDetailController" }
@@ -40,6 +46,9 @@ function Controller.Start(ctx: { Config: any })
 		for part, transparency in detail.Hidden do
 			part.LocalTransparencyModifier = transparency
 		end
+		if detail.Rig then
+			detail.Rig:Destroy()
+		end
 		detail.Holder:Destroy()
 	end
 
@@ -57,13 +66,21 @@ function Controller.Start(ctx: { Config: any })
 		anchor.Parent = holder
 		local length = vehicle:GetAttribute("EquipmentVisualLength")
 		local yaw = vehicle:GetAttribute("EquipmentVisualYaw")
-		EquipmentVisual.attach(
+		local skin = EquipmentVisual.attach(
 			visual.Template,
 			holder,
 			anchor,
 			if type(length) == "number" then length else nil,
 			if type(yaw) == "number" then yaw else nil
 		)
+		local source = Instance.new("ObjectValue")
+		source.Name = "SourceVehicle"
+		source.Value = vehicle
+		source.Parent = holder
+		local id = vehicle:GetAttribute(Names.Attr.EquipmentAppearance)
+		local rig = if type(id) == "string" and type(length) == "number"
+			then EquipmentRig.attach(skin, anchor, id, length, yaw or 0)
+			else nil
 		local hidden: { [BasePart]: number } = {}
 		for _, part in vehicle:GetChildren() do
 			if part:IsA("BasePart") and EquipmentVisual.isCovered(part) then
@@ -71,7 +88,8 @@ function Controller.Start(ctx: { Config: any })
 				part.LocalTransparencyModifier = 1
 			end
 		end
-		active[vehicle] = { Holder = holder, Anchor = anchor, Body = body, Hidden = hidden, Length = length, Yaw = yaw }
+		active[vehicle] =
+			{ Holder = holder, Anchor = anchor, Body = body, Hidden = hidden, Length = length, Yaw = yaw, Rig = rig }
 		holder.Parent = folder
 	end
 
@@ -148,6 +166,18 @@ function Controller.Start(ctx: { Config: any })
 			if detail.Body.Parent == nil or vehicle.PrimaryPart ~= detail.Body then
 				remove(vehicle)
 			else
+				if detail.Rig then
+					local targetYaw = vehicle:GetAttribute(Names.Attr.TurretYaw) or 0
+					local targetPitch = vehicle:GetAttribute(Names.Attr.TurretPitch) or 0
+					local rate = VehicleDynamics.turretRate(
+						ctx.Config.VehicleDynamics,
+						vehicle:GetAttribute(Names.Attr.VehicleId)
+					) or ctx.Config.Projectile.Client.TurretTurnRate
+					detail.TurretYaw = VehicleWeapon.approachAngle(detail.TurretYaw or targetYaw, targetYaw, rate * dt)
+					local previous = detail.TurretPitch or targetPitch
+					detail.TurretPitch = previous + math.clamp(targetPitch - previous, -rate * dt, rate * dt)
+					detail.Rig:Apply(detail.TurretYaw, detail.TurretPitch)
+				end
 				local gear = vehicle:GetAttribute(ctx.Config.Helicopter.Gear.Attribute) ~= false
 				if detail.Gear ~= gear then
 					detail.Gear = gear

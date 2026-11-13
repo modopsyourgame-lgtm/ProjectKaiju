@@ -7,6 +7,11 @@ local models = require("../../src/shared/Data/EquipmentModels")
 local logParser = require("../../src/shared/Logic/CalibrationLog")
 local old = require("../../src/shared/Config/EquipmentCorrections")
 
+local rigLogic = require("../../src/shared/Logic/EquipmentRig")
+local rigConfig = require("../../src/shared/Config/EquipmentRig")
+local function validateRig(value)
+	return rigLogic.validate(value, rigConfig)
+end
 local apply = process.args[1] == "--apply"
 assert(not apply or not table.find(process.args, "--fixtures"), "시험 로그는 저장할 수 없습니다")
 local source = process.args[if apply then 2 else 1]
@@ -36,7 +41,7 @@ for _, file in fs.readDir(directory) do
 	if (contents:find(fixture, 1, true) ~= nil) ~= includeFixtures then
 		continue
 	end
-	logParser.latest(contents, models, settings, decode, latest, file)
+	logParser.latest(contents, models, settings, decode, latest, file, validateRig)
 end
 
 local merged = table.clone(old)
@@ -50,6 +55,7 @@ for id, entry in latest do
 		Yaw = entry.Record.Yaw,
 		Scale = entry.Record.Scale,
 		Seats = entry.Record.Seats,
+		Rig = entry.Record.Rig or (previous and previous.Rig),
 		SavedAt = entry.Time,
 	}
 	table.insert(updated, id)
@@ -76,6 +82,31 @@ for _, id in ids do
 	table.insert(lines, string.format("\t\tScale = %.3f, -- 고정값(수동 보정)", record.Scale))
 	if record.SavedAt then
 		table.insert(lines, string.format("\t\tSavedAt = %q,", record.SavedAt))
+	end
+	if record.Rig then
+		table.insert(lines, "\t\tRig = { Groups = {")
+		for _, group in record.Rig.Groups do
+			table.insert(lines, "\t\t\t{")
+			for _, field in { "Turret", "Barrel" } do
+				local partIds = {}
+				for _, part in group[field] do
+					table.insert(partIds, string.format("%q", part))
+				end
+				table.insert(lines, "\t\t\t\t" .. field .. " = {" .. table.concat(partIds, ",") .. "},")
+			end
+			for _, field in { "YawPivot", "PitchPivot" } do
+				table.insert(
+					lines,
+					string.format(
+						"\t\t\t\t%s = {%.7f, %.7f, %.7f}, -- 고정값(수동 보정)",
+						field,
+						table.unpack(group[field])
+					)
+				)
+			end
+			table.insert(lines, "\t\t\t},")
+		end
+		table.insert(lines, "\t\t} },")
 	end
 	if record.Seats then
 		table.insert(lines, "\t\tSeats = {")

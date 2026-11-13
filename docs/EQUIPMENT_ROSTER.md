@@ -973,3 +973,41 @@ Studio R15 실측 키 5.09375 studs를 1.75 m에 대응한다. 머리·몸통·�
 | F-35A Lightning II | 15.700 | 56.071 | 45.698 | -18.5% |
 | J-20 | 20.400 | 72.857 | 59.379 | -18.5% |
 | s-57 | 미확인 | 기존 기준 | 기존 기준 | 길이 자료 필요 |
+
+## 포탑·포신 분리 검사
+
+포탑 종류의 고유 모델 29개: 자동 적용 2개, 직접 지정 필요 27개. 같은 외형을 쓰는 장비는 이 설정을 공유한다.
+
+단일 메시 2개(LAV-25, Yamato)는 원본 부품 분리가 필요하다. 차량의 판정·체력·피해는 유지한다.
+
+| 모델 ID | 모델 | 사용 장비 | 결과 | 사유 |
+|---|---|---|---|---|
+| Eq_Apc_01 | M3 Half-track | M3 Half-track, BTR-152 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_02 | Sd.Kfz. 251 | Sd.Kfz. 251 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_04 | M113 | M113, MT-LB | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_05 | BTR-60 | BTR-60 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_07 | BTR-70 | BTR-70, BMP-1 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_09 | BTR-80 | BTR-80 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_10 | BMP-2 | BMP-2 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Apc_11 | LAV-25 | LAV-25, Stryker | 포탑 지정 필요 | 단일 메시: 원본 포탑·포신 분리 필요 |
+| Eq_Apc_13 | BMP-3 | BMP-3, CV9030, Puma | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Tank_03 | M4 Sherman | Panzer II, M4 Sherman | 자동 적용 | 독립 파트의 포탑 링·포신 경계 일치 |
+| Eq_Tank_04 | T-34-85 | T-34-85 | 자동 적용 | 독립 파트의 포탑 링·포신 경계 일치 |
+| Eq_Tank_05 | Tiger I | Tiger I | 포탑 지정 필요 | 포신 주변의 포탑 후보가 여럿: 회전 중심 직접 지정 |
+| Eq_Tank_06 | Centurion | Centurion, T-55, Leopard 1 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Tank_10 | T-80U | T-72, T-80U, Challenger 2 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Tank_11 | M1A2 Abrams | M1A2 Abrams | 포탑 지정 필요 | 포신 주변의 포탑 후보가 여럿: 회전 중심 직접 지정 |
+| Eq_Tank_15 | T-90M | Type 10, Leopard 2A7, T-90M | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Artillery_02 | M7 Priest | Grille Ausf. M, M7 Priest | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Artillery_03 | SU-122 | SU-122 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Artillery_04 | ISU-152 | ISU-152 | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Artillery_09 | 2S7 Pion | 2S7 Pion | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Artillery_10 | 2S9 Nona | 2S9 Nona | 포탑 지정 필요 | 포신 주변의 포탑 후보가 여럿: 회전 중심 직접 지정 |
+| Eq_Artillery_11 | G6 Rhino | G6 Rhino, 2S19 Msta-S | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Artillery_13 | M109 Paladin | M109 Paladin | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Ship_01 | USS Fletcher | USS Fletcher, Akizuki | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Ship_03 | USS Allen M. Sumner | USS Allen M. Sumner | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Ship_04 | USS Gearing | USS Gearing | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Ship_06 | HMS Warspite | HMS Warspite, HMS King George V, Bismarck | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |
+| Eq_Ship_09 | Yamato | Yamato | 포탑 지정 필요 | 단일 메시: 원본 포탑·포신 분리 필요 |
+| Eq_Ship_10 | USS Iowa | USS Iowa | 포탑 지정 필요 | 분리된 포탑 링과 포신을 확실히 구분하지 못함 |

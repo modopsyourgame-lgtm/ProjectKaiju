@@ -11,6 +11,8 @@ local Names = require(Shared:WaitForChild("Names"))
 local Roster = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRoster"))
 local AutoYaw = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentAutoYaw"))
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local TurretEditor = require(script.Parent:WaitForChild("TurretEditor"))
+local TurretData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRigs"))
 local TourStage = require(script.Parent:WaitForChild("TourStage"))
 local settings = Config.Debug.DevTools.Calibration
 
@@ -27,8 +29,19 @@ function Calibration.new(player, updateTour)
 		end
 	end
 	local active
+	local editor
+	local function stopEditor()
+		if editor then
+			if active then
+				active.EditedRig = editor:Values()
+			end
+			editor:Destroy()
+			editor = nil
+		end
+	end
 	local render
 	local function clearPreview()
+		stopEditor()
 		if render then
 			render:Disconnect()
 			render = nil
@@ -141,6 +154,7 @@ function Calibration.new(player, updateTour)
 		local saved = Config.EquipmentCorrections[source]
 		local scale = if saved then saved.Scale or 1 else 1
 		active = {
+			EditedRig = nil,
 			Character = character,
 			Held = held,
 			Preview = preview,
@@ -213,6 +227,7 @@ function Calibration.new(player, updateTour)
 		local previousYaw = vehicle:GetAttribute("EquipmentVisualYaw")
 		local startingScale = if saved then saved.Scale or 1 else 1
 		active = {
+			EditedRig = nil,
 			Vehicle = vehicle,
 			Id = id,
 			Seats = seats,
@@ -253,6 +268,7 @@ function Calibration.new(player, updateTour)
 		clearPreview()
 		index = target
 		active = {
+			EditedRig = values and values.Rig,
 			Preview = preview,
 			Template = template,
 			Id = model.Id,
@@ -309,6 +325,7 @@ function Calibration.new(player, updateTour)
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
+		stopEditor()
 		active.Yaw = (active.Yaw + 90) % 360
 		if active.Preview then
 			refreshPreview()
@@ -324,6 +341,7 @@ function Calibration.new(player, updateTour)
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
+		stopEditor()
 		active.Scale = math.clamp(active.Scale + direction * settings.ScaleStep, settings.MinScale, settings.MaxScale)
 		if active.Preview then
 			refreshPreview()
@@ -366,14 +384,81 @@ function Calibration.new(player, updateTour)
 		show()
 		return true, string.format("%s  %.2f, %.2f, %.2f", name, position.X, position.Y, position.Z)
 	end
+	function api.turret()
+		if editor then
+			stopEditor()
+			return "포탑 지정 종료"
+		end
+		if not active then
+			return "장비 보정을 먼저 여세요"
+		end
+		if not TurretData[active.Id] or TurretData[active.Id].Groups == nil then
+			return "포탑 보정 대상이 아닙니다"
+		end
+		local skin, anchor
+		if active.Preview then
+			skin = active.Preview:FindFirstChild("EquipmentVisual")
+			anchor = active.Preview.PrimaryPart
+		else
+			local details = Workspace:FindFirstChild("EquipmentVehicleDetails")
+			if details then
+				for _, holder in details:GetChildren() do
+					local source = holder:FindFirstChild("SourceVehicle")
+					if source and source.Value == active.Vehicle then
+						skin = holder:FindFirstChild("EquipmentVisual")
+						anchor = holder:FindFirstChild("DetailOrigin")
+						break
+					end
+				end
+			end
+		end
+		if not skin or not anchor then
+			return "가까운 거리에서 상세 외형이 표시될 때 다시 시도하세요"
+		end
+		local entry = EquipmentData.ById[active.Id]
+		local template = EquipmentVisual.template(entry.Group, active.Id)
+		editor = TurretEditor.new(
+			template,
+			skin,
+			anchor,
+			active.Id,
+			active.Length * active.Scale,
+			active.Yaw,
+			active.EditedRig or (sessionValues[active.Id] or {}).Rig
+		)
+		return editor:Status()
+	end
+	function api.turretMode()
+		return if editor then editor:NextMode() else "포탑 지정을 먼저 여세요"
+	end
+	function api.turretGroup()
+		return if editor then editor:NextGroup() else "포탑 지정을 먼저 여세요"
+	end
+	function api.turretPreview()
+		return if editor then editor:Preview() else "포탑 지정을 먼저 여세요"
+	end
+	function api.turretClick(position)
+		if editor then
+			editor:Click(position)
+			return editor:Status()
+		end
+		return nil
+	end
+	function api.turretPick(partId, point)
+		return editor and editor:Pick(partId, point)
+	end
 	function api.save()
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
 		local values = { Yaw = active.Yaw, Scale = tonumber(string.format("%.3f", active.Scale)) }
+		values.Rig = if editor
+			then editor:Values()
+			else active.EditedRig or (sessionValues[active.Id] or Config.EquipmentCorrections[active.Id] or {}).Rig
 		if active.Marker then
 			values.Seats = active.Changed
 		end
+		stopEditor()
 		print("[CALIB] " .. active.Id .. " " .. HttpService:JSONEncode(values))
 		sessionValues[active.Id] = values
 		if index then

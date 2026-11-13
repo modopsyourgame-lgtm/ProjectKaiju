@@ -1,4 +1,5 @@
 --!nonstrict
+local Lighting = game:GetService("Lighting")
 local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
@@ -6,6 +7,7 @@ local Assets = require(Shared:WaitForChild("Assets"))
 local settings = Config.Debug.DevTools.Calibration.Tour
 
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local Framing = require(Shared:WaitForChild("DevTools"):WaitForChild("PreviewFraming"))
 local TourStage = {}
 
 local function part(parent, name, frame, size, color)
@@ -17,65 +19,70 @@ local function part(parent, name, frame, size, color)
 	return item
 end
 
-local function floorAt(character, size, arrowLength)
+local function floorAt(character, size)
 	local frame = character:GetPivot()
 	local look = frame.LookVector
 	local forward = Vector3.new(look.X, 0, look.Z)
-	if forward.Magnitude == 0 then
-		return nil
-	end
-	forward = forward.Unit
-	local right = Vector3.new(-forward.Z, 0, forward.X)
-
-	local rays = RaycastParams.new()
-	rays.FilterType = Enum.RaycastFilterType.Exclude
-	rays.FilterDescendantsInstances = { character }
-	rays.RespectCanCollide = true
-	local overlap = OverlapParams.new()
-	overlap.FilterType = Enum.RaycastFilterType.Exclude
-	overlap.FilterDescendantsInstances = { character }
-	overlap.RespectCanCollide = true
-	overlap.MaxParts = 1
-
-	local depth = size.Z + arrowLength + settings.MarkerGap
-	local width = size.X + settings.MarkerGap * 2 + settings.PoleWidth * 2
-	local half = depth / 2
+	forward = if forward.Magnitude > 0 then forward.Unit else -Vector3.zAxis
+	local radius = size.Magnitude / 2
 	local origin = frame.Position
-	for step = 0, settings.SearchAttempts - 1 do
-		local middle = origin + forward * (settings.FrontGap + half + step * settings.SearchStep)
-		local heights = {}
-		for _, offset in { Vector3.zero, forward * half, -forward * half, right * width / 2, -right * width / 2 } do
-			local sample = Workspace:Raycast(
-				middle + offset + Vector3.yAxis * settings.ProbeUp,
-				-Vector3.yAxis * (settings.ProbeUp + settings.ProbeDown),
-				rays
-			)
-			if not sample or sample.Material == Enum.Material.Water then
-				break
-			end
-			table.insert(heights, sample.Position.Y)
-		end
-		if
-			#heights ~= 5
-			or math.max(table.unpack(heights)) - math.min(table.unpack(heights)) > settings.MaxFloorDelta
-		then
-			continue
-		end
-		local y = math.max(table.unpack(heights))
-		local center = Vector3.new(middle.X, y, middle.Z)
-		local check = CFrame.lookAt(
-			center + Vector3.yAxis * (size.Y / 2 + settings.ArrowThickness),
-			center + Vector3.yAxis * (size.Y / 2 + settings.ArrowThickness) + forward
-		)
-		if #Workspace:GetPartBoundsInBox(check, Vector3.new(width, size.Y, depth), overlap) == 0 then
-			local root = center - forward * ((arrowLength + settings.MarkerGap) / 2)
-			return CFrame.lookAt(root, root + forward)
-		end
-	end
-	return nil
+		+ forward * (settings.FrontGap + radius)
+		+ Vector3.yAxis * (settings.Clearance + radius)
+	return CFrame.lookAt(origin, origin + forward)
 end
 
-function TourStage.create(character, id, template, yaw)
+-- 카메라와 외형은 클라이언트에서만 만들고, 미리보기 종료 시 이전 화면을 복구한다.
+function TourStage.camera(stage, hudHeight)
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return function() end, function() end
+	end
+	local previousType, previousFrame, previousFocus = camera.CameraType, camera.CFrame, camera.Focus
+	local fog = Lighting.FogEnd
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	local density, haze
+	if atmosphere then
+		density, haze = atmosphere.Density, atmosphere.Haze
+		atmosphere.Density, atmosphere.Haze = 0, 0
+	end
+	Lighting.FogEnd = math.max(fog, settings.PreviewFogEnd)
+	local function frame()
+		local bounds, size = stage:GetBoundingBox()
+		local viewport = camera.ViewportSize
+		local view = CFrame.lookAt(
+			bounds.Position
+				+ stage.PrimaryPart.CFrame:VectorToWorldSpace(Vector3.new(table.unpack(settings.CameraAngle))),
+			bounds.Position
+		)
+		local corners = {}
+		for _, x in { -1, 1 } do
+			for _, y in { -1, 1 } do
+				for _, z in { -1, 1 } do
+					local world = bounds:VectorToWorldSpace(size * Vector3.new(x, y, z) / 2)
+					local point = view:VectorToObjectSpace(world)
+					table.insert(corners, { point.X, point.Y, point.Z })
+				end
+			end
+		end
+		local distance, rise = Framing.fit(corners, camera.FieldOfView, viewport.X, viewport.Y, hudHeight, settings)
+		camera.CameraType = Enum.CameraType.Scriptable
+		camera.CFrame = view.Rotation
+			+ (bounds.Position - view.LookVector * distance + view:VectorToWorldSpace(Vector3.yAxis * rise))
+		camera.Focus = CFrame.new(bounds.Position)
+	end
+	local connection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(frame)
+	return frame,
+		function()
+			connection:Disconnect()
+			Lighting.FogEnd = fog
+			if atmosphere and atmosphere.Parent then
+				atmosphere.Density, atmosphere.Haze = density, haze
+			end
+			camera.CFrame, camera.Focus, camera.CameraType = previousFrame, previousFocus, previousType
+		end
+end
+
+function TourStage.create(character, id, template, yaw, roll, pitch, markers)
 	local spec = Assets.get(id)
 	local size = Vector3.new(table.unpack(spec.Size))
 	local maximumLength = size.Z
@@ -85,23 +92,25 @@ function TourStage.create(character, id, template, yaw)
 		/ Config.EquipmentDimensions.ReferenceHeightMeters
 		* Config.EquipmentDimensions.ReferenceHeightStuds
 	local extents = template:GetExtentsSize()
-	local oriented = Equipment.orientedSize({ extents.X, extents.Y, extents.Z }, yaw)
+	local oriented = Equipment.orientedSize({ extents.X, extents.Y, extents.Z }, yaw, roll, pitch)
 	local width, length = oriented[1], oriented[3]
 	local reserved = Vector3.new(
 		maximumLength * width / length,
-		math.max(maximumLength * extents.Y / length, personHeight),
+		math.max(maximumLength * oriented[2] / length, personHeight),
 		maximumLength
 	)
 	local arrowLength = math.clamp(size.Z * settings.ArrowRatio, settings.ArrowMinLength, settings.ArrowMaxLength)
-	local floor = floorAt(character, reserved, arrowLength)
-	if not floor then
-		return nil
-	end
+	local floor = floorAt(character, reserved)
 	local stage = Instance.new("Model")
 	stage.Name = "EquipmentCalibrationTour"
 	local root = part(stage, "PreviewRoot", floor * CFrame.new(0, size.Y / 2, 0), size, Color3.new(1, 1, 1))
 	root.Transparency = 1
 	stage.PrimaryPart = root
+	if markers == false then
+		stage.Name = "EquipmentQualityTour"
+		stage.Parent = Workspace
+		return stage, floor, size
+	end
 
 	local start = reserved.Z / 2 + settings.MarkerGap
 	local thick = settings.ArrowThickness

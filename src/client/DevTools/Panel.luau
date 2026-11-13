@@ -93,7 +93,7 @@ local function openPanel()
 		elseif wasVisible then
 			panel.Visible = true
 		end
-	end)
+	end, tourHeight + tourCfg.HudGap)
 	local controls = {
 		{
 			"이전",

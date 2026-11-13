@@ -21,7 +21,7 @@ local settings = Config.Debug.DevTools.Calibration
 local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
 local Calibration = {}
 
-function Calibration.new(player, updateTour)
+function Calibration.new(player, updateTour, tourHudHeight)
 	local queue =
 		Equipment.calibrationQueue(Roster, EquipmentData.Appearances, AutoYaw, Config.EquipmentCorrections, GripData)
 	local sessionValues = {}
@@ -92,6 +92,9 @@ function Calibration.new(player, updateTour)
 			end
 		end
 		if active and active.Preview then
+			if active.RestoreCamera then
+				active.RestoreCamera()
+			end
 			active.Preview:Destroy()
 		elseif active then
 			active.Vehicle:SetAttribute("EquipmentVisualLength", active.PreviousLength)
@@ -163,6 +166,9 @@ function Calibration.new(player, updateTour)
 		)
 		active.GripLift = skin:GetAttribute("EquipmentVisualLift") or 0
 		updateGrip()
+		if active.FrameCamera then
+			active.FrameCamera()
+		end
 	end
 	local function startRifle(character)
 		if not character then
@@ -333,12 +339,10 @@ function Calibration.new(player, updateTour)
 		local original = Config.EquipmentCorrections[model.Id]
 		local values = sessionValues[model.Id] or original or Config.EquipmentRotationPresets[model.Id]
 		local yaw = values and values.Yaw or AutoYaw[model.Id] or 0
-		local preview, floor, size = TourStage.create(character, model.Id, template, yaw)
-		if not preview then
-			showTour("앞에 충분한 공간이 없습니다. 빈 공터를 향한 뒤 다시 시도하세요")
-			return "앞에 충분한 공간이 없습니다. 빈 공터를 향한 뒤 다시 시도하세요"
-		end
+		local roll, pitch = values and values.Roll or 0, values and values.Pitch or 0
 		clearPreview()
+		local preview, floor, size = TourStage.create(character, model.Id, template, yaw, roll, pitch)
+		local frameCamera, restoreCamera = TourStage.camera(preview, tourHudHeight or settings.Tour.HeaderHeight)
 		index = target
 		active = {
 			Grip = if model.Group == "Rifle"
@@ -354,8 +358,10 @@ function Calibration.new(player, updateTour)
 			Length = size.Z / (original and original.Scale or 1),
 			Scale = values and values.Scale or 1,
 			Yaw = yaw,
-			Roll = values and values.Roll or 0,
-			Pitch = values and values.Pitch or 0,
+			Roll = roll,
+			Pitch = pitch,
+			FrameCamera = frameCamera,
+			RestoreCamera = restoreCamera,
 		}
 		if active.GripMarker then
 			active.GripMarker.Parent = preview

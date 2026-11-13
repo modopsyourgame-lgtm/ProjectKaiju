@@ -49,11 +49,12 @@ return {
 				ArrowRatio = 0.3, -- 임시값
 				ArrowThickness = 0.24, -- 임시값 (studs)
 				PoleWidth = 0.25, -- 임시값 (studs)
-				SearchStep = 24, -- 임시값 (studs)
-				SearchAttempts = 8, -- 임시값
-				ProbeUp = 12, -- 임시값 (studs)
-				ProbeDown = 40, -- 임시값 (studs)
-				MaxFloorDelta = 2.5, -- 임시값 (studs)
+				Clearance = 180, -- 임시값 (studs): 지형과 건물 위 로컬 미리보기 높이
+				CameraAngle = { 1, 0.65, 0.8 }, -- 임시값: 측면·상부가 보이는 방향
+				CameraNearMargin = 2, -- 임시값 (studs): 근접 클리핑 여유
+				PreviewFogEnd = 16000, -- 임시값 (studs): 미리보기 동안 먼 대형 외형 표시
+				CameraPadding = 0.86, -- 임시값: 화면 여백
+				MinVisibleFraction = 0.2, -- 임시값: 매우 낮은 화면의 최소 구도 영역
 				HudWidth = 720, -- 임시값 (px)
 				HeaderHeight = 55, -- 임시값 (px)
 				HudGap = 6, -- 임시값 (px)

@@ -24,13 +24,14 @@ return function(t)
 							corrections[source.Id],
 							0
 						)
-						t.expect(geometry.Size).toEqual({ 12, 7.5, 30 })
+						local scale = corrections[source.Id].Scale or 1
+						t.expect(geometry.Size).toEqual({ 12 * scale, 7.5 * scale, 30 * scale })
 					end
 				end
 			end
 			-- 포탑이 뒤를 보는 모델도 있으므로 포신만 보고 다른 APC를 뒤집지 않는다.
-			t.expect(corrections.Eq_Apc_10).toBeNil()
-			t.expect(corrections.Eq_Apc_11).toBeNil()
+			t.expect(corrections.Eq_Apc_10.Yaw).toBe(0)
+			t.expect(corrections.Eq_Apc_11.Yaw).toBe(0)
 		end
 	)
 end

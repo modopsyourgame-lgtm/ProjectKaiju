@@ -95,7 +95,9 @@ for _, id in ids do
 	for _, axis in { "Roll", "Pitch" } do
 		table.insert(lines, string.format("\t\t%s = %d, -- 고정값(수동 보정)", axis, record[axis] or 0))
 	end
-	table.insert(lines, string.format("\t\tScale = %.3f, -- 고정값(수동 보정)", record.Scale))
+	if record.Scale ~= nil then
+		table.insert(lines, string.format("\t\tScale = %.3f, -- 고정값(수동 보정)", record.Scale))
+	end
 	if record.SavedAt then
 		table.insert(lines, string.format("\t\tSavedAt = %q,", record.SavedAt))
 	end

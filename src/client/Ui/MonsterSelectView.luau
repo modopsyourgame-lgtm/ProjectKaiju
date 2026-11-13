@@ -4,7 +4,7 @@
 -- 이 View 는 (1) 화면 구성 (2) 버튼 입력을 시그널로 알림 (3) PC/모바일 배율·배치 적용만 맡는다. 계약: docs/stages/stage-5a.md §3.9.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "MonsterSelect"      (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.MonsterSelect.DisplayOrder)
+--   ScreenGui "MonsterSelect"      (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.MonsterSelect.DisplayOrder)
 --     UIScale                      Config.Platform.Mobile/Pc.UiScale
 --     Backdrop                     선택 창이 보일 때만 보이는 어두운 막(뒤쪽 3D 화면으로 입력이 새지 않게 막고, 닫을 수 있을 때는 바깥을 누르면 닫는다)
 --       Panel                      화면 가운데 패널. 위치·크기 = MonsterSelectState.panelRect
@@ -15,7 +15,7 @@
 --     Hud                          화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다)
 --       OpenButton                 위쪽 가운데 '괴수 선택'. y = MonsterSelectState.openButtonRect(1단계 '진영 변경'·카운트다운 아래), x 는 가운데 정렬
 --
--- 선택 창을 ScreenInsets=None 으로 두는 이유: 막이 화면 전체를 덮고 패널이 화면 한가운데에 놓여야 한다(panelRect 는 실제 화면 크기 기준).
+-- 선택 창을 ScreenInsets=DeviceSafeInsets 으로 두는 이유: 막이 화면 전체를 덮고 패널이 화면 한가운데에 놓여야 한다(panelRect 는 실제 화면 크기 기준).
 -- 열기 버튼은 1단계 '진영 변경' 버튼과 같은 안전 영역(CoreUISafeInsets) 안에 두어서 그 아래 쌓이는 자리가 어긋나지 않게 한다.
 -- 화면 크기는 SetLayout(실제 px)이 알려 준다. View 가 UIScale 배율로 나눈 "배율 적용 전 px" 로 MonsterSelectState 에 넘긴다.
 -- Hud 틀·막을 두는 이유는 FactionSelectView 머리말과 같다(UIScale 이 위치까지 곱하는지 문서에 없어서 1/배율 로 줄인 틀 안에서 계산).
@@ -130,10 +130,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스가 모두 있지는 않음. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음). 다른 진영·상점 View 와 같은 규칙.
+-- 모바일 판정(터치 가능 여부. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음). 다른 진영·상점 View 와 같은 규칙.
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -465,7 +464,7 @@ function MonsterSelectView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

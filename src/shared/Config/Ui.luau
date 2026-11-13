@@ -467,12 +467,20 @@ return {
 	-- 6c단계 항공 HUD(항공기 운전석 탑승 중에만): 고도·대기 속도 알약, 상태·고도 경고, PC 조종 안내, 터치 상승/하강·무기 전환 버튼. docs/stages/stage-6c.md §3.4, Logic/AircraftHudState.
 	-- 6a 운전 HUD(41)·6b 무기 HUD(42)와 같이 보이므로 배치는 그 두 HUD 의 결과 영역과 점프·이동 스틱 영역을 피한다(AircraftHudState.layout 의 avoid). 좁은 폰 화면의 겹침 허용치는 12단계에서 0.
 	-- 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용. 터치 버튼은 100px 이상(Active = true).
+	HelicopterStick = {
+		Diameters = { 100, 88, 72, 60, 52 }, -- 임시값 (px): 좁은 화면에서 순서대로 축소
+		ScanStep = 4, -- 임시값 (px)
+		ButtonMargin = 4, -- 임시값 (px)
+		PreferredAnchorTouch = { 0.3, 0.75 }, -- 임시값
+	},
 	AircraftHud = {
+		HelicopterStickDiameter = 100, -- 임시값 (px)
+		HelicopterStickMargin = 6, -- 임시값 (px)
 		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (6a 운전 HUD 41 이상, 열기 버튼 43 미만 — 6b 무기 HUD 와 같은 층, 탑승 중에는 4단계 전투 HUD 가 숨는다)
 		StatusSize = { 130, 28 }, -- 임시값 (px): 고도·속도 알약(좁은 화면에서는 너비를 화면에 맞춘다. 12단계: 300x44 → 150x28)
 		StatusOffsetY = -150, -- 임시값 (px): 화면 가운데에서 알약 중심까지 세로 거리(음수 = 위쪽. 6b 조준선·재장전 막대 위)
-		StateSize = { 90, 22 }, -- 임시값 (px): '지상/비행 중'·'고도 한계' 상태 알약(상태 알약 아래)
-		HintSize = { 460, 28 }, -- 임시값 (px): PC 조종 안내 알약(좁은 화면에서는 너비를 화면에 맞춘다)
+		StateSize = { 130, 22 }, -- 임시값 (px): '지상/비행 중'·'고도 한계' 상태 알약(상태 알약 아래)
+		HintSize = { 580, 60 }, -- 임시값 (px): PC 조종 안내 세 줄
 		HintOffsetY = 24, -- 임시값 (px): 화면 위쪽 가장자리에서 PC 안내 알약 윗면까지
 		UpDownButtonSize = { 44, 44 }, -- 임시값 (px): 터치 상승·하강(기수 올림·내림) 버튼(누르는 동안, 터치 전용. 12단계: 110 → 44)
 		SwitchButtonSize = { 44, 44 }, -- 임시값 (px): 터치 무기 전환 버튼(터치 전용. 12단계: 110 → 44)

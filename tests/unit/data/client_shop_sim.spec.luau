@@ -502,7 +502,7 @@ return function(t)
 		end)
 
 		t.test(
-			"키보드가 없는 터치 기기는 Mobile.UiScale, 있으면 Pc.UiScale 이고 블루투스 키보드를 연결하면 다음 갱신에서 바뀐다",
+			"터치 기기는 주변 입력 장치와 관계없이 모바일 배율을 유지하고 터치가 꺼지면 PC 배율로 바뀐다",
 			function()
 				local function distinguishScales(config)
 					config.Platform.Mobile.UiScale = 1.2
@@ -517,7 +517,10 @@ return function(t)
 				end
 				mobile.uis.KeyboardEnabled = true
 				mobile.uis.MouseEnabled = true
-				mobile.fire(PROFILE_CHANGED, viewOf(2, 10)) -- 아무 갱신
+				mobile.fire(PROFILE_CHANGED, viewOf(2, 10))
+				expect(uiScaleOf(mobile, HUD)).toBe(platform.Mobile.UiScale)
+				mobile.uis.TouchEnabled = false
+				mobile.fire(PROFILE_CHANGED, viewOf(3, 10)) -- 아무 갱신
 				for _, guiName in { HUD, SHOP } do
 					expect(uiScaleOf(mobile, guiName)).toBe(platform.Pc.UiScale)
 					expect(mobile.get(guiName, "Hud").Size.XScale * platform.Pc.UiScale).toBeNear(1, 1e-9)

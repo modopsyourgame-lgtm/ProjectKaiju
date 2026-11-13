@@ -4,13 +4,13 @@
 -- 이 View 는 (1) 화면 구성 (2) 배율·배치 적용(점프·스틱 영역과 다른 HUD 자리 모으기) (3) 하차 버튼 신호만 맡는다. 계약: docs/stages/stage-6a.md §3.9.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "VehicleHud"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.VehicleHud.DisplayOrder)
+--   ScreenGui "VehicleHud"  (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.VehicleHud.DisplayOrder)
 --     UIScale               Config.Platform.Mobile/Pc.UiScale
 --     Hud                   화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 탑승 중이 아니면 통째로 숨긴다
 --       Status              상태 알약(화면 아래 가운데): Role(역할)·Speed(속도)·Health(내구도 글자)·Bar(내구도 막대: Fill)
 --       Hint                PC 하차 안내 알약(상태 알약 바로 위, PC 에서만)
 --       ExitButton          터치 하차 버튼(터치에서만, 오른쪽 아래 점프 영역 위. Active = true). Activated 하면 ExitPressed
--- ScreenInsets = None 인 이유: 버튼 자리는 점프 버튼·이동 스틱 추정 영역(Config.Ui.Combat.JumpReserve·ThumbstickReserve) 기준이고 5b 비행 HUD 와 같은 좌표계(화면 전체)라 같은 곳에 둬야 겹침 계산이 맞는다.
+-- ScreenInsets = DeviceSafeInsets 인 이유: 버튼 자리는 점프 버튼·이동 스틱 추정 영역(Config.Ui.Combat.JumpReserve·ThumbstickReserve) 기준이고 5b 비행 HUD 와 같은 좌표계(화면 전체)라 같은 곳에 둬야 겹침 계산이 맞는다.
 -- Hud 틀을 두는 이유는 FlightHudView 머리말과 같다(UIScale 이 위치까지 곱하는지 문서에 없어서 1/배율 로 줄인 틀 안에서 계산한다).
 -- 공개 신호(Util/Signal): ExitPressed
 
@@ -108,10 +108,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. FlightHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부. FlightHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -262,7 +261,7 @@ function VehicleHudView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

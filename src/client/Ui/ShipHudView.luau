@@ -4,12 +4,12 @@
 -- 속도·내구도·하차·'항행 불가 구간' 경고는 6a 운전 HUD(VehicleHudView)가, 탄약·조준선·발사·재장전은 6b 무기 HUD 가 이미 그린다. 이 View 는 (1) 화면 구성 (2) 배율·배치 적용 (3) 전환 버튼 신호만 맡는다.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "ShipHud"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.ShipHud.DisplayOrder)
+--   ScreenGui "ShipHud"  (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.ShipHud.DisplayOrder)
 --     UIScale            Config.Platform.Mobile/Pc.UiScale
 --     Hud                화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 함선 운전석이 아니면(vm.Visible = false) 통째로 숨긴다
 --       Hint             PC 조종 안내 알약(터치에서는 숨김)
 --       SwitchButton     터치 무기 전환 버튼(터치 ∧ 무기 슬롯 ≥ 2 에서만, ≥ 100px. Active=true)
--- ScreenInsets = None 인 이유와 Hud 틀을 두는 이유는 VehicleHudView·AircraftHudView 와 같다(점프·스틱 추정 영역·다른 HUD 와 같은 좌표계).
+-- ScreenInsets = DeviceSafeInsets 인 이유와 Hud 틀을 두는 이유는 VehicleHudView·AircraftHudView 와 같다(점프·스틱 추정 영역·다른 HUD 와 같은 좌표계).
 --   그래서 layout 에 넘기는 화면 크기는 "실제 화면 크기 / 배율"(UIScale 적용 전 px)이다.
 -- 공개 신호(Util/Signal): SwitchPressed
 -- 공개 함수: ShipHudView.new({ Parent, Config }) → View / View:Render(vm) / View:SetLayout(screen, isTouch, avoid?) / View:GetLayout() / View:GetScale() / View:Destroy()
@@ -89,9 +89,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. 다른 View 와 같은 규칙)
+-- 모바일 판정(터치 가능 여부. 다른 View 와 같은 규칙)
 local function isMobileNow(): boolean
-	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+	return UserInputService.TouchEnabled
 end
 
 -- 모바일 여부에 따른 UI 배율. 값이 이상하면 1(배율 없음).
@@ -215,7 +215,7 @@ function ShipHudView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

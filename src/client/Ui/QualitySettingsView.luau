@@ -8,7 +8,7 @@
 --     UIScale          Config.Platform.Mobile/Pc.UiScale
 --     Hud              화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다)
 --       Button         '설정' 버튼. 자리 = otherHudRects.SettingsButton(배율 적용 전 px)
---   ScreenGui "QualitySettings" (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Quality.DisplayOrder) — 진영 선택 패널(50)·무전 패널(51) 위
+--   ScreenGui "QualitySettings" (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Quality.DisplayOrder) — 진영 선택 패널(50)·무전 패널(51) 위
 --     UIScale
 --     Backdrop         열렸을 때만 보이는 어두운 막(뒤 화면으로 입력이 새지 않게 막고, 누르면 닫는다)
 --       Panel          가운데 패널(자리 = QualityUiState.panelRect). 빈 곳을 눌러도 막으로 전달되지 않는다(Active)
@@ -93,10 +93,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -364,7 +363,7 @@ function QualitySettingsView.new(options: Options): View
 	panelGui.ResetOnSpawn = false
 	panelGui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	panelGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	panelGui.ScreenInsets = Enum.ScreenInsets.None
+	panelGui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(panelGui)
 	local panelScale = Instance.new("UIScale")
 	panelScale.Scale = scale

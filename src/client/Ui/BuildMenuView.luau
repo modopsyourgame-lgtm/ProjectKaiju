@@ -4,7 +4,7 @@
 -- 서버에 요청을 보내는 일과 모드·고스트는 BuildController 가 한다. 이 View 는 (1) 화면 구성 (2) 버튼 입력을 시그널로 알림 (3) PC/모바일 배율·배치 적용만 맡는다. 10a FarmGarageView 와 같은 구조다.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "BuildMenu"        (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.BuildMenu.DisplayOrder)
+--   ScreenGui "BuildMenu"        (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.BuildMenu.DisplayOrder)
 --     UIScale                    Config.Platform.Mobile/Pc.UiScale
 --     Backdrop                   창이 열려 있을 때만 보이는 어두운 막(뒤쪽 3D 화면으로 입력이 새지 않게 막고, 바깥을 누르면 닫는다)
 --       Panel                    화면 가운데 패널. 위치·크기 = BuildUiState.panelRect
@@ -160,10 +160,9 @@ local function stringOf(strings: any, key: string): string
 	return value
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -521,7 +520,7 @@ function BuildMenuView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

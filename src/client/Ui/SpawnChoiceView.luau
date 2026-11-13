@@ -4,7 +4,7 @@
 -- 이 View 는 (1) 화면 구성 (2) 버튼 입력을 시그널로 알림 (3) PC/모바일 배율·배치 적용만 맡는다. 계약: docs/stages/stage-7b.md §3.7, 결정 D-195.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "SpawnChoice"      (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.SpawnChoice.DisplayOrder)
+--   ScreenGui "SpawnChoice"      (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.SpawnChoice.DisplayOrder)
 --     UIScale                    Config.Platform.Mobile/Pc.UiScale
 --     Backdrop                   창이 열려 있을 때만 보이는 어두운 막(뒤쪽 3D 화면으로 입력이 새지 않게 막고, 바깥을 누르면 닫는다)
 --       Panel                    화면 가운데 패널. 위치·크기 = SpawnChoiceUiState.panelRect(줄 수 = 줄 + (항모가 없을 때) 안내 한 줄)
@@ -17,7 +17,7 @@
 --     Hud                        화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다)
 --       OpenButton               위쪽 가운데 '스폰 위치: …'. 위치 = SpawnChoiceUiState.buttonRect(차량 소환 열기 버튼 바로 아래)
 --
--- 창을 ScreenInsets=None 으로 두는 이유·Hud 틀을 두는 이유·열기 버튼을 CoreUISafeInsets 로 두는 이유는 VehicleSummonView·MonsterSelectView 머리말과 같다.
+-- 창을 ScreenInsets=DeviceSafeInsets 으로 두는 이유·Hud 틀을 두는 이유·열기 버튼을 CoreUISafeInsets 로 두는 이유는 VehicleSummonView·MonsterSelectView 머리말과 같다.
 -- 화면 크기는 SetLayout(실제 px)이 알려 준다. View 가 UIScale 배율로 나눈 "배율 적용 전 px" 로 순수 규칙에 넘긴다.
 -- 입력은 전부 TextButton.Activated(마우스·터치 공통). 비활성 줄의 선택 버튼은 눌러도 아무 일도 없다(표시일 뿐, 판정은 서버).
 -- 공개 신호(Util/Signal): OpenPressed · ClosePressed · SelectPressed(id: string?) — 기지 줄은 id 가 nil
@@ -141,10 +141,9 @@ local function stringOf(strings: any, key: string): string
 	return value
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. FlightHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부. FlightHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -476,7 +475,7 @@ function SpawnChoiceView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도(부활 때마다) 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

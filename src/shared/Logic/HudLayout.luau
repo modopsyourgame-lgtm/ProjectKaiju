@@ -7,11 +7,43 @@
 --   ④ 유연 배치(무전 버튼·토스트 — 빈자리 탐색). View 가 이 순서와 다르게 놓으면 검사가 틀린 자리를 본다 → 일관성 스펙(hud_consistency_sim)이 실제 View 와 비교한다.
 -- 원점(D-305): ScreenInsets = CoreUISafeInsets 인 ScreenGui(GROUPS 표의 SafeInset)는 위쪽을 Config.Hud.TopInsetPx ÷ 배율(= inset) 만큼 비운 영역 안에 그려진다 → 그 ScreenGui 의 View 는
 --   화면 크기 { w, h - inset } 로 배치를 계산하고(AbsoluteSize 가 줄어든다) 결과는 inset 만큼 아래로 내려 그려진다. 이 모듈은 S 요소를 그렇게 계산한 뒤 y += inset 해서
---   "화면 원점 기준(= ScreenInsets None 인 ScreenGui 와 같은 좌표계)"으로 돌려준다. 안전 영역 ScreenGui 를 피하는 None ScreenGui 의 View 도 같은 보정(HudLayout.shifted)을 쓴다.
+--   "화면 원점 기준(= ScreenInsets DeviceSafeInsets 인 ScreenGui 와 같은 좌표계)"으로 돌려준다. 안전 영역 ScreenGui 를 피하는 DeviceSafeInsets ScreenGui 의 View 도 같은 보정(HudLayout.shifted)을 쓴다.
 --
 -- 장면 정의(Config.Hud.Scenes)의 Groups 문자열은 아래 GROUPS 표에 모두 있어야 한다(hud_scenes.spec 이 검사). 새 HUD 를 만들면 두 곳을 함께 고친다.
 
 local HudLayout = {}
+-- 기본 이동/점프 영역을 대체한다. 이 두 영역에서는 기본 조작을 비활성화한다.
+function HudLayout.helicopterSticks(ui: any, screen: any, avoid: any, place: any): any
+	local settings = ui.AircraftHud
+	local result = {}
+	for _, side in { "Left", "Right" } do
+		local reserve = if side == "Left" then ui.Combat.ThumbstickReserve else ui.Combat.JumpReserve
+		local size = math.min(
+			settings.HelicopterStickDiameter,
+			reserve[1] - 2 * settings.HelicopterStickMargin,
+			reserve[2] - 2 * settings.HelicopterStickMargin
+		)
+
+		if side == "Left" then
+			local stickSettings = ui.HelicopterStick
+			for _, diameter in stickSettings.Diameters do
+				local params = table.clone(stickSettings)
+				params.TouchButtonSize = { diameter, diameter }
+				local area = { w = screen.w - ui.Combat.JumpReserve[1], h = screen.h }
+				local empty = { x = 0, y = 0, w = 0, h = 0 }
+				local rect, fits = place(params, area, true, avoid, { Jump = empty, Thumbstick = empty })
+				result.Left = rect
+				if fits then
+					break
+				end
+			end
+		else
+			result.Right =
+				{ x = screen.w - (reserve[1] + size) / 2, y = screen.h - (reserve[2] + size) / 2, w = size, h = size }
+		end
+	end
+	return result
+end
 
 export type Rect = { x: number, y: number, w: number, h: number }
 export type Screen = { w: number, h: number }
@@ -57,8 +89,9 @@ type GroupSpec = {
 
 -- 묶음 정의 표: 이름 → ScreenGui 의 ScreenInsets 정보. Config.Hud.Scenes 의 모든 Groups 문자열이 여기 있어야 한다.
 -- 안전 영역 ScreenGui(View 머리말에 ScreenInsets = CoreUISafeInsets): PointsHud·Shop·Clan 열기 버튼·FactionSelect(= Core), 열기 버튼 ScreenGui 들, 토스트, 무전 버튼, 괴수 경고 알약.
--- None ScreenGui: 전투·괴수 공격·비행·운전·무기·항공·함선 HUD, 건설 모드 막대(조준선을 화면 정중앙에 두려는 것들).
+-- DeviceSafeInsets ScreenGui: 전투·괴수 공격·비행·운전·무기·항공·함선 HUD, 건설 모드 막대(조준선을 화면 정중앙에 두려는 것들).
 HudLayout.GROUPS = {
+	Helicopter = { SafeInset = false },
 	Boarding = { SafeInset = false },
 	Core = { SafeInset = true },
 	CoreCountdown = { SafeInset = true }, -- 카운트다운 알약(Id "Core.Countdown"): 사망·전환 대기 장면 전용
@@ -294,8 +327,8 @@ function HudLayout.reservedRects(
 	return result
 end
 
--- None ScreenGui HUD(전투·괴수 공격·비행·운전·무기·항공·함선)가 피해야 하는 "고정 HUD"의 화면 원점 좌표 목록 = Core(진영 선택 패널 제외) + 위쪽 가운데 열기 버튼 네 가지(괴수 선택·차량 소환/차고·스폰 위치·건설).
--- 열기 버튼은 진영에 따라 일부만 보이지만 View 는 어떤 것이 보이는지 모르므로 전부 피한다(보수적). screen = None ScreenGui 의 화면(원본 ÷ 배율), scale = UIScale.
+-- DeviceSafeInsets ScreenGui HUD(전투·괴수 공격·비행·운전·무기·항공·함선)가 피해야 하는 "고정 HUD"의 화면 원점 좌표 목록 = Core(진영 선택 패널 제외) + 위쪽 가운데 열기 버튼 네 가지(괴수 선택·차량 소환/차고·스폰 위치·건설).
+-- 열기 버튼은 진영에 따라 일부만 보이지만 View 는 어떤 것이 보이는지 모르므로 전부 피한다(보수적). screen = DeviceSafeInsets ScreenGui 의 화면(원본 ÷ 배율), scale = UIScale.
 -- ctx 는 { Mods, Ui, Hud, FactionCount } 만 쓴다. Config.Ui 에 해당 구역이 없으면(시험용 가짜 설정) 있는 것만 돌려준다. View 와 collect 가 같은 함수를 부른다(일관성).
 function HudLayout.fixedAvoid(ctx: any, screen: Screen, isTouch: boolean, scale: number): { Rect }
 	local mods = ctx.Mods
@@ -850,6 +883,17 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 		end
 	end
 
+	if want.Helicopter and touch then
+		local avoid = {}
+		for _, element in builder.elements do
+			table.insert(avoid, element.Rect)
+		end
+		for name, rect in HudLayout.helicopterSticks(ui, screen, avoid, mods.RadioUiState.buttonRect) do
+			add(builder, "Helicopter", name .. "Stick", "Button", rect)
+			builder.elements[#builder.elements].Parent = "Reserved."
+				.. (if name == "Left" then "Thumbstick" else "Jump")
+		end
+	end
 	return builder.elements
 end
 

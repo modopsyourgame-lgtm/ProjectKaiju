@@ -128,3 +128,8 @@ DisplaySystemMessage  # TextChannel:DisplaySystemMessage(systemMessage) — http
 GetGroupInfoAsync  # GroupService https://create.roblox.com/docs/reference/engine/classes/GroupService#GetGroupInfoAsync
 GetInsetArea  # GuiService https://create.roblox.com/docs/reference/engine/classes/GuiService#GetInsetArea
 JSONEncode  # HttpService local serialization https://create.roblox.com/docs/reference/engine/classes/HttpService#JSONEncode
+
+# Roblox가 제공하는 PlayerModule의 공개 제어 인터페이스(엔진 메서드가 아닌 Luau 모듈).
+GetControls  # PlayerModule — https://github.com/Roblox/avatar/blob/main/ReferenceBodyCreator/StarterPlayerScripts/PlayerModule/init.lua
+Enable  # ControlModule — https://github.com/Roblox/avatar/blob/main/ReferenceBodyCreator/StarterPlayerScripts/PlayerModule/ControlModule/init.lua
+Disable  # ControlModule — https://github.com/Roblox/avatar/blob/main/ReferenceBodyCreator/StarterPlayerScripts/PlayerModule/ControlModule/init.lua

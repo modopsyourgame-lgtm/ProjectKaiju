@@ -369,18 +369,16 @@ return function(t)
 			expect(pill(world).Position.YOffset).never.toBe(before)
 		end)
 
-		t.test(
-			"Render 때 키보드 연결 등으로 플랫폼 배율이 바뀌면 UIScale·Hud 틀이 따라간다",
-			function()
-				local world = bootWorld({ touchOnly = true })
-				expect(world.get(GUI, "UIScale").Scale).toBe(Platform.Mobile.UiScale)
-				world.uis.KeyboardEnabled = true -- 블루투스 키보드 연결
-				world.uis.MouseEnabled = true -- 마우스까지 연결(키보드만으로는 터치 판정 유지)
-				world.setWorkspaceAttr(PROGRESS, 0.5)
-				expect(world.get(GUI, "UIScale").Scale).toBe(Platform.Pc.UiScale)
-				expect(world.get(GUI, "Hud").Size.XScale).toBeNear(1 / Platform.Pc.UiScale, 1e-9)
-			end
-		)
+		t.test("Render 때 터치 가능 여부가 바뀌면 UIScale·Hud 틀이 따라간다", function()
+			local world = bootWorld({ touchOnly = true })
+			expect(world.get(GUI, "UIScale").Scale).toBe(Platform.Mobile.UiScale)
+			world.uis.KeyboardEnabled = true -- 블루투스 키보드 연결
+			world.uis.MouseEnabled = true
+			world.uis.TouchEnabled = false -- 터치가 없는 PC 환경으로 전환
+			world.setWorkspaceAttr(PROGRESS, 0.5)
+			expect(world.get(GUI, "UIScale").Scale).toBe(Platform.Pc.UiScale)
+			expect(world.get(GUI, "Hud").Size.XScale).toBeNear(1 / Platform.Pc.UiScale, 1e-9)
+		end)
 	end)
 
 	t.describe("PlayerGui 가 늦게 생기는 경우와 정리", function()

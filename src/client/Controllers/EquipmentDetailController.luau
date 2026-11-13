@@ -11,7 +11,15 @@ local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("Equipm
 local Names = require(Shared:WaitForChild("Names"))
 
 type Visual = { Template: Model, Parts: number }
-type Detail = { Holder: Model, Anchor: Part, Body: BasePart, Hidden: { [BasePart]: number }, Length: any, Yaw: any }
+type Detail = {
+	Holder: Model,
+	Anchor: Part,
+	Body: BasePart,
+	Hidden: { [BasePart]: number },
+	Length: any,
+	Yaw: any,
+	Gear: boolean?,
+}
 
 local Controller = { Name = "EquipmentDetailController" }
 
@@ -140,6 +148,11 @@ function Controller.Start(ctx: { Config: any })
 			if detail.Body.Parent == nil or vehicle.PrimaryPart ~= detail.Body then
 				remove(vehicle)
 			else
+				local gear = vehicle:GetAttribute(ctx.Config.Helicopter.Gear.Attribute) ~= false
+				if detail.Gear ~= gear then
+					detail.Gear = gear
+					EquipmentVisual.setGear(detail.Holder, gear)
+				end
 				table.insert(anchors, detail.Anchor)
 				table.insert(frames, detail.Body.CFrame)
 			end

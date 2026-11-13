@@ -4,7 +4,7 @@
 -- 언제 갱신할지·입력을 어떻게 해석할지는 MonsterController 가 정한다. 이 View 는 (1) 화면 구성 (2) 배율·배치 적용 (3) 버튼 신호만 맡는다. 계약: docs/stages/stage-5a.md §3.9.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "MonsterHud"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.MonsterHud.DisplayOrder)
+--   ScreenGui "MonsterHud"  (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.MonsterHud.DisplayOrder)
 --     UIScale               Config.Platform.Mobile/Pc.UiScale
 --     Hud                   화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 살아 있는 괴수가 아니면 통째로 숨긴다
 --       CooldownBar         화면 가운데 아래 막대(Fill = 남은 쿨다운 비율). 조준선이 없는 괴수용
@@ -13,7 +13,7 @@
 --     Hud                   투명한 틀
 --       Warning             물 밖 경고 알약(위쪽 가운데 '진영 변경'·카운트다운·'괴수 선택' 버튼 아래. MonsterHudState.warningRect)
 --
--- ScreenInsets = None 인 이유: 쿨다운 막대가 화면 정중앙(카메라 시점 기준)에서 일정 거리에 있어야 하고, 터치 버튼 자리는 점프 버튼 추정 영역(Config.Ui.Combat.JumpReserve) 기준이다.
+-- ScreenInsets = DeviceSafeInsets 인 이유: 쿨다운 막대가 화면 정중앙(카메라 시점 기준)에서 일정 거리에 있어야 하고, 터치 버튼 자리는 점프 버튼 추정 영역(Config.Ui.Combat.JumpReserve) 기준이다.
 -- 경고 알약만 별도 ScreenGui(CoreUISafeInsets)에 두는 이유: 피해야 하는 위쪽 가운데 버튼들('진영 변경'·'괴수 선택')이 안전 영역(기기 노치·Roblox 상단 바 안쪽) 기준으로 놓여서, 같은 좌표계에 둬야 겹침 계산이 맞는다.
 -- Hud 틀을 두는 이유는 CombatHudView 머리말과 같다(UIScale 이 위치까지 곱하는지 문서에 없어서 1/배율 로 줄인 틀 안에서 계산한다).
 -- 공개 신호(Util/Signal): AttackPressed · AttackReleased
@@ -105,10 +105,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. CombatHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부. CombatHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -291,7 +290,7 @@ function MonsterHudView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

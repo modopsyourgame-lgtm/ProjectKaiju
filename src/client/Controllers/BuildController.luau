@@ -159,7 +159,7 @@ local function serverNow(): number
 	return workspace:GetServerTimeNow()
 end
 
--- 터치 UI 를 켤지 판정: 터치가 되고, 키보드와 마우스를 "둘 다" 갖춘 PC 형태가 아닐 때(다른 컨트롤러와 같은 규칙)
+-- 터치 UI 를 켤지 판정: 터치가 가능하면 키보드·마우스 연결 여부와 관계없이 표시(다른 컨트롤러와 같은 규칙)
 -- 12단계: 토스트가 피할 HUD 를 정하려고 내 상태(살아 있음·좌석에 앉음·항공기/함선·건설 모드)를 읽는다. HudLayout.toastRows 가 이 상태에서 보이는 HUD 를 모두 피한다.
 local function liveHudState(player: Player, buildMode: boolean): any
 	local character = player.Character
@@ -216,7 +216,7 @@ local function uiScaleOf(s: State, mobile: boolean): number
 end
 
 local function isMobile(): boolean
-	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+	return UserInputService.TouchEnabled
 end
 
 local function readString(instance: Instance, attribute: string): string?

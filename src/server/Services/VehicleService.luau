@@ -1979,6 +1979,33 @@ function VehicleService.traceWindow(
 	return nil, nil
 end
 
+function VehicleService.toggleGear(player: Player): boolean
+	local character = player.Character
+	local humanoid = humanoidOf(character)
+	if not humanoid or not isAlive(player, humanoid) then
+		return false
+	end
+	local seat = humanoid.SeatPart
+	local vehicle = if character then VehicleService.seatedVehicleOf(character) else nil
+	local record = if vehicle then vehicles[vehicle] else nil
+	local info = if record then VehiclesData.Info[record.Id] else nil
+	local seatRecord = if record and seat then record.Seats[seat] else nil
+	if
+		not record
+		or record.Destroyed
+		or not seatRecord
+		or seatRecord.Occupant ~= player
+		or seatRecord.Role ~= "Driver"
+		or not info
+		or info.FlightModel ~= "Rotary"
+	then
+		return false
+	end
+	local attribute = Config.Helicopter.Gear.Attribute
+	record.Model:SetAttribute(attribute, record.Model:GetAttribute(attribute) == false)
+	return true
+end
+
 function VehicleService.getOwnedVehicles(player: Player): { Model }
 	return table.clone(owned[player.UserId] or {})
 end
@@ -2224,6 +2251,11 @@ function VehicleService.Init(ctx: Context)
 	Net.onServerInvoke(Names.Remote.ShipGetNavMask, function(_player: Player): NavPack.Packed?
 		return getNavMask()
 	end)
+	janitor:Add(Net.onServerEvent(Names.Remote.VehicleGear, function(player: Player)
+		VehicleService.toggleGear(player)
+	end, function(...: any): boolean
+		return select("#", ...) == 0
+	end))
 	janitor:Add(Net.onServerEvent(Names.Remote.VehicleExit, function(player: Player)
 		ejectPlayer(player, EXIT_EJECT)
 	end, function(...: any): boolean

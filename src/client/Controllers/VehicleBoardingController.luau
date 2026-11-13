@@ -41,11 +41,10 @@ function Controller.Start(ctx: any)
 	local ui = config.Ui.Boarding
 	local player = Players.LocalPlayer
 	local touch = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "VehicleBoarding"
 	gui.ResetOnSpawn = false
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	gui.DisplayOrder = ui.DisplayOrder
 	local scale = if touch then config.Platform.Mobile.UiScale else config.Platform.Pc.UiScale
 	local uiScale = Instance.new("UIScale")

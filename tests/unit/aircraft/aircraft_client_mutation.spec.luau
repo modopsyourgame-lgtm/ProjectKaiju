@@ -142,11 +142,11 @@ return function(t)
 			end,
 		},
 		{
-			"운전 중 Space·LeftControl 은 키 바인딩에 먹힌다(기본 점프 = 하차 방지)",
+			"헬기 운전 중 Space·W는 키 바인딩에 먹힌다(기본 점프 = 하차 방지)",
 			function(make)
 				local world, _, seats = make()
 				world.seatLocal(seats.SeatDriver)
-				return world.pressSunk("Space") == true and world.pressSunk("LeftControl") == true
+				return world.pressSunk("Space") == true and world.pressSunk("W") == true
 			end,
 		},
 		{
@@ -159,11 +159,11 @@ return function(t)
 			end,
 		},
 		{
-			"좌석 입력(Throttle)이 속도가 된다",
+			"헬기 오른쪽 스틱 전진 입력이 속도가 된다",
 			function(make)
 				local world, model, seats = make()
 				world.seatLocal(seats.SeatDriver)
-				world.setThrottle(seats.SeatDriver, 1)
+				world.controllers.AircraftDriveController.setTouchRotary("Right", 0, -1)
 				run(world, model, 1)
 				return linearOf(world).VectorVelocity.Z < 0
 			end,
@@ -190,7 +190,7 @@ return function(t)
 			function(make)
 				local world, model, seats = make()
 				world.seatLocal(seats.SeatDriver)
-				world.setThrottle(seats.SeatDriver, 1)
+				world.controllers.AircraftDriveController.setTouchRotary("Right", 0, -1)
 				run(world, model, 2)
 				for _ = 1, 10 do
 					world.setAssemblyVelocity(model, Vector3.zero)
@@ -200,11 +200,11 @@ return function(t)
 			end,
 		},
 		{
-			"상승 키(Space)를 누르면 위로 오른다",
+			"헬기 상승 키(W)를 누르면 위로 오른다",
 			function(make)
 				local world, model, seats = make(nil, HELI)
 				world.seatLocal(seats.SeatDriver)
-				world.keyDown("Space")
+				world.keyDown("W")
 				run(world, model, TICK)
 				return linearOf(world).VectorVelocity.Y > 0
 			end,
@@ -216,7 +216,7 @@ return function(t)
 				world.setGround(GROUND)
 				world.setVehicleCFrame(model, MapWorld.CFrame.new(0, GROUND + 3, 0))
 				world.seatLocal(seats.SeatDriver)
-				world.keyDown("LeftControl")
+				world.keyDown("S")
 				run(world, model, 1)
 				return linearOf(world).VectorVelocity.Y >= 0
 					and world.controllers.AircraftDriveController.getFlightInfo().Grounded == true
@@ -232,7 +232,7 @@ return function(t)
 						* MapWorld.CFrame.Angles(0, -math.pi / 2, 0)
 				)
 				world.seatLocal(seats.SeatDriver)
-				world.setThrottle(seats.SeatDriver, 1)
+				world.controllers.AircraftDriveController.setTouchRotary("Right", 0, -1)
 				run(world, model, TICK)
 				return linearOf(world).VectorVelocity.X == 0
 			end,
@@ -264,7 +264,7 @@ return function(t)
 				{
 					"키 먹기 삭제(Space 하차 방지)",
 					{ { "if s.client.SinkJumpKeys ~= true or rig.SinkBound then", "if true then" } },
-					"운전 중 Space·LeftControl 은 키 바인딩에 먹힌다(기본 점프 = 하차 방지)",
+					"헬기 운전 중 Space·W는 키 바인딩에 먹힌다(기본 점프 = 하차 방지)",
 				},
 				{
 					"내려도 키 바인딩 유지",
@@ -275,11 +275,11 @@ return function(t)
 					"추력 입력 무시",
 					{
 						{
-							"{ Throttle = throttle, Steer = steer, Lift = readLift(s) }",
-							"{ Throttle = 0, Steer = steer, Lift = readLift(s) }",
+							"local input = AircraftDrive.sanitizeInput(raw, s.deadzone)",
+							"raw.Throttle = 0; local input = AircraftDrive.sanitizeInput(raw, s.deadzone)",
 						},
 					},
-					"좌석 입력(Throttle)이 속도가 된다",
+					"헬기 오른쪽 스틱 전진 입력이 속도가 된다",
 				},
 				{
 					"사망해도 유지",
@@ -298,8 +298,8 @@ return function(t)
 				},
 				{
 					"상승 키 무시",
-					{ { "up = up or UserInputService:IsKeyDown(s.ascendKey)", "up = up" } },
-					"상승 키(Space)를 누르면 위로 오른다",
+					{ { "down[key] = UserInputService:IsKeyDown(Enum.KeyCode[key])", "down[key] = false" } },
+					"헬기 상승 키(W)를 누르면 위로 오른다",
 				},
 				{
 					"지면 프로브 삭제",

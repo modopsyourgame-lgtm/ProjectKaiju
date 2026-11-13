@@ -118,11 +118,11 @@ local function serverNow(): number
 	return workspace:GetServerTimeNow()
 end
 
--- 터치 UI(발사·재장전·교체 버튼)를 켤지 판정한다: 터치가 되고, 키보드와 마우스를 "둘 다" 갖춘 PC 형태가 아닐 때.
--- 블루투스 키보드만 붙인 태블릿은 키보드는 있어도 마우스가 없어 터치 탭 말고는 쏠 방법이 없으므로 터치 UI 를 유지한다.
--- 터치 노트북처럼 마우스(트랙패드)와 키보드가 다 있으면 PC 조작(마우스 왼쪽 = 발사)을 쓴다. CombatHudView.computeScale 도 같은 규칙.
+-- 터치 UI(발사·재장전·교체 버튼)를 켤지 판정한다: 터치가 가능하면 키보드·마우스 연결 여부와 관계없이 표시.
+-- 블루투스 입력 장치를 붙여도 화면의 터치 조작은 유지한다.
+-- 키보드·마우스 입력도 함께 지원한다. CombatHudView.computeScale 도 같은 규칙.
 local function isMobile(): boolean
-	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+	return UserInputService.TouchEnabled
 end
 
 local function textBoxFocused(): boolean

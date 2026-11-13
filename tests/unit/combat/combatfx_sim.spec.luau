@@ -372,25 +372,22 @@ return function(t)
 			end
 		)
 
-		t.test(
-			"키보드만 붙은 터치 기기(마우스 없음)는 터치 버튼을 유지하고, 마우스도 있으면 PC 조작",
-			function()
-				local world = newWorld({ touchOnly = true, screen = PHONE })
-				ready(world)
-				world.uis.KeyboardEnabled = true -- 블루투스 키보드 연결(마우스는 없음)
-				world.step(0.05)
-				expect(world.get("Combat", "UIScale").Scale).toBe(Platform.Mobile.UiScale)
-				for _, name in { "FireButton", "ReloadButton", "SwitchButton" } do
-					expect(button(world, name).Visible).toBe(true)
-				end
-				world.uis.MouseEnabled = true -- 마우스(트랙패드)까지 연결: 마우스 왼쪽으로 쏠 수 있다
-				world.step(0.05)
-				expect(world.get("Combat", "UIScale").Scale).toBe(Platform.Pc.UiScale)
-				for _, name in { "FireButton", "ReloadButton", "SwitchButton" } do
-					expect(button(world, name).Visible).toBe(false)
-				end
+		t.test("터치 기기는 키보드와 마우스가 함께 있어도 터치 버튼을 유지한다", function()
+			local world = newWorld({ touchOnly = true, screen = PHONE })
+			ready(world)
+			world.uis.KeyboardEnabled = true -- 블루투스 키보드 연결(마우스는 없음)
+			world.step(0.05)
+			expect(world.get("Combat", "UIScale").Scale).toBe(Platform.Mobile.UiScale)
+			for _, name in { "FireButton", "ReloadButton", "SwitchButton" } do
+				expect(button(world, name).Visible).toBe(true)
 			end
-		)
+			world.uis.MouseEnabled = true -- 마우스(트랙패드)까지 연결: 마우스 왼쪽으로 쏠 수 있다
+			world.step(0.05)
+			expect(world.get("Combat", "UIScale").Scale).toBe(Platform.Mobile.UiScale)
+			for _, name in { "FireButton", "ReloadButton", "SwitchButton" } do
+				expect(button(world, name).Visible).toBe(true)
+			end
+		end)
 
 		t.test(
 			"배치는 CombatUiState 가 계산한 값(UIScale 적용 전 px = 실제 / 배율)을 그대로 쓴다",
@@ -424,15 +421,18 @@ return function(t)
 			end
 		)
 
-		t.test("조준선·히트 마커는 화면 정중앙(안전 영역 없이 ScreenInsets.None)", function()
-			local world = newWorld({ screen = { 1280, 720 } })
-			ready(world)
-			local gui = world.gui("Combat")
-			expect(gui.ScreenInsets).toBe("ScreenInsets.None")
-			local crosshair = world.get("Combat", "Crosshair")
-			expect(crosshair.Position.XOffset + crosshair.Size.XOffset / 2).toBeNear(640, 1e-9)
-			expect(crosshair.Position.YOffset + crosshair.Size.YOffset / 2).toBeNear(360, 1e-9)
-		end)
+		t.test(
+			"조준선·히트 마커는 화면 정중앙(노치 안전 영역 ScreenInsets.DeviceSafeInsets)",
+			function()
+				local world = newWorld({ screen = { 1280, 720 } })
+				ready(world)
+				local gui = world.gui("Combat")
+				expect(gui.ScreenInsets).toBe("ScreenInsets.DeviceSafeInsets")
+				local crosshair = world.get("Combat", "Crosshair")
+				expect(crosshair.Position.XOffset + crosshair.Size.XOffset / 2).toBeNear(640, 1e-9)
+				expect(crosshair.Position.YOffset + crosshair.Size.YOffset / 2).toBeNear(360, 1e-9)
+			end
+		)
 
 		t.test(
 			"ScreenGui: ResetOnSpawn = false, DisplayOrder = Config.Ui.Combat.DisplayOrder, 죽고 다시 살아도 같은 화면",

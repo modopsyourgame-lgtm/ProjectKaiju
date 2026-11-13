@@ -2,7 +2,7 @@
 -- [Roblox · 클라이언트] 상점 화면(View). ScreenGui 를 코드로 만들고(에셋 불필요) ShopUiState.ViewModel 대로 그린다.
 -- 판단은 하지 않는다: 무엇을 보여 줄지는 Logic/ShopUiState.compute 가, 서버에 요청을 보내는 일은 컨트롤러(ShopController)가 한다.
 -- 이 View 는 (1) 화면 구성 (2) 버튼 입력을 시그널로 알림 (3) PC/모바일 배율·좁은 화면 배치 적용만 맡는다.
--- 계약: docs/stages/stage-2a.md §3.12. 12단계(모바일)는 UI 배율 적용 방식(모바일 판정 = 터치 가능 + 키보드·마우스가 모두 있지는 않음, D-097)을 여기서 참고한다.
+-- 계약: docs/stages/stage-2a.md §3.12. 12단계(모바일)는 UI 배율 적용 방식(모바일 판정 = 터치 가능 여부, D-097)을 여기서 참고한다.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
 --   ScreenGui "Shop"  (ResetOnSpawn=false, 안전 영역 안쪽, DisplayOrder = Config.Ui.Shop.DisplayOrder)
@@ -179,10 +179,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스가 모두 있지는 않음. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부. D-097, 컨트롤러와 같은 식)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then

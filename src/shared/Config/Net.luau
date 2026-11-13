@@ -41,6 +41,7 @@ return {
 		["Equipment.SelectRifle"] = { PerSecond = 2, Burst = 3 }, -- 임시값
 		["Equipment.Preview"] = { PerSecond = 3, Burst = 4 }, -- 임시값
 		["Vehicle.Summon"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 차량 소환 요청
+		["Vehicle.Gear"] = { PerSecond = 2, Burst = 3 }, -- 임시값
 		["Vehicle.Board"] = { PerSecond = 3, Burst = 4 }, -- 임시값: 좌석 전환 연타 제한
 		["Vehicle.Exit"] = { PerSecond = 3, Burst = 5 }, -- 임시값: 터치 하차 버튼(연타해도 서버는 좌석이 있을 때만 처리)
 		["Vehicle.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 소환 창 상태 조회

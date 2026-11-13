@@ -3,8 +3,8 @@
 -- 사양: "지상 차량과 항공기는 기지에서 소환한다" · "PC 와 모바일 모두 지원" · "서버 권한"(이동은 클라이언트 물리, 서버는 AircraftCheck·AircraftCrash 로 위치·속도를 점검한다).
 -- 하는 일: 내 Humanoid.SeatPart 가 "운전석"(좌석 Attribute VehicleSeatRole == "Driver")이고 그 차량(Tag.Vehicle 조상)이 Data/Vehicles 의 항공기(Class "Air", FlightModel 있음)이며
 --          Config.Aircraft.Stats[차량 ID] 가 있을 때만, 차량 PrimaryPart 에 로컬 Attachment·LinearVelocity(Vector 모드)·AlignOrientation(OneAttachment)을 붙이고 매 프레임
---          입력(추력·선회 = VehicleSeat 의 ThrottleFloat/SteerFloat 또는 Humanoid.MoveDirection, 상승·하강 = 키·터치 버튼)과 지면 프로브(Raycast 한 번)로 Logic/AircraftDrive.step 을 불러
---          목표 속도 벡터·목표 자세를 제약에 쓴다. 운전 중에는 상승·하강 키(Space·LeftControl)를 ContextActionService 로 먹어 기본 점프(= 좌석 하차)를 막는다(Config.Aircraft.Client.SinkJumpKeys).
+--          입력(고정익: 좌석·캐릭터 입력 및 상승 버튼 / 헬기: 설정 키와 독립된 두 터치 스틱)과 지면 프로브(Raycast 한 번)로 Logic/AircraftDrive.step 을 불러
+--          목표 속도 벡터·목표 자세를 제약에 쓴다. 고정익은 Space·LeftControl, 헬기는 이동 키·Space를 ContextActionService로 받아 점프 하차를 막고 Space를 발사에 연결한다(Config.Aircraft.Client.SinkJumpKeys).
 --          내리거나(SeatPart 변경)·사망·진영/스폰 단계 변경·차량 파괴(VehicleHealth <= 0)·차량이 사라지면 제약과 키 바인딩을 전부 정리한다.
 -- 하지 않는 일: 속도·고도·충돌의 최종 판정(서버 VehicleService 가 클라이언트 값을 믿지 않고 AircraftCheck·AircraftCrash 로 다시 판정한다), 승객석·괴수·지상 차량·함선의 구동, 표시(AircraftController), 하차 요청.
 -- 공개: getFlightInfo()(HUD 가 읽는 마지막 계산값, 운전 중이 아니면 nil) · setTouchLift(lift)(터치 상승/하강 버튼의 눌림, -1|0|1) · 시험용 getState.
@@ -17,10 +17,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
+local HelicopterInput = require(Shared:WaitForChild("Logic"):WaitForChild("HelicopterInput"))
 local AircraftDrive = require(Shared:WaitForChild("Logic"):WaitForChild("AircraftDrive"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local VehicleDrive = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDrive"))
@@ -58,6 +60,10 @@ type State = {
 	player: Player,
 	janitor: Janitor.Janitor, -- 이 컨트롤러의 연결
 	characterJanitor: Janitor.Janitor, -- 내 현재 캐릭터에 붙인 연결(캐릭터가 바뀔 때마다 새로)
+	helicopter: any,
+	controllers: any,
+	leftStick: { number },
+	rightStick: { number },
 	aircraft: any, -- Config.Aircraft
 	client: any, -- Config.Aircraft.Client
 	vehicleClient: any, -- Config.Vehicle.Client (InputSource 를 6a 와 같이 쓴다)
@@ -178,6 +184,30 @@ local function bindSink(s: State, rig: Rig)
 		return
 	end
 	rig.SinkBound = true
+	if rig.FlightModel == AircraftDrive.Model.Rotary then
+		local inputs = { Enum.KeyCode[s.helicopter.Keys.Fire] }
+		for _, names in s.helicopter.Keys do
+			if type(names) == "table" then
+				for _, name in names do
+					table.insert(inputs, Enum.KeyCode[name])
+				end
+			end
+		end
+		ContextActionService:BindActionAtPriority(s.client.SinkActionName, function(_, inputState, input)
+			if input.KeyCode == Enum.KeyCode[s.helicopter.Keys.Fire] then
+				local weapons = s.controllers.VehicleWeaponController
+				if weapons and weapons.setFiring then
+					weapons.setFiring(
+						inputState == Enum.UserInputState.Begin
+							and UserInputService:GetFocusedTextBox() == nil
+							and not GuiService.MenuIsOpen
+					)
+				end
+			end
+			return Enum.ContextActionResult.Sink
+		end, false, s.client.SinkPriority, table.unpack(inputs))
+		return
+	end
 	ContextActionService:BindActionAtPriority(
 		s.client.SinkActionName,
 		sinkHandler,
@@ -221,6 +251,11 @@ local function releaseDrive(s: State)
 	rig.Align:Destroy()
 	rig.Attachment:Destroy()
 	s.touchLift = 0 -- 내린 뒤 눌림이 남지 않게
+	s.leftStick, s.rightStick = { 0, 0 }, { 0, 0 }
+	local weapons = s.controllers.VehicleWeaponController
+	if weapons and weapons.setFiring then
+		weapons.setFiring(false)
+	end
 	stopTicking(s)
 end
 
@@ -439,7 +474,26 @@ function onHeartbeat(s: State, dt: number)
 	local root = rig.Root
 	local look = root.CFrame.LookVector
 	local throttle, steer = readThrottleSteer(rig, look)
-	local input = AircraftDrive.sanitizeInput({ Throttle = throttle, Steer = steer, Lift = readLift(s) }, s.deadzone)
+	local raw = { Throttle = throttle, Steer = steer, Lift = readLift(s) }
+	if rig.FlightModel == AircraftDrive.Model.Rotary then
+		local down = {}
+		if UserInputService:GetFocusedTextBox() == nil and not GuiService.MenuIsOpen then
+			for _, keys in s.helicopter.Keys do
+				if type(keys) == "table" then
+					for _, key in keys do
+						down[key] = UserInputService:IsKeyDown(Enum.KeyCode[key])
+					end
+				end
+			end
+		end
+		raw = HelicopterInput.axes(
+			s.helicopter.Keys,
+			down,
+			if GuiService.MenuIsOpen then nil else s.leftStick,
+			if GuiService.MenuIsOpen then nil else s.rightStick
+		)
+	end
+	local input = AircraftDrive.sanitizeInput(raw, s.deadzone)
 
 	-- 문맥: 지면 프로브·고도(지면 GroundY 대비 기체 바닥)·위치·맵 반변
 	local position = root.Position
@@ -466,6 +520,7 @@ function onHeartbeat(s: State, dt: number)
 		Vy = actual.Y,
 		Grounded = previous.Grounded,
 		Spool = previous.Spool,
+		Side = actual.X * math.cos(previous.Yaw) - actual.Z * math.sin(previous.Yaw),
 	}
 
 	local newState, output = AircraftDrive.step(
@@ -596,6 +651,10 @@ function AircraftDriveController.Init(ctx: Context)
 		player = player,
 		janitor = Janitor.new(),
 		characterJanitor = Janitor.new(),
+		helicopter = config.Helicopter,
+		controllers = ctx.Controllers,
+		leftStick = { 0, 0 },
+		rightStick = { 0, 0 },
 		aircraft = aircraft,
 		client = client,
 		vehicleClient = vehicleConfig.Client,
@@ -674,6 +733,19 @@ function AircraftDriveController.getState(): {
 		TouchLift = s.touchLift,
 		FlightModel = if rig ~= nil then rig.FlightModel else nil,
 	}
+end
+
+function AircraftDriveController.setTouchRotary(stick: string, x: number, y: number)
+	local s = state
+	if not s or not Validate.finite(x) or not Validate.finite(y) then
+		return
+	end
+	local values = { math.clamp(x, -1, 1), math.clamp(y, -1, 1) }
+	if stick == "Left" then
+		s.leftStick = values
+	elseif stick == "Right" then
+		s.rightStick = values
+	end
 end
 
 return AircraftDriveController

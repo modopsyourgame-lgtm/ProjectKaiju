@@ -57,6 +57,29 @@ function controller.getShot(id: string): (string, number?, number?)
 	return "Pending", nil, nil
 end
 
+function controller.cycleTarget(delta: number)
+	local weapon = if weaponId then (Config.VehicleWeapons :: any)[weaponId] else nil
+	local options = lockedContacts()
+	if #options == 0 then
+		selected = nil
+		return
+	end
+	local current = if delta < 0 then 1 else 0
+	for index, contact in options do
+		if contact.Id == selected then
+			current = index
+		end
+	end
+	selected = options[(current - 1 + delta) % #options + 1].Id
+	if weapon and weapon.Targeting and weapon.Targeting.TurnRate then
+		mode = "Radar"
+	end
+end
+
+function controller.selectedTarget(): number?
+	return selected
+end
+
 function controller.Start(ctx: { Controllers: { [string]: any } })
 	janitor:Cleanup()
 	controllers = ctx.Controllers
@@ -150,21 +173,12 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 		panel.Visible = not panel.Visible
 	end))
 	janitor:Add(target.Activated:Connect(function()
-		local options = lockedContacts()
-		local current = 0
-		for index, contact in options do
-			if contact.Id == selected then
-				current = index
-			end
-		end
-		if #options > 0 then
-			selected = options[current % #options + 1].Id
-		end
+		controller.cycleTarget(1)
 	end))
 	janitor:Add(RunService.RenderStepped:Connect(function()
 		local current = weapons.getActiveWeaponId()
 		if weaponId ~= current then
-			weaponId, mode, selected = current, "Direct", nil
+			weaponId, mode = current, "Direct"
 			panel.Visible = false
 		end
 		local weapon = if weaponId then (Config.VehicleWeapons :: any)[weaponId] else nil

@@ -382,7 +382,9 @@ return {
 		SwitchButton = "무기 전환", -- 터치 무기 전환 버튼(무기 슬롯이 둘 이상일 때만 보인다)
 		-- PC 안내. %s = 키 표시 이름(KeyNames): 기수(상승·하강) 키 2개, 하차 키, 무기 슬롯 키 2개.
 		HintFixedWing = "[W/S] 추력 · [A/D] 선회 · [%s/%s] 기수 · [%s] 하차 · [%s/%s] 무기",
-		HintRotary = "[W/S] 전진·후진 · [A/D] 회전 · [%s/%s] 상승·하강 · [%s] 하차 · [%s/%s] 무기",
+		HintRotary = "[%s/%s] 높이 · [A/D] 회전 · [↑↓←→] 기울임\n[숫자패드 8/5/4/6] 기울임 · [G] 기어 · [E] 무장\n[Space] 발사 · [패드 7/9] 목표 · [%s] 하차 · [%s/%s] 무장",
+		GearDown = "/기어↓",
+		GearUp = "/기어↑",
 		KeyNames = {
 			Space = "Space",
 			LeftControl = "Ctrl",

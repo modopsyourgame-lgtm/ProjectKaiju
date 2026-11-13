@@ -4,7 +4,7 @@
 -- 언제 갱신할지·입력을 어떻게 해석할지는 CombatController 가 정한다. 이 View 는 (1) 화면 구성 (2) 배율·배치 적용 (3) 버튼 신호만 맡는다. 계약: docs/stages/stage-4.md §3.9.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "Combat"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.Combat.DisplayOrder)
+--   ScreenGui "Combat"  (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.Combat.DisplayOrder)
 --     UIScale           Config.Platform.Mobile/Pc.UiScale
 --     Hud               화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 살아 있지 않으면 통째로 숨긴다
 --       Crosshair       가운데 정사각형(Arms: Top·Bottom·Left·Right 네 팔, 벌어짐 = ViewModel.CrosshairGap)
@@ -14,7 +14,7 @@
 --       SlotBar         슬롯 줄(Slot1.. 버튼, 탭하면 그 슬롯 장착)
 --       FireButton·ReloadButton·SwitchButton   터치 버튼(모바일만. Active=true, 발사는 누르고 있는 동안 FirePressed → FireReleased)
 --
--- ScreenInsets = None 인 이유: 조준선이 화면 정중앙(Camera.ViewportSize / 2, 조준 레이가 지나는 점)에 있어야 한다. 안전 영역으로 줄이면 가운데가 어긋난다.
+-- ScreenInsets = DeviceSafeInsets 인 이유: 조준선이 화면 정중앙(Camera.ViewportSize / 2, 조준 레이가 지나는 점)에 있어야 한다. 안전 영역으로 줄이면 가운데가 어긋난다.
 --   (노치·홈 바 여백은 CombatUiState 의 배치 여백이 흡수한다. 모바일 최종 배치는 12단계.)
 -- Hud 틀을 두는 이유(PointsHudView 선례): UIScale 이 ScreenGui 직속 요소의 위치까지 곱하는지 문서에 없다. 1/배율 로 줄여서 화면과 같게 맞춘 틀 안에 두면 어느 해석에서도 맞는다.
 --   그래서 CombatUiState 에 넘기는 화면 크기는 "실제 화면 크기 / 배율"(UIScale 적용 전 px)이다.
@@ -127,10 +127,9 @@ local function pairOf(ui: any, key: string): (number, number)
 	return value[1], value[2]
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. CombatController.isMobile 과 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부. CombatController.isMobile 과 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -429,7 +428,7 @@ function CombatHudView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None -- 조준선을 화면 정중앙에 둔다(머리말)
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- 조준선을 화면 정중앙에 둔다(머리말)
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

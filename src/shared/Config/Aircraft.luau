@@ -83,9 +83,9 @@ return {
 	--   TurnRate 최대 선회 각속도(도/초) / BankAngle 최대 선회 기울임(도, 시각) / RollRate 기울임 각속도(도/초) / GroundTurnRate 지상 활주 중 최대 방향 전환(도/초) / GroundTurnFullSpeedRatio 그 전환이 전권이 되는 속도 비율(이륙 속도 대비)
 	--   TakeoffPitchLimit 지상(이륙 속도 미만)에서 기수 최대 올림(도) / GroundContactHeight 기체 바닥에서 지면까지 이 이하면 지상(활주) 모드(studs)
 	--   지상 활주 허용(가장 단순한 쪽, D-160): 별도 활주로 규칙 없이 어느 지면·패드에서나 이륙 속도까지 가속해 떠오른다(공군기지 패드는 활주로 옆 주기장이라 활주로를 요구하지 않는다).
-	-- ■ Rotary(Mil_Heli_T1): 아케이드 수직이착륙. Throttle=전진·후진, Steer=방위 회전, Lift=상승·하강(0 이면 제자리 정지·호버).
+	-- ■ Rotary(Mil_Heli_T1): Throttle=전진·후진, Steer=방위 회전, Lift=상승·하강, Strafe=옆 이동. 키는 Config.Helicopter.
 	--   MaxSpeed 전진 최고 속도 / ReverseRatio 후진 최고 속도 비율 / Acceleration·Deceleration 수평 가속·정지 감속 / ClimbSpeed·DescendSpeed 상승·하강 최고 속도 / VerticalAcceleration 수직 가감속
-	--   TurnRate 방위 각속도 / TiltAngle 전진 최고 속도에서 기수 숙임(도, 시각) / BankAngle 방위 회전 때 기울임(도, 시각) / AttitudeRate 시각 자세가 따라가는 각속도(도/초) / GroundContactHeight 지상 모드 높이
+	--   TurnRate 방위 각속도 / TiltAngle 피치 입력 기울기 / BankAngle 롤 입력 기울기 / AttitudeRate 입력 시 각속도 / AutoLevelRate 놓았을 때 수평 복귀 / GroundContactHeight 지상 높이
 	----------------------------------------------------------------------
 	Stats = {
 		Mil_Fighter_T1 = {
@@ -163,6 +163,8 @@ return {
 			TiltAngle = 18, -- 임시값
 			BankAngle = 12, -- 임시값
 			AttitudeRate = 60, -- 임시값
+			AutoLevelRate = 35, -- 임시값 (도/초): 조작을 놓으면 수평으로 복귀
+			StrafeRatio = 0.6, -- 임시값: 측면 이동 최고 속도/전진 최고 속도
 			GroundContactHeight = 3, -- 임시값
 		},
 	},

@@ -93,9 +93,9 @@ local function keyCodeOf(name: any, label: string): any
 	return code
 end
 
--- 터치 UI 를 켤지 판정: 터치가 되고, 키보드와 마우스를 "둘 다" 갖춘 PC 형태가 아닐 때(FlightController.isMobile 과 같은 규칙)
+-- 터치 UI 를 켤지 판정: 터치가 가능하면 키보드·마우스 연결 여부와 관계없이 표시(FlightController.isMobile 과 같은 규칙)
 local function isMobile(): boolean
-	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+	return UserInputService.TouchEnabled
 end
 
 local function readString(instance: Instance, attribute: string): string?
@@ -194,6 +194,9 @@ local function computeHud(s: State): AircraftHudState.ViewModel
 		Speed = if flight ~= nil then flight.Speed else nil,
 		Altitude = if flight ~= nil then flight.Altitude else nil,
 		Grounded = if flight ~= nil then flight.Grounded else nil,
+		GearDown = if info and info.FlightModel == "Rotary"
+			then info.Vehicle:GetAttribute(s.config.Helicopter.Gear.Attribute) ~= false
+			else nil,
 		IsTouch = s.mobile,
 		SlotCount = if info ~= nil then slotCountOf(info.VehicleId) else 0,
 		SpeedDisplayScale = vehicleClient.SpeedDisplayScale,
@@ -349,7 +352,7 @@ local function onInputBegan(s: State, input: InputObject, gameProcessed: boolean
 	if info.Role ~= "Driver" then
 		return -- 무기 슬롯은 운전석에서만(승객은 사격하지 않는다 — 서버도 거절)
 	end
-	if code == s.cycleKey then
+	if code == s.cycleKey and info.FlightModel ~= "Rotary" then
 		callController(s, "VehicleWeaponController", "cycleSlot", 1)
 		return
 	end

@@ -21,7 +21,7 @@ return {
 
 	-- 위쪽 안전 영역 추정(ScreenGui.ScreenInsets = CoreUISafeInsets 인 화면은 원점이 이만큼 아래로 내려간다). 실제 픽셀 → 검사는 ÷배율로 환산한다.
 	-- 모르면 Studio 에서 확인한다(사용자 확인 목록). 0 으로 두면 이 영향을 무시한다.
-	TopInsetPx = { Pc = 58, Touch = 36 }, -- 임시값 (px)
+	TopInsetPx = { Pc = 58, Touch = 58 }, -- 임시값 (px)
 
 	-- Roblox 기본 UI 추정 영역을 검사에 넣는가. 이름: Jump·Thumbstick·PlayerList·Chat(Config.Ui.Combat 의 *Reserve 크기, CombatUiState.reservedRects) + TopLeft·TopRight(위쪽 모서리 Roblox 메뉴·채팅·목록 아이콘 줄: 폭 TopCornerWidthPx, 높이 = 안전 영역 위쪽 inset).
 	-- 터치: 점프 버튼만 화면에 고정된 눌림 대상이라(CoreGui 가 위에 그려 우리 버튼을 가린다) 겹침 0 을 강제한다. 이동 스틱(DynamicThumbstick)은 터치한 곳에 나타나고 GUI 버튼이 먼저 입력을 받아 겹쳐도 눌림에 지장이 없다 → 제외(사용자 확인 목록).
@@ -102,6 +102,22 @@ return {
 				"VehicleHud",
 				"VehicleWeaponHud",
 				"AircraftHud",
+				"VehicleSummonOpen",
+				"SpawnChoiceOpen",
+				"Radio",
+				"BaseToast",
+			},
+		},
+		{
+			Id = "MilitaryHelicopter",
+			Groups = {
+				"Boarding",
+				"RadarHuman",
+				"Core",
+				"VehicleHud",
+				"VehicleWeaponHud",
+				"AircraftHud",
+				"Helicopter",
 				"VehicleSummonOpen",
 				"SpawnChoiceOpen",
 				"Radio",

@@ -1,11 +1,11 @@
 --!strict
 -- [순수] 항공기 조종 규칙(6c단계 air-logic). 계약: docs/stages/stage-6c.md §3.1, 결정 D-158~D-161. 클라이언트 AircraftDriveController 가 매 프레임 `step` 으로 목표 속도 벡터·목표 자세를 얻어
 -- 로컬 LinearVelocity·AlignOrientation 에 쓰고, 서버(VehicleService)는 maxSpeed3D·dynamics 로 점검 한도를 계산한다. 이 모듈은 Roblox 를 모른다(require 금지, 입력 불변·결정적).
--- 사양 연결: "서버 권한"(이 모듈의 값은 클라이언트 조종 의도일 뿐 서버는 AircraftCheck·AircraftCrash 로 따로 점검), "PC·모바일 모두 지원"(입력 3축은 키·스틱·터치 버튼 어느 쪽에서도 만든다).
+-- 사양 연결: "서버 권한"(이 모듈의 값은 클라이언트 조종 의도일 뿐 서버는 AircraftCheck·AircraftCrash 로 따로 점검), "PC·모바일 모두 지원"(입력은 키·스틱·터치 버튼으로 만들며 회전익은 독립 Strafe 축을 더 쓴다).
 --
 -- ■ 좌표·부호. 월드 {x,y,z}, 앞 = LookVector. yaw(라디안): CFrame.Angles(0, yaw, 0) 와 같다(양수 = 왼쪽으로 돈다). forwardOf(yaw, pitch) = (-sin(yaw)·cos(pitch), sin(pitch), -cos(yaw)·cos(pitch)).
 --   pitch(라디안): 양수 = 기수 위. roll(라디안): 양수 = 오른쪽 날개 아래(오른쪽 선회 방향 기울임). 클라이언트는 CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, -roll) 로 조립한다.
---   입력 Input = { Throttle, Steer, Lift } 모두 -1~1: Throttle +1 = 추력 올림(전투기)·전진(헬기)(W), Steer +1 = 오른쪽(D), Lift +1 = 기수 올림(전투기)·상승(헬기)(Space/터치 ▲). 오른쪽 선회는 yaw 를 줄인다(yaw -= Steer·TurnRate·dt).
+--   입력 Input = { Throttle, Steer, Lift } 모두 -1~1: Throttle +1 = 추력 올림(전투기 W)·전진(헬기 ↑/패드8), Steer +1 = 오른쪽 요(D), Lift +1 = 기수 올림(전투기 Space)·상승(헬기 W), Strafe +1 = 오른쪽 이동(헬기 →/패드6). 오른쪽 선회는 yaw 를 줄인다(yaw -= Steer·TurnRate·dt).
 --   설정은 cfg = Config.Aircraft(섹션 전체), model = Data/Vehicles.Info[ID].FlightModel, stats = cfg.Stats[ID]. 각도 설정은 도 → 이 모듈이 라디안으로 바꾼다. scale = Attr VehicleSpeedScale(nil = 1): 속도 종류 값
 --   (MaxSpeed·MinFlightSpeed·TakeoffSpeed·ClimbSpeed·DescendSpeed)에만 곱하고 가속·각속도에는 곱하지 않는다. 설정 오류(키 없음·비유한)는 error, 외부 값(입력·문맥)은 안전한 값으로 처리한다.
 --
@@ -22,16 +22,16 @@
 --     · 공중: 속도 = Throttle > 0 이면 + Acceleration·Throttle·추력·dt(상한 MaxSpeed·scale), < 0 이면 - Deceleration·|Throttle|·dt, 0 이면 유지. 하한 MinFlightSpeed·scale(공중에서는 이 아래로 안 내려간다 — 실속 없음).
 --       pitch: Lift ≠ 0 이면 pitch += Lift·PitchRate·dt(범위 -PitchDownLimit ~ +PitchUpLimit), Lift == 0 이면 0 쪽으로 AutoLevelRate·dt. 고도 한계: ctx.Altitude >= cfg.Altitude.MaxHeight 이면 pitch 는 0 을 넘어 오르지 못한다(상한 0).
 --       yaw -= Steer·TurnRate·dt. roll 은 목표 = Steer·BankAngle 로 RollRate 만큼씩. Velocity = forwardOf(yaw, pitch) × Speed. Grounded = false.
---   ■ Rotary(헬리콥터, 아케이드 수직이착륙): Speed = 앞(방위 yaw) 방향 수평 속도(부호 있음, 후진 음수), Vy = 수직 속도. 정지·호버 가능.
+--   ■ Rotary(헬리콥터, 아케이드 수직이착륙): Speed = 앞 방향 속도(후진 음수), Side = 우측 이동 속도, Vy = 수직 속도. 정지·호버 가능.
 --     · 수평 목표 = Throttle > 0 ? MaxSpeed·scale·Throttle : Throttle < 0 ? -MaxSpeed·scale·ReverseRatio·|Throttle| : 0. Speed 는 목표로 접근: 목표 방향이 같고 크기가 크면 Acceleration, 아니면(정지·감속·반대) Deceleration 으로 dt 만큼.
 --     · 수직 목표 = Lift > 0 ? ClimbSpeed·scale·Lift : Lift < 0 ? -DescendSpeed·scale·|Lift| : 0. Vy 는 VerticalAcceleration·dt 로 접근. Altitude >= MaxHeight 이면 목표는 0 이하. Clearance <= GroundContactHeight 이면 Vy 는 0 미만이 되지 못한다(땅에 박지 않는다).
---     · yaw -= Steer·TurnRate·dt. 시각 자세: pitch 목표 = -TiltAngle·(Speed / (MaxSpeed·scale)) (앞으로 가면 기수 숙임, -1~1 로 자른다), roll 목표 = Steer·BankAngle, 각각 AttitudeRate·dt 로 접근. 지상(Grounded)에서는 둘 다 0 쪽으로.
---       Velocity = (-sin(yaw)·Speed, Vy, -cos(yaw)·Speed). Grounded = Clearance ~= nil ∧ Clearance <= GroundContactHeight ∧ Lift <= 0.
+--     · yaw -= Steer·TurnRate·dt. 시각 자세: pitch 목표 = -TiltAngle·Throttle, roll 목표 = Strafe·BankAngle. 입력 중 AttitudeRate, 입력을 놓으면 AutoLevelRate로 수평에 접근. 지상(Grounded)에서는 둘 다 0 쪽으로.
+--       Velocity = 앞 방향 × Speed + 우측 방향 × Side + 수직 속도. 수평 합성 속도는 MaxSpeed 이내다. Grounded = Clearance ~= nil ∧ Clearance <= GroundContactHeight ∧ Lift <= 0.
 --   ■ 공통 후처리(둘 다, 마지막): ctx.Half 가 있고 위치가 가장자리 cfg.Bounds.EdgeMargin 안이면 바깥으로 향하는 수평 속도 성분을 상한 sqrt(2·cfg.Bounds.EdgeBrake·(Half - 바깥 방향 위치))로 자른다(x 와 z 를 따로. 안쪽·평행 성분은 그대로. 가장자리 Half 에서 상한 0).
 --     일정 감속 EdgeBrake 로 가장자리에서 딱 멈추는 속도 곡선이다 — 한 프레임에 0 으로 만들면 서버 AircraftCrash 가 급감을 벽 충돌로 오인해 전투기가 즉사한다(stage-6c.md §3.1 수정, 연결 시험 aircraft_edge_crash.spec). 이 처리는 Velocity 만 바꾸고 Speed·상태는 그대로.
---   Output = { Velocity: Vec3(월드 목표 속도), Yaw, Pitch, Roll(라디안, 목표 자세), Speed: number(HUD 대기 속도: FixedWing 은 상태 Speed, Rotary 는 hypot(Speed, Vy)), Grounded: boolean, Altitude: number? }.
+--   Output = { Velocity: Vec3(월드 목표 속도), Yaw, Pitch, Roll(라디안, 목표 자세), Speed: number(HUD 대기 속도: FixedWing 은 상태 Speed, Rotary 는 hypot(Speed, Side, Vy)), Grounded: boolean, Altitude: number? }.
 -- ■ maxSpeed3D(model, stats, scale) = FixedWing: MaxSpeed·scale / Rotary: hypot(MaxSpeed, max(ClimbSpeed, DescendSpeed))·scale. 서버 AircraftCheck 한도의 기준.
--- ■ dynamics(model, stats, scale) → { MaxDecel, TurnRate }: MaxDecel = 속도가 정상적으로 줄어드는 최대 가속도(FixedWing: max(Brake, Deceleration, GroundFriction), Rotary: max(Deceleration, VerticalAcceleration)),
+-- ■ dynamics(model, stats, scale) → { MaxDecel, TurnRate }: MaxDecel = 속도가 정상적으로 줄어드는 최대 가속도(FixedWing: max(Brake, Deceleration, GroundFriction), Rotary: max(Deceleration·sqrt(2), VerticalAcceleration); Strafe가 없는 기존 데이터는 이전 한도),
 --   TurnRate = 속도 방향이 정상적으로 도는 최대 각속도(라디안/초, FixedWing: max(PitchRate, TurnRate), Rotary: TurnRate). 서버 AircraftCrash 허용 변화량의 기준(scale 은 받지만 곱하지 않는다 — 가속·각속도).
 -- ■ newState(model, yaw, pitch, roll, speed): 운전석에 앉은 순간 기체의 실제 자세·속도로 만든 시작 상태({ Speed = speed, Yaw, Pitch, Roll, Vy = 0, Grounded = false }). 클라이언트는 매 프레임 실제 앞 방향 속도로 state.Speed 를 덮어쓴다(벽에 막히면 가속이 이어지지 않게, 6a 와 같다).
 -- 구현 메모(계약 보강): 전투기의 고도 한계는 Altitude >= MaxHeight 에서 기수 상한 0(계약)에 더해, 그 아래에서도 "수평을 잡는 데 필요한 높이가 남은 높이보다 크지 않게" 기수 상한을 부드럽게 낮춘다(위 공중 pitch 규칙의 천장).
@@ -52,8 +52,9 @@ export type State = {
 	Vy: number,
 	Grounded: boolean,
 	Spool: number?,
+	Side: number?,
 }
-export type Input = { Throttle: number, Steer: number, Lift: number }
+export type Input = { Throttle: number, Steer: number, Lift: number, Strafe: number? }
 export type Context = { Clearance: number?, Altitude: number?, X: number, Z: number, Half: number? }
 export type Output = {
 	Velocity: Vec3,
@@ -132,7 +133,11 @@ function AircraftDrive.sanitizeInput(input: any, deadzone: number): Input
 		end
 		return clean(clamped)
 	end
-	return { Throttle = one("Throttle"), Steer = one("Steer"), Lift = one("Lift") }
+	local result: Input = { Throttle = one("Throttle"), Steer = one("Steer"), Lift = one("Lift") }
+	if type(input) == "table" and input.Strafe ~= nil then
+		result.Strafe = one("Strafe")
+	end
+	return result
 end
 
 function AircraftDrive.forwardOf(yaw: number, pitch: number): Vec3
@@ -195,7 +200,10 @@ function AircraftDrive.dynamics(model: string, stats: any, _scale: number?): Dyn
 		}
 	end
 	return {
-		MaxDecel = math.max(numberOf(stats, "Deceleration", "stats"), numberOf(stats, "VerticalAcceleration", "stats")),
+		MaxDecel = math.max(
+			numberOf(stats, "Deceleration", "stats") * (if stats.StrafeRatio then math.sqrt(2) else 1),
+			numberOf(stats, "VerticalAcceleration", "stats")
+		),
 		TurnRate = math.rad(numberOf(stats, "TurnRate", "stats")),
 	}
 end
@@ -209,6 +217,7 @@ local function copyState(state: State): State
 		Vy = finiteOr(state.Vy, 0),
 		Grounded = state.Grounded == true,
 		Spool = state.Spool,
+		Side = state.Side,
 	}
 end
 
@@ -395,7 +404,9 @@ local function stepRotary(
 	local atCeiling = isFinite(ctx.Altitude)
 		and (ctx.Altitude :: number) >= numberOf(cfg.Altitude, "MaxHeight", "cfg.Altitude")
 
-	local spool, thrust = spoolOf(stats, state, not touching or input.Lift > 0 or input.Throttle ~= 0, dt)
+	local strafe = input.Strafe or 0
+	local spool, thrust =
+		spoolOf(stats, state, not touching or input.Lift > 0 or input.Throttle ~= 0 or strafe ~= 0, dt)
 	local ready = not touching or spool >= 1
 	-- 수평(앞 방향 부호 있는 속도)
 	local speed = state.Speed
@@ -405,11 +416,27 @@ local function stepRotary(
 	elseif input.Throttle < 0 then
 		targetSpeed = -maxSpeed * reverse * -input.Throttle * thrust
 	end
+	local targetSide = strafe * maxSpeed * (stats.StrafeRatio or 0) * thrust
+	local magnitude = math.sqrt(targetSpeed * targetSpeed + targetSide * targetSide)
+	if magnitude > maxSpeed then
+		targetSpeed *= maxSpeed / magnitude
+		targetSide *= maxSpeed / magnitude
+	end
+	local side = finiteOr(state.Side, 0)
+	local sideSpeeding = targetSide ~= 0
+		and (side == 0 or (side > 0) == (targetSide > 0))
+		and math.abs(targetSide) > math.abs(side)
+	side = approach(side, targetSide, (if sideSpeeding then acceleration * thrust else deceleration) * dt)
 	local speeding = targetSpeed ~= 0
 		and (speed == 0 or (speed > 0) == (targetSpeed > 0))
 		and math.abs(targetSpeed) > math.abs(speed)
 	speed = approach(speed, targetSpeed, (if speeding then acceleration * thrust else deceleration) * dt)
 
+	local horizontal = math.sqrt(speed * speed + side * side)
+	if horizontal > maxSpeed then
+		speed *= maxSpeed / horizontal
+		side *= maxSpeed / horizontal
+	end
 	-- 수직
 	local targetVy = 0
 	if input.Lift > 0 and ready then
@@ -432,20 +459,34 @@ local function stepRotary(
 		pitch = approach(state.Pitch, 0, attitudeRate * dt)
 		roll = approach(state.Roll, 0, attitudeRate * dt)
 	else
-		pitch = approach(state.Pitch, -tilt * math.clamp(speed / maxSpeed, -1, 1), attitudeRate * dt)
-		roll = approach(state.Roll, input.Steer * bank, attitudeRate * dt)
+		local levelRate = math.rad(stats.AutoLevelRate or stats.AttitudeRate)
+		pitch = approach(
+			state.Pitch,
+			-tilt * input.Throttle,
+			(if input.Throttle == 0 then levelRate else attitudeRate) * dt
+		)
+		roll = approach(state.Roll, strafe * bank, (if strafe == 0 then levelRate else attitudeRate) * dt)
 	end
 
-	local velocity: Vec3 = { x = -math.sin(yaw) * speed, y = vy, z = -math.cos(yaw) * speed }
-	local nextState: State =
-		{ Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = vy, Grounded = grounded, Spool = spool }
+	local velocity: Vec3 =
+		{ x = -math.sin(yaw) * speed + math.cos(yaw) * side, y = vy, z = -math.cos(yaw) * speed - math.sin(yaw) * side }
+	local nextState: State = {
+		Speed = speed,
+		Yaw = yaw,
+		Pitch = pitch,
+		Roll = roll,
+		Vy = vy,
+		Grounded = grounded,
+		Spool = spool,
+		Side = side,
+	}
 	return nextState,
 		{
 			Velocity = limitEdges(cfg, ctx, velocity),
 			Yaw = yaw,
 			Pitch = pitch,
 			Roll = roll,
-			Speed = math.sqrt(speed * speed + vy * vy),
+			Speed = math.sqrt(speed * speed + side * side + vy * vy),
 			Grounded = grounded,
 			Altitude = ctx.Altitude,
 		}

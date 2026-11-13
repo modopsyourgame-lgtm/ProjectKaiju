@@ -25,8 +25,8 @@ return function(t)
 		return state
 	end
 
-	local function inputOf(throttle, steer, lift)
-		return { Throttle = throttle or 0, Steer = steer or 0, Lift = lift or 0 }
+	local function inputOf(throttle, steer, lift, strafe)
+		return { Throttle = throttle or 0, Steer = steer or 0, Lift = lift or 0, Strafe = strafe or 0 }
 	end
 
 	local function context(extra)
@@ -196,14 +196,14 @@ return function(t)
 		end)
 
 		t.test(
-			"시각 자세: 앞으로 갈수록 기수를 숙이고(TiltAngle) 후진이면 든다, 선회는 BankAngle 만큼 기운다",
+			"시각 자세: 앞으로 갈수록 기수를 숙이고(TiltAngle) 후진이면 든다, 롤 입력은 BankAngle 만큼 기운다",
 			function()
 				local forward, output = steps(stateOf(), inputOf(1), context(), 600)
 				expect(forward.Pitch).toBeNear(-rad(STATS.TiltAngle), 1e-9)
 				expect(output.Pitch).toBe(forward.Pitch)
 				local back = steps(stateOf(), inputOf(-1), context(), 600)
-				expect(back.Pitch).toBeNear(rad(STATS.TiltAngle * STATS.ReverseRatio), 1e-9)
-				local banked = steps(stateOf(), inputOf(0, 1), context(), 600)
+				expect(back.Pitch).toBeNear(rad(STATS.TiltAngle), 1e-9)
+				local banked = steps(stateOf(), inputOf(0, 0, 0, 1), context(), 600)
 				expect(banked.Roll).toBeNear(rad(STATS.BankAngle), 1e-9)
 				local half = steps(stateOf({ Speed = STATS.MaxSpeed * 0.5 }), inputOf(0.5), context(), 600)
 				expect(half.Pitch).toBeNear(-rad(STATS.TiltAngle) * 0.5, 1e-9)
@@ -213,7 +213,7 @@ return function(t)
 		t.test(
 			"시각 자세는 AttitudeRate 로 따라가고, 호버(입력 0)에서 수평으로 돌아온다",
 			function()
-				local partly = steps(stateOf(), inputOf(0, 1), context(), 30, 1 / 30)
+				local partly = steps(stateOf(), inputOf(0, 0, 0, 1), context(), 30, 1 / 30)
 				expect(partly.Roll).toBeNear(rad(math.min(STATS.AttitudeRate, STATS.BankAngle)), 1e-9)
 				local level = steps(stateOf({ Pitch = -0.3, Roll = 0.2 }), inputOf(), context(), 600)
 				expect(level.Pitch).toBe(0)

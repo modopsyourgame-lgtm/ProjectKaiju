@@ -4,7 +4,7 @@
 -- 이 View 는 (1) 화면 구성 (2) 배율·배치 적용(점프·스틱·6a 운전 HUD 와 겹치지 않게 다른 HUD 자리 모으기) (3) 버튼 신호만 맡는다. 계약: docs/stages/stage-6b.md §3.7, 결정 D-151.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "VehicleWeaponHud"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.VehicleWeaponHud.DisplayOrder)
+--   ScreenGui "VehicleWeaponHud"  (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.VehicleWeaponHud.DisplayOrder)
 --     UIScale               Config.Platform.Mobile/Pc.UiScale
 --     Hud                   화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 운전자가 아니면(vm.Visible = false) 통째로 숨긴다
 --       Crosshair           가운데 정사각형(Top·Bottom·Left·Right 네 팔, 벌어짐 = vm.CrosshairGap, 포탑 한계에서 잘리면 한계 색)
@@ -13,7 +13,7 @@
 --       Ammo                무기 이름(Name)·탄약(Count)·상태 문구(Status: 재장전 중·탄약 없음) 패널
 --       Hint                PC 안내 알약(탄약 패널 위, 터치에서는 숨김)
 --       FireButton·ReloadButton   터치 버튼(터치에서만, ≥ 100px. Active=true, 발사는 누르고 있는 동안 FirePressed → FireReleased)
--- ScreenInsets = None 인 이유와 Hud 틀을 두는 이유는 CombatHudView 와 같다(조준선은 화면 정중앙·UIScale 이 위치까지 곱하는지 문서에 없다).
+-- ScreenInsets = DeviceSafeInsets 인 이유와 Hud 틀을 두는 이유는 CombatHudView 와 같다(조준선은 화면 정중앙·UIScale 이 위치까지 곱하는지 문서에 없다).
 --   그래서 layout 에 넘기는 화면 크기는 "실제 화면 크기 / 배율"(UIScale 적용 전 px)이다.
 -- 공개 신호(Util/Signal): FirePressed · FireReleased · ReloadPressed
 -- 공개 함수: VehicleWeaponHudView.new({ Parent, Config }) → View / View:Render(vm) / View:SetLayout(screen, isTouch, avoid?) / View:GetScale() / View:Destroy()
@@ -117,9 +117,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. 다른 View 와 같은 규칙)
+-- 모바일 판정(터치 가능 여부. 다른 View 와 같은 규칙)
 local function isMobileNow(): boolean
-	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+	return UserInputService.TouchEnabled
 end
 
 -- 모바일 여부에 따른 UI 배율. 값이 이상하면 1(배율 없음).
@@ -404,7 +404,7 @@ function VehicleWeaponHudView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None -- 조준선을 화면 정중앙에 둔다(머리말)
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets -- 조준선을 화면 정중앙에 둔다(머리말)
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

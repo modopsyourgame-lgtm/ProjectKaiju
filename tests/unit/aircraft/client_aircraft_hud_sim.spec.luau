@@ -182,13 +182,17 @@ return function(t)
 	end)
 
 	t.describe("PC 안내와 터치 버튼(기종별)", function()
-		local function keys()
+		local function keys(rotary)
 			local k = AircraftConfig.Client.Keys
 			local names = AIR.KeyNames
 			local function label(key)
 				return names[key] or key
 			end
-			return label(k.Ascend), label(k.Descend), label(k.Exit), label(k.Slot[1]), label(k.Slot[2])
+			return if rotary then "W" else label(k.Ascend),
+				if rotary then "S" else label(k.Descend),
+				label(k.Exit),
+				label(k.Slot[1]),
+				label(k.Slot[2])
 		end
 
 		t.test(
@@ -198,7 +202,7 @@ return function(t)
 					local world = buildWorld()
 					board(world, { vehicleId = case[1] })
 					expect(visible(world, "Hint")).toBe(true)
-					expect(element(world, "Hint").Text).toBe(string.format(case[2], keys()))
+					expect(element(world, "Hint").Text).toBe(string.format(case[2], keys(case[1] == HELI)))
 					for _, name in { "UpButton", "DownButton", "SwitchButton" } do
 						expect(visible(world, name)).toBe(false)
 					end
@@ -207,7 +211,7 @@ return function(t)
 		)
 
 		t.test(
-			"터치: 안내는 없고 상승·하강·전환 버튼이 보인다(≥ MinButtonPx, 기종별 글자, 눌러 받는다 Active)",
+			"터치: 고정익 상승·하강과 공통 전환 버튼, 헬기는 별도 두 스틱을 사용한다",
 			function()
 				for _, case in
 					{
@@ -222,7 +226,7 @@ return function(t)
 					expect(element(world, "DownButton").Text).toBe(case[3])
 					expect(element(world, "SwitchButton").Text).toBe(AIR.SwitchButton)
 					for _, name in { "UpButton", "DownButton", "SwitchButton" } do
-						expect(visible(world, name)).toBe(true)
+						expect(visible(world, name)).toBe(case[1] == FIGHTER or name == "SwitchButton")
 						expect(element(world, name).Active).toBe(true)
 						local rect = rectOf(element(world, name))
 						expect(rect.w >= HudConfig.MinButtonPx and rect.h >= HudConfig.MinButtonPx).toBe(true)

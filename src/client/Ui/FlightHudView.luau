@@ -4,7 +4,7 @@
 -- 언제 갱신할지·입력을 어떻게 해석할지는 FlightController 가 정한다. 이 View 는 (1) 화면 구성 (2) 배율·배치 적용(겹치지 않을 다른 HUD 영역 모으기) (3) 버튼 신호만 맡는다. 계약: docs/stages/stage-5b.md §3.8.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "FlightHud"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.FlightHud.DisplayOrder)
+--   ScreenGui "FlightHud"  (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.FlightHud.DisplayOrder)
 --     UIScale              Config.Platform.Mobile/Pc.UiScale
 --     Hud                  화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 비행 HUD 를 쓸 수 없는 상태(괴수가 아님·항공형이 아님·죽음)면 통째로 숨긴다
 --       ToggleButton       터치 전환 버튼(비행 ↔ 착륙). Activated 하면 TogglePressed
@@ -12,7 +12,7 @@
 --       DescendButton      터치 하강 버튼(비행 중에만. DescendPressed → DescendReleased)
 --       Status             '비행 중 · 고도' 알약(비행 중, PC·모바일 모두). PC 에서 비행 중이 아니면 같은 자리에 키 안내를 보인다
 --       Hint               PC 키 안내 알약(비행 중이면 Status 바로 아래)
--- ScreenInsets = None 인 이유: 버튼 자리는 점프 버튼·이동 스틱 추정 영역(Config.Ui.Combat.JumpReserve·ThumbstickReserve) 기준이고 5a 괴수 HUD 의 쿨다운 막대·공격 버튼도 같은 좌표계(화면 전체)라 같은 곳에 둬야 겹침 계산이 맞는다.
+-- ScreenInsets = DeviceSafeInsets 인 이유: 버튼 자리는 점프 버튼·이동 스틱 추정 영역(Config.Ui.Combat.JumpReserve·ThumbstickReserve) 기준이고 5a 괴수 HUD 의 쿨다운 막대·공격 버튼도 같은 좌표계(화면 전체)라 같은 곳에 둬야 겹침 계산이 맞는다.
 -- Hud 틀을 두는 이유는 MonsterHudView 머리말과 같다(UIScale 이 위치까지 곱하는지 문서에 없어서 1/배율 로 줄인 틀 안에서 계산한다).
 -- 공개 신호(Util/Signal): TogglePressed · AscendPressed/AscendReleased · DescendPressed/DescendReleased
 
@@ -100,10 +100,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. MonsterHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
+-- 모바일 판정(터치 가능 여부. MonsterHudView 와 같은 규칙)에 따른 UI 배율. 값이 이상하면 1(배율 없음).
 local function computeScale(platform: any): number
 	local mobile = UserInputService.TouchEnabled
-		and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
 	local entry = if mobile then platform.Mobile else platform.Pc
 	local scale = if type(entry) == "table" then entry.UiScale else nil
 	if type(scale) == "number" and scale > 0 then
@@ -322,7 +321,7 @@ function FlightHudView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

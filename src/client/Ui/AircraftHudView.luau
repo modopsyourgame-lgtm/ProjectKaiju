@@ -5,14 +5,14 @@
 -- 이 View 는 (1) 화면 구성 (2) 배율·배치 적용(점프·스틱 영역과 6a 운전 HUD·6b 무기 HUD·다른 HUD 자리 모으기) (3) 버튼 신호만 맡는다.
 --
 -- 화면 구성(아래로 갈수록 위에 그려진다):
---   ScreenGui "AircraftHud"  (ResetOnSpawn=false, ScreenInsets=None, DisplayOrder = Config.Ui.AircraftHud.DisplayOrder)
+--   ScreenGui "AircraftHud"  (ResetOnSpawn=false, ScreenInsets=DeviceSafeInsets, DisplayOrder = Config.Ui.AircraftHud.DisplayOrder)
 --     UIScale               Config.Platform.Mobile/Pc.UiScale
 --     Hud                   화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다). 항공기 운전석이 아니면(vm.Visible = false) 통째로 숨긴다
 --       Status              고도·대기 속도 알약
 --       State               '지상/비행 중' 알약(고도 한계 경고 중에는 경고 문구·경고 색)
 --       Hint                PC 조종 안내 알약(터치에서는 숨김)
 --       UpButton·DownButton·SwitchButton   터치 버튼(터치에서만, ≥ 100px. Active=true). 상승·하강은 누르고 있는 동안 UpPressed → UpReleased(DownPressed → DownReleased), 전환은 SwitchPressed
--- ScreenInsets = None 인 이유와 Hud 틀을 두는 이유는 VehicleHudView 와 같다(점프·스틱 추정 영역·다른 HUD 와 같은 좌표계, UIScale 이 위치까지 곱하는지 문서에 없다).
+-- ScreenInsets = DeviceSafeInsets 인 이유와 Hud 틀을 두는 이유는 VehicleHudView 와 같다(점프·스틱 추정 영역·다른 HUD 와 같은 좌표계, UIScale 이 위치까지 곱하는지 문서에 없다).
 --   그래서 layout 에 넘기는 화면 크기는 "실제 화면 크기 / 배율"(UIScale 적용 전 px)이다.
 -- 공개 신호(Util/Signal): UpPressed · UpReleased · DownPressed · DownReleased · SwitchPressed
 -- 공개 함수: AircraftHudView.new({ Parent, Config }) → View / View:Render(vm) / View:SetLayout(screen, isTouch, avoid?) / View:GetLayout() / View:GetScale() / View:Destroy()
@@ -103,9 +103,9 @@ local function colorOf(ui: any, key: string): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
 end
 
--- 모바일 판정(터치 가능 + 키보드·마우스를 둘 다 갖춘 PC 형태가 아님. 다른 View 와 같은 규칙)
+-- 모바일 판정(터치 가능 여부. 다른 View 와 같은 규칙)
 local function isMobileNow(): boolean
-	return UserInputService.TouchEnabled and not (UserInputService.KeyboardEnabled and UserInputService.MouseEnabled)
+	return UserInputService.TouchEnabled
 end
 
 -- 모바일 여부에 따른 UI 배율. 값이 이상하면 1(배율 없음).
@@ -366,7 +366,7 @@ function AircraftHudView.new(options: Options): View
 	gui.ResetOnSpawn = false -- 캐릭터가 다시 태어나도 남아 있어야 한다
 	gui.DisplayOrder = numberOf(ui, "DisplayOrder")
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
-	gui.ScreenInsets = Enum.ScreenInsets.None
+	gui.ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets
 	janitor:Add(gui)
 
 	local uiScale = Instance.new("UIScale")

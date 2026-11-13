@@ -74,4 +74,21 @@ function EquipmentVisual.attach(
 	return skin
 end
 
+-- 상세 외형은 차량 밖의 로컬 폴더에 있으므로 차량의 서버 기어 상태를 전달한다.
+function EquipmentVisual.setGear(model: Model, down: boolean)
+	local cfg = Config.Helicopter.Gear
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			local ancestor: Instance? = part
+			while ancestor and ancestor ~= model do
+				if cfg.PartNames[ancestor.Name] or ancestor:GetAttribute(cfg.PartAttribute) == true then
+					part.LocalTransparencyModifier = if down then 0 else 1
+					break
+				end
+				ancestor = ancestor.Parent
+			end
+		end
+	end
+end
+
 return EquipmentVisual

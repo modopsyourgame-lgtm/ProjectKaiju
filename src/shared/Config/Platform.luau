@@ -1,5 +1,5 @@
 --!strict
--- [Config 섹션: Platform] PC/모바일 분기 설정. 모바일 판정은 클라이언트가 한다(터치 가능 + 키보드·마우스를 다 갖춘 PC 형태가 아님).
+-- [Config 섹션: Platform] PC/모바일 분기 설정. 터치 UI는 터치 가능 여부로, 성능 프리셋은 기존 입력 장치 조합으로 클라이언트가 판정한다.
 -- 12단계: Quality 표(품질 프리셋)를 추가했다. 계약 docs/stages/stage-12-13.md §3~§4.
 -- GraphicsQualityLevel·ViewDistanceScale 은 호환용이다. UI 배율과 플레이스홀더 이름표는 클라이언트에서 적용한다.
 -- DebrisScale 구 키는 QualityController 가 없을 때(시험·초기화 전)의 대체값으로만 쓰인다.

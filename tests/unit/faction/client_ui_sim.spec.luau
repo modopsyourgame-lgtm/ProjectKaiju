@@ -1417,12 +1417,12 @@ return function(t)
 			end
 		)
 
-		t.test("터치와 키보드·마우스가 모두 있으면(터치 노트북 등) PC 로 본다", function()
+		t.test("터치와 키보드·마우스가 모두 있어도 모바일 화면 크기를 유지한다", function()
 			local world = buildWorld()
 			world.uis.TouchEnabled = true
 			world.uis.MouseEnabled = true
 			world.init()
-			expect(world.gui():FindFirstChild("UIScale").Scale).toBe(world.config.Platform.Pc.UiScale)
+			expect(world.gui():FindFirstChild("UIScale").Scale).toBe(world.config.Platform.Mobile.UiScale)
 		end)
 
 		t.test(
@@ -1436,17 +1436,23 @@ return function(t)
 			end
 		)
 
-		t.test("블루투스 키보드를 연결하면 다음 갱신에서 배율이 바뀐다", function()
-			local world = buildWorld({ touchOnly = true })
-			world.config.Platform.Mobile.UiScale = 1.2
-			world.boot()
-			local scale = world.gui():FindFirstChild("UIScale")
-			expect(scale.Scale).toBe(world.config.Platform.Mobile.UiScale)
-			world.uis.KeyboardEnabled = true
-			world.uis.MouseEnabled = true
-			world.setAttr(Names.Attr.SpawnPhase, "Alive") -- 아무 갱신
-			expect(scale.Scale).toBe(world.config.Platform.Pc.UiScale)
-		end)
+		t.test(
+			"키보드 연결은 터치 배율을 유지하고 터치가 없어지면 PC 배율로 돌아간다",
+			function()
+				local world = buildWorld({ touchOnly = true })
+				world.config.Platform.Mobile.UiScale = 1.2
+				world.boot()
+				local scale = world.gui():FindFirstChild("UIScale")
+				expect(scale.Scale).toBe(world.config.Platform.Mobile.UiScale)
+				world.uis.KeyboardEnabled = true
+				world.uis.MouseEnabled = true
+				world.setAttr(Names.Attr.SpawnPhase, "Alive")
+				expect(scale.Scale).toBe(world.config.Platform.Mobile.UiScale)
+				world.uis.TouchEnabled = false
+				world.setAttr(Names.Attr.SpawnPhase, "Switching") -- 실제 값이 달라져야 변경 신호가 난다
+				expect(scale.Scale).toBe(world.config.Platform.Pc.UiScale)
+			end
+		)
 
 		t.test("넓은 화면에서는 패널 너비가 Config.PanelWidth 이다", function()
 			local world = buildWorld()
@@ -1762,6 +1768,7 @@ return function(t)
 
 					world.uis.KeyboardEnabled = true
 					world.uis.MouseEnabled = true
+					world.uis.TouchEnabled = false
 					world.setAttr(Names.Attr.SpawnPhase, "Switching") -- 갱신을 일으킨다
 					expect(uiScaleOf(world)).toBe(pc)
 					expect(hud.Size.XScale * pc).toBeNear(1, 1e-9)

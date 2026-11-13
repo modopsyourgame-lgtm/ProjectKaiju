@@ -1,0 +1,73 @@
+--!strict
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"))
+local Collision = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentCollision"))
+local Names = require(Shared:WaitForChild("Names"))
+local CollisionBody = {}
+
+function CollisionBody.boxes(model: Model): { Collision.Box }?
+	local id = model:GetAttribute(Names.Attr.EquipmentAppearance)
+	local source = if type(id) == "string" then Config.EquipmentCollisionModels[id] else nil
+	if not source then
+		return nil
+	end
+	local yaw = model:GetAttribute("EquipmentVisualYaw") or 0
+	local length = model:GetAttribute("EquipmentVisualLength")
+	local original = if yaw % 180 == 0 then source.SourceSize[3] else source.SourceSize[1]
+	local factor = if type(length) == "number" then length / original else 1
+	local boxes = {}
+	for _, box in source.Boxes do
+		table.insert(boxes, Collision.transform(box, yaw, factor))
+	end
+	return boxes
+end
+
+function CollisionBody.apply(model: Model)
+	local boxes = CollisionBody.boxes(model)
+	local body = model.PrimaryPart
+	if not boxes or not body then
+		return
+	end
+	-- 기존 몸체는 질량·구동 기준점으로 남고 물리 접촉 및 레이는 근사 상자가 맡는다.
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+		end
+	end
+	for index, box in boxes do
+		local lo, hi = Vector3.new(table.unpack(box.Lo)), Vector3.new(table.unpack(box.Hi))
+		local part = Instance.new("Part")
+		part.Name = "CollisionBox" .. index
+		part.Size = hi - lo
+		part.CFrame = body.CFrame * CFrame.new((lo + hi) / 2)
+		part.Transparency = 1
+		part.CanCollide = true
+		part.CanQuery = true
+		part.CanTouch = false
+		part.Massless = true
+		part.CastShadow = false
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = body
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = model
+	end
+end
+
+function CollisionBody.windowOffset(model: Model, offset: { number }, size: { number }): { number }
+	local boxes = CollisionBody.boxes(model)
+	if not boxes then
+		return offset
+	end
+	local axis = 1
+	for i = 2, 3 do
+		if size[i] < size[axis] then
+			axis = i
+		end
+	end
+	return Collision.nearestFace(boxes, offset, axis)
+end
+return CollisionBody

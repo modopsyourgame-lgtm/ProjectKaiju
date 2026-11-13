@@ -37,7 +37,7 @@ return {
 		PadOccupyRadius = 14, -- 임시값 (studs): 패드 중심에서 수평 거리가 이 값 이하인 곳에 다른 차량의 PrimaryPart 가 있으면 그 패드는 "사용 중"(PadBusy)
 		SpawnClearance = 0.5, -- 임시값 (studs): 패드 윗면과 차량 바닥 사이 여유(차량이 박히지 않게 살짝 띄워 떨어뜨린다)
 		PadTopThickness = 1, -- 임시값 (studs): 패드 윗면 = GroundY + 이 값. Assets/Map 의 MapPad_Ground·MapPad_Air 높이(1)와 같아야 한다(tests 가 검사)
-		MaxTotalVehicles = 120, -- 임시값 (대): 소환·기본 차량과 잔해 포함, 교체 대상 제외
+		MaxTotalVehicles = 100, -- 임시값 (대): 근사 충돌 파트 포함 차량 예산 유지. 기본 차량·잔해 포함, 교체 대상 제외
 		MaxByCategory = { Ground = 100, Air = 32, Bomber = 2, Ship = 8 }, -- 임시값 (대): 폭격기는 대형 항공기 별도 슬롯
 		EnabledClasses = { Ground = true, Air = true, Ship = true }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air 를 켰고(Air 패드에서만) 7a 가 Ship 을 켰다(항모 포함 세 척, 해군기지 ShipSpawns 에서만 — 항모 갑판 기능은 7b)
 		SummonFactions = { Monster = false, Military = true, Civilian = true }, -- 임시값(불리언): 소환할 수 있는 진영. 10a 가 민간인을 켰다(민간 차량은 기지 패드가 아니라 플레이어 앞 지면에 소환 — Logic/FarmSummon, 계약 docs/stages/stage-10a.md §3.4)

@@ -52,8 +52,15 @@ local function vehiclePartsByCategory(config)
 		local info = Vehicles.Info[entry.Base]
 		local hulls = config.EquipmentHulls
 		local hull = hulls.Shapes[hulls.Sources[entry.Id] or entry.Id]
-		if info and hull and windows[info.Faction] then
-			local count = AssetParts.partsOf(AssetsVehicles[entry.Base]) + #(hull.Windows or {})
+		if info then
+			local count = AssetParts.partsOf(AssetsVehicles[entry.Base])
+			if hull and windows[info.Faction] then
+				count += #(hull.Windows or {})
+			end
+			local collision = config.EquipmentCollisionModels[hulls.Sources[entry.Id] or entry.Id]
+			if collision then
+				count += #collision.Boxes
+			end
 			local category = VehicleRules.capacityCategory(info)
 			maxima[category] = math.max(maxima[category] or 0, count)
 		end

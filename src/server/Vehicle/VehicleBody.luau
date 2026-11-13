@@ -17,6 +17,7 @@ local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local VehicleRules = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleRules"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
+local CollisionBody = require(script.Parent:WaitForChild("CollisionBody"))
 
 local VehicleBody = {}
 VehicleBody.BulletGroup = "VehicleBullet"
@@ -59,6 +60,7 @@ local function addWindowRegions(model: Model, body: BasePart, id: string)
 	end
 	for _, region in regions do
 		local offset, size = region.Offset, region.Size
+		offset = CollisionBody.windowOffset(model, offset, size)
 		local part = Instance.new("Part")
 		part.Name = Names.Tag.Window
 		part.Size = Vector3.new(size[1], size[2], size[3])
@@ -195,6 +197,7 @@ function VehicleBody.create(env: Env?, vehicleId: string, cframe: CFrame, opts: 
 		end
 
 		-- 1) 좌석·프롬프트
+		CollisionBody.apply(made)
 		local seats = setupSeats(made, vehicleId)
 
 		-- 2) Attribute

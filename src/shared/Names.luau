@@ -47,6 +47,7 @@ return {
 		MonsterFlightBaseY = "MonsterFlightBaseY", -- Character: 비행 고도의 기준 높이(number, studs). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(맵 계획의 GroundY, 계획이 없으면 이륙 순간 루트 높이). 고도 = 루트 Y - 이 값. 서버 점검·클라이언트 HUD·고도 제한이 같은 값을 쓴다
 		DetectionScale = "DetectionScale", -- 차량 Model 또는 캐릭터 Model: 괴수 감지 거리 배율(number, 없으면 1). 10단계 반사판 개조가 1 미만 값을 설정한다(5b 는 읽기만). 서버가 쓰고 서버만 읽는다
 		-- 6a단계 차량 공통(docs/stages/stage-6a.md §5). 차량 Model 의 Attribute 는 VehicleService 만 쓴다(모든 클라이언트가 읽을 수 있다). OwnerUserId(위)도 차량 Model 에 쓴다(소유자 있는 소환 차량만, 맵 기본 차량은 nil)
+		VehicleHideOccupants = "VehicleHideOccupants",
 		VehicleId = "VehicleId", -- 차량 Model: 차량 ID(string, Names.Item 값 = Data/Vehicles 의 키 = 에셋 ID)
 		VehicleHealth = "VehicleHealth", -- 차량 Model: 지금 내구도(number, 0 이상 VehicleMaxHealth 이하). 서버(VehicleService)만 쓴다. 0 이면 파괴됨(잔해 제거 전)
 		VehicleMaxHealth = "VehicleMaxHealth", -- 차량 Model: 최대 내구도(number, > 0). 10단계 체력 개조는 VehicleService.setHealthScale 로 바꾼다

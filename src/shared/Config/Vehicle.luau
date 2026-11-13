@@ -5,6 +5,27 @@
 -- 전부 임시값이다(플레이 테스트하며 조정). 수치가 아닌 불리언·이름 표도 사용자가 바꿀 수 있다.
 
 return {
+	Occupants = {
+		HiddenByBase = {
+			Mil_Tank_T1 = true,
+			Mil_Apc_T1 = true,
+			Mil_Artillery_T1 = true,
+			Mil_MissileLauncher_T1 = true,
+			Mil_RadarTruck_T1 = true,
+			Mil_Destroyer_T1 = true,
+			Mil_Battleship_T1 = true,
+			Mil_Carrier_T1 = true,
+			Mil_Fighter_T1 = true,
+			Mil_Bomber_T1 = true,
+			Mil_PatrolPlane_T1 = true,
+			Mil_Heli_T1 = true,
+		},
+		CameraMinZoom = 10, -- 임시값 (studs)
+		CameraHullRatio = 0.48, -- 임시값: 큰 장비에서 차체 길이 기준 최소 줌
+		CameraMinZoomCap = 240, -- 임시값 (studs)
+		ExitFloorClearance = 0.3, -- 임시값 (studs): 바닥에 닿기만 하는 경우 빈 하차 자리로 본다
+		DeckSideRatio = 0.34, -- 임시값: 좌석과 무관하게 갑판 안쪽 양옆으로 하차
+	},
 	----------------------------------------------------------------------
 	-- 소환(서버 VehicleService.summon). 검증 순서는 Logic/VehicleRules.Code 의 순서.
 	----------------------------------------------------------------------

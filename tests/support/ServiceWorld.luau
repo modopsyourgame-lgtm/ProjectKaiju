@@ -678,7 +678,13 @@ function ServiceWorld.new(opts)
 	local methods = {}
 
 	-- 이벤트처럼 읽히는 이름(처음 읽을 때 가짜 시그널을 만든다)
-	local EVENT_NAMES = { ChildAdded = true, ChildRemoved = true, Destroying = true }
+	local EVENT_NAMES = {
+		ChildAdded = true,
+		ChildRemoved = true,
+		DescendantAdded = true,
+		DescendantRemoving = true,
+		Destroying = true,
+	}
 	local BASE_PART_CLASSES = {
 		Part = true,
 		MeshPart = true,
@@ -886,8 +892,22 @@ function ServiceWorld.new(opts)
 				current = instanceData[current].parent
 			end
 		end
+		local function emitDescendants(parent, eventName)
+			local current = parent
+			while current ~= nil do
+				local event = instanceData[current].signals[eventName]
+				if event ~= nil then
+					event:Fire(instance)
+					for _, descendant in methods.GetDescendants(instance) do
+						event:Fire(descendant)
+					end
+				end
+				current = instanceData[current].parent
+			end
+		end
 		local old = data.parent
 		if old ~= nil then
+			emitDescendants(old, "DescendantRemoving")
 			local oldData = instanceData[old]
 			local index = table.find(oldData.children, instance)
 			if index ~= nil then
@@ -901,6 +921,7 @@ function ServiceWorld.new(opts)
 		if value ~= nil then
 			local newData = instanceData[value]
 			table.insert(newData.children, instance)
+			emitDescendants(value, "DescendantAdded")
 			if newData.signals.ChildAdded ~= nil then
 				newData.signals.ChildAdded:Fire(instance)
 			end

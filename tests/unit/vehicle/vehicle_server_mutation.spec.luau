@@ -318,8 +318,8 @@ return function(t)
 					Service = "VehicleService",
 					Edits = {
 						{
-							"\tseatRec.Humanoid = nil\n\tsetSeatDisabled(seatRec.Part, true)",
-							"\tseatRec.Humanoid = nil\n\tsetSeatDisabled(seatRec.Part, false)",
+							"\tsetSeatDisabled(seatRec.Part, true)\n\tif seatRec.Role",
+							"\tsetSeatDisabled(seatRec.Part, false)\n\tif seatRec.Role",
 						},
 						{
 							"\t-- 점유자 없음\n\tsetSeatDisabled(seat, true)",
@@ -380,8 +380,8 @@ return function(t)
 					Service = "VehicleService",
 					Edits = {
 						{
-							"ensurePlayerState(player).ReseatLockedUntil = serverNow() + Config.Vehicle.Board.ReseatLockSeconds",
-							"local _ = 0",
+							"ensurePlayerState(player).ReseatLockedUntil = serverNow() + Config.Vehicle.Board.ReseatLockSeconds\n\t-- 엔진이",
+							"-- 엔진이",
 						},
 					},
 				},

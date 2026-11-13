@@ -307,7 +307,7 @@ return function(t)
 			{
 				{
 					Service = "VehicleService",
-					Edits = { { "\tif record.Ship ~= nil then\n\t\tcandidates", "\tif false then\n\t\tcandidates" } },
+					Edits = { { "\tif record.Ship ~= nil then\n\t\tlocal deck", "\tif false then\n\t\tlocal deck" } },
 				},
 			},
 		},

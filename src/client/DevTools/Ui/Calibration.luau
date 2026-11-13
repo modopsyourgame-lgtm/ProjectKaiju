@@ -19,7 +19,9 @@ function Calibration.new(player)
 		if active then
 			active.Vehicle:SetAttribute("EquipmentVisualLength", active.PreviousLength)
 			active.Vehicle:SetAttribute("EquipmentVisualYaw", active.PreviousYaw)
-			active.Marker:Destroy()
+			if active.Marker then
+				active.Marker:Destroy()
+			end
 			active = nil
 		end
 	end
@@ -29,7 +31,9 @@ function Calibration.new(player)
 			stop()
 			return
 		end
-		active.Marker.CFrame = body.CFrame * CFrame.new(active.Positions[active.Seats[active.Index]])
+		if active.Marker then
+			active.Marker.CFrame = body.CFrame * CFrame.new(active.Positions[active.Seats[active.Index]])
+		end
 	end
 	local function selectVehicle()
 		local character = player.Character
@@ -60,31 +64,34 @@ function Calibration.new(player)
 		local body = vehicle.PrimaryPart
 		local id = vehicle:GetAttribute(Names.Attr.EquipmentAppearance)
 		local seats, positions = {}, {}
-		for _, item in vehicle:GetDescendants() do
-			if item:IsA("Seat") or item:IsA("VehicleSeat") then
-				table.insert(seats, item.Name)
-				positions[item.Name] = body.CFrame:PointToObjectSpace(item.Position)
+		local marker
+		if vehicle:GetAttribute(Names.Attr.VehicleHideOccupants) ~= true then
+			for _, item in vehicle:GetDescendants() do
+				if item:IsA("Seat") or item:IsA("VehicleSeat") then
+					table.insert(seats, item.Name)
+					positions[item.Name] = body.CFrame:PointToObjectSpace(item.Position)
+				end
 			end
+			table.sort(seats)
+			if #seats == 0 then
+				return "좌석이 없습니다"
+			end
+			marker = Instance.new("Part")
+			marker.Name = "EquipmentCalibrationSeat"
+			marker.Shape = Enum.PartType.Ball
+			marker.Size = Vector3.one * settings.MarkerSize
+			marker.Color = Color3.fromRGB(70, 197, 255)
+			marker.Anchored = true
+			marker.CanCollide = false
+			marker.CanTouch = false
+			marker.CanQuery = false
+			local highlight = Instance.new("Highlight")
+			highlight.FillColor = marker.Color
+			highlight.OutlineColor = marker.Color
+			highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+			highlight.Parent = marker
+			marker.Parent = workspace
 		end
-		table.sort(seats)
-		if #seats == 0 then
-			return "좌석이 없습니다"
-		end
-		local marker = Instance.new("Part")
-		marker.Name = "EquipmentCalibrationSeat"
-		marker.Shape = Enum.PartType.Ball
-		marker.Size = Vector3.one * settings.MarkerSize
-		marker.Color = Color3.fromRGB(70, 197, 255)
-		marker.Anchored = true
-		marker.CanCollide = false
-		marker.CanTouch = false
-		marker.CanQuery = false
-		local highlight = Instance.new("Highlight")
-		highlight.FillColor = marker.Color
-		highlight.OutlineColor = marker.Color
-		highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-		highlight.Parent = marker
-		marker.Parent = workspace
 		local saved = Config.EquipmentDimensions.Corrections[id]
 		local previousLength = vehicle:GetAttribute("EquipmentVisualLength")
 		local previousYaw = vehicle:GetAttribute("EquipmentVisualYaw")
@@ -95,7 +102,7 @@ function Calibration.new(player)
 			Seats = seats,
 			Positions = positions,
 			Index = table.find(seats, "SeatDriver") or 1,
-			Changed = table.clone(if saved then saved.Seats or {} else {}),
+			Changed = table.clone(if marker and saved then saved.Seats or {} else {}),
 			PreviousLength = previousLength,
 			PreviousYaw = previousYaw,
 			Marker = marker,
@@ -105,7 +112,7 @@ function Calibration.new(player)
 		}
 		show()
 		render = RunService.RenderStepped:Connect(show)
-		return id .. " · " .. seats[active.Index]
+		return if marker then id .. " · " .. seats[active.Index] else id .. " · 회전 및 크기"
 	end
 	local api = { stop = stop }
 	function api.toggle()
@@ -135,12 +142,15 @@ function Calibration.new(player)
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
+		if not active.Marker then
+			return "밀폐 장비는 좌석 보정이 필요 없습니다"
+		end
 		active.Index = active.Index % #active.Seats + 1
 		show()
 		return active.Seats[active.Index]
 	end
 	function api.move(key)
-		if not active then
+		if not active or not active.Marker then
 			return false
 		end
 		local deltas = {

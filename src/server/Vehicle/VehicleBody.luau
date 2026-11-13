@@ -14,6 +14,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 local Names = require(Shared:WaitForChild("Names"))
 local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
+local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local VehicleRules = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleRules"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 
@@ -198,6 +199,9 @@ function VehicleBody.create(env: Env?, vehicleId: string, cframe: CFrame, opts: 
 
 		-- 2) Attribute
 		made:SetAttribute(Names.Attr.VehicleId, vehicleId)
+		if VehicleRules.hideOccupants(Config.Vehicle, vehicleId, Vehicles.Info[vehicleId]) then
+			made:SetAttribute(Names.Attr.VehicleHideOccupants, true)
+		end
 		made:SetAttribute(Names.Attr.VehicleMaxHealth, maxHealth)
 		made:SetAttribute(Names.Attr.VehicleHealth, maxHealth)
 		if options.Owner ~= nil then

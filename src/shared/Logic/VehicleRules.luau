@@ -117,6 +117,11 @@ VehicleRules.Code = {
 	Oversized = "Oversized", -- (7b) 항공기 Size 가 Oversized 인데 갑판 패드만 소환 범위 안에 있다(checkSummon 8번째 자리, NoPad/PadBusy 와 같은 자리)
 }
 
+function VehicleRules.hideOccupants(cfg: any, id: string, info: any?): boolean
+	local occupants = cfg.Occupants
+	return occupants ~= nil and occupants.HiddenByBase[(if info then info.EquipmentBase else nil) or id] == true
+end
+
 function VehicleRules.capacityCategory(info: VehicleInfo): string
 	return if info.Class == "Air" and info.Size == "Oversized" then "Bomber" else info.Class
 end

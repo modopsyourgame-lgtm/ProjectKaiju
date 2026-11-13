@@ -54,6 +54,7 @@ local Signal = require(Util:WaitForChild("Signal"))
 -- 도우미 모듈은 서버 폴더의 Vehicle 아래(서비스 폴더 밖)에 있다. 서비스끼리가 아니라 서비스 ↔ 자기 도우미라서 require 해도 된다(MonsterService 와 같은 규약).
 local VehicleFolder = script.Parent.Parent:WaitForChild("Vehicle")
 local VehicleBody = require(VehicleFolder:WaitForChild("VehicleBody"))
+local OccupantVisibility = require(VehicleFolder:WaitForChild("OccupantVisibility"))
 local FieldPlacement = require(VehicleFolder:WaitForChild("FieldPlacement"))
 local DefaultVehicles = require(VehicleFolder:WaitForChild("DefaultVehicles"))
 -- 10a: 민간 소환 자리 점검 도우미(src/server/Farm). 같은 규약(서비스 폴더 밖 도우미 모듈).
@@ -73,6 +74,7 @@ type SeatRecord = {
 	Prompt: ProximityPrompt,
 	Occupant: Player?, -- 승인되어 앉은 사람
 	Humanoid: Humanoid?,
+	RestoreVisibility: (() -> ())?,
 }
 
 -- 항공기 상태(6c). 운전자가 앉은 동안만 Check·Crash 가 있다(내리면 nil).
@@ -354,6 +356,10 @@ local function releaseSeat(record: VehicleRecord, seatRec: SeatRecord, reason: s
 	end
 	seatRec.Occupant = nil
 	seatRec.Humanoid = nil
+	if seatRec.RestoreVisibility then
+		seatRec.RestoreVisibility()
+		seatRec.RestoreVisibility = nil
+	end
 	setSeatDisabled(seatRec.Part, true)
 	if seatRec.Role == ROLE_DRIVER then
 		record.Driver = nil
@@ -386,7 +392,14 @@ local function pickExitPosition(record: VehicleRecord, character: Model, seat: B
 	local look = record.Primary.CFrame.LookVector
 	local candidates: { VehicleRules.ExitCandidate }
 	if record.Ship ~= nil then
-		candidates = VehicleRules.deckExitCandidates(Config.Ship.Exit, toVec(seat.Position), { x = look.X, z = look.Z })
+		local deck = Config.Ship.Exit
+		local origin = seat.Position
+		if record.Model:GetAttribute(Names.Attr.VehicleHideOccupants) then
+			deck = table.clone(deck)
+			deck.SideOffset = boxSize.X * cfg.Occupants.DeckSideRatio
+			origin = boxCFrame.Position + Vector3.new(0, boxSize.Y / 2, 0)
+		end
+		candidates = VehicleRules.deckExitCandidates(deck, toVec(origin), { x = look.X, z = look.Z })
 	else
 		candidates = VehicleRules.exitCandidates(
 			cfg,
@@ -398,12 +411,16 @@ local function pickExitPosition(record: VehicleRecord, character: Model, seat: B
 	local params = OverlapParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = { record.Model, character }
-	local checkSize = Vector3.new(cfg.Exit.CheckSize[1], cfg.Exit.CheckSize[2], cfg.Exit.CheckSize[3])
+	local floorClearance = if record.Model:GetAttribute(Names.Attr.VehicleHideOccupants)
+		then cfg.Occupants.ExitFloorClearance
+		else 0
+	local checkSize = Vector3.new(cfg.Exit.CheckSize[1], cfg.Exit.CheckSize[2] - floorClearance, cfg.Exit.CheckSize[3])
+	local checkOffset = Vector3.new(0, floorClearance / 2, 0)
 	local fallback: Vector3? = nil
 	for _, candidate in candidates do
 		local position = Vector3.new(candidate.Position.x, candidate.Position.y, candidate.Position.z)
 		local blocked = false
-		for _, part in workspace:GetPartBoundsInBox(CFrame.new(position), checkSize, params) do
+		for _, part in workspace:GetPartBoundsInBox(CFrame.new(position + checkOffset), checkSize, params) do
 			if part.CanCollide then
 				blocked = true
 				break
@@ -589,6 +606,10 @@ end
 local function enterSeat(record: VehicleRecord, seatRec: SeatRecord, player: Player, humanoid: Humanoid)
 	seatRec.Occupant = player
 	seatRec.Humanoid = humanoid
+	local character = player.Character
+	if character and record.Model:GetAttribute(Names.Attr.VehicleHideOccupants) then
+		seatRec.RestoreVisibility = OccupantVisibility.hide(character, humanoid)
+	end
 	counters.Boards += 1
 	if seatRec.Role == ROLE_DRIVER then
 		record.Driver = player
@@ -647,6 +668,21 @@ local function onOccupantChanged(record: VehicleRecord, seatRec: SeatRecord)
 	end
 	local previous = seatRec.Humanoid
 	local reason = pendingExit[seat] or (if previous ~= nil and previous.Health <= 0 then EXIT_DIED else EXIT_LEFT)
+	local player = seatRec.Occupant
+	local character = player.Character
+	if
+		pendingExit[seat] == nil
+		and seatRec.RestoreVisibility
+		and player.Parent == Players
+		and character
+		and previous
+		and previous.Parent == character
+		and previous.Health > 0
+		and previous.SeatPart == nil
+	then
+		character:PivotTo(CFrame.new(pickExitPosition(record, character, seat)))
+		ensurePlayerState(player).ReseatLockedUntil = serverNow() + Config.Vehicle.Board.ReseatLockSeconds
+	end
 	releaseSeat(record, seatRec, reason)
 end
 

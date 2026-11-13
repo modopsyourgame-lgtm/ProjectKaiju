@@ -1,8 +1,8 @@
 --!nonstrict
 -- VehicleService 함선 갑판 하차 시뮬레이션 스펙(실제 VehicleService 소스를 ServiceWorld 의 가짜 세계에서 실행, D-020). 계약: docs/stages/stage-7a.md §3.6 하차, D-183.
--- 지상 하차 위치(차체 옆 땅 위)는 함선에서 물에 빠진다 → 함선은 내리는 좌석 곁 갑판 위(VehicleRules.deckExitCandidates 순서: Right·Left·Back·Front, 높이 = 좌석 + Lift)로 내린다.
+-- 지상 하차 위치(차체 옆 땅 위)는 함선에서 물에 빠진다 → 함선은 밀폐 장비는 좌석과 무관하게 갑판 양옆(VehicleRules.deckExitCandidates 순서: Right·Left·Back·Front)로 내린다.
 --   빈 곳이 있는 첫 후보, 모두 막히면 마지막 후보. 하차 경로(Vehicle.Exit·파괴·강제 정지·소환 교체 디스폰)는 모두 같은 위치 규칙을 쓴다. 지상 차량은 6a 그대로다.
--- 순수 후보 계산(좌표·순서·오류)은 vehiclerules_ship.spec. 여기서는 연결부가 좌석 위치·차체 방향·막힘 검사를 어떻게 넘기고 적용하는가를 본다.
+-- 순수 후보 계산(좌표·순서·오류)은 vehiclerules_ship.spec. 여기서는 연결부가 갑판 위치·차체 방향·막힘 검사를 어떻게 넘기고 적용하는가를 본다.
 return function(t)
 	local ServiceWorld = require("../../support/ServiceWorld")
 	local MapWorld = require("../../support/MapWorld")
@@ -26,15 +26,17 @@ return function(t)
 		return player.Character:FindFirstChild("HumanoidRootPart").Position
 	end
 
-	-- 좌석 기준 갑판 후보 위치(서버와 같은 입력: 좌석 위치·차체 앞 방향의 수평 성분)
-	local function candidates(world, ship, seatName)
-		local seat = ship:FindFirstChild(seatName or "SeatDriver")
+	-- 선체 경계와 갑판 높이로 밀폐 장비의 하차 후보를 확인한다.
+	local function candidates(world, ship)
+		local frame, size = ship:GetBoundingBox()
+		local deck = table.clone(world.cfg.Exit)
+		deck.SideOffset = size.X * world.Config.Vehicle.Occupants.DeckSideRatio
 		local look = ship.PrimaryPart.CFrame.LookVector
 		local out = {}
 		for _, candidate in
 			world.Rules.deckExitCandidates(
-				world.cfg.Exit,
-				{ x = seat.Position.X, y = seat.Position.Y, z = seat.Position.Z },
+				deck,
+				{ x = frame.Position.X, y = frame.Position.Y + size.Y / 2, z = frame.Position.Z },
 				{ x = look.X, z = look.Z }
 			)
 		do
@@ -53,7 +55,7 @@ return function(t)
 		for _, vehicleId in { DESTROYER, BATTLESHIP } do
 			t.test(
 				vehicleId
-					.. ": 하차 요청(Vehicle.Exit)은 좌석 곁 갑판 위 첫 후보(Right)로 내리고 물 높이 위다",
+					.. ": 하차 요청(Vehicle.Exit)은 갑판 옆의 첫 후보(Right)로 내리고 물 높이 위다",
 				function()
 					local world = newWorld()
 					local ship = world.addShip({ VehicleId = vehicleId })
@@ -63,20 +65,16 @@ return function(t)
 					local root = rootOf(ship.Player)
 					near(root, expected.Right)
 					expect(root.Y).toBeGreaterThan(world.waterY())
-					expect(root.Y).toBeNear(
-						ship.Vehicle:FindFirstChild("SeatDriver").Position.Y + world.cfg.Exit.Lift,
-						1e-6
-					)
 				end
 			)
 		end
 
-		t.test("승객도 자기 좌석 곁에 내린다(운전석 곁이 아니라)", function()
+		t.test("승객도 좌석과 무관하게 갑판 옆으로 내린다", function()
 			local world = newWorld()
 			local ship = world.addShip({ Driver = false })
 			local rider = world.addTarget({ Kind = "Seated", Vehicle = ship, Seat = "SeatP2", Faction = "Military" })
 			expect(rider.Seated).toBe(true)
-			local expected = candidates(world, ship.Model, "SeatP2")
+			local expected = candidates(world, ship.Model)
 			world.exitVehicle(rider.Player)
 			near(rootOf(rider.Player), expected.Right)
 		end)

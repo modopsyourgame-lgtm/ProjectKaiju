@@ -55,6 +55,41 @@ return function(t)
 		return events
 	end
 
+	t.test("밀폐 차량은 탑승자 외형과 추가 장비를 숨기고 하차 시 복구한다", function()
+		local world = newWorld()
+		local player, character, humanoid = addPerson(world, "Driver")
+		local part = character.PrimaryPart
+		part.Transparency = 0.25
+		humanoid.DisplayDistanceType = world.Enum.HumanoidDisplayDistanceType.Viewer
+		local vehicle = world.Vehicle.summonForTest("Mil_Tank_T1", CFrame.new(TANK_AT))
+		world.triggerSeat(player, seatOf(vehicle, "SeatDriver"))
+		expect(part.Transparency).toBe(1)
+		expect(humanoid.DisplayDistanceType).toBe(world.Enum.HumanoidDisplayDistanceType.None)
+		local extra = world.newInstance("Part", "Extra")
+		extra.Transparency = 0.5
+		extra.Parent = character
+		expect(extra.Transparency).toBe(1)
+		extra.Parent = nil
+		expect(extra.Transparency).toBe(0.5)
+		expect(world.Vehicle.eject(player)).toBe(true)
+		expect(part.Transparency).toBe(0.25)
+		expect(humanoid.DisplayDistanceType).toBe(world.Enum.HumanoidDisplayDistanceType.Viewer)
+	end)
+
+	t.test("민간 차량과 숨김을 끈 군 차량에서 캐릭터는 그대로 보인다", function()
+		local world = newWorld(function(cfg)
+			cfg.Occupants.HiddenByBase.Mil_Tank_T1 = false
+		end)
+		for i, id in { "Civ_Vehicle_1", "Eq_Tank_03" } do
+			local player, character = addPerson(world, "Person" .. i)
+			local vehicle = world.Vehicle.summonForTest(id, CFrame.new(TANK_AT))
+			world.triggerSeat(player, seatOf(vehicle, "SeatDriver"))
+			expect(world.seatOf(player)).toBe(seatOf(vehicle, "SeatDriver"))
+			expect(character.PrimaryPart.Transparency).toBe(0)
+			world.Vehicle.despawn(vehicle)
+		end
+	end)
+
 	t.describe("탑승(교차 탑승 허용, 괴수 불가)", function()
 		t.test("장갑차는 Config 인원까지만 좌석을 등록한다", function()
 			local id = "Mil_Apc_T1"
@@ -465,12 +500,24 @@ return function(t)
 			end
 		)
 
-		t.test("스스로 내린 사람(점프)은 재탑승 잠금이 없다", function()
+		t.test("밀폐 장비에서 점프로 내려도 차체 옆으로 이동한다", function()
 			local world = newWorld()
 			local player, vehicle = boardedDriver(world)
 			world.leaveSeat(player)
-			world.triggerSeat(player, seatOf(vehicle, "SeatDriver"))
-			expect(world.seatOf(player)).toBe(seatOf(vehicle, "SeatDriver"))
+			expect(world.seatOf(player)).toBeNil()
+			expect(player.Character.PrimaryPart.Position.X > TANK_AT.X + vehicle.PrimaryPart.Size.X / 2).toBe(true)
+		end)
+
+		t.test("민간 차량에서 점프로 내리면 재탑승 잠금이 없다", function()
+			local world = newWorld()
+			local player = addPerson(world, "Driver")
+			local vehicle = world.Vehicle.summonForTest("Civ_Vehicle_1", CFrame.new(TANK_AT))
+			local driver = seatOf(vehicle, "SeatDriver")
+			world.triggerSeat(player, driver)
+			expect(world.seatOf(player)).toBe(driver)
+			world.leaveSeat(player)
+			world.triggerSeat(player, driver)
+			expect(world.seatOf(player)).toBe(driver)
 		end)
 
 		t.test("VehicleService.eject: 앉아 있으면 true(사유 전달), 아니면 false", function()

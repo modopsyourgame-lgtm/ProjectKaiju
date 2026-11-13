@@ -5,6 +5,25 @@
 
 ## 현재 상태
 
+### 2026-11-14 미세 회전 크기 급변 수정 완료
+- 커밋 `a2f4016`: 임의의 수평 각도를 90°로 취급하던 차체·외형·손잡이·포탑 배율 계산을 연속적인 투영 길이로 교체했다. 0/90/180/270/360° 경계와 1°·45° 회귀 검증을 추가했다.
+- `lune run scripts/check` 전체 7단계 통과(1238.7초, `build/check-rotation-size.log`). git 작성자 SUL 확인.
+- 다음 연결 작업은 검사 중인 파일을 바꾸지 않도록 `build/rotation-work` 사본에서 진행했다. 세 축 UI·실제 외형 연결 및 남은 충돌/순회 계산은 아직 별도 미커밋 단계다.
+- 사본의 Studio 2인 시험에서 일반 보정과 각 클라이언트 60개 순회·바닥 정렬·CALIB·취소 복원 통과(`[ROTATION-2P] COMPLETE`, 2026-11-13 17:06 UTC). 초기 시험장 범위와 스폰 위치 타이밍 문제를 고쳐 처음부터 재실행했다. 실제 키/버튼 눈 확인과 연결 단계 전체 검사는 이어서 진행한다.
+
+### 2026-11-14 F8 세 축 보정 — 진행 중, 미커밋
+- 후속 진행: CalibrationLog는 이제 Yaw/Roll/Pitch 0~359 정수를 검사하며 기존 수평 전용 로그의 누락 축은 0으로 읽는다. collectCalibration은 세 축을 출력·Config 형식으로 기록한다. 파서 테스트 2개와 회전 계산 테스트 5개 통과. 별도 시험 로그를 읽어 최신 Yaw=355/Roll=180/Pitch=5 선택 확인(실제 보정표에 적용하지 않음).
+- 중요 미완료: 기존 크기 계산 Equipment.scaleHull, EquipmentVisual.attach, EquipmentGrip.localPoint, EquipmentRig.scale에서 yaw % 180 != 0을 모두 가로 배치로 간주한다. 미세 회전 시 크기 급변 방지를 위해 세 축 공통 경계/배율 계산으로 교체하고, 충돌·포탑 중심·손잡이·LOD에도 같은 변환을 연결해야 한다. 현재 F8 UI·실제 외형은 아직 변경하지 않았다.
+- Studio 확인, 자동 모델 조사·적용, README 사용법 갱신, 전체 검사, 커밋은 여전히 미완료다. 이 항목은 완료 처리하지 않는다.
+- 추가 요청 병합: Q/E 수평 ±5°, Shift+Q/E ±1°, Shift+T/Y 롤/피치 +5°, 각 축 −5°/+5° 버튼. 표시/CALIB는 정수 각도. 긴 수평 축과 앞뒤 축이 10° 이상 다른 순회 모델을 조사·미리 보정하고 목록 보고.
+- RotationStep/FineRotationStep/PreciseRotationStep/AxisMisalignmentDegrees를 Debug.DevTools.Calibration Config에 추가. EquipmentRotation에 정수 각도 순환과 수평 주축 조사 계산 추가. 관련 Lune는 총 5개 통과. 이 계산은 아직 UI·런타임에 연결되지 않았다.
+- 로그 파서는 현재 Yaw 0~270 및 90의 배수만 허용한다(CalibrationLog). 미세 회전을 연결할 때 0~359 정수와 Roll/Pitch를 검증하도록 확장하고 기존 로그의 누락 축은 0으로 처리해야 한다. collectCalibration과 Config 재적용도 함께 수정할 것.
+- 항공기의 날개 때문에 가장 긴 수평 축이 실제 기수와 다를 수 있다. 자동 축 조사 결과와 기존 기수 단서를 함께 보고하며, 실제 모델 조사·자동 적용은 아직 하지 않았다.
+- 사용자 요청: R 수평 / T 롤 / Y 피치 90도, 버튼·세 축 표시, 매 회전 시 외형 바닥 정렬, CALIB 세 축 저장/수집, 순회 모델의 뒤집힘 자동 조사·근거 있는 180도 롤 사전 적용, Studio·전체 검사 후 커밋.
+- 경로 조사: client/DevTools/Ui/Calibration, client/DevTools/Panel, shared/Util/EquipmentVisual·EquipmentRig, Controllers/EquipmentDetailController, Logic/CalibrationLog, tools/equipment/collectCalibration. 총 손잡이와 순회 미리보기 및 원거리 외형에도 같은 변환을 적용해야 한다.
+- 순수 EquipmentRotation 계산 모듈과 테스트 3개 추가: 세 축 순서 Yaw*Pitch*Roll, 축별 90도/360도, 64개 회전 조합에서 비대칭 외형의 배율 적용 후 바닥 정렬. 관련 Lune 3개 통과. 아직 런타임 연결은 하지 않았다.
+- 남은 일: 원본 파트 모서리 수집 및 공유 변환 연결(상세/원거리/총/포탑 중심), F8 세 축 상태와 취소 복원·T/Y 버튼/키·표시, CALIB 검증·수집·Config 반영, 뒤집힘 단서 조사와 자동 적용 목록, README, Studio 검증, 전체 scripts/check, 커밋. 전체 검사를 통과하지 않았으므로 커밋하지 않았다.
+
 ### 2026-11-13 플레이 피드백 2차: 8번 외형 복구·최종 검증 완료
 - 커밋 `68b3fd2`: 원본과 직접 삽입/Rojo 빌드 대조로 10개 모델의 위쪽 축을 복원하고, 7모델/20 FileMesh를 실제 경계가 있는 MeshPart로 변환했다. 모델/판정 크기와 공유 보정 자료를 재생성했다.
 - 원거리 외형은 원본 색을 유지한 큰 파트 최대 6개. 고정점까지 상세/간략 합산 1,500파트 제한, 긴 함선은 표면 거리 기준. 회색 좌석도 상세 외형 아래 숨긴다.

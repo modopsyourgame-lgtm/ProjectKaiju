@@ -3,6 +3,23 @@ return function(t)
 	local rules = t.load("shared/Logic/Equipment")
 	local dimensions = t.load("shared/Config/EquipmentDimensions")
 	local roster = t.load("shared/Data/EquipmentRoster")
+	t.test("미세 회전 크기는 0도와 90도 경계에서도 연속적이다", function()
+		local source = { Size = { 2, 4, 20 }, Center = { 0, 0, 0 }, Scale = { 1, 1, 1 } }
+		for _, angle in { 0, 90, 180, 270, 360 } do
+			local center = rules.scaleHull(source, source.Size, 30, { Yaw = angle })
+			for _, delta in { -0.001, 0.001 } do
+				local nearby = rules.scaleHull(source, source.Size, 30, { Yaw = angle + delta })
+				for axis = 1, 3 do
+					t.expect(math.abs(nearby.Size[axis] / center.Size[axis] - 1) < 0.001).toBe(true)
+				end
+			end
+		end
+		local one = rules.scaleHull(source, source.Size, 30, { Yaw = 1 })
+		t.expect(one.Size[2] < 6.1).toBe(true)
+		t.expect(one.Size[3]).toBeNear(30)
+		local diagonal = rules.orientedSize(source.Size, 45)
+		t.expect(diagonal[3]).toBeNear(22 / math.sqrt(2))
+	end)
 	t.test("장비 길이와 캐릭터 키의 비율은 실제 비율의 5% 이내다", function()
 		for _, entry in roster do
 			local real = dimensions.Length[entry.Id]

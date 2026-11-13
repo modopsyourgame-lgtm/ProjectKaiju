@@ -1,6 +1,7 @@
 --!strict
 -- 클라이언트 상세 외형의 독립 부품만 회전한다. 서버 차체·피격 판정은 건드리지 않는다.
 local Shared = script.Parent.Parent
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local Config = require(Shared:WaitForChild("Config"))
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRigs"))
 local Logic = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRig"))
@@ -11,7 +12,7 @@ function Rig.definition(id: string): any
 end
 function Rig.scale(id: string, length: number, yaw: number): number
 	local size = Data[id].Size
-	return length / (if yaw % 180 == 0 then size[3] else size[1])
+	return length / Equipment.orientedSize(size, yaw)[3]
 end
 function Rig.attach(skin: Model, anchor: BasePart, id: string, length: number, yaw: number, definition: any?): any
 	local config = Config.EquipmentRig

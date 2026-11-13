@@ -1,5 +1,6 @@
 --!strict
 local Shared = script.Parent.Parent
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local Config = require(Shared:WaitForChild("Config"))
 local Data = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentGrips"))
 local Sizes = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRigs"))
@@ -13,7 +14,7 @@ function Grip.localPoint(id: string, length: number, yaw: number, point: { numbe
 	if not size then
 		return Vector3.zero
 	end
-	local factor = length / (if yaw % 180 == 0 then size[3] else size[1])
+	local factor = length / Equipment.orientedSize(size, yaw)[3]
 	return CFrame.Angles(0, math.rad(yaw), 0)
 		:VectorToWorldSpace(Vector3.new(table.unpack(point or Grip.point(id))) * factor)
 end

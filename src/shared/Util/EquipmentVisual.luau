@@ -1,6 +1,7 @@
 --!strict
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = script.Parent.Parent
+local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Lod = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentLod"))
@@ -72,7 +73,7 @@ function EquipmentVisual.attach(
 	local origin = skin:GetAttribute("EquipmentSourceOrigin") or skin:GetPivot()
 	local rotation = CFrame.Angles(0, math.rad(yaw or 0), 0)
 	local size = skin:GetAttribute("EquipmentSourceSize") or skin:GetExtentsSize()
-	local length = if (yaw or 0) % 180 == 0 then size.Z else size.X
+	local length = Equipment.orientedSize({ size.X, size.Y, size.Z }, yaw or 0)[3]
 	local factor = if targetLength and length > 0 then targetLength / length else 1
 	for _, part in skin:GetDescendants() do
 		if part:IsA("BasePart") then

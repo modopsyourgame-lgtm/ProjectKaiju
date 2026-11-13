@@ -38,6 +38,7 @@ function TourStage.camera(stage, hudHeight)
 		return function() end, function() end
 	end
 	local previousType, previousFrame, previousFocus = camera.CameraType, camera.CFrame, camera.Focus
+	local viewOffset = stage.PrimaryPart.CFrame:VectorToWorldSpace(Vector3.new(table.unpack(settings.CameraAngle)))
 	local fog = Lighting.FogEnd
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	local density, haze
@@ -49,11 +50,7 @@ function TourStage.camera(stage, hudHeight)
 	local function frame()
 		local bounds, size = stage:GetBoundingBox()
 		local viewport = camera.ViewportSize
-		local view = CFrame.lookAt(
-			bounds.Position
-				+ stage.PrimaryPart.CFrame:VectorToWorldSpace(Vector3.new(table.unpack(settings.CameraAngle))),
-			bounds.Position
-		)
+		local view = CFrame.lookAt(bounds.Position + viewOffset, bounds.Position)
 		local corners = {}
 		for _, x in { -1, 1 } do
 			for _, y in { -1, 1 } do

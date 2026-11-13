@@ -454,11 +454,19 @@ local function openPanel()
 			showCalibration(message)
 		end
 	end, reviewHeight + tourCfg.HudGap)
-	local decisions =
-		{ { "유지 (1)", "Keep" }, { "교체 (2)", "Replace" }, { "삭제 (3)", "Delete" }, { "종료" } }
+	local decisions = {
+		{ "왼쪽 (Q)", -1 },
+		{ "오른쪽 (E)", 1 },
+		{ "유지 (1)", "Keep" },
+		{ "교체 (2)", "Replace" },
+		{ "삭제 (3)", "Delete" },
+		{ "종료" },
+	}
 	for index, item in decisions do
 		button(reviewBar, item[1], function()
-			if item[2] then
+			if type(item[2]) == "number" then
+				quality.rotate(item[2])
+			elseif item[2] then
 				quality.decide(item[2])
 			else
 				quality.stop()
@@ -469,15 +477,30 @@ local function openPanel()
 		})
 	end
 	local decisionKeys = { One = "Keep", Two = "Replace", Three = "Delete" }
-	Actions:BindActionAtPriority("EquipmentQualityDecision", function(_, state, input)
-		if not reviewBar.Visible or Input:GetFocusedTextBox() then
-			return Enum.ContextActionResult.Pass
-		end
-		if state == Enum.UserInputState.Begin then
-			quality.decide(decisionKeys[input.KeyCode.Name])
-		end
-		return Enum.ContextActionResult.Sink
-	end, false, cfg.Calibration.InputPriority, Enum.KeyCode.One, Enum.KeyCode.Two, Enum.KeyCode.Three)
+	Actions:BindActionAtPriority(
+		"EquipmentQualityDecision",
+		function(_, state, input)
+			if not reviewBar.Visible or Input:GetFocusedTextBox() then
+				return Enum.ContextActionResult.Pass
+			end
+			if state == Enum.UserInputState.Begin then
+				local key = input.KeyCode
+				if key == Enum.KeyCode.Q or key == Enum.KeyCode.E then
+					quality.rotate(if key == Enum.KeyCode.Q then -1 else 1)
+				else
+					quality.decide(decisionKeys[key.Name])
+				end
+			end
+			return Enum.ContextActionResult.Sink
+		end,
+		false,
+		cfg.Calibration.InputPriority,
+		Enum.KeyCode.One,
+		Enum.KeyCode.Two,
+		Enum.KeyCode.Three,
+		Enum.KeyCode.Q,
+		Enum.KeyCode.E
+	)
 
 	local function refreshOpener()
 		touchOpen.Visible = Input.TouchEnabled

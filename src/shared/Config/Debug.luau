@@ -56,6 +56,7 @@ return {
 				CameraPadding = 0.86, -- 임시값: 화면 여백
 				MinVisibleFraction = 0.2, -- 임시값: 매우 낮은 화면의 최소 구도 영역
 				ReviewHeaderHeight = 72, -- 임시값 (px): 이름, 검토 이유, 공유 장비 각 한 줄
+				ReviewTurnDegrees = 15, -- 임시값 (도): 품질 검토의 좌우 회전 간격
 				ReviewTextSize = 16, -- 임시값 (px)
 				HudWidth = 720, -- 임시값 (px)
 				HeaderHeight = 55, -- 임시값 (px)

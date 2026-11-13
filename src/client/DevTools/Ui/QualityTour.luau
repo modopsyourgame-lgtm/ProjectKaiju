@@ -9,12 +9,15 @@ local DevTools = Shared:WaitForChild("DevTools")
 local Review = require(DevTools:WaitForChild("QualityReview"))
 local Flags = require(DevTools:WaitForChild("EquipmentQualityFlags"))
 local Stage = require(script.Parent:WaitForChild("TourStage"))
+local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
+local turnStep = Config.Debug.DevTools.Calibration.Tour.ReviewTurnDegrees
 local QualityTour = {}
 
 function QualityTour.new(player, update, hudHeight)
 	local queue = Review.queue(Roster, Equipment.Appearances, Flags)
 	local index = 1
 	local preview, restore, watch
+	local originalPivot, frame, angle
 	local api = {}
 
 	local function clear()
@@ -59,7 +62,7 @@ function QualityTour.new(player, update, hudHeight)
 		local stage, _, size = Stage.create(character, model.Id, template, yaw, roll, pitch, false)
 		preview = stage
 		Visual.attach(template, stage, stage.PrimaryPart, size.Z, yaw, roll, pitch, -size.Y / 2)
-		local frame
+		originalPivot, angle = stage:GetPivot(), 0
 		frame, restore = Stage.camera(stage, hudHeight)
 		frame()
 		watch = RunService.RenderStepped:Connect(function()
@@ -69,6 +72,14 @@ function QualityTour.new(player, update, hudHeight)
 		end)
 		update(entry, index, #queue)
 		return nil
+	end
+
+	function api.rotate(direction)
+		if preview then
+			angle = Rotation.advance(angle, direction * turnStep)
+			preview:PivotTo(originalPivot * CFrame.Angles(0, math.rad(angle), 0))
+			frame()
+		end
 	end
 
 	function api.decide(decision)

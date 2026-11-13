@@ -19,5 +19,6 @@ return rules.registries(
 	require(config:WaitForChild("EquipmentDimensions")),
 	specs,
 	require(data:WaitForChild("EquipmentModels")),
-	require(data:WaitForChild("EquipmentAutoYaw"))
+	require(data:WaitForChild("EquipmentAutoYaw")),
+	require(config:WaitForChild("EquipmentCorrections"))
 )

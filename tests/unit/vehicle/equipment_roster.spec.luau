@@ -59,10 +59,12 @@ return function(t)
 				end
 			end
 			assert(gray, "회색 외형 차량이 필요하다")
-			dimensions.Corrections[direct] = { Scale = 1.1 }
-			dimensions.Corrections[fallback] = { Scale = 1.2 }
-			dimensions.Corrections[gray] = { Scale = 1.2 }
-			local updated = rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, models)
+			local corrections = {}
+			corrections[direct] = { Scale = 1.1 }
+			corrections[fallback] = { Scale = 1.2 }
+			corrections[gray] = { Scale = 1.2 }
+			local updated =
+				rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, models, nil, corrections)
 			for _, id in { direct, fallback } do
 				expect(updated.Geometry[id].Size[3]).toBeNear(base.Geometry[id].Size[3] * 1.1, 1e-6)
 			end

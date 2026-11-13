@@ -38,7 +38,7 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 		return
 	end
 	model:SetAttribute(Names.Attr.EquipmentAppearance, modelId)
-	local correction = Config.EquipmentDimensions.Corrections[modelId]
+	local correction = Config.EquipmentCorrections[modelId]
 	local yaw = if correction and correction.Yaw ~= nil then correction.Yaw else AutoYaw[modelId]
 	local geometry = EquipmentData.Geometry[entry.Id]
 	local length = if geometry then geometry.Size[3] else nil

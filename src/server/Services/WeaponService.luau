@@ -96,7 +96,7 @@ local CODE_NOT_OWNED = "NotOwned"
 local CODE_NOT_EQUIPPED = "NotEquipped"
 local CODE_INVALID = "Invalid"
 
-local HELD_MODEL_NAME = "HeldWeapon"
+local HELD_MODEL_NAME = Names.Child.HeldWeapon
 local RIG_R6 = "R6"
 local RIG_R15 = "R15"
 local RIG_ROOT = "Root"

@@ -191,11 +191,25 @@ local function openPanel()
 		status.TextColor3 = Color3.new(1, 1, 1)
 		status.Text = message
 	end
-	Input.InputBegan:Connect(function(input)
-		if panel.Visible and Input:GetFocusedTextBox() == nil then
-			local moved, text = calibration.move(input.KeyCode.Name)
+	Input.InputBegan:Connect(function(input, consumed)
+		if consumed or not panel.Visible or Input:GetFocusedTextBox() ~= nil then
+			return
+		end
+		local key = input.KeyCode.Name
+		if key == "R" then
+			local message = calibration.rotate(true)
+			if message then
+				showCalibration(message)
+			end
+		elseif key == "Minus" or key == "Equals" then
+			local message = calibration.scale(if key == "Minus" then -1 else 1, true)
+			if message then
+				showCalibration(message)
+			end
+		else
+			local moved, message = calibration.move(key)
 			if moved then
-				showCalibration(text)
+				showCalibration(message)
 			end
 		end
 	end)

@@ -1,8 +1,12 @@
 --!nonstrict
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
+local Workspace = game:GetService("Workspace")
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
+local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Names = require(Shared:WaitForChild("Names"))
 local settings = Config.Debug.DevTools.Calibration
 
@@ -16,7 +20,9 @@ function Calibration.new(player)
 			render:Disconnect()
 			render = nil
 		end
-		if active then
+		if active and active.Preview then
+			active.Preview:Destroy()
+		elseif active then
 			active.Vehicle:SetAttribute("EquipmentVisualLength", active.PreviousLength)
 			active.Vehicle:SetAttribute("EquipmentVisualYaw", active.PreviousYaw)
 			if active.Marker then
@@ -26,6 +32,9 @@ function Calibration.new(player)
 		end
 	end
 	local function show()
+		if active.Preview then
+			return
+		end
 		local body = active.Vehicle.PrimaryPart
 		if body == nil or active.Vehicle.Parent == nil then
 			stop()
@@ -38,7 +47,7 @@ function Calibration.new(player)
 	local function selectVehicle()
 		local character = player.Character
 		local origin = character and character:GetPivot().Position
-		local nearest, distance = nil, math.huge
+		local nearest, distance = nil, settings.SelectionDistance
 		if origin then
 			for _, model in CollectionService:GetTagged(Names.Tag.Vehicle) do
 				if
@@ -56,10 +65,87 @@ function Calibration.new(player)
 		end
 		return nearest
 	end
+	local function refreshPreview()
+		if not active.Preview then
+			return
+		end
+		local previous = active.Preview:FindFirstChild("EquipmentVisual")
+		if previous then
+			previous:Destroy()
+		end
+		EquipmentVisual.attach(
+			active.Template,
+			active.Preview,
+			active.Preview.PrimaryPart,
+			active.Length * active.Scale,
+			active.Yaw
+		)
+	end
+	local function startRifle(character)
+		if not character then
+			return nil
+		end
+		local held, source, template
+		for _, child in character:GetChildren() do
+			if child.Name == Names.Child.HeldWeapon and child:IsA("Model") and child.PrimaryPart then
+				local candidate = child:GetAttribute(Names.Attr.EquipmentAppearance)
+				local entry = candidate and EquipmentData.ById[candidate]
+				local visual = entry and EquipmentVisual.template(entry.Group, candidate)
+				if visual then
+					held, source, template = child, candidate, visual
+					break
+				end
+			end
+		end
+		if not held then
+			return nil
+		end
+		local preview = Instance.new("Model")
+		preview.Name = "CalibrationPreview"
+		local root = Instance.new("Part")
+		root.Anchored, root.CanCollide, root.CanTouch, root.CanQuery = true, false, false, false
+		root.Transparency = 1
+		root.CFrame = held.PrimaryPart.CFrame * CFrame.new(0, settings.RiflePreviewHeight, 0)
+		root.Parent = preview
+		preview.PrimaryPart = root
+		local saved = Config.EquipmentCorrections[source]
+		local scale = if saved then saved.Scale or 1 else 1
+		active = {
+			Character = character,
+			Held = held,
+			Preview = preview,
+			Template = template,
+			Id = source,
+			Length = (held:GetAttribute("EquipmentVisualLength") or held.PrimaryPart.Size.Z) / scale,
+			Scale = scale,
+			Yaw = held:GetAttribute("EquipmentVisualYaw") or 0,
+		}
+		refreshPreview()
+		preview.Parent = Workspace
+		render = RunService.RenderStepped:Connect(function()
+			if
+				active.Character ~= player.Character
+				or active.Held.Parent ~= active.Character
+				or not active.Held.PrimaryPart
+			then
+				stop()
+				return
+			end
+			root.CFrame = active.Held.PrimaryPart.CFrame * CFrame.new(0, settings.RiflePreviewHeight, 0)
+		end)
+		return source .. " · 소총 미리보기"
+	end
+
 	local function begin()
 		local vehicle = selectVehicle()
 		if not vehicle then
-			return "가까운 곳에 실제 외형이 있는 내 장비를 소환하세요"
+			local rifle = startRifle(player.Character)
+			if rifle then
+				return rifle
+			end
+		end
+		if not vehicle then
+			return "실제 외형 장비를 소환하거나 군 소총을 장착하세요"
 		end
 		local body = vehicle.PrimaryPart
 		local id = vehicle:GetAttribute(Names.Attr.EquipmentAppearance)
@@ -92,7 +178,7 @@ function Calibration.new(player)
 			highlight.Parent = marker
 			marker.Parent = workspace
 		end
-		local saved = Config.EquipmentDimensions.Corrections[id]
+		local saved = Config.EquipmentCorrections[id]
 		local previousLength = vehicle:GetAttribute("EquipmentVisualLength")
 		local previousYaw = vehicle:GetAttribute("EquipmentVisualYaw")
 		local startingScale = if saved then saved.Scale or 1 else 1
@@ -122,20 +208,34 @@ function Calibration.new(player)
 		end
 		return begin()
 	end
-	function api.rotate()
+	function api.rotate(keyboard)
+		if keyboard and not active then
+			return nil
+		end
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
 		active.Yaw = (active.Yaw + 90) % 360
-		active.Vehicle:SetAttribute("EquipmentVisualYaw", active.Yaw)
+		if active.Preview then
+			refreshPreview()
+		else
+			active.Vehicle:SetAttribute("EquipmentVisualYaw", active.Yaw)
+		end
 		return string.format("외형 회전 %d°", active.Yaw)
 	end
-	function api.scale(direction)
+	function api.scale(direction, keyboard)
+		if keyboard and not active then
+			return nil
+		end
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
 		active.Scale = math.clamp(active.Scale + direction * settings.ScaleStep, settings.MinScale, settings.MaxScale)
-		active.Vehicle:SetAttribute("EquipmentVisualLength", active.Length * active.Scale)
+		if active.Preview then
+			refreshPreview()
+		else
+			active.Vehicle:SetAttribute("EquipmentVisualLength", active.Length * active.Scale)
+		end
 		return string.format("외형 배율 %.2f", active.Scale)
 	end
 	function api.seat()
@@ -176,19 +276,11 @@ function Calibration.new(player)
 		if not active then
 			return "장비 보정을 먼저 여세요"
 		end
-		local names = {}
-		for name in active.Changed do
-			table.insert(names, name)
+		local values = { Yaw = active.Yaw, Scale = tonumber(string.format("%.3f", active.Scale)) }
+		if active.Marker then
+			values.Seats = active.Changed
 		end
-		table.sort(names)
-		local lines =
-			{ string.format("[%q] = { Yaw = %d, Scale = %.3f, Seats = {", active.Id, active.Yaw, active.Scale) }
-		for _, name in names do
-			local xyz = active.Changed[name]
-			table.insert(lines, string.format("  [%q] = { %.3f, %.3f, %.3f },", name, xyz[1], xyz[2], xyz[3]))
-		end
-		table.insert(lines, "} },")
-		print("[EQ_CALIBRATION] " .. table.concat(lines, "\n"))
+		print("[CALIB] " .. active.Id .. " " .. HttpService:JSONEncode(values))
 		return "Output에 보정값을 출력했습니다"
 	end
 	return api

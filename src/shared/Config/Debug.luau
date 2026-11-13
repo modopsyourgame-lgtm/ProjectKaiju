@@ -23,6 +23,9 @@ return {
 		PanelKey = "F8",
 		Calibration = {
 			MarkerSize = 0.55, -- 임시값 (studs)
+			SelectionDistance = 120, -- 임시값 (studs): 가까운 내 차량을 먼저 선택
+			RiflePreviewHeight = 3, -- 임시값 (studs): 손에 든 소총 위에 미리보기 표시
+			MaxSeatOffset = 600, -- 임시값 (studs): 보정 로그의 좌석 좌표 검증 한도
 			SeatStep = 0.15, -- 임시값 (studs)
 			ScaleStep = 0.025, -- 임시값
 			MinScale = 0.75, -- 임시값

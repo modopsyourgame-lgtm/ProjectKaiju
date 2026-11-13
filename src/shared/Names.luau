@@ -3,6 +3,7 @@
 -- 새 이름은 해당 섹션에 추가한다. 같은 섹션 안에서 값이 중복되면 tests/unit/names.spec 가 실패한다.
 
 return {
+	Child = { HeldWeapon = "HeldWeapon" },
 	-- 진영 식별자. Config/Logic 의 표 키와 같은 문자열을 쓴다.
 	Faction = {
 		Monster = "Monster",

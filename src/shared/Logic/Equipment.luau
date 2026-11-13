@@ -211,7 +211,8 @@ function Equipment.registries(
 	dimensions: any?,
 	specs: any?,
 	models: { [string]: boolean }?,
-	autoYaw: { [string]: number }?
+	autoYaw: { [string]: number }?,
+	corrections: any?
 ): { [string]: any }
 	local vehicles, rifles, weapons = copyRegistry(baseVehicles), copyRegistry(baseRifles), copyRegistry(baseWeapons)
 	local items, byId, legacy, geometry, appearances = {}, {}, {}, {}, {}
@@ -235,7 +236,7 @@ function Equipment.registries(
 				hull,
 				specs[entry.Base].Size,
 				Equipment.lengthStuds(dimensions, entry),
-				if modelId then dimensions.Corrections[modelId] else nil,
+				if modelId then (corrections or {})[modelId] else nil,
 				if modelId and autoYaw then autoYaw[modelId] else nil
 			)
 		end

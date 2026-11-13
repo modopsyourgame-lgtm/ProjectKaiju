@@ -6,10 +6,7 @@ local Geometry = require("./lib/Geometry")
 local Equipment = require("../../src/shared/Logic/Equipment")
 local Orientation = require("../../src/shared/Logic/EquipmentOrientation")
 local cfg = require("../../src/shared/Config/EquipmentOrientation")
-local configPath = "src/shared/Config/EquipmentCorrections.luau"
-local manual = if fs.isFile(configPath)
-	then require("../../src/shared/Config/EquipmentCorrections")
-	else require("../../src/shared/Config/EquipmentDimensions").Corrections
+local manual = require("../../src/shared/Config/EquipmentCorrections")
 local roster = require("../../src/shared/Data/EquipmentRoster")
 local models = require("../../src/shared/Data/EquipmentModels")
 

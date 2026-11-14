@@ -22,14 +22,14 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 
 ## Meshy 장비 외형 넣기
 
-1. [Meshy 제작표](docs/MESHY_TARGETS.md)에서 제작 대상의 장비 ID와 상한을 확인합니다. Meshy 원본을 `assets_raw/meshy/장비ID.glb`로 저장합니다. 예를 들어 Renault FT는 `Eq_Tank_01.glb`입니다. 포탑·포신이 회전해야 하는 모델은 각각 독립된 메시로 내보내고 파트 이름에 `Turret`, `Barrel`을 붙입니다.
-2. 프로젝트 폴더에서 `lune run scripts/import_meshy --dry-run`으로 GLB 삼각형 수를 검사합니다.
-3. Roblox Studio의 **File → Import**에서 GLB를 엽니다. **Upload to Roblox**를 켜고 게임에서 사용할 수 있는 소유자 계정이나 그룹으로 가져옵니다. [Roblox Studio 가져오기 안내](https://create.roblox.com/docs/studio/importer)
-4. Explorer에서 가져온 외형을 **Model 하나**로 묶고, 모델을 우클릭해 **Save to File**을 선택합니다. `assets_raw/meshy/장비ID.rbxm`으로 저장합니다. 회전할 파트는 합치지 않습니다.
-5. 프로젝트 폴더에서 `lune run scripts/import_meshy`를 실행합니다. 한 모델만 적용하려면 뒤에 장비 ID를 붙입니다. GLB와 RBXM은 같은 모델의 짝이어야 합니다. 원본 GLB가 없으면 동일 이름의 `.json`에 검증한 삼각형 총수를 `{"Triangles":12000}` 형식으로 적습니다. 표에서 길이가 미확인인 레이더는 확인한 실물 길이를 같은 JSON의 `LengthMeters` 항목에 넣습니다.
+1. [Meshy 제작표](docs/MESHY_TARGETS.md)에서 장비 ID를 확인하고 `assets_raw/meshy/optimized/장비ID.glb`에 최적화한 파일을 넣습니다. 예: `Eq_Tank_01.glb`. `assets_raw/meshy/` 바로 아래의 원본 GLB와 ZIP은 보관용이며 게임에 포함되지 않습니다.
+2. Blender가 설치된 PC에서 `lune run scripts/prepare_meshy`를 실행합니다. 결과는 `assets_raw/meshy/prepared/`에 저장됩니다. `verification.json`에서 메시당 삼각형 수를 확인할 수 있습니다. 다른 모델로 바꾸면 먼저 Config의 방향·포탑 범위를 확인합니다.
+3. Studio 편집 모드에서 **파일 → 가져오기** (`Ctrl+M`)를 누르고 `prepared` 폴더의 GLB를 파일 목록에서 `Ctrl+A`로 모두 선택합니다. 게임 소유자 계정이나 그룹으로 **Upload to Roblox**와 **Add to Workspace**를 켜고 가져오기 시작을 누릅니다. 루트 모델 이름은 확장자 없는 장비 ID로 둡니다. [Roblox Studio 가져오기 안내](https://create.roblox.com/docs/studio/importer)
+4. **파일 → 사본 다운로드**로 `build/MeshyStudioBatch.rbxl`에 저장한 뒤 `lune run scripts/import_meshy --studio-place build/MeshyStudioBatch.rbxl`을 실행합니다. 명령이 업로드된 모델을 `assets_raw/meshy/장비ID.rbxm`으로 나눠 저장하고 게임 외형에 등록합니다. 한 종만 처리할 때는 뒤에 장비 ID를 붙이거나, Explorer에서 모델을 우클릭해 **Save to File**로 `.rbxm`을 저장한 뒤 `lune run scripts/import_meshy 장비ID`를 실행합니다.
+5. 적용 전에 검증만 하려면 `--dry-run`을 붙입니다. 전처리 GLB 없이 직접 준비한 RBXM을 사용하면 동일 이름의 `.json`에 검증한 삼각형 수를 `{"Triangles":12000}` 형식으로 적습니다. 실물 길이가 미확인인 레이더는 기존 차체 길이를 쓰며 `LengthMeters`를 주면 해당 길이로 적용합니다.
 6. Studio를 Rojo에 연결해 가까이와 멀리서 외형을 확인합니다. 방향 자동 추정이 어려우면 Studio에서 앞이 **−Z**, 위가 **+Y**를 향하도록 정렬해 가져오거나 F8에서 보정합니다.
 
-가져오기 명령은 외형의 크기와 판정 상자를 맞추고 스크립트·좌석·표면 이미지와 충돌을 제거합니다. 포탑 분리가 가능한 부분을 자동으로 찾으며 원거리에서는 기존 간략 외형 규칙을 사용합니다.
+가져오기 명령은 외형의 크기와 판정 상자를 맞추고 스크립트·좌석·별도 표식 객체와 충돌을 제거합니다. Meshy의 메시 텍스처는 유지합니다. 분리한 포탑·포신을 조준에 연결하고 원거리에서는 기존 간략 외형 규칙을 사용합니다.
 
 ## 차량 탑승
 

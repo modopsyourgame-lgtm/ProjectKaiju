@@ -39,6 +39,10 @@
     "Count": 15010,
     "Source": "Import"
   },
+  "Eq_Artillery_06": {
+    "Count": 13898,
+    "Source": "Import"
+  },
   "Eq_Artillery_09": {
     "Count": 14798,
     "Source": "Import"
@@ -49,6 +53,10 @@
   },
   "Eq_Artillery_11": {
     "Count": 18668,
+    "Source": "Import"
+  },
+  "Eq_Artillery_15": {
+    "Count": 14099,
     "Source": "Import"
   },
   "Eq_Bomber_01": {
@@ -67,6 +75,14 @@
     "Count": 7487,
     "Source": "Import"
   },
+  "Eq_Bomber_17": {
+    "Count": 15000,
+    "Source": "Import"
+  },
+  "Eq_Fighter_01": {
+    "Count": 15000,
+    "Source": "Import"
+  },
   "Eq_Fighter_03": {
     "Count": 26134,
     "Source": "Import"
@@ -81,6 +97,10 @@
   },
   "Eq_Fighter_08": {
     "Count": 5197,
+    "Source": "Import"
+  },
+  "Eq_Fighter_11": {
+    "Count": 15000,
     "Source": "Import"
   },
   "Eq_Fighter_13": {
@@ -107,6 +127,10 @@
     "Count": 5190,
     "Source": "Import"
   },
+  "Eq_Helicopter_03": {
+    "Count": 14507,
+    "Source": "Import"
+  },
   "Eq_Helicopter_05": {
     "Count": 22452,
     "Source": "Import"
@@ -115,8 +139,24 @@
     "Count": 4237,
     "Source": "Import"
   },
+  "Eq_Helicopter_11": {
+    "Count": 14888,
+    "Source": "Import"
+  },
   "Eq_Helicopter_13": {
     "Count": 23658,
+    "Source": "Import"
+  },
+  "Eq_Helicopter_15": {
+    "Count": 14573,
+    "Source": "Import"
+  },
+  "Eq_Launcher_01": {
+    "Count": 14498,
+    "Source": "Import"
+  },
+  "Eq_Launcher_02": {
+    "Count": 14549,
     "Source": "Import"
   },
   "Eq_Launcher_06": {
@@ -125,6 +165,22 @@
   },
   "Eq_Launcher_10": {
     "Count": 30135,
+    "Source": "Import"
+  },
+  "Eq_Radar_02": {
+    "Count": 14093,
+    "Source": "Import"
+  },
+  "Eq_Radar_03": {
+    "Count": 15000,
+    "Source": "Import"
+  },
+  "Eq_Radar_04": {
+    "Count": 15000,
+    "Source": "Import"
+  },
+  "Eq_Radar_06": {
+    "Count": 13943,
     "Source": "Import"
   },
   "Eq_Rifle_02": {
@@ -155,13 +211,33 @@
     "Count": 6023,
     "Source": "ImportLimit"
   },
+  "Eq_Ship_02": {
+    "Count": 30000,
+    "Source": "Import"
+  },
   "Eq_Ship_05": {
     "Count": 75872,
     "Source": "PackLimit"
   },
+  "Eq_Ship_08": {
+    "Count": 30000,
+    "Source": "Import"
+  },
+  "Eq_Ship_11": {
+    "Count": 30000,
+    "Source": "Import"
+  },
   "Eq_Ship_15": {
     "Count": 75872,
     "Source": "PackLimit"
+  },
+  "Eq_Ship_16": {
+    "Count": 29999,
+    "Source": "Import"
+  },
+  "Eq_Tank_01": {
+    "Count": 14710,
+    "Source": "Import"
   },
   "Eq_Tank_04": {
     "Count": 36546,
@@ -181,6 +257,10 @@
   },
   "Eq_Tank_11": {
     "Count": 10032,
+    "Source": "Import"
+  },
+  "Eq_Tank_14": {
+    "Count": 12570,
     "Source": "Import"
   }
 }

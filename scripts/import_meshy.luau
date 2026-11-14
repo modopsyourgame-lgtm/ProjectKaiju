@@ -18,10 +18,12 @@ local roster = require("../src/shared/Data/EquipmentRoster")
 local registered = require("../src/shared/Data/EquipmentModels")
 local dimensions = require("../src/shared/Config/EquipmentDimensions")
 local lengths = require("../src/shared/Config/EquipmentMeshyLengths")
+local preparation = require("../src/shared/Config/EquipmentMeshyPreparation")
 local bases = require("../src/shared/Assets/Vehicles")
 local placeholders = require("../src/shared/Config/MilitaryVehiclePlaceholders")
 
 local raw = "assets_raw/meshy/"
+local prepared = raw .. "prepared/"
 local CFrame, Vector3 = rb.CFrame, rb.Vector3
 local visualClasses = { Part = true, MeshPart = true, WedgePart = true, CornerWedgePart = true }
 
@@ -53,6 +55,33 @@ local function literal(value)
 	return "{ " .. table.concat(entries, ", ") .. " }"
 end
 
+local function preparedRig(joints)
+	local turrets, barrels = {}, {}
+	for _, part in joints do
+		local n = part.Name:match("^Turret_(%d+)$")
+		local b = part.Name:match("^Barrel_(%d+)$")
+		if n then
+			turrets[tonumber(n)] = part
+		elseif b then
+			barrels[tonumber(b)] = part
+		end
+	end
+	local groups = {}
+	for i = 1, rigCfg.MaxGroups do
+		local t, b = turrets[i], barrels[i]
+		if t and b then
+			table.insert(groups, {
+				Turret = { t.Id },
+				Barrel = { b.Id },
+				YawPivot = { (t.Lo[1] + t.Hi[1]) / 2, t.Lo[2], (t.Lo[3] + t.Hi[3]) / 2 },
+				PitchPivot = { (b.Lo[1] + b.Hi[1]) / 2, (b.Lo[2] + b.Hi[2]) / 2, b.Hi[3] },
+			})
+		end
+	end
+	return { Groups = groups },
+		if #groups > 0 then "전처리에서 분리한 포탑·포신" else "회전할 별도 파트 없음"
+end
+
 local function prepare(entry, file, metadata, triangleCount)
 	local id = entry.Id
 	local partCap = cfg.MaxParts[entry.Group] or cfg.MaxParts.Vehicle
@@ -71,7 +100,11 @@ local function prepare(entry, file, metadata, triangleCount)
 		local part = source:Clone()
 		for _, child in part:GetChildren() do
 			assert(not child:IsA("DataModelMesh"), id .. ": Studio에서 MeshPart로 변환하세요")
-			child:Destroy()
+			if not (source:IsA("MeshPart") and child:IsA("SurfaceAppearance")) then
+				child:Destroy()
+			else
+				child:ClearAllChildren()
+			end
 		end
 		for key in part:GetAttributes() do
 			part:SetAttribute(key, nil)
@@ -88,7 +121,6 @@ local function prepare(entry, file, metadata, triangleCount)
 				id .. ": 업로드된 메시 ID 필요"
 			)
 			part.RenderFidelity = rb.Enum.RenderFidelity.Automatic
-			part.TextureContent = rb.Content.none
 		end
 		part.Parent = model
 		table.insert(parts, part)
@@ -116,6 +148,10 @@ local function prepare(entry, file, metadata, triangleCount)
 	assert(size.X > 0 and size.Y > 0 and size.Z > 0 and size.Magnitude < math.huge, id .. ": 외형 경계 오류")
 	local spec = bases[entry.Base] or placeholders[entry.Base]
 	local meters = lengths[id] or dimensions.Length[id] or metadata.LengthMeters
+	if not meters and entry.Group == "Radar" then
+		-- 실물 구성이 특정되지 않은 레이더는 기존 기준 차체 길이를 유지한다.
+		meters = cfg.Resize.Reference.Radar[3] * dimensions.ReferenceHeightMeters / dimensions.ReferenceHeightStuds
+	end
 	assert(
 		type(meters) == "number" and meters > 0 and meters < math.huge,
 		id .. ": JSON에 확인된 LengthMeters를 넣으세요"
@@ -127,7 +163,8 @@ local function prepare(entry, file, metadata, triangleCount)
 		ShipScale = dimensions.ShipScale,
 	}, entry)
 	local factor = targetLength / size.Z
-	model.WorldPivot = CFrame.identity
+	-- Studio reads the serialized optional property, not the runtime WorldPivot alias.
+	model.WorldPivotData = CFrame.identity
 	model:SetAttribute("EquipmentPartCount", #parts)
 	local bounds, joints = {}, {}
 	local unit = math.max(size.X, size.Z) * factor
@@ -144,8 +181,14 @@ local function prepare(entry, file, metadata, triangleCount)
 	local fitted = size * factor
 	local rigData = { Size = vector(fitted / unit), PartCount = #parts }
 	if rigCfg.Groups[entry.Group] then
-		local inferred, detail = rig.infer(joints, collision.bounds(joints), rigCfg)
+		local inferred, detail
+		if metadata.Prepared then
+			inferred, detail = preparedRig(joints)
+		else
+			inferred, detail = rig.infer(joints, collision.bounds(joints), rigCfg)
+		end
 		rigData.Groups, rigData.Reason = if inferred then inferred.Groups else {}, detail
+		assert(rig.validate(rigData, rigCfg), id .. ": 포탑·포신 설정을 확인하세요")
 		print(id, detail)
 	end
 	local result = {
@@ -182,13 +225,51 @@ local function prepare(entry, file, metadata, triangleCount)
 	return result
 end
 
-local selected, dryRun
-for _, arg in process.args do
+local selected, dryRun, studioPlace, replace
+local index = 1
+while index <= #process.args do
+	local arg = process.args[index]
 	if arg == "--dry-run" then
 		dryRun = true
+	elseif arg == "--replace" then
+		replace = true
+	elseif arg == "--studio-place" then
+		index += 1
+		studioPlace = assert(process.args[index], "Studio에서 저장한 .rbxl 경로가 필요합니다")
 	else
-		assert(not selected and targets[arg], "사용법: lune run scripts/import_meshy [장비ID] [--dry-run]")
+		assert(
+			not selected and targets[arg],
+			"사용법: lune run scripts/import_meshy [장비ID] [--dry-run] [--replace] [--studio-place 경로]"
+		)
 		selected = arg
+	end
+	index += 1
+end
+
+if studioPlace then
+	local workspace = rb.deserializePlace(fs.readFile(studioPlace)):GetService("Workspace")
+	local models = {}
+	for _, item in workspace:GetChildren() do
+		local id = item.Name
+		if targets[id] and (not selected or id == selected) and fs.isFile(prepared .. id .. ".glb") then
+			assert(not models[id], id .. ": Workspace에 이름이 같은 모델이 두 개 이상입니다")
+			if item:IsA("MeshPart") then
+				local model = rb.Instance.new("Model")
+				model.Name = id
+				item:Clone().Parent = model
+				item = model
+			end
+			assert(item:IsA("Model"), id .. ": Model 또는 MeshPart가 필요합니다")
+			models[id] = rb.serializeModel({ item })
+		end
+	end
+	for id in targets do
+		if (not selected or id == selected) and fs.isFile(prepared .. id .. ".glb") then
+			assert(models[id], id .. ": Workspace에서 Studio 가져오기 결과를 찾을 수 없습니다")
+		end
+	end
+	for id, data in models do
+		fs.writeFile(raw .. id .. ".rbxm", data)
 	end
 end
 
@@ -198,11 +279,15 @@ for _, entry in roster do
 	if not targets[id] or (selected and id ~= selected) then
 		continue
 	end
-	local glb, rbxm, json = raw .. id .. ".glb", raw .. id .. ".rbxm", raw .. id .. ".json"
+	local glb, rbxm, json = prepared .. id .. ".glb", raw .. id .. ".rbxm", raw .. id .. ".json"
 	if not fs.isFile(glb) and not fs.isFile(rbxm) then
 		continue
 	end
 	local metadata = if fs.isFile(json) then serde.decode("json", fs.readFile(json)) else {}
+	if fs.isFile(glb) then
+		metadata.Prepared = true
+		metadata.Yaw = metadata.Yaw or preparation.StudioYaw
+	end
 	local count = if fs.isFile(glb) then triangles(fs.readFile(glb)) else metadata.Triangles
 	assert(
 		type(count) == "number" and count > 0 and count % 1 == 0,
@@ -212,7 +297,7 @@ for _, entry in roster do
 	if not fs.isFile(rbxm) then
 		awaitingStudio = true
 		print(id, "GLB 검증 통과. README의 Studio 절차로 같은 이름의 .rbxm을 저장하세요.")
-	elseif registered[id] then
+	elseif registered[id] and not replace then
 		print(id, "이미 적용됨")
 	else
 		table.insert(updates, prepare(entry, rbxm, metadata, count))
@@ -229,23 +314,31 @@ end
 
 -- 전체 입력을 검증한 뒤 등록부와 판정 자료를 만든다.
 local files = {}
-local function insert(path, entry, nested)
+local function insert(path, key, value, nested)
 	local original = files[path] or fs.readFile(path)
 	local marker = if nested then "\n\t},\n\tSources = {" else "\n}"
 	local at = assert(if nested then original:find(marker, 1, true) else original:find("\n}%s*$"), path)
 	local indent = if nested then "\t\t" else "\t"
-	files[path] = original:sub(1, at) .. indent .. entry .. ",\n" .. original:sub(at + 1)
+	local entry = indent .. key .. " = " .. value .. ",\n"
+	local first = original:find("\n" .. indent .. key .. " = ", 1, true)
+	if first and first < at then
+		local nextEntry = original:find("\n" .. indent .. "[%w]", first + 1)
+		local following = math.min(nextEntry or at, at)
+		files[path] = original:sub(1, first) .. entry .. original:sub(following + 1)
+	else
+		files[path] = original:sub(1, at) .. entry .. original:sub(at + 1)
+	end
 end
 local references = "tools/equipment/triangle-reference.json"
 local referenceData = serde.decode("json", fs.readFile(references))
 for _, update in updates do
 	local entry = update.Entry
 	local id = entry.Id
-	insert("src/shared/Data/EquipmentModels.luau", id .. " = true")
-	insert("src/shared/Data/EquipmentRigs.luau", id .. " = " .. literal(update.Rig))
+	insert("src/shared/Data/EquipmentModels.luau", id, "true")
+	insert("src/shared/Data/EquipmentRigs.luau", id, literal(update.Rig))
 	if update.Hull then
-		insert("src/shared/Config/EquipmentHulls.luau", id .. " = " .. literal(update.Hull), true)
-		insert("src/shared/Config/EquipmentCollisionModels.luau", id .. " = " .. literal(update.Collision))
+		insert("src/shared/Config/EquipmentHulls.luau", id, literal(update.Hull), true)
+		insert("src/shared/Config/EquipmentCollisionModels.luau", id, literal(update.Collision))
 	end
 	referenceData[id] = update.Metrics
 	local folder = "assets/equipment/" .. entry.Group

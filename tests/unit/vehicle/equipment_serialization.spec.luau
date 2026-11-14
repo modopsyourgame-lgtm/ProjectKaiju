@@ -16,7 +16,21 @@ return function(t)
 			if fs.isFile(path) then
 				local source = rbx.deserializeModel(fs.readFile(path))
 				local built = root[entry.Group][entry.Id]
-				assert(rbx.serializeModel(source, true) == rbx.serializeModel({ built }, true), entry.Id)
+				assert(source[1].Name == built.Name, entry.Id)
+				for key, value in source[1]:GetAttributes() do
+					assert(built:GetAttribute(key) == value, entry.Id .. ": " .. key)
+				end
+				local hasPivot, pivot = pcall(function()
+					return source[1].WorldPivotData
+				end)
+				if hasPivot and pivot then
+					assert(built.WorldPivotData == pivot, entry.Id .. ": pivot")
+				end
+				-- Rojo may materialize default properties on the top-level Model. Compare the complete part trees.
+				assert(
+					rbx.serializeModel(source[1]:GetChildren(), true) == rbx.serializeModel(built:GetChildren(), true),
+					entry.Id
+				)
 				count += 1
 			end
 		end

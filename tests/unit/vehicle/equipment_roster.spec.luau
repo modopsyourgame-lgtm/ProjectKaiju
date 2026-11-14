@@ -48,24 +48,30 @@ return function(t)
 			end
 			specs.Wpn_Rifle_T1 = t.load("shared/Assets/Combat").Wpn_Rifle_T1
 			local hulls = t.load("shared/Config/EquipmentHulls")
-			local base = rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, models)
+			local available = table.clone(models)
+			local gray = "Eq_Tank_01" -- 설치 전/모델 누락 상황을 재현한다.
+			available[gray] = nil
+			local base = rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, available)
 			local direct, fallback = "Eq_Tank_04", "Eq_Tank_02"
 			expect(base.Appearances[direct]).toBe(direct)
 			expect(base.Appearances[fallback]).toBe(direct)
-			local gray
-			for _, entry in roster do
-				if not base.Appearances[entry.Id] and base.Geometry[entry.Id] then
-					gray = entry.Id
-					break
-				end
-			end
-			assert(gray, "회색 외형 차량이 필요하다")
+			expect(base.Appearances[gray]).toBeNil()
 			local corrections = {}
 			corrections[direct] = { Scale = 1.1 }
 			corrections[fallback] = { Scale = 1.2 }
 			corrections[gray] = { Scale = 1.2 }
-			local updated =
-				rules.registries(roster, vehicles, rifles, weapons, hulls, dimensions, specs, models, nil, corrections)
+			local updated = rules.registries(
+				roster,
+				vehicles,
+				rifles,
+				weapons,
+				hulls,
+				dimensions,
+				specs,
+				available,
+				nil,
+				corrections
+			)
 			for _, id in { direct, fallback } do
 				expect(updated.Geometry[id].Size[3]).toBeNear(base.Geometry[id].Size[3] * 1.1, 1e-6)
 			end
@@ -98,7 +104,7 @@ return function(t)
 		end
 	end)
 
-	t.test("Meshy 대상은 외형이 비어 있는 20개 단계의 대표 장비다", function()
+	t.test("Meshy 대상은 이전에 외형이 없던 20개 단계의 대표 장비다", function()
 		local targets = t.load("shared/Data/EquipmentMeshyTargets")
 		local models = t.load("shared/Data/EquipmentModels")
 		local count, totals = 0, {}

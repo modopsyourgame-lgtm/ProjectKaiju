@@ -172,7 +172,7 @@
     "Source": "Import"
   },
   "Eq_Radar_03": {
-    "Count": 15000,
+    "Count": 14999,
     "Source": "Import"
   },
   "Eq_Radar_04": {
@@ -220,11 +220,11 @@
     "Source": "PackLimit"
   },
   "Eq_Ship_08": {
-    "Count": 30000,
+    "Count": 29999,
     "Source": "Import"
   },
   "Eq_Ship_11": {
-    "Count": 30000,
+    "Count": 29999,
     "Source": "Import"
   },
   "Eq_Ship_15": {

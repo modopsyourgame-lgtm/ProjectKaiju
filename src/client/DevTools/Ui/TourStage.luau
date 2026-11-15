@@ -8,6 +8,7 @@ local settings = Config.Debug.DevTools.Calibration.Tour
 
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local Framing = require(Shared:WaitForChild("DevTools"):WaitForChild("PreviewFraming"))
+local FreeCamera = require(script.Parent:WaitForChild("FreeCamera"))
 local TourStage = {}
 
 local function part(parent, name, frame, size, color)
@@ -35,7 +36,7 @@ end
 function TourStage.camera(stage, hudHeight)
 	local camera = Workspace.CurrentCamera
 	if not camera then
-		return function() end, function() end
+		return function() end, function() end, function() end
 	end
 	local previousType, previousFrame, previousFocus = camera.CameraType, camera.CFrame, camera.Focus
 	local viewOffset = stage.PrimaryPart.CFrame:VectorToWorldSpace(Vector3.new(table.unpack(settings.CameraAngle)))
@@ -47,7 +48,11 @@ function TourStage.camera(stage, hudHeight)
 		atmosphere.Density, atmosphere.Haze = 0, 0
 	end
 	Lighting.FogEnd = math.max(fog, settings.PreviewFogEnd)
+	local releaseFreeCamera
 	local function frame()
+		if releaseFreeCamera then
+			return
+		end
 		local bounds, size = stage:GetBoundingBox()
 		local viewport = camera.ViewportSize
 		local view = CFrame.lookAt(bounds.Position + viewOffset, bounds.Position)
@@ -67,16 +72,32 @@ function TourStage.camera(stage, hudHeight)
 			+ (bounds.Position - view.LookVector * distance + view:VectorToWorldSpace(Vector3.yAxis * rise))
 		camera.Focus = CFrame.new(bounds.Position)
 	end
+	local function stopFreeCamera()
+		if releaseFreeCamera then
+			releaseFreeCamera()
+			releaseFreeCamera = nil
+		end
+	end
+	local function setFreeCamera(enabled)
+		if enabled and not releaseFreeCamera then
+			releaseFreeCamera = FreeCamera.start(camera, stage.PrimaryPart.Size.Magnitude)
+		elseif not enabled then
+			stopFreeCamera()
+			frame()
+		end
+	end
 	local connection = camera:GetPropertyChangedSignal("ViewportSize"):Connect(frame)
 	return frame,
 		function()
+			stopFreeCamera()
 			connection:Disconnect()
 			Lighting.FogEnd = fog
 			if atmosphere and atmosphere.Parent then
 				atmosphere.Density, atmosphere.Haze = density, haze
 			end
 			camera.CFrame, camera.Focus, camera.CameraType = previousFrame, previousFocus, previousType
-		end
+		end,
+		setFreeCamera
 end
 
 function TourStage.create(character, id, template, yaw, roll, pitch, markers)

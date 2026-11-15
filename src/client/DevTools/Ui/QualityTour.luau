@@ -28,6 +28,7 @@ function QualityTour.new(player, update, hudHeight)
 	local comparing = false
 	local preview, restore, watch
 	local originalPivot, frame, angle
+	local setFreeCamera
 	local api = {}
 
 	local function clear()
@@ -39,6 +40,7 @@ function QualityTour.new(player, update, hudHeight)
 			restore()
 			restore = nil
 		end
+		setFreeCamera = nil
 		if preview then
 			preview:Destroy()
 			preview = nil
@@ -83,7 +85,7 @@ function QualityTour.new(player, update, hudHeight)
 		preview = stage
 		Visual.attach(template, stage, stage.PrimaryPart, size.Z, yaw, roll, pitch, -size.Y / 2)
 		originalPivot, angle = stage:GetPivot(), 0
-		frame, restore = Stage.camera(stage, hudHeight)
+		frame, restore, setFreeCamera = Stage.camera(stage, hudHeight)
 		frame()
 		watch = RunService.RenderStepped:Connect(function()
 			if player.Character ~= character or not character.Parent then
@@ -104,6 +106,11 @@ function QualityTour.new(player, update, hudHeight)
 			angle = Rotation.advance(angle, direction * turnStep)
 			preview:PivotTo(originalPivot * CFrame.Angles(0, math.rad(angle), 0))
 			frame()
+		end
+	end
+	function api.setFreeCamera(enabled)
+		if setFreeCamera then
+			setFreeCamera(enabled)
 		end
 	end
 

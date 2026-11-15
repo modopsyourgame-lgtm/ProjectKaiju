@@ -21,6 +21,16 @@ return {
 		Enabled = true, -- 임시값: 출시 전에 false로 바꾸고 DevTools 폴더를 제거한다.
 		AllowedUserIds = { 11966953940, 2392673440 }, -- 임시값: modops_yourgame, Dark_Dragon2024
 		PanelKey = "F8",
+		FreeCamera = {
+			WorldSize = 60, -- 임시값 (studs): 일반 화면 이동 속도의 기준 크기
+			SpeedPerStud = 0.65, -- 임시값: 장비 크기 대비 초당 이동 거리
+			MinSpeed = 3, -- 임시값 (studs/초)
+			MaxSpeed = 240, -- 임시값 (studs/초)
+			SlowMultiplier = 0.2, -- 임시값: Shift 정밀 이동
+			LookRadiansPerPixel = 0.003, -- 임시값 (라디안/px)
+			PitchLimitDegrees = 88, -- 임시값: 위아래 시점 한계
+			MaxStep = 0.1, -- 임시값 (초): 창 전환 뒤 한 프레임의 최대 이동 시간
+		},
 		Calibration = {
 			RotationStep = 90, -- 고정값(사양): R/T/Y
 			InputPriority = 3000, -- 임시값: 보정 키가 게임 조작보다 우선

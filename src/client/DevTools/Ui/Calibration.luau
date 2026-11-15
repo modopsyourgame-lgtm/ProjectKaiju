@@ -342,7 +342,8 @@ function Calibration.new(player, updateTour, tourHudHeight)
 		local roll, pitch = values and values.Roll or 0, values and values.Pitch or 0
 		clearPreview()
 		local preview, floor, size = TourStage.create(character, model.Id, template, yaw, roll, pitch)
-		local frameCamera, restoreCamera = TourStage.camera(preview, tourHudHeight or settings.Tour.HeaderHeight)
+		local frameCamera, restoreCamera, setFreeCamera =
+			TourStage.camera(preview, tourHudHeight or settings.Tour.HeaderHeight)
 		index = target
 		active = {
 			Grip = if model.Group == "Rifle"
@@ -362,6 +363,7 @@ function Calibration.new(player, updateTour, tourHudHeight)
 			Pitch = pitch,
 			FrameCamera = frameCamera,
 			RestoreCamera = restoreCamera,
+			SetFreeCamera = setFreeCamera,
 		}
 		if active.GripMarker then
 			active.GripMarker.Parent = preview
@@ -382,6 +384,11 @@ function Calibration.new(player, updateTour, tourHudHeight)
 			return active ~= nil
 		end,
 	}
+	function api.setFreeCamera(enabled)
+		if active and active.SetFreeCamera then
+			active.SetFreeCamera(enabled)
+		end
+	end
 	function api.startTour()
 		if index then
 			stop()

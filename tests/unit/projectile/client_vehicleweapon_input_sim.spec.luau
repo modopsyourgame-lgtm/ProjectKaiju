@@ -375,6 +375,27 @@ return function(t)
 			expect(#fires(world)).toBe(count) -- 뗀 뒤로는 더 나가지 않는다
 		end)
 
+		t.test("F8에서 차량 무기 연사와 마우스·HUD 발사 입력을 차단한다", function()
+			local world = newWorld()
+			board(world, LAUNCHER_ID)
+			world.step(EQUIP_WAIT)
+			world.mouse1Down()
+			expect(#fires(world)).toBe(1)
+			world.player:SetAttribute(Names.Attr.DevToolsInputActive, true)
+			world.stepFrames(30, 0.1)
+			world.player:SetAttribute(Names.Attr.DevToolsInputActive, nil)
+			world.stepFrames(30, 0.1)
+			expect(#fires(world)).toBe(1)
+			world.mouse1Up()
+			world.player:SetAttribute(Names.Attr.DevToolsInputActive, true)
+			click(world)
+			controller(world).setFiring(true)
+			expect(#fires(world)).toBe(1)
+			world.player:SetAttribute(Names.Attr.DevToolsInputActive, nil)
+			click(world)
+			expect(#fires(world)).toBe(2)
+		end)
+
 		t.test(
 			"Semi(전차 포): 누르고 있어도 한 발만, 간격이 지난 뒤 다시 클릭하면 또 한 발",
 			function()

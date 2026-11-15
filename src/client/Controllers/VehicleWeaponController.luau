@@ -887,7 +887,11 @@ end
 
 -- 입력을 받아들일 수 있는 상태인가: 활성이고, 다른 UI 가 처리한 입력이 아니고, 텍스트 칸(채팅 등)에 포커스가 없다.
 local function canAct(s: State, gameProcessed: boolean): boolean
-	return not s.destroyed and s.active and not gameProcessed and not textBoxFocused()
+	return not s.destroyed
+		and s.active
+		and not s.player:GetAttribute(Names.Attr.DevToolsInputActive)
+		and not gameProcessed
+		and not textBoxFocused()
 end
 
 -- 발사 시작(마우스 누름·발사 버튼 누름). Auto 는 이후 Heartbeat 가 이어서 쏘고, Semi 는 이 한 번뿐이다.
@@ -1339,6 +1343,11 @@ function VehicleWeaponController.Init(ctx: Context)
 	end))
 	s.janitor:Add(UserInputService.InputEnded:Connect(function(input: InputObject)
 		onInputEnded(s, input)
+	end))
+	s.janitor:Add(player:GetAttributeChangedSignal(Names.Attr.DevToolsInputActive):Connect(function()
+		if player:GetAttribute(Names.Attr.DevToolsInputActive) then
+			s.firing = false
+		end
 	end))
 
 	-- 포탑이 있는 차량(Tag.Vehicle)마다 Rig 를 붙이고 뗀다

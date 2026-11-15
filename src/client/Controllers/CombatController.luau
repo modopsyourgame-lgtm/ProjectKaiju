@@ -556,7 +556,11 @@ end
 
 -- 입력을 받아들일 수 있는 상태인가: 살아 있고, 다른 UI 가 처리한 입력이 아니고, 텍스트 칸(채팅 등)에 포커스가 없다.
 local function canAct(s: State, gameProcessed: boolean): boolean
-	return not s.destroyed and s.alive and not gameProcessed and not textBoxFocused()
+	return not s.destroyed
+		and s.alive
+		and not s.player:GetAttribute(Names.Attr.DevToolsInputActive)
+		and not gameProcessed
+		and not textBoxFocused()
 end
 
 local function requestReload(s: State)
@@ -923,6 +927,11 @@ function CombatController.Init(ctx: Context)
 			s.dirty = true
 		end))
 	end
+	s.janitor:Add(player:GetAttributeChangedSignal(Names.Attr.DevToolsInputActive):Connect(function()
+		if player:GetAttribute(Names.Attr.DevToolsInputActive) then
+			s.firing = false
+		end
+	end))
 	s.janitor:Add(workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(function()
 		watchCamera(s)
 	end))

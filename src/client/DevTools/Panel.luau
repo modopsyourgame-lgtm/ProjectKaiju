@@ -6,6 +6,7 @@ local RotationInput = require(script.Parent:WaitForChild("Ui"):WaitForChild("Rot
 local RunService = game:GetService("RunService")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
+local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
 local Catalog = require(Shared:WaitForChild("UnlockCatalog"))
@@ -14,6 +15,7 @@ local cfg = Config.Debug.DevTools
 local player = Players.LocalPlayer
 
 local Calibration = require(script.Parent:WaitForChild("Ui"):WaitForChild("Calibration"))
+local FreeCamera = require(script.Parent:WaitForChild("Ui"):WaitForChild("FreeCamera"))
 local QualityTour = require(script.Parent:WaitForChild("Ui"):WaitForChild("QualityTour"))
 local Nameplates = require(script.Parent:WaitForChild("Ui"):WaitForChild("Nameplates"))
 
@@ -58,7 +60,61 @@ local function openPanel()
 	make("UISizeConstraint", panel, { MaxSize = Vector2.new(cfg.MaxPanelWidth, cfg.MaxPanelHeight) })
 	local tourCfg = cfg.Calibration.Tour
 	local axes = { { "Yaw", "수평" }, { "Roll", "롤" }, { "Pitch", "피치" } }
-	local tourHeight = tourCfg.HeaderHeight + cfg.RowHeight * (1 + #axes)
+	local cameraRow = if Input.KeyboardEnabled then cfg.RowHeight else 0
+	local function cameraControls(parent, top, primaryText, primary, reset)
+		if cameraRow == 0 then
+			return
+		end
+		button(parent, primaryText, primary, {
+			Position = UDim2.fromOffset(0, top),
+			Size = UDim2.new(0.24, -1, 0, cameraRow),
+		})
+		if reset then
+			button(parent, "전체 보기", reset, {
+				Position = UDim2.new(0.24, 0, 0, top),
+				Size = UDim2.new(0.18, -1, 0, cameraRow),
+			})
+		end
+		local hint = make("TextLabel", parent, {
+			Text = "WASD 이동 · Space/C 위아래 · 우클릭 드래그 · Shift 천천히",
+			Position = UDim2.new(if reset then 0.42 else 0.24, 0, 0, top),
+			Size = UDim2.new(if reset then 0.58 else 0.76, 0, 0, cameraRow),
+			BackgroundTransparency = 1,
+			TextColor3 = Color3.new(1, 1, 1),
+			TextScaled = true,
+			TextWrapped = true,
+		})
+		make("UITextSizeConstraint", hint, { MaxTextSize = 14 })
+	end
+	local worldCamera = make("Frame", gui, {
+		Name = "FreeCamera",
+		AnchorPoint = Vector2.new(0.5, 0),
+		Position = UDim2.new(0.5, 0, 0, tourCfg.HudGap),
+		Size = UDim2.new(0.96, 0, 0, cameraRow),
+		BackgroundColor3 = panel.BackgroundColor3,
+		Visible = false,
+	})
+	make("UISizeConstraint", worldCamera, { MaxSize = Vector2.new(tourCfg.HudWidth, cameraRow) })
+	local releaseWorldCamera
+	local function closeWorldCamera()
+		if releaseWorldCamera then
+			releaseWorldCamera()
+			releaseWorldCamera = nil
+			panel.Visible = true
+			worldCamera.Visible = false
+		end
+	end
+	local function openWorldCamera()
+		local camera = workspace.CurrentCamera
+		if camera and not releaseWorldCamera then
+			releaseWorldCamera = FreeCamera.start(camera, cfg.FreeCamera.WorldSize)
+			worldCamera.Visible = true
+			panel.Visible = false
+		end
+	end
+	cameraControls(worldCamera, 0, "카메라 종료 (F8)", closeWorldCamera)
+	local characterAdded = player.CharacterAdded:Connect(closeWorldCamera)
+	local tourHeight = tourCfg.HeaderHeight + cfg.RowHeight * (1 + #axes) + cameraRow
 	local tour = make("Frame", gui, {
 		Name = "CalibrationTour",
 		AnchorPoint = Vector2.new(0.5, 0),
@@ -158,10 +214,19 @@ local function openPanel()
 			})
 		end
 	end
+	cameraControls(tour, tourHeight - cameraRow, "자유 카메라", function()
+		calibration.setFreeCamera(true)
+	end, function()
+		calibration.setFreeCamera(false)
+	end)
 	local rigBar, rigTitle
 	local reviewBar, quality
 	local comparing = false
 	local function toggle()
+		if releaseWorldCamera then
+			closeWorldCamera()
+			return
+		end
 		if reviewBar and reviewBar.Visible then
 			quality.stop()
 			return
@@ -209,6 +274,13 @@ local function openPanel()
 		Position = UDim2.new(1, -6, 0, 3),
 		Size = UDim2.fromOffset(74, rowHeight - 6),
 	})
+	if cameraRow > 0 then
+		button(panel, "자유 카메라", openWorldCamera, {
+			AnchorPoint = Vector2.new(1, 0),
+			Position = UDim2.new(1, -84, 0, 3),
+			Size = UDim2.fromOffset(120, cameraRow - 6),
+		})
+	end
 	local status = make("TextLabel", panel, {
 		Name = "Status",
 		Text = "",
@@ -419,7 +491,7 @@ local function openPanel()
 	end)
 
 	local reviewHeader = tourCfg.ReviewHeaderHeight
-	local reviewHeight = reviewHeader + cfg.RowHeight
+	local reviewHeight = reviewHeader + cfg.RowHeight + cameraRow
 	reviewBar = make("Frame", gui, {
 		Name = "EquipmentQualityReview",
 		Visible = false,
@@ -502,6 +574,11 @@ local function openPanel()
 			decisionButtons[index - 2] = object
 		end
 	end
+	cameraControls(reviewBar, reviewHeight - cameraRow, "자유 카메라", function()
+		quality.setFreeCamera(true)
+	end, function()
+		quality.setFreeCamera(false)
+	end)
 	local decisionKeys = { One = "Keep", Two = "Replace", Three = "Delete" }
 	Actions:BindActionAtPriority(
 		"EquipmentQualityDecision",
@@ -528,14 +605,27 @@ local function openPanel()
 		Enum.KeyCode.E
 	)
 
-	local function refreshOpener()
-		touchOpen.Visible = Input.TouchEnabled
-			and not (panel.Visible or tour.Visible or rigBar.Visible or reviewBar.Visible)
+	local destroying = false
+	local function refreshInputState()
+		if destroying then
+			return
+		end
+		local active = panel.Visible or tour.Visible or rigBar.Visible or reviewBar.Visible or worldCamera.Visible
+		player:SetAttribute(Names.Attr.DevToolsInputActive, if active then true else nil)
+		touchOpen.Visible = Input.TouchEnabled and not active
 	end
-	for _, surface in { panel, tour, rigBar, reviewBar } do
-		surface:GetPropertyChangedSignal("Visible"):Connect(refreshOpener)
+	for _, surface in { panel, tour, rigBar, reviewBar, worldCamera } do
+		surface:GetPropertyChangedSignal("Visible"):Connect(refreshInputState)
 	end
-	refreshOpener()
+	gui.Destroying:Connect(function()
+		destroying = true
+		characterAdded:Disconnect()
+		closeWorldCamera()
+		calibration.stop()
+		quality.stop()
+		player:SetAttribute(Names.Attr.DevToolsInputActive, nil)
+	end)
+	refreshInputState()
 
 	Actions:BindActionAtPriority(
 		"EquipmentCalibrationRotation",

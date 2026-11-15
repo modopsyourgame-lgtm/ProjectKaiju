@@ -111,6 +111,7 @@ return {
 			Military = { "Wpn_Rifle_T1" },
 			Civilian = {},
 		} :: { [string]: { string } },
+		DefaultMilitaryRifleAppearance = "Eq_Rifle_09", -- 임시값: 기본 지급 소총에 M16A1 외형만 재사용
 		AutoEquipOnSpawn = true, -- 임시값(불리언): 스폰 때 첫 슬롯을 자동 장착
 		AutoReloadWhenEmpty = true, -- 임시값(불리언): 탄창이 비면 서버가 곧바로 재장전을 시작한다
 		GiveOnUnlock = true, -- 임시값(불리언): 상점에서 무기를 사면 살아 있는 동안 즉시 지급한다(ShopService.UnlockChanged)
@@ -119,7 +120,7 @@ return {
 	StateSendInterval = 0.1, -- 임시값 (초): 같은 플레이어에게 무기 상태 스냅샷을 보내는 최소 간격(변경을 모은다)
 
 	----------------------------------------------------------------------
-	-- 들고 있는 무기 외형(서버가 회색 박스를 손에 Weld). 위치는 붙이는 파트 기준 {오른쪽, 위, 앞(-Z 쪽이 앞이라 음수)} (studs).
+	-- 들고 있는 무기 외형의 위치는 붙이는 파트 기준 {오른쪽, 위, 앞(-Z 쪽이 앞이라 음수)} (studs).
 	----------------------------------------------------------------------
 	HeldOffset = {
 		R15 = { 0, -0.3, -1.0 }, -- 임시값: RightHand 기준

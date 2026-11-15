@@ -174,6 +174,9 @@ function MonsterBody.create(monsterId: string, stats: MonsterStats.Stats, info: 
 	local ok, geometryOrError = pcall(function(): MonsterStats.Geometry
 		local made = ModelFactory.create(monsterId)
 		model = made
+		if made:GetAttribute("IsPlaceholder") == false then
+			made:SetAttribute(Names.Attr.MonsterBodySize, made:GetExtentsSize())
+		end
 		local root = ensureRoot(made)
 		made.PrimaryPart = root
 		configureParts(made, root)

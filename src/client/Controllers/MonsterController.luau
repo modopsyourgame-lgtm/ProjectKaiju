@@ -167,7 +167,7 @@ local function restoreZoom(s: State)
 	end
 end
 
--- 내 캐릭터가 괴수이면 몸 높이로 줌 거리를 정하고, 아니면 원래 값으로 되돌린다.
+-- 실제 외형은 서버가 잰 크기로 줌 거리를 정하고, 괴수에서 나가면 원래 값으로 되돌린다.
 local function updateZoom(s: State)
 	if s.destroyed or s.originalMaxZoom == nil then
 		return -- 줌 거리를 다룰 수 없는 환경(원래 값을 못 읽었다)
@@ -177,11 +177,13 @@ local function updateZoom(s: State)
 		restoreZoom(s)
 		return
 	end
-	local height = body:GetExtentsSize().Y
+	local size = body:GetAttribute(Names.Attr.MonsterBodySize)
+	local height = if typeof(size) == "Vector3" then size.Y else body:GetExtentsSize().Y
 	if not Validate.number(height) or height <= 0 then
 		return -- 몸이 아직 완전하지 않다(파트가 없음). 다음 변경 때 다시 계산한다.
 	end
-	local ok, distances = pcall(MonsterStats.cameraDistances, s.monsterConfig, height)
+	local diagonal = if typeof(size) == "Vector3" then size.Magnitude else nil
+	local ok, distances = pcall(MonsterStats.cameraDistances, s.monsterConfig, height, diagonal)
 	if not ok then
 		Log.warn(LOG_TAG, "카메라 줌 계산 실패: %s", tostring(distances))
 		return
@@ -458,6 +460,9 @@ local function bindCharacter(s: State)
 		s.characterJanitor:Add(character:GetAttributeChangedSignal(Names.Attr.MonsterId):Connect(function()
 			updateZoom(s)
 			requestRefresh(s)
+		end))
+		s.characterJanitor:Add(character:GetAttributeChangedSignal(Names.Attr.MonsterBodySize):Connect(function()
+			updateZoom(s)
 		end))
 		for _, attribute in { Names.Attr.MonsterAttackCooldown, Names.Attr.MonsterOffWater } do
 			s.characterJanitor:Add(character:GetAttributeChangedSignal(attribute):Connect(function()

@@ -36,6 +36,7 @@ return {
 		EquippedWeapon = "EquippedWeapon", -- Character: 지금 손에 든 무기 ID(string, 4단계 WeaponService 가 설정). 들고 있지 않으면 설정되지 않는다(nil). 모든 클라이언트가 읽을 수 있다
 		-- 5a단계 괴수(MonsterService 가 괴수 캐릭터에 설정, 모든 클라이언트가 읽을 수 있다. 인간 캐릭터에는 없다). 5b 감지·9단계 건물 파괴가 의존한다.
 		MonsterId = "MonsterId", -- Character: 괴수 ID(string, 예 "Bio_Land_T1" = Names.Item)
+		MonsterBodySize = "MonsterBodySize", -- Character: 실제 괴수 외형의 경계 크기(Vector3)
 		KaijuAbilityEndsAt = "KaijuAbilityEndsAt",
 		KaijuAbilitySeq = "KaijuAbilitySeq",
 		KaijuMotionLocked = "KaijuMotionLocked",

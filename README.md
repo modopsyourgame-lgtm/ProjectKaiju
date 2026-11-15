@@ -35,7 +35,8 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 
 - 특수 능력은 **Q**, 레비아의 잠수·부상은 **Z**입니다. 모바일은 같은 이름의 버튼을 사용합니다. 베일은 비행 상태에서 시작합니다.
 - 괴수 GLB를 `assets_raw/meshy/kaiju/괴수ID.glb`에 넣고 `lune run scripts/prepare_meshy --kaiju`를 실행합니다. 예를 들어 몰튼은 `Mech_Land.glb` 또는 `Mech_Land_T1.glb`로 넣으면 `Mech_Land_T1.glb`로 저장됩니다. 변이체는 `Mech_Land_T2.glb`로 넣습니다.
-- 전처리된 모델은 `kaiju/prepared/`에 저장됩니다. `verification.json`의 `Review`에 남은 부위는 Studio 테스트에서 모델을 바라보고 **F8 → 괴수 부위 지정**으로 클릭해 순환합니다. **부위 보정값 저장**은 원래 파트 이름과 지정 이름을 `[CALIB] KAIJU` 줄에 출력합니다. 해당 이름으로 파트를 정리한 RBXM을 `models/`에 저장합니다. 변이체 텍스처용 RBXM의 파트 이름은 기본형과 같아야 합니다.
+- Studio 편집 모드에서 `kaiju/prepared/`의 GLB를 장비와 같은 방법으로 일괄 가져옵니다. 루트 모델 이름은 파일 이름과 같게 하고 **Upload to Roblox**와 **Add to Workspace**를 켭니다. 로컬 사본을 `build/KaijuImportedStudio.rbxl`로 저장한 뒤 `lune run scripts/import_kaiju build/KaijuImportedStudio.rbxl`을 실행하면 업로드된 메시와 텍스처가 `models/`에 저장됩니다. 변이체는 각자의 메시와 텍스처를 함께 사용합니다.
+- `verification.json`의 `Review`에 남은 부위는 Studio 테스트에서 모델을 바라보고 **F8 → 괴수 부위 지정**으로 클릭해 순환합니다. **부위 보정값 저장**은 원래 파트 이름과 지정 이름을 `[CALIB] KAIJU` 줄에 출력합니다.
 - `Review`에 몸통 한 개만 남은 모델은 Blender에서 움직일 부위를 별도 메시로 분리한 뒤 Studio에서 지정합니다.
 
 ## 차량 탑승

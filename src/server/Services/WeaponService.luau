@@ -196,7 +196,7 @@ local function applyOnEquip(record: Record, now: number)
 end
 
 ----------------------------------------------------------------------
--- 무기 외형(손에 붙는 회색 박스)
+-- 손에 붙는 무기 외형
 ----------------------------------------------------------------------
 
 local function destroyHeld(record: Record)
@@ -270,7 +270,12 @@ local function refreshHeld(record: Record)
 	local anchor = anchorPart :: BasePart
 
 	local info = WeaponData.Info[weaponId]
-	local model = ModelFactory.create(info.AssetId)
+	local assetId = info.AssetId
+	if record.Faction == Names.Faction.Military and weaponId == "Wpn_Rifle_T1" then
+		assetId = Config.Combat.Loadout.DefaultMilitaryRifleAppearance
+	end
+	local model = ModelFactory.create(assetId)
+	model:SetAttribute("AssetId", info.AssetId)
 	model.Name = HELD_MODEL_NAME
 	configureHeldParts(model)
 	local primary = primaryPartOf(model)

@@ -113,7 +113,10 @@ function ModelFactory.create(id: string, chassisOnly: boolean?): Model
 	local spec = Assets.get(id)
 
 	local design = KaijuDesign[id]
-	local real = if design then findRealModel(design.Asset) else findRealModel(id)
+	local texture = if design and design.Texture then findRealModel(design.Texture) else nil
+	-- Meshy 변이체는 원형과 UV 좌표가 달라 업로드한 메시와 텍스처를 함께 쓴다.
+	local variant = if texture and texture:GetAttribute("KaijuVariantGeometry") == true then texture else nil
+	local real = if design then variant or findRealModel(design.Asset) else findRealModel(id)
 	if not real and design and not design.Texture then
 		real = findRealModel(id)
 	end
@@ -130,8 +133,7 @@ function ModelFactory.create(id: string, chassisOnly: boolean?): Model
 			if length > 0 then
 				clone:ScaleTo(clone:GetScale() * spec.Size[axis] / length)
 			end
-			local texture = design.Texture and findRealModel(design.Texture)
-			if texture then
+			if texture and texture ~= variant then
 				for _, part in clone:GetDescendants() do
 					if not part:IsA("MeshPart") then
 						continue

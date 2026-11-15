@@ -52,7 +52,7 @@ export type Geometry = {
 	SpawnLift: number, -- 스폰 때 루트 중심의 지면(수면) 위 높이 = HipHeight + RootHeight / 2 + Body.SpawnClearance
 	CameraOffsetY: number, -- Humanoid.CameraOffset.Y = ModelHeight × Camera.OffsetPerBodyHeight
 }
-export type CameraDistances = { Max: number, Min: number } -- Player.CameraMaxZoomDistance / MinZoomDistance. Max = min(MaxZoomCap, 몸 높이 × MaxZoomPerBodyHeight), Min = min(Max, 몸 높이 × MinZoomPerBodyHeight)
+export type CameraDistances = { Max: number, Min: number } -- Player.CameraMaxZoomDistance / MinZoomDistance.
 
 -- 계열 기본값 표에서 그대로 읽는 Stat(AttackRate 는 기준 1.0, AttackRange 는 Melee.Range 가 기준값이다)
 local FAMILY_STATS = { "MaxHealth", "WalkSpeed", "RegenPerSecond", "DetectionRange", "AttackDamage" }
@@ -273,18 +273,22 @@ function MonsterStats.geometry(config: any, measure: Measure): Geometry
 	}
 end
 
--- 몸 높이(studs) → 카메라 줌 거리(클라이언트가 쓴다). 몸 높이가 유한한 양수가 아니면 error.
-function MonsterStats.cameraDistances(config: any, bodyHeight: number): CameraDistances
+-- 몸 높이와 실제 외형 대각선 길이(studs) → 카메라 줌 거리.
+function MonsterStats.cameraDistances(config: any, bodyHeight: number, bodyDiagonal: number?): CameraDistances
 	if not isPositive(bodyHeight) then
 		error("MonsterStats.cameraDistances: 몸 높이는 양의 유한한 숫자여야 한다", 2)
 	end
 	local camera = needTable(config, "Camera", "Config.Monster")
-	local maxZoom = math.min(
-		needNumber(camera, "MaxZoomCap", "Config.Monster.Camera"),
-		bodyHeight * needNumber(camera, "MaxZoomPerBodyHeight", "Config.Monster.Camera")
-	)
-	local minZoom = math.min(maxZoom, bodyHeight * needNumber(camera, "MinZoomPerBodyHeight", "Config.Monster.Camera"))
-	return { Max = maxZoom, Min = minZoom }
+	local maxZoom = bodyHeight * needNumber(camera, "MaxZoomPerBodyHeight", "Config.Monster.Camera")
+	local minZoom = bodyHeight * needNumber(camera, "MinZoomPerBodyHeight", "Config.Monster.Camera")
+	if bodyDiagonal and isPositive(bodyDiagonal) then
+		local radius = bodyDiagonal / 2
+			+ bodyHeight * math.abs(needNumber(camera, "OffsetPerBodyHeight", "Config.Monster.Camera"))
+		maxZoom = math.max(maxZoom, radius * needNumber(camera, "RealModelMaxZoomPerRadius", "Config.Monster.Camera"))
+		minZoom = math.max(minZoom, radius * needNumber(camera, "RealModelMinZoomPerRadius", "Config.Monster.Camera"))
+	end
+	maxZoom = math.min(maxZoom, needNumber(camera, "MaxZoomCap", "Config.Monster.Camera"))
+	return { Max = maxZoom, Min = math.min(maxZoom, minZoom) }
 end
 
 -- 거리 감쇠 비율: FalloffStart 이하 1, FalloffEnd 이상 MinDamageRatio, 사이는 선형(Ballistics 와 같은 공식)

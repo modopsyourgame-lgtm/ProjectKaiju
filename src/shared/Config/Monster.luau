@@ -180,6 +180,8 @@ return {
 	Camera = {
 		MaxZoomPerBodyHeight = 5, -- 임시값: Player.CameraMaxZoomDistance = 몸 높이 × 이 값
 		MinZoomPerBodyHeight = 0.7, -- 임시값: Player.CameraMinZoomDistance = 몸 높이 × 이 값(몸 안으로 파고들지 않게)
+		RealModelMinZoomPerRadius = 1.2, -- 임시값: 모델 경계와 시점 높이를 감싸는 반경 대비 최소 거리
+		RealModelMaxZoomPerRadius = 3, -- 임시값: 긴 모델도 충분히 멀리서 볼 수 있는 최대 거리
 		OffsetPerBodyHeight = 0.2, -- 임시값: Humanoid.CameraOffset.Y = 몸 높이 × 이 값(서버가 설정, 시선이 몸 위쪽을 보게)
 		MaxZoomCap = 2000, -- 임시값 (studs): 최대 줌 상한(버그 방어)
 	},

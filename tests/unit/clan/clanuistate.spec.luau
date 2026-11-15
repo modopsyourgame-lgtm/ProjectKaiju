@@ -8,6 +8,7 @@ return function(t)
 	local Names = t.load("shared/Names")
 	local Strings = t.load("shared/Config/Strings")
 	local Cfg = t.load("shared/Config/Clan")
+	Cfg.SubchannelsEnabled = true -- 구 하위 채널 UI 순수 규칙 호환. 실제 설정은 clan_coordination에서 별도 검사.
 
 	local CIVILIAN, MILITARY, MONSTER = Names.Faction.Civilian, Names.Faction.Military, Names.Faction.Monster
 	local FACTIONS = { CIVILIAN, MILITARY, MONSTER }

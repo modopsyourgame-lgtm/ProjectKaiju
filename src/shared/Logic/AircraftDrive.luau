@@ -54,7 +54,7 @@ export type State = {
 	Spool: number?,
 	Side: number?,
 }
-export type Input = { Throttle: number, Steer: number, Lift: number, Strafe: number? }
+export type Input = { Throttle: number, Steer: number, Lift: number, Strafe: number?, TargetPitch: number? }
 export type Context = { Clearance: number?, Altitude: number?, X: number, Z: number, Half: number? }
 export type Output = {
 	Velocity: Vec3,
@@ -136,6 +136,9 @@ function AircraftDrive.sanitizeInput(input: any, deadzone: number): Input
 	local result: Input = { Throttle = one("Throttle"), Steer = one("Steer"), Lift = one("Lift") }
 	if type(input) == "table" and input.Strafe ~= nil then
 		result.Strafe = one("Strafe")
+	end
+	if type(input) == "table" and isFinite(input.TargetPitch) then
+		result.TargetPitch = math.clamp(input.TargetPitch, -math.pi / 2, math.pi / 2)
 	end
 	return result
 end
@@ -319,6 +322,8 @@ local function stepFixedWing(
 		speed = math.min(math.max(speed, 0), maxSpeed)
 		if speed < takeoff then
 			pitch = 0
+		elseif input.TargetPitch ~= nil then
+			pitch = approach(pitch, math.clamp(input.TargetPitch, 0, takeoffPitch), pitchRate * dt)
 		elseif input.Lift > 0 then
 			pitch = math.min(pitch + pitchRate * input.Lift * dt, takeoffPitch)
 		else
@@ -339,7 +344,9 @@ local function stepFixedWing(
 			speed = speed - deceleration * -input.Throttle * dt
 		end
 		speed = math.min(math.max(speed, minFlight), maxSpeed)
-		if input.Lift ~= 0 then
+		if input.TargetPitch ~= nil then
+			pitch = approach(pitch, math.clamp(input.TargetPitch, -pitchDown, pitchUp), pitchRate * dt)
+		elseif input.Lift ~= 0 then
 			pitch = math.clamp(pitch + input.Lift * pitchRate * dt, -pitchDown, pitchUp)
 		else
 			pitch = approach(pitch, 0, autoLevel * dt)

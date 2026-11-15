@@ -47,7 +47,14 @@ return function(t)
 	end
 
 	local function baseWorld()
-		local world = ClientWorld.new({ controllers = {}, detectflight = true, screen = { 1280, 720 } })
+		local world = ClientWorld.new({
+			controllers = {},
+			detectflight = true,
+			config = function(config)
+				config.DesktopControls.Enabled = false
+			end,
+			screen = { 1280, 720 },
+		})
 		world.lookCamera(Vector3.new(0, 10, 0), Vector3.new(0, 10, -50))
 		return world
 	end

@@ -281,6 +281,7 @@ return function(t)
 			"ClanDelete",
 			"ClanAddChannel",
 			"ClanRemoveChannel",
+			"ClanPing",
 		}
 
 		t.test("Names.Remote 의 Clan 리모트는 계약의 10개이고 이름은 'Clan.동작' 형식", function()
@@ -291,7 +292,7 @@ return function(t)
 					expect({ key, name }).toEqual({ key, "Clan." .. string.sub(key, 5) })
 				end
 			end
-			local expected = { "ClanStateChanged" }
+			local expected = { "ClanStateChanged", "ClanPosition" }
 			for _, key in requests do
 				table.insert(expected, key)
 			end

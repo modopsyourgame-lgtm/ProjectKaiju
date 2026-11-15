@@ -40,6 +40,15 @@ return {
 		Swing = 28, -- 임시값 (도)
 		RingVelocity = 75, -- 임시값 (도/초)
 		ActionDuration = 0.55, -- 임시값 (초)
+		BlendRate = 8, -- 임시값 (1/초)
+		StrideHeightRatio = 0.35, -- 임시값: 몸 키 대비 보폭
+		BodyBob = 0.006, -- 임시값: 몸 키 대비 이동 상하폭
+		IdleBob = 0.002, -- 임시값: 부유형 호흡 상하폭
+		BodyRoll = 2, -- 임시값
+		SwimYaw = 4, -- 임시값 (도)
+		AttackPitch = 9, -- 임시값
+		AttackReach = 0.025, -- 임시값 (도, 몸 길이 비율)
+		PhaseOffset = 1.57, -- 임시값 (라디안): 여러 다리 파동 간격
 	},
 	Segmentation = {
 		MaxTriangles = 19000, -- 고정값(사양): 개별 메시

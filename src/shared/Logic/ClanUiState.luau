@@ -239,6 +239,9 @@ local function fillMember(panel: Panel, args: Args, slot: any)
 	panel.DeleteText = textAt(strings, "Clan", if isOwner and args.ConfirmingDelete then "DeleteConfirm" else "Delete")
 
 	-- 무전 하위 채널(민간인·군대 클랜만). 지원하지 않는 진영(괴수)은 안내 문구만.
+	if cfg.SubchannelsEnabled == false then
+		return
+	end
 	if slot.ChannelsSupported ~= true then
 		panel.ChannelsNotSupportedText = textAt(strings, "Clan", "ChannelNotSupported")
 		return

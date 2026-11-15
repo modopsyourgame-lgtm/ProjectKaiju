@@ -14,6 +14,10 @@ return function(t)
 	local STEP = 0.25
 
 	local function newWorld(config)
+		config = config or {}
+		config.Clan = function(c)
+			c.SubchannelsEnabled = true
+		end -- 부팅하지 않는 구 무전의 회귀 검사
 		local world = ServiceWorld.new({
 			services = SERVICES,
 			combat = { fakes = { "SpawnService" } },

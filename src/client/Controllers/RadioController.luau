@@ -968,6 +968,7 @@ end
 
 local RadioController = {
 	Name = "RadioController",
+	Enabled = false, -- 주파수·음성 무전 UI는 부팅하지 않는다.
 	Priority = 81,
 }
 

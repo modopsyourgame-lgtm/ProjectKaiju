@@ -90,7 +90,8 @@ return function(t)
 						"Build.Place",
 						"Build.Rotate",
 						"Build.Demolish",
-						"Radio.Talk",
+						"Clan.Share",
+						"Vehicle.Prepare",
 					}
 				do
 					expect(ids[id]).toBe(true)

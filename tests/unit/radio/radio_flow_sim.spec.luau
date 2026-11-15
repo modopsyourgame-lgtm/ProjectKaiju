@@ -27,7 +27,16 @@ return function(t)
 		if withClan then
 			services = { "DataService", "FactionService", "RelationService", "ClanService", "RadioService" }
 		end
-		local world = ServiceWorld.new({ services = services, combat = { fakes = { "SpawnService" } }, radio = true })
+		local world = ServiceWorld.new({
+			config = {
+				Clan = function(c)
+					c.SubchannelsEnabled = true
+				end,
+			},
+			services = services,
+			combat = { fakes = { "SpawnService" } },
+			radio = true,
+		})
 		expect(world.init()).toBeNil()
 		expect(world.start()).toBeNil()
 		world.advance(1)

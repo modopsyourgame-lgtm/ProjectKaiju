@@ -50,6 +50,7 @@ export type SpawnRequest = {
 	FireSeq: number?,
 	ServerVisual: boolean?,
 	HomingTarget: Model?,
+	HomingPosition: Vector3?,
 	HomingTurnRate: number?,
 	OwnerKey: string?,
 	PelletVelocities: { Vector3 }?, -- 거치 산탄총의 차량 피격용 펠릿. 시각 효과는 대표 투사체 하나를 쓴다.
@@ -64,7 +65,8 @@ type ProjectileRecord = {
 	Spec: Projectile.Spec,
 	State: Projectile.State,
 	Guidance: {
-		Target: Model,
+		Target: Model?,
+		Goal: Vector3?,
 		Position: Projectile.Vec3,
 		Velocity: Projectile.Vec3,
 		TurnRate: number,
@@ -440,6 +442,16 @@ local function requestShapeOk(req: any): boolean
 	if not validInstanceList(req.IgnoreInstances) then
 		return false
 	end
+	if
+		req.HomingPosition ~= nil
+		and (
+			not Validate.vector3(req.HomingPosition)
+			or not Validate.finite(req.HomingTurnRate)
+			or req.HomingTurnRate <= 0
+		)
+	then
+		return false
+	end
 	if not validTargetFactions(req.TargetFactions) then
 		return false
 	end
@@ -523,9 +535,10 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 		Id = nextId,
 		Spec = spec,
 		State = Projectile.newState(),
-		Guidance = if req.HomingTarget and req.HomingTurnRate
+		Guidance = if (req.HomingTarget or req.HomingPosition) and req.HomingTurnRate
 			then {
 				Target = req.HomingTarget,
+				Goal = req.HomingPosition,
 				Position = spec.Origin,
 				Velocity = spec.Velocity,
 				TurnRate = req.HomingTurnRate,
@@ -855,9 +868,18 @@ local function advanceRecord(
 	if guidance == nil then
 		return Projectile.advance(record.Spec, record.State, dt, maxStep)
 	end
-	local target = if guidance.Target.Parent ~= nil then guidance.Target:FindFirstChild(ROOT_PART) else nil
-	local player = Players:GetPlayerFromCharacter(guidance.Target)
-	local humanoid = guidance.Target:FindFirstChildOfClass("Humanoid")
+	local model = guidance.Target
+	local target = if model and model.Parent ~= nil then model:FindFirstChild(ROOT_PART) else nil
+	local player = if model then Players:GetPlayerFromCharacter(model) else nil
+	local humanoid = if model then model:FindFirstChildOfClass("Humanoid") else nil
+	if guidance.Goal then
+		guidance.Velocity = Projectile.steer(
+			guidance.Velocity,
+			guidance.Position,
+			toVec(guidance.Goal),
+			guidance.TurnRate * math.min(dt, maxStep)
+		)
+	end
 	if
 		target
 		and target:IsA("BasePart")

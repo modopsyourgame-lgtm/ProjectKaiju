@@ -173,6 +173,9 @@ return {
 		ModInstall = "Mod.Install", -- RemoteFunction, 클라이언트→서버: 개조 설치 요청 (vehicle: Instance(차량 Model), modId: string, option: string?(무기 거치만: 거치할 무기 상품 ID)) → (ok, code)
 		-- 11단계 무전(docs/stages/stage-11.md §6). 송신 상태·대상·멤버는 서버가 정하고 클라이언트는 의도(주파수 번호·채널 ID·대상 종류·키 눌림)만 보낸다
 		RadioGetState = "Radio.GetState", -- RemoteFunction, 클라이언트→서버: 무전 스냅샷(내 주파수·클랜 채널 목록·대상·음성 자격·송신 중) 조회 → Snapshot?. 괴수·진영 미선택이면 nil. 인자 없음(있어도 무시)
+		ClanPing = "Clan.Ping", -- RemoteFunction: 좌표 X,Y,Z 또는 인자 없이 내 위치 공유
+		VehiclePrepare = "Vehicle.Prepare", -- RemoteEvent: H 누름/뗌, 준비 시간은 서버가 측정
+		ClanPosition = "Clan.Position", -- RemoteEvent: 같은 활성 클랜의 위치 표시
 		RadioState = "Radio.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무전 스냅샷 갱신(Snapshot, Seq 로 순서 보장)
 		RadarState = "Radar.State", -- RemoteEvent, 서버→진영별 레이더 화면
 		RadarLock = "Radar.Lock", -- RemoteEvent, 클라이언트→서버: 포착한 괴수의 UserId

@@ -80,7 +80,12 @@ return function(t)
 			controllers = controllers,
 			aircraft = true,
 			touchOnly = o.touchOnly,
-			config = o.config,
+			config = function(config)
+				config.DesktopControls.Enabled = false
+				if o.config then
+					o.config(config)
+				end
+			end,
 		})
 		world.player.UserId = 7
 		world.init() -- 원본 컨트롤러가 있으면 Init, 컨트롤러 사이 표(world.ctx)를 만든다

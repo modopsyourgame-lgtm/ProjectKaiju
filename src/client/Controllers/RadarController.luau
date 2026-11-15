@@ -336,7 +336,11 @@ function RadarController.Start()
 			local position = if character then character:GetPivot().Position else camera.CFrame.Position
 			if coordinates.Visible then
 				local x, z = Radar.mapCell(Config.Map.Size, cfg.GridScale, position.X, position.Z)
-				coordinates.Text = if character and x and z then string.format("X %03d  Z %03d", x, z) else ""
+				coordinates.Text = if character
+						and x
+						and z
+					then string.format("X %03d  Y %d  Z %03d", x, math.round(position.Y), z)
+					else ""
 			end
 			local iconMargin = compassCfg.IconWidth / math.max(compassCfg.IconWidth, strip.AbsoluteSize.X) / 2
 			for _, source in sources do

@@ -433,8 +433,10 @@ function ClanService.Init(ctx: { Services: { [string]: any } })
 	Net.onServerInvoke(Names.Remote.ClanJoinByName, ClanService.joinByName)
 	Net.onServerInvoke(Names.Remote.ClanLeave, ClanService.leave)
 	Net.onServerInvoke(Names.Remote.ClanDelete, ClanService.delete)
-	Net.onServerInvoke(Names.Remote.ClanAddChannel, ClanService.addChannel)
-	Net.onServerInvoke(Names.Remote.ClanRemoveChannel, ClanService.removeChannel)
+	if cfg.SubchannelsEnabled then
+		Net.onServerInvoke(Names.Remote.ClanAddChannel, ClanService.addChannel)
+		Net.onServerInvoke(Names.Remote.ClanRemoveChannel, ClanService.removeChannel)
+	end
 	janitor:Add(Players.PlayerAdded:Connect(onPlayerAdded))
 	janitor:Add(Players.PlayerRemoving:Connect(onPlayerRemoving))
 	janitor:Add(factions.FactionChanged:Connect(function(player: Player)

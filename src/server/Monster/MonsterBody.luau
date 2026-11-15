@@ -18,10 +18,9 @@ local function connectSegments(model: Model, root: BasePart)
 	if model:GetAttribute("IsPlaceholder") ~= false then
 		return
 	end
-	local rig = require(Shared:WaitForChild("Logic"):WaitForChild("KaijuRig"))
 	local segments = {}
 	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part ~= root and rig.segment(part.Name) then
+		if part:IsA("BasePart") and part ~= root then
 			segments[part] = true
 		end
 	end

@@ -44,6 +44,8 @@ return function(t)
 		mods[name] = t.load("shared/Logic/" .. name)
 	end
 	local ctx = {
+		ClanCoordination = t.load("shared/Config/ClanCoordination"),
+		FirePreparation = t.load("shared/Config/FirePreparation"),
 		Mods = mods,
 		Ui = Ui,
 		Hud = Hud,

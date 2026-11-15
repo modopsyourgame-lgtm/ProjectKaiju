@@ -75,7 +75,12 @@ return function(t)
 			screen = opts.screen,
 			touchOnly = opts.touchOnly,
 			noPlayerGui = opts.noPlayerGui,
-			config = opts.config,
+			config = function(config)
+				if opts.config then
+					opts.config(config)
+				end
+				config.Clan.SubchannelsEnabled = true
+			end, -- 구 하위 채널 UI 호환 검사
 		})
 		world.clanState = opts.state or stateOf(1)
 		world.server[GET_STATE] = function()

@@ -48,6 +48,8 @@ function HudCtx.new(t, options)
 		Ui = t.load("shared/Config/Ui"),
 		Hud = hud,
 		Platform = t.load("shared/Config/Platform"),
+		ClanCoordination = t.load("shared/Config/ClanCoordination"),
+		FirePreparation = t.load("shared/Config/FirePreparation"),
 		Quality = t.load("shared/Config/Quality"),
 		Combat = t.load("shared/Config/Combat"),
 		Base = t.load("shared/Config/Base"),

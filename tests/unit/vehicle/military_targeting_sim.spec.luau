@@ -122,7 +122,26 @@ return function(t)
 			world.advance(1)
 			world.fireEvent(artillery.Player, "VehicleFire", 1, forward, world.serverTime, 1, "Radar", 1)
 			expect(weapon.getCounters().Rejected.UnsupportedMode).toBe(1)
-			world.fireEvent(artillery.Player, "VehicleFire", 1, forward, world.serverTime, 2, "Coordinate", 500, 440)
+			local targetHeight = world.Config.Map.GroundY + 40
+			world.fireEvent(
+				artillery.Player,
+				"VehicleFire",
+				1,
+				forward,
+				world.serverTime,
+				2,
+				"Coordinate",
+				500,
+				440,
+				targetHeight
+			)
+			expect(projectile.getLiveCount()).toBe(0) -- 포탑·포신이 맞춰지기 전에는 발사하지 않는다.
+			for _ = 1, 240 do
+				world.stepFrames(1, 1 / 30)
+				if projectile.getLiveCount() > 0 then
+					break
+				end
+			end
 			expect(projectile.getLiveCount()).toBe(1)
 			local shot = world.firedTo(artillery.Player, "ProjectileSpawned")[1].args[1]
 			expect(shot.Velocity.Y).toBeGreaterThan(100)
@@ -133,7 +152,7 @@ return function(t)
 				Gravity = shot.Gravity,
 			}, shot.Lifetime)
 			expect(point.x).toBeNear(x, 1e-4)
-			expect(point.y).toBeNear(world.Config.Map.GroundY, 1e-4)
+			expect(point.y).toBeNear(targetHeight, 1e-4)
 			expect(point.z).toBeNear(z, 1e-4)
 			expect({ Radar.mapCell(world.Config.Map.Size, world.Config.Radar.GridScale, x, z) }).toEqual({ 500, 440 })
 			expect(Radar.cellCenter(10000, 1000, 1000, 440)).toBeNil()

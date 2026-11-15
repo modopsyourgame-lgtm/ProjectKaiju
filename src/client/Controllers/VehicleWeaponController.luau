@@ -705,6 +705,17 @@ local function computeAim(s: State): Aim?
 	end
 	local viewport = camera.ViewportSize
 	local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
+	local desktop = s.config.DesktopControls
+	if
+		desktop
+		and desktop.Enabled
+		and desktop.MouseAim
+		and not s.mobile
+		and camera.CameraType ~= Enum.CameraType.Scriptable
+	then
+		local pointer = UserInputService:GetMouseLocation()
+		ray = camera:ScreenPointToRay(pointer.X, pointer.Y)
+	end
 	local rayDirection = ray.Direction.Unit
 
 	s.rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -808,9 +819,9 @@ local function tryShoot(s: State, now: number): boolean
 		return false
 	end
 	local targeting: any = s.controllers.TargetingController
-	local mode, first, second = nil, nil, nil
+	local mode, first, second, height = nil, nil, nil, nil
 	if cfg.Targeting ~= nil and targeting ~= nil then
-		mode, first, second = targeting.getShot(s.weaponId)
+		mode, first, second, height = targeting.getShot(s.weaponId)
 		if mode == "Pending" then
 			return false
 		end
@@ -833,7 +844,7 @@ local function tryShoot(s: State, now: number): boolean
 	if mode == nil or mode == "Direct" then
 		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq)
 	else
-		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq, mode, first, second)
+		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq, mode, first, second, height)
 	end
 
 	-- 로컬 즉시 표시: 투사체(포구 추정에서 탄속으로)·포구 섬광·카메라 반동

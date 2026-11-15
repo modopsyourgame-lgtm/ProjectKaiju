@@ -286,6 +286,14 @@ local function refreshHeld(record: Record)
 	end
 
 	local offset: { number } = Config.Combat.HeldOffset[offsetKey]
+	local pose = Config.WeaponPose
+	local poseSpec = pose and pose.Enabled and pose.ByClass[info.Class]
+	local torso = character:FindFirstChild(if rigKey == RIG_R6 then "Torso" else "UpperTorso")
+	if poseSpec and torso and torso:IsA("BasePart") then
+		anchor = torso
+		offset = poseSpec.Grip
+		model:SetAttribute("WeaponPoseClass", info.Class)
+	end
 	model:PivotTo(anchor.CFrame * CFrame.new(offset[1], offset[2], offset[3]) * EquipmentGrip.offset(model))
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0 = anchor

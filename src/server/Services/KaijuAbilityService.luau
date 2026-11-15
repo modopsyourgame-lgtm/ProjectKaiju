@@ -287,7 +287,9 @@ function activate.Mimic(state, values)
 		finish(state)
 		if services.SpawnService.replaceLivingCharacter(player, original, replacement, frame) then
 			player:SetAttribute(attr.Faction, apparent)
-			services.RadioService.setMimicDisguise(player, disguise)
+			if services.RadioService then
+				services.RadioService.setMimicDisguise(player, disguise)
+			end
 		else
 			replacement:Destroy()
 		end
@@ -532,7 +534,9 @@ function Service.Init(ctx)
 		if model:GetAttribute(attr.KaijuDisguised) then
 			services.VehicleService.clearMimicVehicles(player)
 			player:SetAttribute(attr.Faction, services.FactionService.getFaction(player))
-			services.RadioService.setMimicDisguise(player, false)
+			if services.RadioService then
+				services.RadioService.setMimicDisguise(player, false)
+			end
 		end
 	end))
 	janitor:Add(services.FactionService.FactionChanged:Connect(clear))

@@ -138,3 +138,7 @@ AddItem  # Debris, https://create.roblox.com/docs/reference/engine/classes/Debri
 CreateHumanoidModelFromDescriptionAsync  # Players, https://create.roblox.com/docs/reference/engine/classes/Players
 GetHumanoidDescriptionFromUserIdAsync  # Players, https://create.roblox.com/docs/reference/engine/classes/Players
 SetAccessories  # HumanoidDescription, https://create.roblox.com/docs/reference/engine/classes/HumanoidDescription
+GetMouseDelta  # UserInputService, https://create.roblox.com/docs/reference/engine/classes/UserInputService#GetMouseDelta
+ShouldDeliverCallback  # TextChannel, https://create.roblox.com/docs/reference/engine/classes/TextChannel#ShouldDeliverCallback
+Cross  # Vector3:Cross, https://create.roblox.com/docs/reference/engine/datatypes/Vector3#Cross
+UpVector  # CFrame.UpVector, https://create.roblox.com/docs/reference/engine/datatypes/CFrame#UpVector

@@ -54,6 +54,9 @@ for _, folder in folders do
 		if module:IsA("ModuleScript") then
 			local ok, result = xpcall(require, debug.traceback, module)
 			if ok and type(result) == "table" then
+				if result.Enabled == false then
+					continue
+				end
 				local name: string = result.Name or module.Name
 				table.insert(entries, {
 					name = name,

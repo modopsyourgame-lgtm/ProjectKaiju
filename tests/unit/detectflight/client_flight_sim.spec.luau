@@ -39,7 +39,12 @@ return function(t)
 			detectflight = true,
 			screen = opts.screen or { 1280, 720 },
 			touchOnly = opts.touchOnly,
-			config = opts.config,
+			config = function(config)
+				config.DesktopControls.Enabled = false
+				if opts.config then
+					opts.config(config)
+				end
+			end,
 		})
 		world.lookCamera(Vector3.new(0, 10, 0), Vector3.new(0, 10, -50))
 		world.boot()

@@ -2,6 +2,7 @@
 -- 서버 메모리의 진영별 클랜과 무전 채널 설정.
 
 return {
+	SubchannelsEnabled = false, -- 고정값(사양 변경): 클랜 단일 채팅과 위치 공유만 사용
 	RecordKeyPrefix = "Clan_", -- 임시값(문자열): 클랜 ID = RecordKeyPrefix .. GUID(중괄호 없는 36자). 서버 안에서 클랜을 식별한다
 	MaxKeyLength = 50, -- 임시값 (바이트): 클랜 ID 입력 길이 상한
 	GuidLength = 36, -- 고정값(HttpService:GenerateGUID(false) 결과 길이)

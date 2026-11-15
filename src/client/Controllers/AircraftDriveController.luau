@@ -23,6 +23,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local HelicopterInput = require(Shared:WaitForChild("Logic"):WaitForChild("HelicopterInput"))
+local MouseFlight = require(Shared:WaitForChild("Logic"):WaitForChild("MouseFlight"))
 local AircraftDrive = require(Shared:WaitForChild("Logic"):WaitForChild("AircraftDrive"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local VehicleDrive = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDrive"))
@@ -61,6 +62,7 @@ type State = {
 	janitor: Janitor.Janitor, -- 이 컨트롤러의 연결
 	characterJanitor: Janitor.Janitor, -- 내 현재 캐릭터에 붙인 연결(캐릭터가 바뀔 때마다 새로)
 	helicopter: any,
+	desktop: any,
 	controllers: any,
 	leftStick: { number },
 	rightStick: { number },
@@ -493,6 +495,38 @@ function onHeartbeat(s: State, dt: number)
 			if GuiService.MenuIsOpen then nil else s.rightStick
 		)
 	end
+	local camera = workspace.CurrentCamera
+	local desktop = s.desktop
+	local blocked = UserInputService:GetFocusedTextBox() ~= nil
+		or GuiService.MenuIsOpen
+		or s.player:GetAttribute(Names.Attr.DevToolsInputActive) == true
+	if blocked then
+		raw = { Throttle = 0, Steer = 0, Lift = 0 }
+	end
+	if
+		desktop
+		and desktop.Enabled
+		and desktop.MouseFlight
+		and camera
+		and not UserInputService.TouchEnabled
+		and not blocked
+		and not UserInputService:IsKeyDown(Enum.KeyCode[desktop.CursorKey])
+	then
+		local direction = camera.CFrame.LookVector
+		local mouseSteer, targetPitch = MouseFlight.axes(
+			rig.State.Yaw,
+			direction.X,
+			direction.Y,
+			direction.Z,
+			rig.Stats.TurnRate,
+			desktop.TurnResponse
+		)
+		if rig.FlightModel ~= AircraftDrive.Model.Rotary then
+			raw.Steer, raw.TargetPitch = mouseSteer, targetPitch
+		elseif desktop.MouseHelicopter then
+			raw.Steer = mouseSteer
+		end
+	end
 	local input = AircraftDrive.sanitizeInput(raw, s.deadzone)
 
 	-- 문맥: 지면 프로브·고도(지면 GroundY 대비 기체 바닥)·위치·맵 반변
@@ -652,6 +686,7 @@ function AircraftDriveController.Init(ctx: Context)
 		janitor = Janitor.new(),
 		characterJanitor = Janitor.new(),
 		helicopter = config.Helicopter,
+		desktop = config.DesktopControls,
 		controllers = ctx.Controllers,
 		leftStick = { 0, 0 },
 		rightStick = { 0, 0 },

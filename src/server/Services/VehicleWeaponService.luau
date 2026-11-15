@@ -24,6 +24,7 @@ local VehicleWeaponsData = require(Shared:WaitForChild("EquipmentData")).Weapons
 local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
 local VehicleGeometry = require(Shared:WaitForChild("Util"):WaitForChild("VehicleGeometry"))
 local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
+local Preparation = require(Shared:WaitForChild("Logic"):WaitForChild("FirePreparation"))
 local Logic = Shared:WaitForChild("Logic")
 local Ballistics = require(Logic:WaitForChild("Ballistics"))
 local VehicleWeapon = require(Logic:WaitForChild("VehicleWeapon"))
@@ -93,6 +94,15 @@ local REJECT_NOT_ALIVE = "NotAlive"
 local REJECT_BAD_TIME = "BadTime"
 local REJECT_BAD_DIRECTION = "BadDirection"
 local REJECT_NOT_READY = "NotReady"
+local queuedShots: { [Player]: any } = {}
+
+local function cancelQueued(player: Player)
+	local shot = queuedShots[player]
+	if shot and shot.Vehicle.Parent then
+		shot.Vehicle:SetAttribute("CoordinateFirePending", nil)
+	end
+	queuedShots[player] = nil
+end
 
 local vehicles: { [Model]: VehicleRecord } = {}
 local players: { [Player]: PlayerRecord } = {}
@@ -165,6 +175,10 @@ end
 
 -- 거절은 응답 없이 카운터만 올리고, 경고 로그는 (플레이어, 사유)별로 SuspicionLogInterval 마다 한 줄.
 local function reject(player: Player, reason: string, now: number)
+	if Config.FirePreparation.Text[reason] then
+		player:SetAttribute("VehicleFireNotice", reason)
+		player:SetAttribute("VehicleFireNoticeUntil", now + Config.FirePreparation.NoticeSeconds)
+	end
 	counters.Rejected[reason] = (counters.Rejected[reason] or 0) + 1
 	local record = players[player]
 	if record == nil then
@@ -471,7 +485,7 @@ local function coordinateGround(x: number, z: number): Vector3
 	return if hit then hit.Position else Vector3.new(x, Config.Map.GroundY, z)
 end
 
-local function targetOf(mode: string, first: number?, second: number?): (Vector3?, Model?)
+local function targetOf(mode: string, first: number?, second: number?, height: number?): (Vector3?, Model?)
 	if mode == "Radar" then
 		local radar = services.RadarService
 		local model = if radar and first then radar.getLockedTarget(first) else nil
@@ -482,7 +496,36 @@ local function targetOf(mode: string, first: number?, second: number?): (Vector3
 	if x == nil or z == nil then
 		return nil, nil
 	end
-	return coordinateGround(x, z), nil
+	return if height ~= nil then Vector3.new(x, height, z) else coordinateGround(x, z), nil
+end
+
+local function coordinateAim(vehicle: Model, cfg: any, target: Vector3): VehicleWeapon.Aim?
+	local root = vehicle.PrimaryPart
+	if not root then
+		return nil
+	end
+	local origin = root.CFrame:PointToWorldSpace(VehicleGeometry.point(vehicle, pivotLocal(cfg.Mount)))
+	local result: any = nil
+	for _ = 1, 2 do
+		local direction, reachable = Projectile.launchDirection(
+			cfg.Projectile.Speed,
+			cfg.Projectile.Gravity,
+			toVec(origin),
+			toVec(target),
+			cfg.Targeting.HighArc
+		)
+		if not reachable or not direction then
+			return nil
+		end
+		result = VehicleWeapon.clamp(true, cfg.Mount, toVec(root.CFrame:VectorToObjectSpace(fromVec(direction))))
+		if not result or result.Clamped then
+			return nil
+		end
+		origin = root.CFrame:PointToWorldSpace(
+			VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(cfg.Mount, result.Dir)))
+		)
+	end
+	return result
 end
 
 local function onFire(
@@ -493,7 +536,9 @@ local function onFire(
 	seq: number,
 	mode: string?,
 	first: number?,
-	second: number?
+	second: number?,
+	height: number?,
+	fromQueue: boolean?
 )
 	-- ① 접속 중·record
 	if player.Parent ~= Players then
@@ -503,11 +548,17 @@ local function onFire(
 	local now = serverNow()
 
 	-- ② 발사 번호 단조(통과하면 기록한다)
-	if not VehicleWeapon.acceptSeq(playerRec.LastFireSeq, seq, Config.Projectile.Vehicle.MaxFireSeqGap) then
+	if
+		not fromQueue
+		and not VehicleWeapon.acceptSeq(playerRec.LastFireSeq, seq, Config.Projectile.Vehicle.MaxFireSeqGap)
+	then
 		reject(player, REJECT_BAD_SEQ, now)
 		return
 	end
-	playerRec.LastFireSeq = seq
+	if not fromQueue then
+		playerRec.LastFireSeq = seq
+		cancelQueued(player)
+	end
 
 	-- ③ 생존·진영·스폰 게이트
 	local operator = operatorOf(player)
@@ -578,11 +629,52 @@ local function onFire(
 			reject(player, "UnsupportedMode", now)
 			return
 		end
-		target, homingTarget = targetOf(mode, first, second)
+		target, homingTarget = targetOf(mode, first, second, height)
 		if target == nil or (target - primary.Position).Magnitude > targeting.Range then
 			reject(player, "InvalidTarget", now)
 			return
 		end
+	end
+	local prep = services.VehiclePreparationService
+	if prep and not prep.canFire(vehicle) then
+		vehicleRecord.Dirty = true
+		reject(player, "LauncherNotReady", now)
+		return
+	end
+	local launchProfile = if prep then prep.profile(vehicle) else nil
+	if launchProfile and launchProfile.Mode == "Vertical" and not target then
+		local params = RaycastParams.new()
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = { vehicle, operator.Character }
+		local offset = fromVec(unit) * wcfg.Projectile.MaxRange
+		local hit = workspace:Raycast(primary.Position, offset, params)
+		target = if hit then hit.Position else primary.Position + offset
+	end
+	if target and mode == "Coordinate" and launchProfile and launchProfile.Mode == "Angled" then
+		local offset = primary.CFrame:VectorToObjectSpace(target - primary.Position)
+		if not Preparation.facing(offset.X, offset.Z, Config.FirePreparation.FacingTolerance) then
+			reject(player, "FaceTarget", now)
+			return
+		end
+	end
+	if mode == "Coordinate" and targeting and targeting.HighArc and target and not fromQueue then
+		if not coordinateAim(vehicle, wcfg, target) then
+			reject(player, "OutOfRange", now)
+			return
+		end
+		queuedShots[player] = {
+			Vehicle = vehicle,
+			Character = player.Character,
+			Slot = slot,
+			Seq = seq,
+			X = first,
+			Z = second,
+			Y = height,
+			At = now,
+		}
+		vehicle:SetAttribute("CoordinateFirePending", true)
+		vehicleRecord.Dirty = true
+		return
 	end
 	local before = vehicleRecord.Slots[slot]
 	local settledBefore = WeaponRules.update(wcfg, before, now)
@@ -605,6 +697,9 @@ local function onFire(
 		else toVec(bodyFrame:VectorToObjectSpace(fromVec(unit)))
 	local turret = isTurretWeapon(weaponId)
 	local aim = VehicleWeapon.clamp(turret, wcfg.Mount, localDirection)
+	if target and targeting and targeting.HighArc then
+		aim = coordinateAim(vehicle, wcfg, target)
+	end
 	if aim == nil then
 		vehicleRecord.Slots[slot] = settledBefore
 		reject(player, REJECT_BAD_DIRECTION, now)
@@ -633,8 +728,9 @@ local function onFire(
 	local spread = Ballistics.currentSpread(wcfg, WeaponRules.currentBloom(wcfg, settledBefore, now), false)
 	local shotDir = Ballistics.sampleCone(worldDir, spread, rng:NextNumber(), rng:NextNumber())
 	local targetedLifetime: number? = nil
+	local guidedPosition = if target and targeting and targeting.TurnRate and not homingTarget then target else nil
 	if target ~= nil then
-		local gravity = if homingTarget then 0 else wcfg.Projectile.Gravity
+		local gravity = if homingTarget or guidedPosition then 0 else wcfg.Projectile.Gravity
 		local targeted, reachable =
 			Projectile.launchDirection(wcfg.Projectile.Speed, gravity, toVec(origin), toVec(target), targeting.HighArc)
 		if not reachable or targeted == nil then
@@ -644,7 +740,7 @@ local function onFire(
 			return
 		end
 		shotDir = targeted
-		if homingTarget then
+		if homingTarget or guidedPosition then
 			targetedLifetime = targeting.Lifetime
 		else
 			local flight =
@@ -657,6 +753,9 @@ local function onFire(
 			end
 			targetedLifetime = flight
 		end
+	end
+	if launchProfile and launchProfile.Mode == "Vertical" then
+		shotDir = toVec(primary.CFrame.UpVector)
 	end
 
 	-- ⑨ 투사체 spawn(실패하면 ⑥ 의 소비를 되돌리고 그 코드로 거절)
@@ -683,12 +782,13 @@ local function onFire(
 		Velocity = if release == "Drop"
 			then fromVec(spec.Velocity) + primary.AssemblyLinearVelocity
 			else fromVec(spec.Velocity),
-		Gravity = if homingTarget then 0 else spec.Gravity,
+		Gravity = if homingTarget or guidedPosition then 0 else spec.Gravity,
 		Lifetime = targetedLifetime or spec.Lifetime,
 		MaxRange = if target then targeting.PathRange else spec.MaxRange,
 		ServerVisual = target ~= nil or release == "Drop",
 		HomingTarget = homingTarget,
-		HomingTurnRate = if homingTarget then targeting.TurnRate else nil,
+		HomingPosition = guidedPosition,
+		HomingTurnRate = if homingTarget or guidedPosition then targeting.TurnRate else nil,
 		Explosion = spec.Explosion,
 		IgnoreInstances = ignore,
 		FireSeq = seq,
@@ -723,6 +823,9 @@ end
 ----------------------------------------------------------------------
 
 local function onAim(player: Player, direction: Vector3)
+	if queuedShots[player] then
+		return
+	end
 	if player.Parent ~= Players then
 		return
 	end
@@ -808,6 +911,59 @@ local function onHeartbeat(deltaTime: number)
 	end
 	tickElapsed = 0
 	local now = serverNow()
+	for player, shot in queuedShots do
+		local operator = operatorOf(player)
+		local vehicle = shot.Vehicle
+		local record = vehicles[vehicle]
+		if
+			player.Parent ~= Players
+			or player.Character ~= shot.Character
+			or not operator
+			or operator.Vehicle ~= vehicle
+			or operator.Role ~= "Driver"
+			or not operator.Alive
+			or operator.Humanoid.Health <= 0
+			or not record
+			or now - shot.At > Config.FirePreparation.QueueTimeout
+			or vehicle:GetAttribute(Names.Attr.KaijuEmpUntil)
+		then
+			cancelQueued(player)
+			continue
+		end
+		local weapon = VehicleWeapon.weaponAtMounted(
+			VehiclesData,
+			record.Id,
+			vehicle:GetAttribute(Names.Attr.MountedWeapon),
+			shot.Slot
+		)
+		local cfg = if weapon then weaponCfg(weapon) else nil
+		local target = targetOf("Coordinate", shot.X, shot.Z, shot.Y)
+		local aim = if cfg and target then coordinateAim(vehicle, cfg, target) else nil
+		if not aim then
+			cancelQueued(player)
+			reject(player, "OutOfRange", now)
+			continue
+		end
+		local actual = turnTurret(vehicle, record, cfg.Mount, aim, now)
+		if
+			math.abs(VehicleWeapon.normalizeYaw(actual.Yaw - aim.Yaw)) <= Config.FirePreparation.AimTolerance
+			and math.abs(actual.Pitch - aim.Pitch) <= Config.FirePreparation.AimTolerance
+		then
+			cancelQueued(player)
+			onFire(
+				player,
+				shot.Slot,
+				vehicle.PrimaryPart.CFrame:VectorToWorldSpace(fromVec(aim.Dir)),
+				now,
+				shot.Seq,
+				"Coordinate",
+				shot.X,
+				shot.Z,
+				shot.Y,
+				true
+			)
+		end
+	end
 	for vehicle, record in vehicles do
 		for slotIndex, slot in record.Slots do
 			local cfg = weaponCfg(slot.WeaponId)
@@ -847,8 +1003,11 @@ function VehicleWeaponService.Init(ctx: Context)
 	janitor:Cleanup()
 	tickElapsed = 0
 	local slotMax = maxSlotCount()
-	janitor:Add(Net.onServerEvent(Names.Remote.VehicleFire, onFire, function(...: any): boolean
-		local slot, direction, clientTime, seq, mode, first, second = ...
+	-- 내부 자동 발사 표시를 RemoteEvent의 추가 인자로 위조할 수 없게 인자를 제한한다.
+	janitor:Add(Net.onServerEvent(Names.Remote.VehicleFire, function(player, slot, direction, time, seq, mode, x, z, y)
+		onFire(player, slot, direction, time, seq, mode, x, z, y)
+	end, function(...: any): boolean
+		local slot, direction, clientTime, seq, mode, first, second, height = ...
 		return Validate.integer(slot, 1, slotMax)
 			and Validate.vector3(direction)
 			and Validate.finite(clientTime)
@@ -861,6 +1020,10 @@ function VehicleWeaponService.Init(ctx: Context)
 					mode == "Coordinate"
 					and Validate.integer(first, 0, Config.Radar.GridScale - 1)
 					and Validate.integer(second, 0, Config.Radar.GridScale - 1)
+					and (
+						height == nil
+						or Validate.integer(height, Config.ClanCoordination.MinY, Config.ClanCoordination.MaxY)
+					)
 				)
 			)
 	end))
@@ -888,6 +1051,7 @@ function VehicleWeaponService.Init(ctx: Context)
 		end
 	end))
 	janitor:Add(Players.PlayerRemoving:Connect(function(player: Player)
+		cancelQueued(player)
 		players[player] = nil
 	end))
 	janitor:Add(RunService.Heartbeat:Connect(onHeartbeat))

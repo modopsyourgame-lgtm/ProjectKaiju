@@ -484,6 +484,21 @@ function onHeartbeat(s: State, dt: number)
 	local move = rig.Humanoid.MoveDirection
 	local altitude = currentAltitude(rig.Character)
 	local up = verticalInput(s)
+	local camera = workspace.CurrentCamera
+	local desktop = s.config.DesktopControls
+	if desktop and desktop.Enabled and desktop.MouseFlight and camera and not s.mobile then
+		local blocked = textBoxFocused() or s.player:GetAttribute(Names.Attr.DevToolsInputActive) == true
+		local forward = if not blocked
+			then (if UserInputService:IsKeyDown(Enum.KeyCode.W) then 1 else 0) - (if UserInputService:IsKeyDown(
+					Enum.KeyCode.S
+				)
+				then 1
+				else 0)
+			else 0
+		local look = camera.CFrame.LookVector
+		move = look * forward
+		up = if blocked then 0 else math.clamp(up + look.Y * forward, -1, 1)
+	end
 	if rig.Character:GetAttribute(Names.Attr.MonsterId) == "Mech_Veil_T1" and (altitude or 0) <= 0 then
 		up = math.max(0, up)
 	end

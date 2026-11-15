@@ -469,8 +469,8 @@ return function(t)
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"if not VehicleWeapon.acceptSeq(playerRec.LastFireSeq, seq, Config.Projectile.Vehicle.MaxFireSeqGap) then",
-							"if false then",
+							"not VehicleWeapon.acceptSeq(playerRec.LastFireSeq, seq, Config.Projectile.Vehicle.MaxFireSeqGap)",
+							"false",
 						},
 					},
 				},

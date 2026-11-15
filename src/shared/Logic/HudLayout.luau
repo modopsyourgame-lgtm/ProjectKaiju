@@ -75,6 +75,8 @@ export type Context = {
 	Hud: any, -- Config.Hud
 	Platform: any, -- Config.Platform
 	Quality: any, -- Config.Quality
+	ClanCoordination: any?,
+	FirePreparation: any?,
 	FactionCount: number, -- Data/Factions.List 길이(MapLoadingState.otherHudRects 인자)
 	SlotCount: number, -- 전투 HUD 슬롯 바 칸 수(Config.Combat.MaxSlots)
 	ToastSlots: { Base: number, Build: number, Farm: number }, -- 토스트 동시 줄 수(Config.Base/Build/Farm.Client.MaxVisible)
@@ -103,6 +105,8 @@ HudLayout.GROUPS = {
 	FarmGarageOpen = { SafeInset = true },
 	BuildOpen = { SafeInset = true },
 	Radio = { SafeInset = true },
+	ClanCoordination = { SafeInset = false },
+	FirePreparation = { SafeInset = false },
 	BaseToast = { SafeInset = true },
 	BuildToast = { SafeInset = true },
 	FarmToast = { SafeInset = true },
@@ -138,6 +142,8 @@ function HudLayout.contextFor(config: any, mods: any): any
 		Hud = config.Hud,
 		Platform = config.Platform,
 		Quality = config.Quality,
+		ClanCoordination = config.ClanCoordination,
+		FirePreparation = config.FirePreparation,
 		FactionCount = 1, -- 진영 선택 패널(FactionPanel)의 크기에만 영향 — 고정 HUD 목록은 FactionPanel 을 쓰지 않는다
 		SlotCount = if type(combat) == "table" and type(combat.MaxSlots) == "number" then combat.MaxSlots else 0,
 		ToastSlots = toastSlots,
@@ -917,6 +923,35 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 			builder.elements[#builder.elements].Parent = "Reserved."
 				.. (if name == "Left" then "Thumbstick" else "Jump")
 		end
+	end
+	-- 새 조작도 기존 HUD와 같은 좌표계로 빈자리를 검색한다.
+	local avoid = {}
+	for _, element in builder.elements do
+		table.insert(avoid, element.Rect)
+	end
+	local empty = { x = 0, y = 0, w = 0, h = 0 }
+	local function control(group, name, settings, width)
+		local options = {
+			PcButtonSize = { width / scale, settings.Height / scale },
+			TouchButtonSize = { width / scale, settings.Height / scale },
+			ButtonMargin = settings.Margin / scale,
+			ScanStep = settings.ScanStep / scale,
+			PreferredAnchorPc = settings.Anchor,
+			PreferredAnchorTouch = settings.Anchor,
+		}
+		local rect = mods.RadioUiState.buttonRect(options, screen, touch, avoid, { Jump = empty, Thumbstick = empty })
+		add(builder, group, name, "Button", rect)
+		table.insert(avoid, rect)
+	end
+	if want.ClanCoordination and ctx.ClanCoordination then
+		local c = ctx.ClanCoordination
+		local width = if touch then c.Layout.TouchWidth else c.Layout.Width
+		control("ClanCoordination", "Chat", c.Layout, width)
+		control("ClanCoordination", "Share", c.Layout, width)
+	end
+	if want.FirePreparation and ctx.FirePreparation then
+		local c = ctx.FirePreparation.Ui
+		control("FirePreparation", "Prepare", c, if touch then c.TouchWidth else c.Width)
 	end
 	return builder.elements
 end

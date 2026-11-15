@@ -14,7 +14,7 @@ local cfg = Config.Radar.Binoculars
 local text = Config.Strings.Targeting
 
 function BinocularController.Start(ctx: { Controllers: { [string]: any } })
-	local data, radio = ctx.Controllers.DataController, ctx.Controllers.RadioController
+	local data, radio = ctx.Controllers.DataController, ctx.Controllers.ClanCoordinationController
 	if data == nil then
 		return
 	end
@@ -65,6 +65,7 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 	local active = false
 	local message: string? = nil
 	local cellX: number? = nil
+	local cellY: number? = nil
 	local cellZ: number? = nil
 	local sending = false
 	local statusUntil = 0
@@ -93,7 +94,7 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			return
 		end
 		sending = true
-		if radio == nil or not radio.sendGrid(x, z) then
+		if radio == nil or not radio.sendGrid(x, cellY, z) then
 			statusUntil = os.clock() + cfg.StatusSeconds
 		end
 		sending = false
@@ -135,12 +136,12 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 		local ray = current:ViewportPointToRay(center.X, center.Y)
 		params.FilterDescendantsInstances = if character then { character } else {}
 		local hit = workspace:Raycast(ray.Origin, ray.Direction * cfg.ProbeDistance, params)
-		message, cellX, cellZ = nil, nil, nil
+		message, cellX, cellY, cellZ = nil, nil, nil, nil
 		if hit then
 			local x, z = Radar.mapCell(Config.Map.Size, Config.Radar.GridScale, hit.Position.X, hit.Position.Z)
 			if x ~= nil and z ~= nil then
-				cellX, cellZ = x, z
-				message = string.format(text.CoordinateText, x, z)
+				cellX, cellY, cellZ = x, math.round(hit.Position.Y), z
+				message = string.format(Config.ClanCoordination.Text.Coordinate, x, cellY, z)
 			end
 		end
 		send.Active = message ~= nil and not sending

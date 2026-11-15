@@ -99,6 +99,7 @@ type Counters = {
 
 local RadioService = {}
 RadioService.Name = "RadioService"
+RadioService.Enabled = false -- 클랜 협동으로 교체. 이전 저장값·순수 규칙 회귀 검사용으로만 보존한다.
 RadioService.Priority = 90
 
 RadioService.MembershipChanged = Signal.new()

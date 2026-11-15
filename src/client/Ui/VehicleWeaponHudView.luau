@@ -55,6 +55,7 @@ type ViewFields = {
 	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표). 12단계
 	_uiAll: any, -- Config.Ui 전체
 	_platform: any, -- Config.Platform
+	_desktop: any,
 	_colors: { [string]: Color3 }, -- Config 색(키 → Color3) 캐시
 	_gui: ScreenGui,
 	_uiScale: UIScale,
@@ -486,6 +487,7 @@ function VehicleWeaponHudView.new(options: Options): View
 			RadioUiState = RadioUiState,
 		}),
 		_platform = platform,
+		_desktop = config.DesktopControls,
 		_colors = {},
 		_gui = gui,
 		_uiScale = uiScale,
@@ -584,6 +586,22 @@ function VehicleWeaponHudView.Render(self: View, vm: VehicleWeaponHudState.HudVi
 	local ui = self._ui
 
 	-- 조준선(벌어짐·한계 색)
+	local camera = workspace.CurrentCamera
+	if self._desktop and self._desktop.Enabled and self._desktop.MouseAim and not self._isTouch and camera then
+		local origin = self._hud.AbsolutePosition
+		if camera.CameraType ~= Enum.CameraType.Scriptable then
+			local mouse = UserInputService:GetMouseLocation()
+			self._crosshair.Position = UDim2.fromOffset(
+				(mouse.X - origin.X) / self._uiScale.Scale - self._crosshairCenter,
+				(mouse.Y - origin.Y) / self._uiScale.Scale - self._crosshairCenter
+			)
+		else
+			self._crosshair.Position = UDim2.fromOffset(
+				self._viewport.w / self._uiScale.Scale / 2 - self._crosshairCenter,
+				self._viewport.h / self._uiScale.Scale / 2 - self._crosshairCenter
+			)
+		end
+	end
 	if vm.CrosshairGap ~= self._gap then
 		placeArms(self, vm.CrosshairGap)
 	end

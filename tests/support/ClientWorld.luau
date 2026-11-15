@@ -545,7 +545,7 @@ function ClientWorld.new(opts)
 	local BASE_PART_CLASSES = { Part = true, MeshPart = true, WedgePart = true }
 	-- 실제 엔진처럼 GuiObject 는 기본으로 보인다(Visible = true)
 	local function guiObjectDefaults()
-		return { Visible = true, LayoutOrder = 0 }
+		return { Visible = true, LayoutOrder = 0, AbsolutePosition = fakeVector2.new(0, 0) }
 	end
 	-- 클래스별 기본값(엔진이 계산해 주는 값을 시험이 정한다)
 	local classDefaults = {
@@ -1357,14 +1357,20 @@ function ClientWorld.new(opts)
 	function world.init()
 		world.ctx = { Config = world.config, Controllers = world.controllers }
 		for _, entry in order do
-			world.controllers[entry.name].Init(world.ctx)
+			local init = world.controllers[entry.name].Init
+			if init then
+				init(world.ctx)
+			end
 		end
 		world.flush()
 	end
 
 	function world.start()
 		for _, entry in order do
-			fakeTask.spawn(world.controllers[entry.name].Start, world.ctx)
+			local start = world.controllers[entry.name].Start
+			if start then
+				fakeTask.spawn(start, world.ctx)
+			end
 		end
 		world.flush()
 	end

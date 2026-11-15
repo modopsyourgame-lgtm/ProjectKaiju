@@ -1267,6 +1267,10 @@ function CombatWorld.installClient(world, hooks)
 		return input.focusedTextBox
 	end
 
+	function uis.GetMouseDelta(_self)
+		return input.mouseDelta or Vector2.new(0, 0)
+	end
+
 	function uis.GetMouseLocation(_self)
 		return mouse
 	end
@@ -1350,6 +1354,11 @@ function CombatWorld.installClient(world, hooks)
 	----- RunService: RenderStepped · BindToRenderStep -----
 	local runService = hooks.runService
 	runService.RenderStepped = hooks.newSignal()
+	runService.PreSimulation = hooks.newSignal()
+	hooks.playersService.PlayerRemoving = hooks.playersService.PlayerRemoving or hooks.newSignal()
+	hooks.playersService.GetPlayers = hooks.playersService.GetPlayers or function()
+		return { hooks.player }
+	end
 	runService.IsClient = function()
 		return true
 	end
@@ -1383,6 +1392,7 @@ function CombatWorld.installClient(world, hooks)
 
 	-- 프레임마다 ClientWorld.step 이 부른다: RenderStepped → 바인딩(우선순위 낮은 것부터)
 	function world.renderStep(dt)
+		runService.PreSimulation:Fire(dt)
 		runService.RenderStepped:Fire(dt)
 		local ordered = table.clone(bindings)
 		table.sort(ordered, function(a, b)

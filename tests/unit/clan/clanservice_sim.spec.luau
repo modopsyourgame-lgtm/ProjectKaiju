@@ -11,6 +11,11 @@ return function(t)
 		local world = ServiceWorld.new({
 			scheduler = true,
 			services = { "FactionService", "RelationService", "ClanService" },
+			config = {
+				Clan = function(c)
+					c.SubchannelsEnabled = true
+				end,
+			}, -- 폐기된 하위 채널 정리의 호환 회귀 검사
 		})
 		world.init()
 		world.start()

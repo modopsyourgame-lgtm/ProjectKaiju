@@ -13,7 +13,7 @@ return {
 	-- 진영 한 줄 설명(사양 요약)
 	FactionDesc = {
 		Monster = "건물을 부수고 인간을 처치한다",
-		Military = "기지에서 출격한다. 소총과 무전기 지급",
+		Military = "기지에서 출격한다. 소총 지급, 클랜과 협동",
 		Civilian = "맵에서 파밍하고 건설한다",
 	},
 
@@ -113,7 +113,7 @@ return {
 		Mil_Apc_T1 = { Name = "장갑차", Desc = "기관총을 장착한 중장갑 지상 차량" },
 		Mil_Binoculars_T1 = {
 			Name = "망원경",
-			Desc = "조준점의 격자 좌표를 확인하고 무전으로 전송",
+			Desc = "조준점의 XYZ 좌표를 확인하고 클랜에 공유",
 		},
 		Mil_Artillery_T1 = { Name = "자주포", Desc = "곡사포를 장착한 중장갑 지상 차량" },
 		Mil_RadarTruck_T1 = { Name = "레이더 차량", Desc = "괴수를 탐지하는 지상 차량" },
@@ -637,10 +637,10 @@ return {
 		Target = "%s ▸",
 		Binoculars = "망원경",
 		CloseBinoculars = "망원경 내리기",
-		Send = "좌표 무전",
+		Send = "클랜 좌표 공유",
 		CoordinateText = "X %03d Z %03d",
 		NoCoordinate = "좌표 없음",
-		RadioUnavailable = "무전 채널을 확인하세요",
+		RadioUnavailable = "클랜 가입과 공유 거리를 확인하세요",
 	},
 	Radio = {
 		ButtonText = "무전", -- 무전 버튼(PC 는 주파수가 붙는다: ButtonTextPc)

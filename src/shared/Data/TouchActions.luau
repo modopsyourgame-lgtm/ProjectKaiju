@@ -17,6 +17,24 @@
 local TouchActions = {}
 
 TouchActions.List = {
+	{
+		Id = "Desktop.Scope",
+		Context = "Vehicle",
+		Pc = { Kind = "Key", ConfigPath = "DesktopControls.ScopeKey" },
+		Touch = {
+			Kind = "Auto",
+			Note = "모바일은 Roblox 기본 핀치로 카메라 확대. Shift FOV 확대는 PC 전용.",
+		},
+	},
+	{
+		Id = "Desktop.Cursor",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "DesktopControls.CursorKey" },
+		Touch = {
+			Kind = "Auto",
+			Note = "터치에서는 마우스를 잠그지 않아 메뉴 버튼을 바로 탭한다.",
+		},
+	},
 	-- 걷는 인간: 전투(4단계)
 	{
 		Id = "Combat.Fire",
@@ -546,34 +564,35 @@ TouchActions.List = {
 			Marker = "DemolishButton",
 		},
 	},
-	-- 무전(11)
 	{
-		Id = "Radio.Panel",
-		Context = "Menu",
-		Pc = { Kind = "Key", ConfigPath = "Radio.Client.PanelKey" },
+		Id = "Vehicle.Prepare",
+		Context = "Vehicle",
+		Pc = { Kind = "Key", ConfigPath = "FirePreparation.HoldKey" },
 		Touch = {
 			Kind = "Button",
-			Element = "Radio.Button",
-			Source = "src/client/Ui/RadioButtonView.luau",
-			Marker = "RadioButton",
+			Element = "FirePreparation.Prepare",
+			Source = "src/client/Controllers/VehiclePreparationController.luau",
+			Marker = 'button.Name = "Prepare"',
 		},
 	},
 	{
-		Id = "Radio.Talk",
+		Id = "Clan.Share",
 		Context = "Any",
-		Pc = { Kind = "Key", ConfigPath = "Radio.Client.TalkKey" },
+		Pc = { Kind = "Mouse", Note = "내 위치 공유 클릭" },
 		Touch = {
 			Kind = "Button",
-			Element = "Radio.Button",
-			Source = "src/client/Ui/RadioButtonView.luau",
-			Marker = "RadioButton",
-		}, -- 같은 버튼을 길게 누르는 동안 송신
+			Element = "ClanCoordination.Share",
+			Source = "src/client/Controllers/ClanCoordinationController.luau",
+			Marker = 'button("Share"',
+		},
 	},
 }
 
 -- PC 조작 키가 아닌데 이름이 "…Key" 로 끝나는 Config 경로(역방향 검사에서 제외한다)
 TouchActions.IgnoreConfigKeys = {
 	"Data.ProbeKey",
+	"Radio.Client.PanelKey", -- 비활성화된 구 무전 호환 자료
+	"Radio.Client.TalkKey",
 	"MapBuild.Run.SpawnGateKey",
 	"Debug.DevTools.PanelKey", -- 출시 전 제거하는 별도 테스트 패널의 터치 버튼은 README에 기록한다.
 }

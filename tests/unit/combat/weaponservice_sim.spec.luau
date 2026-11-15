@@ -131,20 +131,20 @@ return function(t)
 		end)
 	end)
 
-	t.describe("무기 외형(손에 붙는 회색 박스)", function()
+	t.describe("무기 외형(양손 파지 기준)", function()
 		t.test(
-			"R15: RightHand 에 WeldConstraint 로 붙고 모든 파트가 CanQuery=false 이며 Parent 는 캐릭터",
+			"R15: UpperTorso 에 안정적으로 고정되고 모든 파트가 CanQuery=false 이며 Parent 는 캐릭터",
 			function()
 				local world = newWorld()
 				local _, model = spawn(world, "A", "Military", { rig = "R15", position = Vector3.new(0, 5, 0) })
 				local weapon = held(model)
 				expect(weapon.Parent == model).toBe(true)
 				expect(weapon:GetAttribute("AssetId")).toBe("Wpn_Rifle_T1")
-				local hand = model:FindFirstChild("RightHand")
+				local hand = model:FindFirstChild("UpperTorso")
 				local weld = weapon.PrimaryPart:FindFirstChildOfClass("WeldConstraint")
 				expect(weld.Part0 == hand).toBe(true)
 				expect(weld.Part1 == weapon.PrimaryPart).toBe(true)
-				local offset = world.Config.Combat.HeldOffset.R15
+				local offset = world.Config.WeaponPose.ByClass.Rifle.Grip
 				local expected = hand.CFrame.Position + Vector3.new(offset[1], offset[2], offset[3])
 				expect(weapon:GetPivot().Position == expected).toBe(true)
 				local count = 0
@@ -162,33 +162,29 @@ return function(t)
 			end
 		)
 
-		t.test(
-			"R6 는 Right Arm, 손 파트가 없으면 HumanoidRootPart 에 각자의 오프셋으로 붙는다",
-			function()
-				local world = newWorld()
-				local _, r6 = spawn(world, "Six", "Military", { rig = "R6" })
-				local arm = r6:FindFirstChild("Right Arm")
-				expect(held(r6).PrimaryPart:FindFirstChildOfClass("WeldConstraint").Part0 == arm).toBe(true)
-				local r6Offset = world.Config.Combat.HeldOffset.R6
-				expect(
-					held(r6):GetPivot().Position
-						== arm.CFrame.Position + Vector3.new(r6Offset[1], r6Offset[2], r6Offset[3])
-				).toBe(true)
+		t.test("R6 는 Torso, 몸통과 손이 없으면 HumanoidRootPart 로 안전하게 대체한다", function()
+			local world = newWorld()
+			local _, r6 = spawn(world, "Six", "Military", { rig = "R6" })
+			local arm = r6:FindFirstChild("Torso")
+			expect(held(r6).PrimaryPart:FindFirstChildOfClass("WeldConstraint").Part0 == arm).toBe(true)
+			local r6Offset = world.Config.WeaponPose.ByClass.Rifle.Grip
+			expect(
+				held(r6):GetPivot().Position == arm.CFrame.Position + Vector3.new(r6Offset[1], r6Offset[2], r6Offset[3])
+			).toBe(true)
 
-				local bare = world.addPlayer("Bare")
-				world.select(bare, "Military")
-				local model = world.addCharacter(bare, { rig = "R15" })
-				model:FindFirstChild("RightHand"):Destroy()
-				world.fakes.SpawnService.spawned(bare, model, "Military")
-				local root = model:FindFirstChild("HumanoidRootPart")
-				expect(held(model).PrimaryPart:FindFirstChildOfClass("WeldConstraint").Part0 == root).toBe(true)
-				local offset = world.Config.Combat.HeldOffset.Root
-				expect(
-					held(model):GetPivot().Position
-						== root.CFrame.Position + Vector3.new(offset[1], offset[2], offset[3])
-				).toBe(true)
-			end
-		)
+			local bare = world.addPlayer("Bare")
+			world.select(bare, "Military")
+			local model = world.addCharacter(bare, { rig = "R15" })
+			model:FindFirstChild("RightHand"):Destroy()
+			model:FindFirstChild("UpperTorso"):Destroy()
+			world.fakes.SpawnService.spawned(bare, model, "Military")
+			local root = model:FindFirstChild("HumanoidRootPart")
+			expect(held(model).PrimaryPart:FindFirstChildOfClass("WeldConstraint").Part0 == root).toBe(true)
+			local offset = world.Config.Combat.HeldOffset.Root
+			expect(
+				held(model):GetPivot().Position == root.CFrame.Position + Vector3.new(offset[1], offset[2], offset[3])
+			).toBe(true)
+		end)
 
 		t.test("Humanoid 가 없는 캐릭터에는 붙이지 않고 경고한다", function()
 			local world = newWorld()

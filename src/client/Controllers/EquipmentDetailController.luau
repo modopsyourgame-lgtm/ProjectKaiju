@@ -9,6 +9,7 @@ local Lod = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentLod"))
 local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local EquipmentRig = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentRig"))
+local Deployment = require(Shared.Util.EquipmentDeployment)
 local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
 local VehicleDynamics = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDynamics"))
 local Names = require(Shared:WaitForChild("Names"))
@@ -26,6 +27,7 @@ type Detail = {
 	Pitch: any,
 	Gear: boolean?,
 	Rig: any?,
+	Deployment: any?,
 	TurretYaw: number?,
 	TurretPitch: number?,
 }
@@ -51,6 +53,9 @@ function Controller.Start(ctx: { Config: any })
 		end
 		if detail.Rig then
 			detail.Rig:Destroy()
+		end
+		if detail.Deployment then
+			detail.Deployment:Destroy()
 		end
 		detail.Holder:Destroy()
 	end
@@ -109,6 +114,7 @@ function Controller.Start(ctx: { Config: any })
 			Roll = roll,
 			Pitch = pitch,
 			Rig = rig,
+			Deployment = if type(id) == "string" then Deployment.attach(skin, anchor, id) else nil,
 		}
 		holder.Parent = folder
 	end
@@ -195,6 +201,9 @@ function Controller.Start(ctx: { Config: any })
 			if detail.Body.Parent == nil or vehicle.PrimaryPart ~= detail.Body then
 				remove(vehicle)
 			else
+				if detail.Deployment then
+					detail.Deployment:Apply(vehicle:GetAttribute("DeploymentProgress") or 0)
+				end
 				if detail.Rig then
 					local targetYaw = vehicle:GetAttribute(Names.Attr.TurretYaw) or 0
 					local targetPitch = vehicle:GetAttribute(Names.Attr.TurretPitch) or 0

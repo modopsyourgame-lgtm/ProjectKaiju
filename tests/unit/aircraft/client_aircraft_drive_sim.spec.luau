@@ -25,8 +25,16 @@ return function(t)
 	-- 항공 조종 컨트롤러가 든 세계 + 내 캐릭터(군인) + 항공기 하나(앉지는 않았다). o.vehicleId·o.faction·o.config·o.model(addVehicleModel 옵션)
 	local function buildWorld(o)
 		o = o or {}
-		local world =
-			ClientWorld.new({ controllers = { "AircraftDriveController" }, aircraft = true, config = o.config })
+		local world = ClientWorld.new({
+			controllers = { "AircraftDriveController" },
+			aircraft = true,
+			config = function(config)
+				config.DesktopControls.Enabled = false
+				if o.config then
+					o.config(config)
+				end
+			end,
+		})
 		world.player.UserId = 7
 		world.boot()
 		world.addLocalHuman({ faction = o.faction or "Military", position = Vector3.new(0, 50, 0) })

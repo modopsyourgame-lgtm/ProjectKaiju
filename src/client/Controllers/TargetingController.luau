@@ -18,6 +18,7 @@ local mode = "Direct"
 local selected: number? = nil
 local xBox: TextBox? = nil
 local zBox: TextBox? = nil
+local yBox: TextBox? = nil
 
 local function lockedContacts()
 	local radar = controllers.RadarController
@@ -38,7 +39,7 @@ local function numberFrom(box: TextBox?): number?
 	return if string.match(value, "^%d%d?%d?$") then tonumber(value) else nil
 end
 
-function controller.getShot(id: string): (string, number?, number?)
+function controller.getShot(id: string): (string, number?, number?, number?)
 	if id ~= weaponId or mode == "Direct" then
 		return "Direct", nil, nil
 	end
@@ -50,8 +51,15 @@ function controller.getShot(id: string): (string, number?, number?)
 		end
 	else
 		local x, z = numberFrom(xBox), numberFrom(zBox)
-		if Radar.cellCenter(Config.Map.Size, Config.Radar.GridScale, x, z) ~= nil then
-			return "Coordinate", x, z
+		local y = if yBox then tonumber(yBox.Text) else nil
+		if
+			Radar.cellCenter(Config.Map.Size, Config.Radar.GridScale, x, z) ~= nil
+			and y
+			and y % 1 == 0
+			and y >= Config.ClanCoordination.MinY
+			and y <= Config.ClanCoordination.MaxY
+		then
+			return "Coordinate", x, z, y
 		end
 	end
 	return "Pending", nil, nil
@@ -143,19 +151,20 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 	inputs.Size = UDim2.new(1, 0, 0, cfg.ButtonHeight)
 	inputs.BackgroundTransparency = 1
 	inputs.Parent = panel
-	local function input(name: string, right: boolean): TextBox
+	local function input(name: string, index: number): TextBox
 		local box = Instance.new("TextBox")
 		box.Name = name
 		box.PlaceholderText = name .. " 000"
 		box.Text = ""
 		box.TextSize = Config.Radar.TextSize
 		box.ClearTextOnFocus = false
-		box.Size = UDim2.new(0.5, -cfg.Gap / 2, 1, 0)
-		box.Position = UDim2.new(if right then 0.5 else 0, if right then cfg.Gap / 2 else 0, 0, 0)
+		box.Size = UDim2.new(1 / 3, -cfg.Gap, 1, 0)
+		box.Position = UDim2.fromScale(index / 3, 0)
 		box.Parent = inputs
 		return box
 	end
-	xBox, zBox = input("X", false), input("Z", true)
+	xBox, yBox, zBox = input("X", 0), input("Y", 1), input("Z", 2)
+	yBox.Text = tostring(Config.Map.GroundY)
 	local function choose(value: string)
 		mode = value
 		panel.Visible = value ~= "Direct"
@@ -206,6 +215,17 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 			target.Text = if active then string.format(text.Target, active.Name) else text.NoLock
 		end
 		open.Text = (text :: any)[mode]
+		local character = player.Character
+		local human = if character then character:FindFirstChildOfClass("Humanoid") else nil
+		local seat = if human then human.SeatPart else nil
+		local vehicle = if seat then seat.Parent else nil
+		if vehicle and vehicle:GetAttribute("CoordinateFirePending") then
+			open.Text = Config.FirePreparation.Text.AutoAim
+		end
+		local notice = player:GetAttribute("VehicleFireNotice")
+		if notice and (player:GetAttribute("VehicleFireNoticeUntil") or 0) > workspace:GetServerTimeNow() then
+			open.Text = Config.FirePreparation.Text[notice] or open.Text
+		end
 	end))
 end
 

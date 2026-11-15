@@ -85,13 +85,16 @@ return function(t)
 	----------------------------------------------------------------------
 
 	t.describe("상품 ID·가격·문자열이 서로 맞는다", function()
-		t.test("Names.Item == 카탈로그 상품 ID 집합(키 = 값, 29종: 4단계 무기 4종 포함)", function()
-			t.expect(sortedValues(Names.Item)).toEqual(sortedKeys(catalog.Items))
-			t.expect(TableUtil.count(Names.Item)).toBe(30)
-			for key, value in Names.Item do
-				t.expect(value).toBe(key)
+		t.test(
+			"Names.Item == 카탈로그 상품 ID 집합(키 = 값, 38종: 신규 괴수와 변이체 포함)",
+			function()
+				t.expect(sortedValues(Names.Item)).toEqual(sortedKeys(catalog.Items))
+				t.expect(TableUtil.count(Names.Item)).toBe(38)
+				for key, value in Names.Item do
+					t.expect(value).toBe(key)
+				end
 			end
-		end)
+		)
 
 		t.test(
 			"Config.Shop.Prices 가 모든 비기본 상품을 덮고(양의 정수) 쓰지 않는 가격 키가 없다",
@@ -183,6 +186,7 @@ return function(t)
 			for id in catalog.Items do
 				local ok = string.match(id, "^Bio_%a+_T%d+$")
 					or string.match(id, "^NonBio_%a+_T%d+$")
+					or string.match(id, "^Mech_%a+_T%d+$")
 					or string.match(id, "^Mil_%a+_T%d+$")
 					or string.match(id, "^Civ_Vehicle_%d+$")
 					or string.match(id, "^Mod_%a+$")
@@ -200,7 +204,7 @@ return function(t)
 					counts[key] = (counts[key] or 0) + 1
 				end
 				t.expect(counts).toEqual({
-					["Monster/Monster"] = 6,
+					["Monster/Monster"] = 14,
 					["Military/Vehicle"] = 5,
 					["Military/Aircraft"] = 4,
 					["Military/Ship"] = 3,
@@ -593,7 +597,7 @@ return function(t)
 						Profile = viewOf(profile),
 						MyFaction = faction,
 					})
-					t.expect(#model.Items).toBe(30)
+					t.expect(#model.Items).toBe(38)
 					for _, row in model.Items do
 						local _, code = Shop.purchase(env, TableUtil.deepCopy(profile), faction, row.ItemId)
 						t.expect({ row.ItemId, row.ButtonEnabled }).toEqual({ row.ItemId, code == "Ok" })

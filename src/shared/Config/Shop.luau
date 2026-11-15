@@ -16,6 +16,14 @@ return {
 		Mil_RadarTruck_T1 = 7000, -- 임시값
 		Mil_PatrolPlane_T1 = 7600, -- 임시값
 		Mil_Bomber_T1 = 9000, -- 임시값
+		Bio_Land_T2 = 6500, -- 임시값
+		Bio_Sea_T2 = 6500, -- 임시값
+		Bio_Air_T2 = 7000, -- 임시값
+		Mech_Land_T2 = 7500, -- 임시값
+		Mech_Sea_T2 = 7500, -- 임시값
+		Mech_Air_T2 = 8000, -- 임시값
+		Mech_Veil_T1 = 4500, -- 임시값
+		Bio_Mimic_T1 = 5000, -- 임시값
 		NonBio_Land_T1 = 3000, -- 임시값
 		NonBio_Sea_T1 = 3000, -- 임시값
 		NonBio_Air_T1 = 3500, -- 임시값

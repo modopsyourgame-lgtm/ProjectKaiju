@@ -474,8 +474,16 @@ end
 ----------------------------------------------------------------------
 
 -- 장부의 진영이 FactionService 와 다르면 맞춘다(낡은 사건에도 장부가 정본으로 맞는다). 진영이 없고 장부에도 없으면 아무것도 하지 않는다.
+local function radioFaction(player: Player): string?
+	local character = player.Character
+	if character and character:GetAttribute(Names.Attr.KaijuDisguised) then
+		return Names.Faction.Civilian
+	end
+	return factionService.getFaction(player)
+end
+
 local function syncFaction(player: Player)
-	local faction = factionService.getFaction(player)
+	local faction = radioFaction(player)
 	local state = RadioLedger.get(ledger, player.UserId)
 	if state == nil and faction == nil then
 		return
@@ -509,6 +517,15 @@ local function onFactionChanged(player: Player, newFaction: string?, _oldFaction
 	end
 	recordOf(player).Dirty = true
 	applyChanges(RadioLedger.setFaction(ledger, Config.Radio, RadioAccess, player.UserId, newFaction))
+end
+
+function RadioService.setMimicDisguise(player: Player, disguised: boolean)
+	onFactionChanged(
+		player,
+		if disguised then Names.Faction.Civilian else factionService.getFaction(player),
+		nil,
+		"Disguise"
+	)
 end
 
 local function onCharacterDied(player: Player)
@@ -590,7 +607,7 @@ function RadioService.getSnapshot(player: Player): any?
 	if player.Parent ~= Players then
 		return nil
 	end
-	local faction = factionService.getFaction(player)
+	local faction = radioFaction(player)
 	if faction == nil then
 		return nil
 	end
@@ -671,7 +688,7 @@ function RadioService.tune(player: Player, frequency: any): (boolean, string)
 	end
 	syncFaction(player)
 	local code = RadioRules.checkTune({
-		Faction = factionService.getFaction(player),
+		Faction = radioFaction(player),
 		Frequency = frequency,
 		FrequencyCfg = Config.Radio.Frequency,
 		Access = RadioAccess,
@@ -698,7 +715,7 @@ function RadioService.joinClanChannel(player: Player, channelId: any): (boolean,
 	local activeClanId: string? = if clanService ~= nil then clanService.getActiveClanId(player) else nil
 	local channels = if activeClanId ~= nil then clanService.getChannels(activeClanId) else {}
 	local code = RadioRules.checkJoinClan({
-		Faction = factionService.getFaction(player),
+		Faction = radioFaction(player),
 		ClanRadioFactions = Config.Clan.RadioFactions,
 		ActiveClanId = activeClanId,
 		ChannelId = channelId,
@@ -721,7 +738,7 @@ function RadioService.setTarget(player: Player, target: any): (boolean, string)
 	syncFaction(player)
 	local state = RadioLedger.get(ledger, player.UserId)
 	local code = RadioRules.checkTarget({
-		Faction = factionService.getFaction(player),
+		Faction = radioFaction(player),
 		Target = target,
 		Targets = RadioAccess.Targets,
 		Has = {
@@ -763,7 +780,7 @@ function RadioService.setTransmit(player: Player, active: any): (boolean, string
 	local state = RadioLedger.get(ledger, userId)
 	local transmitting = state ~= nil and state.TransmitKey ~= nil
 	local code = RadioRules.checkTransmit({
-		Faction = factionService.getFaction(player),
+		Faction = radioFaction(player),
 		Access = RadioAccess,
 		Phase = if spawnService ~= nil then spawnService.getPhase(player) else PHASE_ALIVE,
 		AlivePhase = PHASE_ALIVE,
@@ -1012,7 +1029,7 @@ local function sendGrid(player: Player, x: any, z: any): boolean
 		or key == nil
 		or record == nil
 		or not record.TextMember[key]
-		or factionService.getFaction(player) ~= Names.Faction.Military
+		or radioFaction(player) ~= Names.Faction.Military
 		or shop == nil
 		or not shop.isUnlocked(player, Names.Item.Mil_Binoculars_T1)
 		or humanoid == nil

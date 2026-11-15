@@ -35,6 +35,15 @@ return {
 		EquippedWeapon = "EquippedWeapon", -- Character: 지금 손에 든 무기 ID(string, 4단계 WeaponService 가 설정). 들고 있지 않으면 설정되지 않는다(nil). 모든 클라이언트가 읽을 수 있다
 		-- 5a단계 괴수(MonsterService 가 괴수 캐릭터에 설정, 모든 클라이언트가 읽을 수 있다. 인간 캐릭터에는 없다). 5b 감지·9단계 건물 파괴가 의존한다.
 		MonsterId = "MonsterId", -- Character: 괴수 ID(string, 예 "Bio_Land_T1" = Names.Item)
+		KaijuAbilityEndsAt = "KaijuAbilityEndsAt",
+		KaijuAbilitySeq = "KaijuAbilitySeq",
+		KaijuMotionLocked = "KaijuMotionLocked",
+		KaijuSubmerged = "KaijuSubmerged",
+		KaijuPhased = "KaijuPhased",
+		KaijuDisguised = "KaijuDisguised",
+		KaijuBodySwap = "KaijuBodySwap",
+		KaijuMimicVehicle = "KaijuMimicVehicle",
+		KaijuEmpUntil = "KaijuEmpUntil",
 		MonsterFamily = "MonsterFamily", -- Character: 계열(string "Bio" | "NonBio")
 		MonsterHabitat = "MonsterHabitat", -- Character: 서식지(string "Land" | "Sea" | "Air")
 		MonsterTier = "MonsterTier", -- Character: 단계(number, 1~)
@@ -124,6 +133,7 @@ return {
 		MonsterState = "Monster.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 괴수 선택 상태 스냅샷(Seq 로 순서 보장)
 		MonsterAttack = "Monster.Attack", -- RemoteEvent, 클라이언트→서버: 근접 공격 의도 (direction: Vector3 단위벡터). 응답 없음
 		MonsterToggleFlight = "Monster.ToggleFlight", -- RemoteEvent, 클라이언트→서버: 비행/착륙 전환 요청(인자 없음). 응답 없음(결과는 Character Attribute MonsterFlying)
+		KaijuAbility = "Monster.Ability",
 		DetectionState = "Detection.State", -- RemoteEvent, 서버→괴수 진영 클라이언트만: 감지된 인간 대상 전체 ({ Seq, Targets = { { Id, Instance, IsVehicle } } }, Seq 로 순서 보장)
 		VehicleSummon = "Vehicle.Summon", -- RemoteFunction, 클라이언트→서버: 차량 소환 요청 (itemId) → (ok, code). 6a
 		VehicleGear = "Vehicle.Gear", -- RemoteEvent: 헬기 운전자만 랜딩 기어 전환
@@ -238,6 +248,14 @@ return {
 		NonBio_Land_T1 = "NonBio_Land_T1", -- 괴수 비생물형 육지 Tier1 (포인트 구매)
 		NonBio_Sea_T1 = "NonBio_Sea_T1", -- 괴수 비생물형 바다 Tier1 (포인트 구매)
 		NonBio_Air_T1 = "NonBio_Air_T1", -- 괴수 비생물형 항공 Tier1 (포인트 구매)
+		Bio_Land_T2 = "Bio_Land_T2",
+		Bio_Sea_T2 = "Bio_Sea_T2",
+		Bio_Air_T2 = "Bio_Air_T2",
+		Mech_Land_T2 = "Mech_Land_T2",
+		Mech_Sea_T2 = "Mech_Sea_T2",
+		Mech_Air_T2 = "Mech_Air_T2",
+		Mech_Veil_T1 = "Mech_Veil_T1",
+		Bio_Mimic_T1 = "Bio_Mimic_T1",
 		Mil_Tank_T1 = "Mil_Tank_T1", -- 군: 전차
 		Mil_Fighter_T1 = "Mil_Fighter_T1", -- 군: 전투기
 		Mil_Heli_T1 = "Mil_Heli_T1", -- 군: 헬리콥터

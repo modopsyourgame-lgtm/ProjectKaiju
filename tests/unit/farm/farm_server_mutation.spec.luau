@@ -443,7 +443,7 @@ return function(t)
 		{
 			"민간 분기 삭제 → 민간인이 6a 경로(WrongFaction)로 간다",
 			"VehicleService",
-			{ { "\tif factionService.getFaction(player) == FACTION_CIVILIAN then", "\tif false then" } },
+			{ { "\tif designatedCivilian or disguised then", "\tif false then" } },
 			function(world)
 				local player = openCivilian(world)
 				return select(2, world.Vehicle.summon(player, CAR1))

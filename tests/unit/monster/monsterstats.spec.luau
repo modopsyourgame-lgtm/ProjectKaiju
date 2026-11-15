@@ -234,7 +234,7 @@ return function(t)
 					count += 1
 				end
 			end
-			expect(count).toBe(6)
+			expect(count).toBe(14)
 		end)
 	end)
 
@@ -257,7 +257,7 @@ return function(t)
 		t.test("모르는 계열·서식지·Tier(정수 아님·문자열·NaN 포함)", function()
 			expect(codeOf({ Family = "Machine", Habitat = "Land", Tier = 1 })).toBe(Code.UnknownFamily)
 			expect(codeOf({ Family = "Bio", Habitat = "Space", Tier = 1 })).toBe(Code.UnknownHabitat)
-			for _, tier in { 0, 2, 1.5, "1", 0 / 0, math.huge, -1 } do
+			for _, tier in { 0, 3, 1.5, "1", 0 / 0, math.huge, -1 } do
 				expect(codeOf({ Family = "Bio", Habitat = "Land", Tier = tier })).toBe(Code.UnknownTier)
 			end
 			expect(codeOf({ Family = "Bio", Habitat = "Land" })).toBe(Code.UnknownTier)

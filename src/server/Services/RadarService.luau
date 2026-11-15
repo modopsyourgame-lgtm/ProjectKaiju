@@ -50,7 +50,7 @@ local function sources(): { Source }
 		end
 		local vehicle: Model? = vehicleService.seatedVehicleOf(player.Character)
 		local primary = if vehicle then vehicle.PrimaryPart else nil
-		if vehicle == nil or primary == nil or seen[vehicle] then
+		if vehicle == nil or primary == nil or seen[vehicle] or vehicle:GetAttribute(Names.Attr.KaijuEmpUntil) then
 			continue
 		end
 		seen[vehicle] = true
@@ -82,7 +82,15 @@ local function sources(): { Source }
 end
 
 local function detects(source: Source, target: BasePart): boolean
-	return Radar.detects(point(source.Position), point(target.Position), source.Radius)
+	local model = target.Parent
+	if model and model:GetAttribute(Names.Attr.KaijuDisguised) then
+		return false
+	end
+	local range = source.Radius
+	if model and model:GetAttribute(Names.Attr.KaijuSubmerged) then
+		range *= Config.KaijuAbilities.Submerge.RadarRange
+	end
+	return Radar.detects(point(source.Position), point(target.Position), range)
 end
 
 local function targetAt(id: number): (Model?, BasePart?)

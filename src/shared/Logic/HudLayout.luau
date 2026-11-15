@@ -467,7 +467,7 @@ function HudLayout.monsterRects(
 	screen: Screen,
 	isTouch: boolean,
 	scale: number
-): { Bar: Rect, Attack: Rect?, Warning: Rect }
+): { Bar: Rect, Attack: Rect?, Ability: Rect?, Submerge: Rect?, Warning: Rect }
 	local mods = ctx.Mods
 	local ui: any = ctx.Ui
 	local monsterUi: any = ui.MonsterHud
@@ -481,10 +481,20 @@ function HudLayout.monsterRects(
 		h = barH,
 	}
 	local attack: Rect? = nil
+	local ability: Rect? = nil
+	local submerge: Rect? = nil
 	if isTouch then
 		local avoid = HudLayout.fixedAvoid(ctx, screen, isTouch, scale)
 		table.insert(avoid, bar)
 		attack = mods.MonsterHudState.attackButtonRect(monsterUi, screen, reservePairs(ctx).Jump, avoid)
+		if monsterUi.AbilityButtonSize then
+			table.insert(avoid, attack :: Rect)
+			local abilityUi = table.clone(monsterUi)
+			abilityUi.AttackButtonSize = monsterUi.AbilityButtonSize
+			ability = mods.MonsterHudState.attackButtonRect(abilityUi, screen, reservePairs(ctx).Jump, avoid)
+			table.insert(avoid, ability :: Rect)
+			submerge = mods.MonsterHudState.attackButtonRect(abilityUi, screen, reservePairs(ctx).Jump, avoid)
+		end
 	end
 	local warningAvoid: { Rect } = { { x = bar.x, y = bar.y - inset, w = bar.w, h = bar.h } }
 	if type(ui.FactionSelect) == "table" and type(ui.MonsterSelect) == "table" then
@@ -497,7 +507,13 @@ function HudLayout.monsterRects(
 		table.insert(warningAvoid, HudLayout.shifted(compass, -inset))
 		table.insert(warningAvoid, HudLayout.shifted(warning, -inset))
 	end
-	return { Bar = bar, Attack = attack, Warning = mods.MonsterHudState.warningRect(monsterUi, screenS, warningAvoid) }
+	return {
+		Bar = bar,
+		Attack = attack,
+		Ability = ability,
+		Submerge = submerge,
+		Warning = mods.MonsterHudState.warningRect(monsterUi, screenS, warningAvoid),
+	}
 end
 
 -- 비행 HUD 가 피해야 하는 영역(화면 원점 좌표): 고정 HUD + 5a 공격 버튼(터치) + 쿨다운 막대 + 경고 알약(안전 영역 → 원점 보정). 비행 HUD View·HudLayout.collect 가 같은 함수를 부른다.
@@ -509,6 +525,10 @@ function HudLayout.flightAvoid(ctx: any, screen: Screen, isTouch: boolean, scale
 	local monster = HudLayout.monsterRects(ctx, screen, isTouch, scale)
 	if monster.Attack ~= nil then
 		table.insert(list, monster.Attack)
+	end
+	if monster.Ability and monster.Submerge then
+		table.insert(list, monster.Ability)
+		table.insert(list, monster.Submerge)
 	end
 	table.insert(list, monster.Bar)
 	table.insert(list, HudLayout.shifted(monster.Warning, HudLayout.topInset(ctx.Hud, isTouch, scale)))
@@ -749,6 +769,10 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	if want.MonsterHud then
 		if monster.Attack ~= nil then
 			add(builder, "MonsterHud", "Attack", "Button", monster.Attack)
+		end
+		if monster.Ability and monster.Submerge then
+			add(builder, "MonsterHud", "Ability", "Button", monster.Ability)
+			add(builder, "MonsterHud", "Submerge", "Button", monster.Submerge)
 		end
 		add(builder, "MonsterHud", "CooldownBar", "Bar", monster.Bar)
 		add(builder, "MonsterHud", "Warning", "Label", monster.Warning)

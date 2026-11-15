@@ -511,6 +511,19 @@ local function onFire(
 
 	-- ③ 생존·진영·스폰 게이트
 	local operator = operatorOf(player)
+	if
+		(player.Character and player.Character:GetAttribute(Names.Attr.KaijuDisguised))
+		or (
+			operator
+			and operator.Vehicle
+			and (
+				operator.Vehicle:GetAttribute(Names.Attr.KaijuEmpUntil)
+				or operator.Vehicle:GetAttribute(Names.Attr.KaijuMimicVehicle)
+			)
+		)
+	then
+		return
+	end
 	local spawnService = services.SpawnService
 	local factionService = services.FactionService
 	if

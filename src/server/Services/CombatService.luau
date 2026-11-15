@@ -373,6 +373,18 @@ local function attackFaction(attacker: Player?, fallback: string?): string?
 	return if attacker then factionService.getFaction(attacker) else fallback
 end
 
+local function blocksDamage(attacker: Player?, victim: Model?): boolean
+	local source = if attacker then attacker.Character else nil
+	return (
+		source ~= nil
+		and (
+			source:GetAttribute(Names.Attr.KaijuPhased) == true
+			or source:GetAttribute(Names.Attr.KaijuDisguised) == true
+			or source:GetAttribute(Names.Attr.KaijuSubmerged) == true
+		)
+	) or (victim ~= nil and victim:GetAttribute(Names.Attr.KaijuPhased) == true)
+end
+
 -- 5·6·7·8·9단계 공용 데미지 창구. 동기(yield 없음).
 --   req = { Attacker: Player?, AttackerFaction: string?, Victim: Player | Model, Amount: number, Kind: string, HitPos: Vector3?, Source: string?, Headshot: boolean? }
 function CombatService.applyDamage(req: any): DamageResult
@@ -396,6 +408,9 @@ function CombatService.applyDamage(req: any): DamageResult
 		return failure(CODE_INVALID)
 	end
 
+	if blocksDamage(attacker, if victim:IsA("Player") then victim.Character else victim) then
+		return failure(CODE_NO_EFFECT)
+	end
 	local turret = turretOf(victim)
 	if turret ~= nil then
 		local faction = attackFaction(attacker, attackerFactionArg)
@@ -558,6 +573,9 @@ function CombatService.canDamage(req: any): boolean
 	end
 
 	local turret = turretOf(victim)
+	if blocksDamage(attacker, if victim:IsA("Player") then victim.Character else victim) then
+		return false
+	end
 	if turret ~= nil then
 		return services.AntiAirService.canDamage(turret, attackFaction(attacker, attackerFactionArg))
 	end

@@ -187,12 +187,16 @@ local function baseYFor(root: BasePart): number
 end
 
 -- 이 함수 전체가 yield 없는 하나의 동기 구간이다(판정 → 확정).
-local function onToggle(player: Player)
+local function onToggle(player: Player, automatic: boolean?)
 	local cfg = Config.Monster.Flight
 	local record = records[player]
 	local character = player.Character
 	if record == nil or player.Parent ~= Players or character == nil then
 		reject(Flight.Code.NoBody)
+		return
+	end
+	local veil = character:GetAttribute(Names.Attr.MonsterId) == "Mech_Veil_T1"
+	if character:GetAttribute(Names.Attr.KaijuMotionLocked) or (veil and not automatic) then
 		return
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")
@@ -214,6 +218,10 @@ local function onToggle(player: Player)
 		end
 		local limits = Flight.limits(cfg, stats.WalkSpeed)
 		local baseY = baseYFor(root)
+		if veil then
+			local geometry = monsterService.getBodyGeometry(player)
+			baseY += (if geometry then geometry.SpawnLift else 0) + Config.KaijuAbilities.VeilClearance
+		end
 		record.Flight = nextState
 		record.BaseY = baseY
 		record.Check = Flight.newCheck(toVec(root.Position), now)
@@ -302,6 +310,14 @@ local function checkPlayer(player: Player, record: Record, now: number)
 		record.Check = Flight.newCheck(toVec(root.Position), now)
 		return
 	end
+	if
+		character:GetAttribute(Names.Attr.MonsterId) == "Mech_Veil_T1"
+		and record.BaseY
+		and root.Position.Y < record.BaseY
+	then
+		root.CFrame += Vector3.yAxis * (record.BaseY - root.Position.Y)
+		root.AssemblyLinearVelocity = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
+	end
 
 	counters.Checks += 1
 	local nextCheck, verdict = Flight.checkStep(Config.Monster.Flight, check, {
@@ -312,6 +328,10 @@ local function checkPlayer(player: Player, record: Record, now: number)
 	})
 	if verdict.ForceLand then
 		forceLandAt(player, record, character, root, verdict, now)
+		if character:GetAttribute(Names.Attr.MonsterId) == "Mech_Veil_T1" and root.Parent then
+			record.Flight = Flight.newState()
+			onToggle(player, true)
+		end
 		return
 	end
 	record.Check = nextCheck
@@ -357,6 +377,13 @@ local function onCharacterSpawned(player: Player, _character: Model, _faction: s
 	end
 	-- 새 캐릭터에는 MonsterFlying Attribute 가 없다(nil = false). 이전에 비행 중이었을 때만 알린다
 	stopFlying(player, record, REASON_RESPAWN, nil, true)
+	if _character:GetAttribute(Names.Attr.MonsterId) == "Mech_Veil_T1" then
+		task.defer(function()
+			if player.Character == _character then
+				onToggle(player, true)
+			end
+		end)
+	end
 end
 
 local function onFactionChanged(player: Player, newFaction: string?, _oldFaction: string?, reason: string)

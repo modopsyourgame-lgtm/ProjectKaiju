@@ -634,7 +634,7 @@ local function onMonsterAttacked(player: Player, origin: Vector3, direction: Vec
 	local cfg = Config.Destruction.Melee
 	local candidates = SpatialGrid.queryCircle(grid, origin.X, origin.Z, range + cfg.RangePadding)
 	local ordered = sortByDistance(candidates, origin, false)
-	local remaining = cfg.MaxPiecesPerAttack
+	local remaining = math.min(info.Pieces or cfg.MaxPiecesPerAttack, cfg.MaxPiecesPerAttack)
 	local touched = 0
 	for _, entry in ordered do
 		if touched >= cfg.MaxSitesPerAttack or remaining <= 0 then
@@ -666,6 +666,8 @@ end
 ----------------------------------------------------------------------
 
 -- 괴수 몸 상자(Model:GetBoundingBox)의 월드 축 정렬 외접 상자(중심, 크기). BoxPadding 만큼 키운다.
+DestructionService.damageKaijuPath = onMonsterAttacked
+
 local function monsterBox(model: Model): (Vector3, Vector3)
 	local frame, size = model:GetBoundingBox()
 	-- 상자의 세 축이 월드를 향하는 방향(길이만 쓴다: 부호는 상관없다). VectorToWorldSpace 로 회전을 읽는다.
@@ -693,6 +695,9 @@ local function isStill(memory: ContactMemory?, center: Vector3, size: Vector3): 
 end
 
 local function isLiveMonster(model: Instance): boolean
+	if model:GetAttribute(Names.Attr.KaijuPhased) then
+		return false
+	end
 	local monsterService = services.MonsterService
 	if monsterService ~= nil and monsterService.isMonster(model) ~= true then
 		return false

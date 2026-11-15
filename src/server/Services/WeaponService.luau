@@ -521,9 +521,16 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 
 	local now = serverNow()
 	record.Character = character
+	local disguised = character:GetAttribute(Names.Attr.KaijuDisguised) == true
+	if disguised then
+		faction = Names.Faction.Civilian
+	end
 	record.Faction = faction
 	record.Alive = true
 	record.State = Loadout.rebuild(Config.Combat, WeaponData, faction, function(itemId: string): boolean
+		if disguised then
+			return true
+		end
 		if shopService == nil or faction == Names.Faction.Military then
 			return false
 		end

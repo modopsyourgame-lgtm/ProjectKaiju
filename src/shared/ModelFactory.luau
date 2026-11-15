@@ -17,6 +17,7 @@ local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local Placeholder = require(Shared:WaitForChild("Util"):WaitForChild("Placeholder"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
 local Names = require(Shared:WaitForChild("Names"))
+local KaijuDesign = require(Shared:WaitForChild("Data"):WaitForChild("KaijuDesign"))
 
 local AutoYaw = EquipmentData.VisualYaws
 
@@ -111,13 +112,45 @@ end
 function ModelFactory.create(id: string, chassisOnly: boolean?): Model
 	local spec = Assets.get(id)
 
-	local real = findRealModel(id)
+	local design = KaijuDesign[id]
+	local real = if design then findRealModel(design.Asset) else findRealModel(id)
+	if not real and design and not design.Texture then
+		real = findRealModel(id)
+	end
 	if real then
 		local clone = real:Clone()
 		clone.Name = id
 		clone:SetAttribute("AssetId", id)
 		clone:SetAttribute("IsPlaceholder", false)
 		removeNameplates(clone)
+		if design then
+			local axis = Config.KaijuAbilities.BodySize[design.Size].Axis
+			local size = clone:GetExtentsSize()
+			local length = ({ size.X, size.Y, size.Z })[axis]
+			if length > 0 then
+				clone:ScaleTo(clone:GetScale() * spec.Size[axis] / length)
+			end
+			local texture = design.Texture and findRealModel(design.Texture)
+			if texture then
+				for _, part in clone:GetDescendants() do
+					if not part:IsA("MeshPart") then
+						continue
+					end
+					local source = texture:FindFirstChild(part.Name, true)
+					if source and source:IsA("MeshPart") then
+						part.TextureContent = source.TextureContent
+						local old = part:FindFirstChildOfClass("SurfaceAppearance")
+						if old then
+							old:Destroy()
+						end
+						local appearance = source:FindFirstChildOfClass("SurfaceAppearance")
+						if appearance then
+							appearance:Clone().Parent = part
+						end
+					end
+				end
+			end
+		end
 		return clone
 	end
 

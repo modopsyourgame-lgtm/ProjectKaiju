@@ -14,6 +14,42 @@ local Names = require(Shared:WaitForChild("Names"))
 local MonsterStats = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterStats"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 
+local function connectSegments(model: Model, root: BasePart)
+	if model:GetAttribute("IsPlaceholder") ~= false then
+		return
+	end
+	local rig = require(Shared:WaitForChild("Logic"):WaitForChild("KaijuRig"))
+	local segments = {}
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part ~= root and rig.segment(part.Name) then
+			segments[part] = true
+		end
+	end
+	for _, joint in model:GetDescendants() do
+		if joint:IsA("WeldConstraint") or joint:IsA("JointInstance") then
+			if segments[joint.Part0] or segments[joint.Part1] then
+				joint:Destroy()
+			end
+		end
+	end
+	for _, part in model:GetDescendants() do
+		if part:IsA("BasePart") and part ~= root then
+			if segments[part] then
+				local joint = Instance.new("Motor6D")
+				joint.Name = "KaijuSegment"
+				joint.Part0, joint.Part1 = root, part
+				joint.C0 = root.CFrame:ToObjectSpace(part:GetPivot())
+				joint.C1 = part.PivotOffset
+				joint.Parent = part
+			else
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0, weld.Part1 = root, part
+				weld.Parent = part
+			end
+		end
+	end
+end
+
 local MonsterBody = {}
 
 export type Info = { Family: string, Habitat: string, Tier: number }
@@ -141,6 +177,7 @@ function MonsterBody.create(monsterId: string, stats: MonsterStats.Stats, info: 
 		local root = ensureRoot(made)
 		made.PrimaryPart = root
 		configureParts(made, root)
+		connectSegments(made, root)
 		local geometry = MonsterStats.geometry(Config.Monster, MonsterBody.measure(made))
 		configureHumanoid(made, stats, geometry)
 		configureAttributes(made, monsterId, stats, info)

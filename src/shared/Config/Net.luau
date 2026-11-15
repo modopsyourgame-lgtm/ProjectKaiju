@@ -37,6 +37,7 @@ return {
 		["Monster.Attack"] = { PerSecond = 4, Burst = 6 }, -- 임시값: 근접 공격(쿨다운 약 0.86초 = 초당 1.2회 × 여유)
 		-- 5b 비행. 전환은 Config.Monster.Flight.ToggleCooldown 마다 한 번이 최대이므로 초당 1/쿨다운 × 여유보다 커야 한다(tests/unit/detectflight/detectflight_config.spec 가 검사). Detection.State 는 서버→클라이언트라 제한이 없다.
 		["Monster.ToggleFlight"] = { PerSecond = 3, Burst = 4 }, -- 임시값: 비행/착륙 전환(쿨다운 0.75초 = 초당 약 1.3회 × 여유)
+		["Monster.Ability"] = { PerSecond = 3, Burst = 4 }, -- 임시값
 		-- 6a 차량. 소환은 Config.Vehicle.Summon.Cooldown(10초)이 실제 제한이라 호출 제한은 연타 방지용이다. 조회는 클라이언트가 Config.Vehicle.Client.SnapshotPollSeconds(2초)마다 부른다.
 		["Equipment.SelectRifle"] = { PerSecond = 2, Burst = 3 }, -- 임시값
 		["Equipment.Preview"] = { PerSecond = 3, Burst = 4 }, -- 임시값

@@ -223,9 +223,9 @@ return function(t)
 
 	t.describe("compute — 상품 행", function()
 		t.test(
-			"현재 진영의 상품만 카탈로그 순서로 보인다(괴수 6·군대 13·민간인 11)",
+			"현재 진영의 상품만 카탈로그 순서로 보인다(괴수 14·군대 13·민간인 11)",
 			function()
-				for faction, count in { [MONSTER] = 6, [MILITARY] = 13, [CIVILIAN] = 11 } do
+				for faction, count in { [MONSTER] = 14, [MILITARY] = 13, [CIVILIAN] = 11 } do
 					local model = compute(view(0), faction)
 					t.expect(#model.Items).toBe(count)
 					t.expect(idsOf(model.Items)).toEqual(catalog.ByFaction[faction])
@@ -247,7 +247,7 @@ return function(t)
 
 		t.test("다른 진영 행 표시 토글을 켜면 내 진영 뒤에 Locked 행으로 덧붙인다", function()
 			local model = compute(view(1e9), MILITARY, { ShowOtherFactionRows = true })
-			t.expect(#model.Items).toBe(30)
+			t.expect(#model.Items).toBe(38)
 			t.expect(table.move(idsOf(model.Items), 1, 13, 1, {})).toEqual(catalog.ByFaction.Military)
 			for index = 14, 30 do
 				local row = model.Items[index]
@@ -346,13 +346,13 @@ return function(t)
 				MyFaction = MONSTER,
 			})
 			local model = ShopUiState.compute(input)
-			t.expect(#model.Items).toBe(6)
-			t.expect(#model.UpgradeGroups).toBe(6)
+			t.expect(#model.Items).toBe(14)
+			t.expect(#model.UpgradeGroups).toBe(14)
 		end)
 
 		t.test('문자열 표가 비어 있어도 오류 없이 계산한다(글자는 "")', function()
 			local model = compute(view(5000), MONSTER, nil, {})
-			t.expect(#model.Items).toBe(6)
+			t.expect(#model.Items).toBe(14)
 			t.expect(model.Title).toBe("")
 			t.expect(model.Items[1].Name).toBe("")
 			t.expect(model.PointsText).toBe("")
@@ -363,7 +363,7 @@ return function(t)
 			function()
 				local broken = { Seq = 1, Unlocked = "x", MonsterUpgrades = 5 }
 				local model = compute(broken, MONSTER)
-				t.expect(#model.Items).toBe(6)
+				t.expect(#model.Items).toBe(14)
 				t.expect(rowOf(model, "NonBio_Land_T1").State).toBe("Short")
 				t.expect(upgradeRowOf(model, "Bio_Land_T1", "MaxHealth").Level).toBe(0)
 			end
@@ -375,10 +375,10 @@ return function(t)
 	----------------------------------------------------------------------
 
 	t.describe("compute — 괴수 업그레이드 행", function()
-		t.test("괴수 진영이면 괴수 6종 × 업그레이드 3종(Config.Shop.UpgradeOrder 순서)", function()
+		t.test("괴수 진영이면 괴수 14종 × 업그레이드 3종(Config.Shop.UpgradeOrder 순서)", function()
 			local model = compute(view(0), MONSTER)
 			t.expect(model.ShowUpgrades).toBe(true)
-			t.expect(#model.UpgradeGroups).toBe(6)
+			t.expect(#model.UpgradeGroups).toBe(14)
 			for index, monster in Catalog.listMonsters(catalog) do
 				local group = model.UpgradeGroups[index]
 				t.expect(group.MonsterId).toBe(monster.Id)
@@ -400,7 +400,7 @@ return function(t)
 			end
 			local open = compute(view(1e9), MILITARY, { AllowCrossFactionPurchase = true })
 			t.expect(open.ShowUpgrades).toBe(true)
-			t.expect(#open.UpgradeGroups).toBe(6)
+			t.expect(#open.UpgradeGroups).toBe(14)
 		end)
 
 		t.test("Locked: 구매하지 않은 괴수(NonBio)는 업그레이드할 수 없다", function()

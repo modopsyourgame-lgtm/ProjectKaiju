@@ -111,7 +111,11 @@ return function(t)
 			function()
 				local world = newWorld()
 				local monster, _, monsterPlayer = world.addMonster({
-					Position = Vector3.new(150, PIVOT_Y, 0),
+					Position = Vector3.new(
+						143 + world.load("Shared/Assets").get("Bio_Land_T1").Size[1] / 2,
+						PIVOT_Y,
+						0
+					),
 					MonsterId = "Bio_Land_T1",
 					Health = MONSTER_HEALTH,
 				})

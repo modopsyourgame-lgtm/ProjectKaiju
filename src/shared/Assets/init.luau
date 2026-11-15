@@ -25,6 +25,15 @@ for _, child in script:GetChildren() do
 end
 
 local data = script.Parent:WaitForChild("Data")
+local config = require(script.Parent:WaitForChild("Config"))
+local kaiju = require(script.Parent:WaitForChild("Logic"):WaitForChild("KaijuAbility"))
+for id, design in require(data:WaitForChild("KaijuDesign")) do
+	local spec = models[id]
+	local reference = config.KaijuAbilities.BodySize[design.Size]
+	local size = kaiju.studs(reference, config.EquipmentDimensions)
+	local ratio = size / spec.Size[reference.Axis]
+	spec.Size = { spec.Size[1] * ratio, spec.Size[2] * ratio, spec.Size[3] * ratio }
+end
 local equipment = require(script.Parent:WaitForChild("Logic"):WaitForChild("Equipment"))
 local geometry = require(script.Parent:WaitForChild("EquipmentData")).Geometry
 for _, entry in require(data:WaitForChild("EquipmentRoster")) do

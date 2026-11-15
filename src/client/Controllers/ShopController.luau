@@ -94,16 +94,31 @@ local function refresh(s: State)
 		return
 	end
 	local faction = readFaction(s.player)
+	local profile = s.data.getProfile()
+	local character = s.player.Character
+	local disguised = character and character:GetAttribute(Names.Attr.KaijuDisguised) == true
+	if disguised then
+		profile = table.clone(profile or {})
+		profile.Unlocked = table.clone(profile.Unlocked or {})
+		for id, item in UnlockCatalog.Items do
+			if item.Faction == Names.Faction.Civilian and item.Kind == "Vehicle" then
+				profile.Unlocked[id] = true
+			end
+		end
+	end
 	local viewModel = ShopUiState.compute({
 		Catalog = UnlockCatalog,
 		Shop = s.config.Shop,
 		Strings = s.config.Strings,
-		Profile = s.data.getProfile(),
+		Profile = profile,
 		MyFaction = faction,
 		Equipment = s.config.Equipment,
 		Vehicles = Vehicles,
 		FarmVehicles = if s.farm ~= nil then s.farm.Vehicles else nil,
 		SummonCost = function(price)
+			if disguised then
+				return 0
+			end
 			return VehicleRules.summonCost(price, s.config.Vehicle.Summon.CostFraction)
 		end,
 		Alive = s.player:GetAttribute(Names.Attr.SpawnPhase) == "Alive",

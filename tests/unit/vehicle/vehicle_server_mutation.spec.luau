@@ -296,7 +296,7 @@ return function(t)
 					Service = "VehicleService",
 					Edits = {
 						{
-							"\t\tHasBody = true,\n\t\tFaction = factionService.getFaction(player),",
+							"\t\tHasBody = true,\n\t\tFaction = boardingFaction,",
 							'\t\tHasBody = true,\n\t\tFaction = "Military",',
 						},
 					},

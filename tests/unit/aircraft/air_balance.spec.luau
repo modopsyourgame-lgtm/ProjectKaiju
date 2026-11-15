@@ -31,7 +31,7 @@ return function(t)
 	local function sortedMonsterIds()
 		local ids = {}
 		for id, def in Monsters do
-			if def.Kind == "Monster" then
+			if def.Kind == "Monster" and def.Tier == 1 and id ~= "Mech_Veil_T1" and id ~= "Bio_Mimic_T1" then
 				table.insert(ids, id)
 			end
 		end

@@ -48,7 +48,7 @@ return function(t)
 	end
 
 	t.describe("5a 식별자가 한 벌로 맞는다", function()
-		t.test("괴수 6종 = Names.Item = Data/Unlocks/Monsters = Assets/Monsters = Strings.Items", function()
+		t.test("괴수 14종 = Names.Item = Data/Unlocks/Monsters = Assets/Monsters = Strings.Items", function()
 			local expected = {}
 			for id, def in Monsters do
 				if def.Kind == "Monster" then
@@ -56,7 +56,7 @@ return function(t)
 				end
 			end
 			table.sort(expected)
-			t.expect(#expected).toBe(6)
+			t.expect(#expected).toBe(14)
 			t.expect(sortedKeys(AssetsMonsters)).toEqual(expected)
 			for _, id in expected do
 				t.expect(Names.Item[id]).toBe(id)
@@ -71,8 +71,10 @@ return function(t)
 				for _, id in monsterIds() do
 					local def = Monsters[id]
 					local family, habitat, tier = string.match(id, "^(%a+)_(%a+)_T(%d+)$")
-					t.expect(family).toBe(def.Family)
-					t.expect(habitat).toBe(def.Habitat)
+					t.expect(if family == "Mech" then "NonBio" else family).toBe(def.Family)
+					if habitat ~= "Veil" and habitat ~= "Mimic" then
+						t.expect(habitat).toBe(def.Habitat)
+					end
 					t.expect(tonumber(tier)).toBe(def.Tier)
 					t.expect(Monster.Family[def.Family] ~= nil).toBe(true)
 					t.expect(Monster.Habitat[def.Habitat] ~= nil).toBe(true)

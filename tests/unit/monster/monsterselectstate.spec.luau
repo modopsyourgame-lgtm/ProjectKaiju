@@ -29,9 +29,9 @@ return function(t)
 	local BOUGHT = { "NonBio_Land_T1", "NonBio_Sea_T1", "NonBio_Air_T1" }
 
 	t.describe("괴수 목록·기본 선택", function()
-		t.test("괴수 상품 6종이 카탈로그 순서로(차량·무기 제외)", function()
+		t.test("괴수 상품 14종이 카탈로그 순서로(차량·무기 제외)", function()
 			local list = State.monsterList(catalog, MONSTER)
-			expect(#list).toBe(6)
+			expect(#list).toBe(14)
 			for _, id in list do
 				expect(catalog.Items[id].Kind).toBe("Monster")
 			end
@@ -260,7 +260,7 @@ return function(t)
 			"카드 6장이 목록 순서로, 이름·설명·계열·서식지·단계 문구를 채운다",
 			function()
 				local vm = State.compute(input())
-				expect(#vm.Cards).toBe(6)
+				expect(#vm.Cards).toBe(14)
 				local land = vm.Cards[1]
 				expect(land.MonsterId).toBe("Bio_Land_T1")
 				expect(land.Name).toBe(Strings.Items.Bio_Land_T1.Name)

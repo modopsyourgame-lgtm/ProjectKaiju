@@ -111,7 +111,12 @@ return function(t)
 	local function soldierUnharmedAfterBlast(world)
 		world.addGround(20)
 		local soldier = person(world, "Soldier", "Military", Vector3.new(143, PIVOT_Y - 2, 7))
-		world.addMonster({ Position = Vector3.new(150, PIVOT_Y, 0), MonsterId = "Bio_Land_T1", Health = 60000 })
+		local halfWidth = world.load("Shared/Assets").get("Bio_Land_T1").Size[1] / 2
+		world.addMonster({
+			Position = Vector3.new(143 + halfWidth, PIVOT_Y, 0),
+			MonsterId = "Bio_Land_T1",
+			Health = 60000,
+		})
 		world.stepAntiAir()
 		world.stepFrames(40, 0.05)
 		expect(world.Projectile.getCounters().Exploded).toBeGreaterThan(0) -- 폭발은 났다(괴수에게)

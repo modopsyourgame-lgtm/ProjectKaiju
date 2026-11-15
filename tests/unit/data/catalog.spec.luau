@@ -135,10 +135,10 @@ return function(t)
 	----------------------------------------------------------------------
 
 	t.describe("실제 Data/Unlocks 가 사양을 담는다", function()
-		t.test("실제 섹션 3개와 Config.Shop.Prices로 상품 30종의 카탈로그를 만든다", function()
+		t.test("실제 섹션 3개와 Config.Shop.Prices로 상품 38종의 카탈로그를 만든다", function()
 			local catalog = buildReal()
-			t.expect(#catalog.Order).toBe(30)
-			t.expect(TableUtil.count(catalog.Items)).toBe(30)
+			t.expect(#catalog.Order).toBe(38)
+			t.expect(TableUtil.count(catalog.Items)).toBe(38)
 		end)
 
 		t.test("기본 해금은 Bio_*_T1 3종뿐", function()
@@ -149,7 +149,7 @@ return function(t)
 				Bio_Air_T1 = true,
 			})
 			for id, item in catalog.Items do
-				t.expect(item.DefaultUnlocked).toBe(string.sub(id, 1, 4) == "Bio_")
+				t.expect(item.DefaultUnlocked).toBe(id == "Bio_Land_T1" or id == "Bio_Sea_T1" or id == "Bio_Air_T1")
 			end
 		end)
 
@@ -168,24 +168,17 @@ return function(t)
 			end
 		)
 
-		t.test("괴수 6종 = 생물형/비생물형 × 육지/바다/항공, 지금은 Tier1 6종뿐", function()
-			local catalog = buildReal()
-			local monsters = Catalog.listMonsters(catalog)
-			t.expect(#monsters).toBe(6)
-			local seen = {}
+		t.test("기본형 8종과 구매형 변이체 6종을 괴수 진영에 표시한다", function()
+			local monsters = Catalog.listMonsters(buildReal())
+			local counts = { 0, 0 }
 			for _, monster in monsters do
-				t.expect(monster.Tier).toBe(1)
-				local key = monster.Family .. "/" .. monster.Habitat
-				t.expect(seen[key]).toBeNil() -- 같은 조합이 둘 있으면 안 된다
-				seen[key] = true
-				-- 괴수 상품은 괴수 진영의 상품이다
+				counts[monster.Tier] += 1
 				t.expect(monster.Faction).toBe("Monster")
-			end
-			for _, family in { "Bio", "NonBio" } do
-				for _, habitat in { "Land", "Sea", "Air" } do
-					t.expect(seen[family .. "/" .. habitat]).toBe(true)
+				if monster.Tier == 2 then
+					t.expect(monster.DefaultUnlocked).toBe(false)
 				end
 			end
+			t.expect(counts).toEqual({ 8, 6 })
 		end)
 
 		t.test("군 상품 목록에 망원경과 차량 12종이 설정 순서로 표시된다", function()
@@ -501,25 +494,25 @@ return function(t)
 			"상위 괴수(Tier 2)는 데이터만 추가해서 늘릴 수 있다 — 코드 변경 없이 괴수 목록이 늘어난다",
 			function()
 				local sections = realSections()
-				sections.Monsters.Bio_Land_T2 = {
+				sections.Monsters.Bio_Land_T3 = {
 					Kind = "Monster",
 					Faction = "Monster",
 					DefaultUnlocked = false,
-					PriceKey = "Bio_Land_T2",
-					StringKey = "Bio_Land_T2",
+					PriceKey = "Bio_Land_T3",
+					StringKey = "Bio_Land_T3",
 					Sort = 15,
 					Family = "Bio",
 					Habitat = "Land",
-					Tier = 2,
+					Tier = 3,
 				}
 				local prices = realPrices()
-				prices.Bio_Land_T2 = 9000
+				prices.Bio_Land_T3 = 9000
 				local catalog = Catalog.build(sections, Factions, prices)
 				t.expect(catalog).never.toBeNil()
 				local monsters = Catalog.listMonsters(catalog)
-				t.expect(#monsters).toBe(7)
+				t.expect(#monsters).toBe(15)
 				-- Sort 15 라서 Bio_Land_T1(10)과 Bio_Sea_T1(20) 사이에 들어간다
-				t.expect(monsters[2].Id).toBe("Bio_Land_T2")
+				t.expect(monsters[2].Id).toBe("Bio_Land_T3")
 			end
 		)
 	end)
@@ -564,7 +557,7 @@ return function(t)
 				t.expect(table.isfrozen(sections.Monsters.Bio_Land_T1)).toBe(false)
 				t.expect(Catalog.get(built, "Bio_Land_T1").Id).toBe("Bio_Land_T1")
 				t.expect(#Catalog.listForFaction(built, "Military")).toBe(13)
-				t.expect(#Catalog.listMonsters(built)).toBe(6)
+				t.expect(#Catalog.listMonsters(built)).toBe(14)
 			end
 		)
 
@@ -704,7 +697,7 @@ return function(t)
 	t.describe("Catalog.listForFaction / listMonsters / defaultUnlocked", function()
 		t.test("진영별 상품 수: 괴수 6, 군대 13, 민간인 11(차량 2 + 개조 5 + 무기 4)", function()
 			local catalog = buildReal()
-			t.expect(#Catalog.listForFaction(catalog, "Monster")).toBe(6)
+			t.expect(#Catalog.listForFaction(catalog, "Monster")).toBe(14)
 			t.expect(#Catalog.listForFaction(catalog, "Military")).toBe(13)
 			t.expect(#Catalog.listForFaction(catalog, "Civilian")).toBe(11)
 		end)
@@ -733,7 +726,7 @@ return function(t)
 
 			local monsters = Catalog.listMonsters(catalog)
 			table.clear(monsters)
-			t.expect(#Catalog.listMonsters(catalog)).toBe(6)
+			t.expect(#Catalog.listMonsters(catalog)).toBe(14)
 
 			local defaults = Catalog.defaultUnlocked(catalog)
 			defaults.Mil_Tank_T1 = true
@@ -755,7 +748,7 @@ return function(t)
 				Faction = "Military",
 				DefaultUnlocked = true,
 				StringKey = "Odd_Monster",
-				Sort = 105,
+				Sort = 999,
 				Family = "Bio",
 				Habitat = "Land",
 				Tier = 1,
@@ -765,9 +758,9 @@ return function(t)
 			local monsters = idsOf(Catalog.listMonsters(catalog))
 			t.expect(table.find(monsters, "Monster_Mod")).toBeNil()
 			t.expect(table.find(monsters, "Odd_Monster")).never.toBeNil()
-			t.expect(#monsters).toBe(7)
+			t.expect(#monsters).toBe(15)
 			t.expect(monsters[1]).toBe("Bio_Land_T1")
-			t.expect(monsters[#monsters]).toBe("Odd_Monster") -- Sort 105 는 NonBio_Air_T1(60) 보다 뒤
+			t.expect(monsters[#monsters]).toBe("Odd_Monster")
 		end)
 
 		t.test("defaultUnlocked 는 DefaultUnlocked 인 모든 상품(진영 무관)의 집합이다", function()

@@ -96,21 +96,20 @@ return {
 
 	-- 상품 표시 이름·설명. 키는 Names.Item 전부. 임시 문구(디자인이 정해지면 교체).
 	Items = {
-		Bio_Land_T1 = { Name = "생물형 육지 괴수 1단계", Desc = "기본 지급. 균형형" },
-		Bio_Sea_T1 = { Name = "생물형 바다 괴수 1단계", Desc = "기본 지급. 물에서 강하다" },
-		Bio_Air_T1 = { Name = "생물형 항공 괴수 1단계", Desc = "기본 지급. 속도 위주, 비행 가능" },
-		NonBio_Land_T1 = {
-			Name = "비생물형 육지 괴수 1단계",
-			Desc = "재생이 높고 감지 범위가 매우 넓다",
-		},
-		NonBio_Sea_T1 = {
-			Name = "비생물형 바다 괴수 1단계",
-			Desc = "재생이 높고 감지 범위가 매우 넓다",
-		},
-		NonBio_Air_T1 = {
-			Name = "비생물형 항공 괴수 1단계",
-			Desc = "재생이 높고 감지 범위가 매우 넓다",
-		},
+		Bio_Land_T1 = { Name = "보르크", Desc = "돌진" },
+		Bio_Sea_T1 = { Name = "레비아", Desc = "잠수와 촉수 감기" },
+		Bio_Air_T1 = { Name = "스카이만타", Desc = "급강하 충격파" },
+		NonBio_Land_T1 = { Name = "몰튼", Desc = "지면 강타" },
+		NonBio_Sea_T1 = { Name = "리프워든", Desc = "가시 일제사격" },
+		NonBio_Air_T1 = { Name = "프리즘", Desc = "전자기 펄스" },
+		Bio_Land_T2 = { Name = "보르크 변이체", Desc = "돌진" },
+		Bio_Sea_T2 = { Name = "레비아 변이체", Desc = "잠수와 촉수 감기" },
+		Bio_Air_T2 = { Name = "스카이만타 변이체", Desc = "급강하 충격파" },
+		Mech_Land_T2 = { Name = "몰튼 변이체", Desc = "지면 강타" },
+		Mech_Sea_T2 = { Name = "리프워든 변이체", Desc = "가시 일제사격" },
+		Mech_Air_T2 = { Name = "프리즘 변이체", Desc = "전자기 펄스" },
+		Mech_Veil_T1 = { Name = "베일", Desc = "위상 이동" },
+		Bio_Mimic_T1 = { Name = "미믹", Desc = "민간인 변신" },
 		Mil_Apc_T1 = { Name = "장갑차", Desc = "기관총을 장착한 중장갑 지상 차량" },
 		Mil_Binoculars_T1 = {
 			Name = "망원경",

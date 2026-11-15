@@ -318,6 +318,18 @@ local function installBoundingBox(methods)
 		local _, size = MonsterWorld.boundingBox(partsUnder(self))
 		return size
 	end
+	function methods.GetScale(self)
+		return self._kaijuScale or 1
+	end
+	function methods.ScaleTo(self, scale)
+		local factor = scale / methods.GetScale(self)
+		local center = MonsterWorld.boundingBox(partsUnder(self))
+		for _, part in partsUnder(self) do
+			part.Size *= factor
+			part.CFrame += (part.CFrame.Position - center.Position) * (factor - 1)
+		end
+		self._kaijuScale = scale
+	end
 end
 
 ----------------------------------------------------------------------

@@ -556,9 +556,13 @@ local function onSeatTriggered(record: VehicleRecord, seatRec: SeatRecord, playe
 			return BOARD_CODE.Locked
 		end
 	end
+	local boardingFaction = factionService.getFaction(player)
+	if character:GetAttribute(Names.Attr.KaijuDisguised) and record.Info.Faction == FACTION_CIVILIAN then
+		boardingFaction = FACTION_CIVILIAN
+	end
 	local code = VehicleRules.canBoard(Config.Vehicle, {
 		HasBody = true,
-		Faction = factionService.getFaction(player),
+		Faction = boardingFaction,
 		Alive = isAlive(player, humanoid),
 		SpawnHeld = spawnService ~= nil and spawnService.isSpawnHeld() == true,
 		VehicleAlive = not record.Destroyed and healthOf(record.Model) > 0,
@@ -1013,11 +1017,13 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 	end
 	local plan = if mapService ~= nil then mapService.getPlan() else nil
 	local farmService: any = serviceTable.FarmService
-	local pointUnlocked = carId ~= nil and shopService ~= nil and shopService.isUnlocked(player, carId) == true
+	local disguised = character ~= nil and character:GetAttribute(Names.Attr.KaijuDisguised) == true
+	local pointUnlocked = disguised
+		or (carId ~= nil and shopService ~= nil and shopService.isUnlocked(player, carId) == true)
 	local hasRight = carId ~= nil and farmService ~= nil and farmService.hasVehicleRight(player, carId) == true
 	local code, source = FarmSummon.check(Config.Vehicle, VehiclesData, {
 		VehicleId = itemId,
-		Faction = factionService.getFaction(player),
+		Faction = if disguised then FACTION_CIVILIAN else factionService.getFaction(player),
 		Alive = isAlive(player, humanoid),
 		Ready = plan ~= nil and not (spawnService ~= nil and spawnService.isSpawnHeld() == true),
 		Unlocked = pointUnlocked,
@@ -1038,7 +1044,10 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 		return rejectSummon(CODE.NotAlive) -- 살아 있는 몸(루트)이 없다
 	end
 
-	local feeCode, cost = checkSummonFee(player, carId)
+	local feeCode, cost = CODE.Ok, 0
+	if not disguised then
+		feeCode, cost = checkSummonFee(player, carId)
+	end
 	if feeCode ~= CODE.Ok then
 		return rejectSummon(feeCode)
 	end
@@ -1082,6 +1091,9 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 	if model == nil then
 		return rejectSummon(CODE.Failed)
 	end
+	if disguised then
+		model:SetAttribute(Names.Attr.KaijuMimicVehicle, true)
+	end
 
 	feeCode = paySummonFee(player, model, cost)
 	if feeCode ~= CODE.Ok then
@@ -1111,7 +1123,9 @@ function VehicleService.summon(player: Player, itemId: any, nearby: boolean?): (
 		return true, code
 	end
 	-- (10a) 민간인은 기지 패드가 없다: 플레이어 앞 지면에 소환하는 별도 경로. 그 밖의 진영은 아래 6a 경로 그대로
-	if factionService.getFaction(player) == FACTION_CIVILIAN then
+	local designatedCivilian = factionService.getFaction(player) == FACTION_CIVILIAN
+	local disguised = player.Character and player.Character:GetAttribute(Names.Attr.KaijuDisguised)
+	if designatedCivilian or disguised then
 		return summonCivilian(player, itemId, nearby)
 	end
 	local state = players[player]
@@ -2011,6 +2025,14 @@ end
 
 function VehicleService.getOwnedVehicles(player: Player): { Model }
 	return table.clone(owned[player.UserId] or {})
+end
+
+function VehicleService.clearMimicVehicles(player: Player)
+	for _, model in VehicleService.getOwnedVehicles(player) do
+		if model:GetAttribute(Names.Attr.KaijuMimicVehicle) then
+			despawnVehicle(model, REASON_SERVER)
+		end
+	end
 end
 
 -- 서버 코드용 하차(그 플레이어가 차량 좌석에 앉아 있으면 안전한 위치로). reason 기본 "Eject"

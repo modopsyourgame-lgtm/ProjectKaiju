@@ -25,7 +25,7 @@ return function(t)
 	local PENDING = ClientWorld.PENDING
 	local GUI, OPEN_GUI = "MonsterSelect", "MonsterSelectOpen"
 	local BIO_LAND, BIO_SEA, NONBIO_LAND = Names.Item.Bio_Land_T1, Names.Item.Bio_Sea_T1, Names.Item.NonBio_Land_T1
-	local MONSTER_COUNT = 6
+	local MONSTER_COUNT = 14
 	local PICK_SECONDS = 15 -- Config.Monster.Select.PickSeconds 와 같은 값(스냅샷 만들 때만 쓴다)
 
 	local SCREENS = {
@@ -211,7 +211,7 @@ return function(t)
 		)
 
 		t.test(
-			"대기 창: 카드 6장·카운트다운·닫기 없음·확인 문구. 현재 선택은 서버 스냅샷",
+			"대기 창: 카드 14장·카운트다운·닫기 없음·확인 문구. 현재 선택은 서버 스냅샷",
 			function()
 				local world = monsterWorld(nil, BIO_SEA, PICK_SECONDS)
 				expect(visible(world.get(GUI, "Backdrop"))).toBe(true)

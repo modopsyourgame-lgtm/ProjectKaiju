@@ -53,6 +53,15 @@ return {
 			AttackRate = 1.0, -- 임시값
 			AttackRange = 1.0, -- 임시값
 		},
+		[2] = {
+			MaxHealth = 1.4, -- 고정값(사양)
+			WalkSpeed = 1.4, -- 고정값(사양)
+			RegenPerSecond = 1.4, -- 고정값(사양)
+			DetectionRange = 1.4, -- 고정값(사양)
+			AttackDamage = 1.4, -- 고정값(사양)
+			AttackRate = 1.4, -- 고정값(사양)
+			AttackRange = 1.4, -- 고정값(사양)
+		},
 	},
 
 	----------------------------------------------------------------------

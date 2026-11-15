@@ -128,7 +128,7 @@ end
 -- 감지하는 괴수 한 마리(살아 있는 몸). 루트가 없으면 nil
 local function collectSource(player: Player, sources: { Detection.Source })
 	local character = player.Character
-	if character == nil then
+	if character == nil or character:GetAttribute(Names.Attr.KaijuDisguised) then
 		return
 	end
 	local root = rootOf(character)
@@ -144,7 +144,7 @@ end
 -- 감지될 수 있는 인간 한 명. 살아 있고 루트가 있어야 한다. 차량에 앉았으면 차량이 대상(같은 차량의 탑승자는 같은 Key 의 Subject 여러 개)
 local function collectHuman(player: Player, subjects: { Detection.Subject }, latest: { [string]: TargetInfo })
 	local character = player.Character
-	if character == nil then
+	if character == nil or character:GetAttribute(Names.Attr.KaijuDisguised) then
 		return
 	end
 	local humanoid = character:FindFirstChildOfClass("Humanoid")

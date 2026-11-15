@@ -273,12 +273,22 @@ local function computeStats(
 	env: string
 ): (MonsterStats.Stats?, { [string]: number }?)
 	local levels = upgradeLevels(player, monsterId)
+	local factors = HabitatRules.environmentMultiplier(Config.Monster, item.Habitat, env)
+	local kaiju = Config.KaijuAbilities
+	if kaiju and env == HabitatRules.Env.Water and item.Family == "NonBio" and item.Habitat == "Sea" then
+		factors = table.clone(factors or {})
+		factors.RegenPerSecond = (factors.RegenPerSecond or 1) * kaiju.ReefWaterRegen
+	end
+	if kaiju and player.Character and player.Character:GetAttribute(Names.Attr.KaijuSubmerged) then
+		factors = table.clone(factors or {})
+		factors.WalkSpeed = (factors.WalkSpeed or 1) * kaiju.Submerge.Speed
+	end
 	local stats, code = MonsterStats.compute({ Config = Config.Monster, Upgrades = Config.Shop.Upgrades }, {
 		Family = item.Family,
 		Habitat = item.Habitat,
 		Tier = item.Tier,
 		Levels = levels :: any,
-		EnvMultiplier = HabitatRules.environmentMultiplier(Config.Monster, item.Habitat, env),
+		EnvMultiplier = factors,
 	})
 	if stats == nil then
 		Log.warn(LOG_TAG, "%s 능력치를 계산하지 못했다: %s", monsterId, tostring(code))
@@ -321,10 +331,11 @@ local function writeStats(body: BodyState, stats: MonsterStats.Stats, levels: { 
 		habitatInfo ~= nil and habitatInfo.CanFly == true,
 		stats.WalkSpeed
 	)
-	if humanoid.WalkSpeed ~= groundSpeed then
+	local disguised = body.Character:GetAttribute(Names.Attr.KaijuDisguised) == true
+	if not disguised and humanoid.WalkSpeed ~= groundSpeed then
 		humanoid.WalkSpeed = groundSpeed
 	end
-	if humanoid.JumpPower ~= stats.JumpPower then
+	if not disguised and humanoid.JumpPower ~= stats.JumpPower then
 		humanoid.JumpPower = stats.JumpPower
 	end
 	local character = body.Character
@@ -434,7 +445,7 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 			clearBody(record)
 		end
 	end))
-	writeStats(body, stats, levels, true)
+	writeStats(body, stats, levels, character:GetAttribute(Names.Attr.KaijuBodySwap) ~= true)
 	local now = serverNow()
 	body.Regen = HabitatRules.newRegenState(humanoid.Health, now)
 	-- 육지에 스폰했다면 드레인 누적이 스폰 시각부터 시작한다(첫 판정 틱까지 기다리지 않는다)
@@ -963,6 +974,13 @@ local function onAttack(player: Player, direction: Vector3)
 		reject(REJECT_SPAWN_HELD)
 		return
 	end
+	for _, name in
+		{ Names.Attr.KaijuPhased, Names.Attr.KaijuSubmerged, Names.Attr.KaijuMotionLocked, Names.Attr.KaijuDisguised }
+	do
+		if body.Character:GetAttribute(name) == true then
+			return
+		end
+	end
 	-- 3) 방향(유한·길이 1 ± 허용)
 	local melee = Config.Monster.Melee
 	local aim = MonsterMelee.normalizeDirection(toVec(direction), melee.DirectionLengthTolerance)
@@ -1028,6 +1046,22 @@ end
 ----------------------------------------------------------------------
 
 -- 살아 있는 괴수 몸의 ID. 괴수 몸이 없으면(죽음·대기·다른 진영) nil
+function MonsterService.getBodyGeometry(player: Player): MonsterStats.Geometry?
+	local body = liveBody(records[player])
+	return if body then MonsterBody.geometryOf(body.MonsterId) else nil
+end
+
+function MonsterService.refreshKaijuStats(player: Player)
+	local body = liveBody(records[player])
+	if body then
+		applyStats(player, body)
+	end
+end
+
+function MonsterService.createKaijuBody(player: Player): Model?
+	return provideCharacter(player)
+end
+
 function MonsterService.confirmSelection(player: Player)
 	local record = records[player]
 	if record == nil or factionService.getFaction(player) ~= FACTION_MONSTER then

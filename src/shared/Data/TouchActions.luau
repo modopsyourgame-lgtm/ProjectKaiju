@@ -94,6 +94,28 @@ TouchActions.List = {
 		},
 	},
 	{
+		Id = "Monster.Ability",
+		Context = "Monster",
+		Pc = { Kind = "Key", ConfigPath = "KaijuAbilities.Key" },
+		Touch = {
+			Kind = "Button",
+			Element = "MonsterHud.Ability",
+			Source = "src/client/Controllers/KaijuAbilityController.luau",
+			Marker = "KaijuAbilityButton",
+		},
+	},
+	{
+		Id = "Monster.Submerge",
+		Context = "Monster",
+		Pc = { Kind = "Key", ConfigPath = "KaijuAbilities.SubmergeKey" },
+		Touch = {
+			Kind = "Button",
+			Element = "MonsterHud.Submerge",
+			Source = "src/client/Controllers/KaijuAbilityController.luau",
+			Marker = "KaijuSubmergeButton",
+		},
+	},
+	{
 		Id = "Monster.FlightToggle",
 		Context = "Monster",
 		Pc = { Kind = "Key", ConfigPath = "Monster.Flight.Keys.Toggle" },

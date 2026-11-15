@@ -423,7 +423,7 @@ return function(t)
 			local box1, size1 = monster:GetBoundingBox()
 			near(box1.Position, 120, 45, -80)
 			expect(size1.X).toBeGreaterThan(0)
-			expect(size0.X).toBe(size1.X) -- 크기는 그대로
+			expect(size0.X).toBeNear(size1.X, 1e-9) -- 크기는 그대로
 			for _, descendant in monster:GetDescendants() do
 				if descendant:IsA("BasePart") then
 					near(descendant.CFrame.Position, 120, 45, -80)

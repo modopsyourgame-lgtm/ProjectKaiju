@@ -306,6 +306,7 @@ return {
 	},
 
 	MonsterHud = {
+		AbilityButtonSize = { 78, 48 }, -- 임시값 (px)
 		DisplayOrder = 41, -- 임시값: ScreenGui.DisplayOrder (포인트 HUD 40 위, 전투 HUD 42 아래)
 		AttackButtonSize = { 72, 72 }, -- 임시값 (px): 모바일 공격 버튼(12단계: 140 → 96)
 		TouchMargin = 12, -- 임시값 (px): 화면 가장자리 여백

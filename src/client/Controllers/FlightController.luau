@@ -482,12 +482,17 @@ function onHeartbeat(s: State, dt: number)
 
 	local config = s.flightConfig
 	local move = rig.Humanoid.MoveDirection
+	local altitude = currentAltitude(rig.Character)
+	local up = verticalInput(s)
+	if rig.Character:GetAttribute(Names.Attr.MonsterId) == "Mech_Veil_T1" and (altitude or 0) <= 0 then
+		up = math.max(0, up)
+	end
 	local velocity = Flight.targetVelocity(config, {
 		MoveX = move.X,
 		MoveZ = move.Z,
-		Up = verticalInput(s),
+		Up = up,
 		Speed = readNumber(rig.Character, Names.Attr.MonsterFlightSpeed) or 0,
-		Altitude = currentAltitude(rig.Character),
+		Altitude = altitude,
 	})
 	rig.Velocity.VectorVelocity = Vector3.new(velocity.x, velocity.y, velocity.z)
 

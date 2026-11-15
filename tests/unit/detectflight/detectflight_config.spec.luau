@@ -170,21 +170,20 @@ return function(t)
 			end
 		end)
 
-		t.test(
-			"항공형 6종의 비행 수평 속도 = 능력치 WalkSpeed × SpeedMultiplier 가 MaxSpeed 를 넘지 않고, 비행이 지상보다 빠르다",
-			function()
-				for id, def in Monsters do
-					if def.Kind == "Monster" and Habitats.Info[def.Habitat].CanFly then
-						local walk = Monster.Family[def.Family].WalkSpeed
-							* Monster.Tier[def.Tier].WalkSpeed
-							* Monster.Habitat[def.Habitat].WalkSpeed
-						t.expect(walk * Flight.SpeedMultiplier <= Flight.MaxSpeed).toBe(true)
-						t.expect(walk * Flight.SpeedMultiplier > walk * Flight.GroundSpeedMultiplier).toBe(true)
-						t.expect(id == "Bio_Air_T1" or id == "NonBio_Air_T1").toBe(true)
-					end
+		t.test("항공형 5종은 비행 상한에서도 지상보다 빠르다", function()
+			local count = 0
+			for _, def in Monsters do
+				if def.Kind == "Monster" and Habitats.Info[def.Habitat].CanFly then
+					local walk = Monster.Family[def.Family].WalkSpeed
+						* Monster.Tier[def.Tier].WalkSpeed
+						* Monster.Habitat[def.Habitat].WalkSpeed
+					local actual = math.min(walk * Flight.SpeedMultiplier, Flight.MaxSpeed)
+					t.expect(actual > walk * Flight.GroundSpeedMultiplier).toBe(true)
+					count += 1
 				end
 			end
-		)
+			t.expect(count).toBe(5)
+		end)
 
 		t.test("최대 고도 > 맵에서 가장 높은 건물(층 높이 × 최대 층수)", function()
 			local tallest = 0

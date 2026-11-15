@@ -644,6 +644,38 @@ local function finishSpawn(ticket: Ticket, character: Model)
 	end
 end
 
+-- 생존 중인 같은 진영의 몸 교체. 기존 스폰 세대와 부활 시간을 유지한다.
+function SpawnService.replaceLivingCharacter(player: Player, old: Model, model: Model, frame: CFrame): boolean
+	local record = records[player]
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if not record or player.Character ~= old or not humanoid or record.Character ~= old then
+		return false
+	end
+	local state = record.State
+	if state.Phase ~= "Alive" or state.Faction == nil then
+		return false
+	end
+	local previous = old:FindFirstChildOfClass("Humanoid")
+	if not previous or previous.Health <= 0 then
+		return false
+	end
+	local maximum, health = previous.MaxHealth, previous.Health
+	local ticket: Ticket = {
+		Player = player,
+		Record = record,
+		Faction = state.Faction,
+		Gen = state.Gen,
+	}
+	record.CharacterJanitor:Cleanup()
+	installModel(player, model, frame)
+	humanoid.MaxHealth = maximum
+	humanoid.Health = health
+	record.Character = model
+	hookCharacter(ticket, model, humanoid)
+	SpawnService.CharacterSpawned:Fire(player, model, ticket.Faction)
+	return true
+end
+
 local function doSpawn(ticket: Ticket)
 	-- 1) 스폰 위치. 공급자가 yield 했을 수 있으니 끝나면 낡았는지 본다.
 	local cframe = resolveSpawnCFrame(ticket)

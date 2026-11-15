@@ -29,9 +29,10 @@ return function(t)
 					end
 				end
 			end
-			-- 포탑이 뒤를 보는 모델도 있으므로 포신만 보고 다른 APC를 뒤집지 않는다.
+			-- BMP-2는 기존 판정을 쓰고, LAV-25는 Studio에서 저장한 보정값을 쓴다.
 			t.expect(corrections.Eq_Apc_10.Yaw).toBe(0)
-			t.expect(corrections.Eq_Apc_11).toBeNil()
+			t.expect(corrections.Eq_Apc_11.Yaw).toBe(180)
+			t.expect(corrections.Eq_Apc_11.Scale).toBe(1.25)
 		end
 	)
 end

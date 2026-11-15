@@ -756,18 +756,19 @@ MT-LB 외형은 Studio에서 참조 메시 `473126439`를 가져오지 못해 �
 
 ## 모델 단위 방향 보정
 
-현재 순회 대상 8개. 공유 모델은 한 번씩 표시한다.
+2026-11-16 Studio 로그를 반영한 뒤 순회 대상은 Meshy 외형 7개다. 공유 모델은 한 번씩 표시한다.
+
+한국시간 당일 로그 2개에 저장 23건이 있었다. 공유 외형 ID별 마지막 값을 택해 21개를 반영했다. 모두 크기 1.25배, 롤·피치 0°다. LAV-25, AH-1 Cobra, M1A2 Abrams는 수평 180°이고 나머지 18개는 수평 0°다. 최종 값과 저장 시각은 `src/shared/Config/EquipmentCorrections.luau`에 있다.
 
 | 모델 ID | 모델 | 사용하는 장비 |
 |---|---|---|
-| Eq_Apc_11 | LAV-25 | LAV-25, Stryker |
-| Eq_Bomber_15 | B-2 Spirit | Tu-160, B-2 Spirit, B-21 Raider |
-| Eq_Fighter_04 | Bf 109 G-6 | Bf 109 G-6 |
-| Eq_Helicopter_05 | AH-1 Cobra | AH-1 Cobra, AH-6 Little Bird, Ka-29 |
-| Eq_Ship_05 | Arleigh Burke급 | Arleigh Burke급 |
-| Eq_Ship_15 | USS Nimitz | USS Forrestal, USS John F. Kennedy CV-67, USS Nimitz |
-| Eq_Tank_04 | T-34-85 | Panzer II, T-34-85 |
-| Eq_Tank_11 | M1A2 Abrams | M1A2 Abrams |
+| Eq_Radar_03 | Parol-4 IFF | Parol-4 IFF |
+| Eq_Radar_04 | Type 03 레이더차 | Type 03 레이더차 |
+| Eq_Radar_06 | SCR-270 | SCR-270 |
+| Eq_Ship_02 | Akizuki | Akizuki |
+| Eq_Ship_08 | Bismarck | Bismarck |
+| Eq_Ship_11 | USS Enterprise CV-6 | USS Enterprise CV-6 |
+| Eq_Ship_16 | USS Iowa | USS Iowa |
 
 ## 캐릭터 기준 크기 재설정
 

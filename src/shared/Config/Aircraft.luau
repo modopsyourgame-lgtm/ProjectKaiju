@@ -62,9 +62,9 @@ return {
 			Brake = { "LeftControl", "RightControl" },
 			TurnLeft = { "Q" },
 			TurnRight = { "E" },
+			Level = { "Z" },
 			Gear = "G",
 		},
-		BankAngle = 90, -- 고정값(사양): PC 전투기의 최대 롤 각도(도)
 		YawRateMultiplier = 0.25, -- 임시값: Q/E 수평 회전 속도 배율
 	},
 	Client = {

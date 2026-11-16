@@ -60,6 +60,7 @@ export type Input = {
 	Lift: number,
 	Strafe: number?,
 	Bank: number?,
+	Level: boolean?,
 	TargetPitch: number?,
 }
 export type Context = {
@@ -153,6 +154,7 @@ function AircraftDrive.sanitizeInput(input: any, deadzone: number): Input
 	end
 	if type(input) == "table" and input.Bank ~= nil then
 		result.Bank = one("Bank")
+		result.Level = input.Level == true
 	end
 	if type(input) == "table" and isFinite(input.TargetPitch) then
 		result.TargetPitch = math.clamp(input.TargetPitch, -math.pi / 2, math.pi / 2)
@@ -314,9 +316,10 @@ local function stepFixedWing(
 	local rollRate = math.rad(numberOf(stats, "RollRate", "stats"))
 	local groundTurn = math.rad(numberOf(stats, "GroundTurnRate", "stats"))
 	local keyboardFighter = input.Bank ~= nil
+	local targetPitch = if input.Level then 0 else input.TargetPitch
+	local targetPitchRate = if input.Level then autoLevel else pitchRate
 	if keyboardFighter then
 		local yawRateMultiplier = numberOf(cfg.Fighter, "YawRateMultiplier", "cfg.Fighter")
-		bank = math.rad(numberOf(cfg.Fighter, "BankAngle", "cfg.Fighter"))
 		turnRate *= yawRateMultiplier
 		groundTurn *= yawRateMultiplier
 	end
@@ -346,11 +349,11 @@ local function stepFixedWing(
 		speed = math.min(math.max(speed, 0), maxSpeed)
 		if speed < takeoff then
 			pitch = 0
-		elseif input.TargetPitch ~= nil then
-			pitch = approach(pitch, math.clamp(input.TargetPitch, 0, takeoffPitch), pitchRate * dt)
+		elseif targetPitch ~= nil then
+			pitch = approach(pitch, math.clamp(targetPitch, 0, takeoffPitch), targetPitchRate * dt)
 		elseif input.Lift > 0 then
 			pitch = math.min(pitch + pitchRate * input.Lift * dt, takeoffPitch)
-		else
+		elseif not keyboardFighter or input.Lift < 0 then
 			pitch = approach(pitch, 0, autoLevel * dt)
 		end
 		yaw = yaw - input.Steer * groundTurn * math.min(1, speed / (takeoff * groundTurnFull)) * dt
@@ -368,9 +371,17 @@ local function stepFixedWing(
 			speed = speed - deceleration * -input.Throttle * dt
 		end
 		speed = math.min(math.max(speed, minFlight), maxSpeed)
-		roll = approach(roll, (input.Bank or input.Steer) * bank, rollRate * dt)
-		if input.TargetPitch ~= nil then
-			pitch = approach(pitch, math.clamp(input.TargetPitch, -pitchDown, pitchUp), pitchRate * dt)
+		local bankInput = input.Bank
+		if input.Level then
+			roll = approach(roll, 0, rollRate * dt)
+		elseif bankInput == nil then
+			roll = approach(roll, input.Steer * bank, rollRate * dt)
+		elseif bankInput ~= 0 then
+			-- 키를 놓으면 마지막 롤 각도를 유지하고, 회전 중에는 각도를 한 바퀴 안에 저장한다.
+			roll = (roll + bankInput * rollRate * dt + math.pi) % (2 * math.pi) - math.pi
+		end
+		if targetPitch ~= nil then
+			pitch = approach(pitch, math.clamp(targetPitch, -pitchDown, pitchUp), targetPitchRate * dt)
 		elseif input.Lift ~= 0 then
 			local pull = input.Lift * pitchRate * dt
 			if keyboardFighter then
@@ -381,7 +392,7 @@ local function stepFixedWing(
 				pull *= math.cos(roll)
 			end
 			pitch = math.clamp(pitch + pull, -pitchDown, pitchUp)
-		else
+		elseif not keyboardFighter then
 			pitch = approach(pitch, 0, autoLevel * dt)
 		end
 		if isFinite(ctx.Altitude) then

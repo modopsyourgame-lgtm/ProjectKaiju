@@ -462,6 +462,12 @@ TouchActions.List = {
 		Touch = { Kind = "Auto", Note = "기본 터치 카메라에서 드래그로 둘러보기" },
 	},
 	{
+		Id = "Fighter.Level",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Fighter.Keys.Level" },
+		Touch = { Kind = "Auto", Note = "터치 조종은 기수·선회 입력을 놓으면 수평 복귀한다" },
+	},
+	{
 		Id = "Aircraft.Wheel",
 		Context = "Aircraft",
 		Pc = { Kind = "Mouse", Note = "마우스 휠로 무기 슬롯을 앞뒤로 전환한다" },

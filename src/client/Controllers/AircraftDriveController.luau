@@ -531,7 +531,12 @@ function onHeartbeat(s: State, dt: number)
 		or GuiService.MenuIsOpen
 		or s.player:GetAttribute(Names.Attr.DevToolsInputActive) == true
 	if blocked then
-		raw = { Throttle = 0, Steer = 0, Lift = 0 }
+		raw = {
+			Throttle = 0,
+			Steer = 0,
+			Lift = 0,
+			Bank = if rig.Fighter and not UserInputService.TouchEnabled then 0 else nil,
+		}
 	end
 	if
 		desktop
@@ -570,6 +575,7 @@ function onHeartbeat(s: State, dt: number)
 			Steer = held(keys.TurnRight) - held(keys.TurnLeft),
 			Lift = held(keys.NoseUp) - held(keys.NoseDown),
 			Bank = held(keys.BankRight) - held(keys.BankLeft),
+			Level = held(keys.Level) > 0,
 		}
 	end
 	local input = AircraftDrive.sanitizeInput(raw, s.deadzone)

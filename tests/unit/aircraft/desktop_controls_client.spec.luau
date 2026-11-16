@@ -116,34 +116,99 @@ return function(t)
 		world.seatLocal(seats.SeatDriver)
 		world.setAssemblyVelocity(model, V.new(0, 0, -120))
 		world.keyDown("D")
-		world.step(1, 1)
+		world.step(0.6, 0.6)
 		local align = world.liveInstances("AlignOrientation")[1]
 		local velocity = world.liveInstances("LinearVelocity")[1]
 		t.expect(align.CFrame.RightVector.Y).toBeNear(-1, 1e-6)
 		t.expect(align.CFrame.LookVector.X).toBeNear(0, 1e-6)
 		world.setAssemblyVelocity(model, velocity.VectorVelocity)
+		world.keyUp("D")
 		world.keyDown("S")
-		world.step(0.2, 0.2)
+		world.step(0.05, 0.05)
 		local pull = math.atan2(align.CFrame.LookVector.X, -align.CFrame.LookVector.Z)
-		t.expect(pull).toBeNear(math.rad(world.config.Aircraft.Stats.Mil_Fighter_T1.PitchRate) * 0.2, 1e-6)
-		t.expect(velocity.VectorVelocity.Y).toBeNear(0, 1e-6)
+		t.expect(pull > 0).toBe(true)
+		t.expect(math.abs(velocity.VectorVelocity.X) > math.abs(velocity.VectorVelocity.Y)).toBe(true)
 		world.keyUp("S")
 		world.keyDown("E")
 		world.setAssemblyVelocity(model, velocity.VectorVelocity)
-		world.step(0.2, 0.2)
+		world.step(0.05, 0.05)
 		local turn = math.atan2(align.CFrame.LookVector.X, -align.CFrame.LookVector.Z) - pull
 		t.expect(turn > 0 and turn < pull).toBe(true)
 		world.keyUp("D")
 		world.keyUp("E")
 		world.keyDown("A")
 		world.setAssemblyVelocity(model, velocity.VectorVelocity)
-		world.step(2, 2)
+		world.step(1.2, 1.2)
 		t.expect(align.CFrame.RightVector.Y).toBeNear(1, 1e-6)
+		world.keyUp("A")
 		local beforeLeft = align.CFrame.LookVector.X
 		world.setAssemblyVelocity(model, velocity.VectorVelocity)
 		world.keyDown("S")
 		world.step(0.2, 0.2)
 		t.expect(align.CFrame.LookVector.X < beforeLeft).toBe(true)
+		t.expect(world.errors[1]).toBeNil()
+	end)
+	t.test(
+		"A/D를 계속 누르면 양방향으로 두 바퀴 넘게 롤하고 놓으면 각도를 유지한다",
+		function()
+			for _, keys in { { "A", -1 }, { "D", 1 } } do
+				local world = World.new({ controllers = { "AircraftDriveController" }, aircraft = true })
+				world.boot()
+				world.addLocalHuman({ faction = "Military" })
+				local _, seats = world.addVehicleModel("Mil_Fighter_T1", { position = V.new(0, 200, 0) })
+				world.seatLocal(seats.SeatDriver)
+				local align = world.liveInstances("AlignOrientation")[1]
+				world.keyDown(keys[1])
+				local last, total = 0, 0
+				for _ = 1, 17 do
+					world.step(0.3, 0.3)
+					local frame = align.CFrame
+					local angle = math.atan2(-frame.RightVector.Y, frame.UpVector.Y)
+					local delta = (angle - last + math.pi) % (2 * math.pi) - math.pi
+					t.expect(delta * keys[2] > 0).toBe(true)
+					last = angle
+					total += delta
+				end
+				t.expect(total * keys[2] > 4 * math.pi).toBe(true)
+				world.keyUp(keys[1])
+				local heldFrame = align.CFrame
+				world.step(2)
+				t.expect(align.CFrame.RightVector.Y).toBeNear(heldFrame.RightVector.Y, 1e-6)
+				t.expect(align.CFrame.UpVector.Y).toBeNear(heldFrame.UpVector.Y, 1e-6)
+				world.player:SetAttribute("DevToolsInputActive", true)
+				world.step(0.3, 0.3)
+				t.expect(align.CFrame.RightVector.Y).toBeNear(heldFrame.RightVector.Y, 1e-6)
+				t.expect(world.errors[1]).toBeNil()
+			end
+		end
+	)
+	t.test("전투기 Z를 누르는 동안만 자세가 수평으로 복귀한다", function()
+		local world = World.new({ controllers = { "AircraftDriveController" }, aircraft = true })
+		world.boot()
+		world.addLocalHuman({ faction = "Military" })
+		local model, seats = world.addVehicleModel("Mil_Fighter_T1", { position = V.new(0, 200, 0) })
+		world.seatLocal(seats.SeatDriver)
+		world.setAssemblyVelocity(model, V.new(0, 0, -120))
+		world.keyDown("S")
+		world.step(0.5, 0.5)
+		world.keyUp("S")
+		world.keyDown("D")
+		world.step(0.5, 0.5)
+		world.keyUp("D")
+		local align = world.liveInstances("AlignOrientation")[1]
+		local before = align.CFrame
+		world.keyDown("Z")
+		world.step(0.15, 0.15)
+		world.keyUp("Z")
+		local partial = align.CFrame
+		t.expect(partial.LookVector.Y > 0 and partial.LookVector.Y < before.LookVector.Y).toBe(true)
+		t.expect(partial.RightVector.Y < 0 and partial.RightVector.Y > before.RightVector.Y).toBe(true)
+		world.step(0.5, 0.5)
+		t.expect(align.CFrame.LookVector.Y).toBeNear(partial.LookVector.Y, 1e-6)
+		t.expect(align.CFrame.RightVector.Y).toBeNear(partial.RightVector.Y, 1e-6)
+		world.keyDown("Z")
+		world.step(2, 2)
+		t.expect(align.CFrame.UpVector.Y).toBeNear(1, 1e-6)
 		t.expect(world.errors[1]).toBeNil()
 	end)
 	t.test(

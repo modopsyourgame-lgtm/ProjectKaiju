@@ -178,6 +178,19 @@ function VehicleBody.create(env: Env?, vehicleId: string, cframe: CFrame, opts: 
 
 		-- 1) 좌석·충돌
 		CollisionBody.apply(made)
+		if Vehicles.Info[vehicleId].FlightModel == "Rotary" and made:GetAttribute("IsPlaceholder") then
+			local rotor = made:FindFirstChild("Rotor")
+			local weld = rotor and rotor:FindFirstChildOfClass("WeldConstraint")
+			if rotor and rotor:IsA("BasePart") and weld and weld.Part0 == primary then
+				rotor.CanCollide, rotor.CanTouch, rotor.CanQuery, rotor.Massless = false, false, false, true
+				local motor = Instance.new("Motor6D")
+				motor.Name = Config.Helicopter.Rotors.MotorName
+				motor.Part0, motor.Part1 = primary, rotor
+				motor.C0 = primary.CFrame:ToObjectSpace(rotor.CFrame)
+				weld:Destroy()
+				motor.Parent = rotor
+			end
+		end
 		local seats = setupSeats(made, vehicleId)
 
 		-- 2) Attribute

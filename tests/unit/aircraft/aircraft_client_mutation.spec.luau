@@ -205,11 +205,11 @@ return function(t)
 			end,
 		},
 		{
-			"헬기 상승 키(W)를 누르면 위로 오른다",
+			"헬기 상승 키(Shift)를 누르면 위로 오른다",
 			function(make)
 				local world, model, seats = make(nil, HELI)
 				world.seatLocal(seats.SeatDriver)
-				world.keyDown("W")
+				world.keyDown("LeftShift")
 				run(world, model, TICK)
 				return linearOf(world).VectorVelocity.Y > 0
 			end,
@@ -304,7 +304,7 @@ return function(t)
 				{
 					"상승 키 무시",
 					{ { "down[key] = UserInputService:IsKeyDown(Enum.KeyCode[key])", "down[key] = false" } },
-					"헬기 상승 키(W)를 누르면 위로 오른다",
+					"헬기 상승 키(Shift)를 누르면 위로 오른다",
 				},
 				{
 					"지면 프로브 삭제",
@@ -427,7 +427,7 @@ return function(t)
 				},
 				{
 					"채팅 중에도 하차",
-					{ { "if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil then", "if false then" } },
+					{ { "or UserInputService:GetFocusedTextBox() ~= nil", "" } },
 					"채팅 중이거나 처리된 입력이면 X 를 눌러도 보내지 않는다",
 				},
 				{

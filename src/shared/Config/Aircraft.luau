@@ -52,6 +52,19 @@ return {
 	----------------------------------------------------------------------
 	-- 클라이언트 조종(AircraftDriveController, AircraftController). 서버는 이 값을 신뢰하지 않는다(서버는 Check·Crash 로 점검).
 	----------------------------------------------------------------------
+	Fighter = {
+		Keys = {
+			NoseUp = { "S" },
+			NoseDown = { "W" },
+			BankLeft = { "A" },
+			BankRight = { "D" },
+			Accelerate = { "LeftShift", "RightShift" },
+			Brake = { "LeftControl", "RightControl" },
+			TurnLeft = { "Q" },
+			TurnRight = { "E" },
+			Gear = "G",
+		},
+	},
 	Client = {
 		-- 입력(KeyCode 이름: Enum.KeyCode[이름]). 추력·선회는 운전석 VehicleSeat 의 ThrottleFloat/SteerFloat(Config.Vehicle.Client.InputSource 를 따른다), 상승·하강은 이 키·터치 버튼.
 		-- Space 는 Roblox 기본 점프 = 좌석에서 내리기라서 운전 중에는 ContextActionService 로 먹는다(SinkJumpKeys). 대신 하차는 Exit 키(Vehicle.Exit 리모트). Shift 는 Shift 잠금 토글이라 하강은 LeftControl(5b D-124 와 같다).

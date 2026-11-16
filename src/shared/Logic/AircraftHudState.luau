@@ -40,6 +40,7 @@ export type Input = {
 	Altitude: number?, -- 지면 대비 기체 바닥 높이. 모르면 nil
 	Grounded: boolean?, -- AircraftDrive.step Output.Grounded
 	GearDown: boolean?,
+	FighterKeys: boolean?,
 	IsTouch: boolean, -- 터치 UI 판정(D-097 과 같은 식)
 	SlotCount: number, -- 이 차량의 무기 슬롯 수(Data/Vehicles.Info[ID].Weapons 길이, 없으면 0)
 	SpeedDisplayScale: number, -- Config.Vehicle.Client.SpeedDisplayScale
@@ -162,13 +163,18 @@ function AircraftHudState.compute(input: Input): ViewModel
 	local speed = if isFinite(input.Speed) then (input.Speed :: number) * scale else 0
 	local altitude = input.Altitude
 
-	local hintFormat = if fixedWing then strings.HintFixedWing else strings.HintRotary
+	local hintFormat = if input.FighterKeys
+		then strings.HintFighterKeyboard
+		elseif fixedWing then strings.HintFixedWing
+		else strings.HintRotary
 	local stateText = if input.Grounded == true then strings.StateGround else strings.StateAir
-	if input.GearDown ~= nil and model == "Rotary" then
+	if input.GearDown ~= nil and (model == "Rotary" or fixedWing) then
 		stateText ..= if input.GearDown then strings.GearDown else strings.GearUp
 	end
 	if not fixedWing then
-		ascend, descend = "W", "S"
+		ascend, descend = "LeftShift", "LeftControl"
+	elseif input.FighterKeys then
+		ascend, descend = cfg.Fighter.Keys.NoseUp[1], cfg.Fighter.Keys.NoseDown[1]
 	end
 	return {
 		Visible = visible,

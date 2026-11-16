@@ -202,7 +202,7 @@ TouchActions.List = {
 	{
 		Id = "Helicopter.YawLeft",
 		Context = "Aircraft",
-		Pc = { Kind = "Mouse", Note = "마우스로 왼쪽을 바라보면 기체가 선회한다" },
+		Pc = { Kind = "Key", ConfigPath = "Helicopter.Keys.YawLeft" },
 		Touch = {
 			Kind = "Button",
 			Element = "Helicopter.LeftStick",
@@ -213,7 +213,7 @@ TouchActions.List = {
 	{
 		Id = "Helicopter.YawRight",
 		Context = "Aircraft",
-		Pc = { Kind = "Mouse", Note = "마우스로 오른쪽을 바라보면 기체가 선회한다" },
+		Pc = { Kind = "Key", ConfigPath = "Helicopter.Keys.YawRight" },
 		Touch = {
 			Kind = "Button",
 			Element = "Helicopter.LeftStick",
@@ -434,6 +434,45 @@ TouchActions.List = {
 		},
 	},
 	{
+		Id = "Fighter.NoseUp",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Fighter.Keys.NoseUp" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftHud.Up",
+			Source = "src/client/Ui/AircraftHudView.luau",
+			Marker = '"UpButton"',
+		},
+	},
+	{
+		Id = "Fighter.NoseDown",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Fighter.Keys.NoseDown" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftHud.Down",
+			Source = "src/client/Ui/AircraftHudView.luau",
+			Marker = '"DownButton"',
+		},
+	},
+	{
+		Id = "Fighter.Look",
+		Context = "Aircraft",
+		Pc = { Kind = "Mouse", Note = "우클릭 유지 중 마우스로 둘러보기" },
+		Touch = { Kind = "Auto", Note = "기본 터치 카메라에서 드래그로 둘러보기" },
+	},
+	{
+		Id = "Aircraft.Wheel",
+		Context = "Aircraft",
+		Pc = { Kind = "Mouse", Note = "마우스 휠로 무기 슬롯을 앞뒤로 전환한다" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftHud.Switch",
+			Source = "src/client/Ui/AircraftHudView.luau",
+			Marker = '"SwitchButton"',
+		},
+	},
+	{
 		Id = "Aircraft.Exit",
 		Context = "Aircraft",
 		Pc = { Kind = "Key", ConfigPath = "Aircraft.Client.Keys.Exit" },
@@ -588,12 +627,23 @@ TouchActions.List = {
 	},
 }
 
--- PC 조작 키가 아닌데 이름이 "…Key" 로 끝나는 Config 경로(역방향 검사에서 제외한다)
+-- PC는 추력·선회·롤을 별도 키로 조절하고 터치는 기존 스틱으로 추력과 선회에 따른 롤을 조절한다.
+for _, key in { "Accelerate", "Brake", "BankLeft", "BankRight", "TurnLeft", "TurnRight" } do
+	table.insert(TouchActions.List, {
+		Id = "Fighter." .. key,
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Aircraft.Fighter.Keys." .. key },
+		Touch = { Kind = "Auto", Note = "기존 이동 스틱으로 추력과 선회·기울기를 조절한다" },
+	})
+end
+
+-- 별도 입력표를 쓰거나 PC에서만 제공하는 키는 역방향 검사에서 제외한다.
 TouchActions.IgnoreConfigKeys = {
 	"Data.ProbeKey",
 	"Radio.Client.PanelKey", -- 비활성화된 구 무전 호환 자료
 	"Radio.Client.TalkKey",
 	"MapBuild.Run.SpawnGateKey",
+	"Aircraft.Fighter.Keys.Gear", -- G 착륙장치 조작은 PC 전투기 요청에 따른 키다.
 	"Debug.DevTools.PanelKey", -- 출시 전 제거하는 별도 테스트 패널의 터치 버튼은 README에 기록한다.
 }
 

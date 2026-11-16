@@ -54,8 +54,22 @@ export type State = {
 	Spool: number?,
 	Side: number?,
 }
-export type Input = { Throttle: number, Steer: number, Lift: number, Strafe: number?, TargetPitch: number? }
-export type Context = { Clearance: number?, Altitude: number?, X: number, Z: number, Half: number? }
+export type Input = {
+	Throttle: number,
+	Steer: number,
+	Lift: number,
+	Strafe: number?,
+	Bank: number?,
+	TargetPitch: number?,
+}
+export type Context = {
+	Clearance: number?,
+	Altitude: number?,
+	X: number,
+	Z: number,
+	Half: number?,
+	IdleSinkSpeed: number?,
+}
 export type Output = {
 	Velocity: Vec3,
 	Yaw: number,
@@ -136,6 +150,9 @@ function AircraftDrive.sanitizeInput(input: any, deadzone: number): Input
 	local result: Input = { Throttle = one("Throttle"), Steer = one("Steer"), Lift = one("Lift") }
 	if type(input) == "table" and input.Strafe ~= nil then
 		result.Strafe = one("Strafe")
+	end
+	if type(input) == "table" and input.Bank ~= nil then
+		result.Bank = one("Bank")
 	end
 	if type(input) == "table" and isFinite(input.TargetPitch) then
 		result.TargetPitch = math.clamp(input.TargetPitch, -math.pi / 2, math.pi / 2)
@@ -365,13 +382,20 @@ local function stepFixedWing(
 			end
 		end
 		yaw = yaw - input.Steer * turnRate * dt
-		roll = approach(roll, input.Steer * bank, rollRate * dt)
+		roll = approach(roll, (input.Bank or input.Steer) * bank, rollRate * dt)
 		local forward = AircraftDrive.forwardOf(yaw, pitch)
 		velocity = { x = forward.x * speed, y = forward.y * speed, z = forward.z * speed }
 	end
 
-	local nextState: State =
-		{ Speed = speed, Yaw = yaw, Pitch = pitch, Roll = roll, Vy = 0, Grounded = grounded, Spool = spool }
+	local nextState: State = {
+		Speed = speed,
+		Yaw = yaw,
+		Pitch = pitch,
+		Roll = roll,
+		Vy = 0,
+		Grounded = grounded,
+		Spool = spool,
+	}
 	return nextState,
 		{
 			Velocity = limitEdges(cfg, ctx, velocity),
@@ -445,7 +469,7 @@ local function stepRotary(
 		side *= maxSpeed / horizontal
 	end
 	-- 수직
-	local targetVy = 0
+	local targetVy = if touching then 0 else -math.clamp(ctx.IdleSinkSpeed or 0, 0, descend)
 	if input.Lift > 0 and ready then
 		targetVy = climb * input.Lift
 	elseif input.Lift < 0 then

@@ -65,11 +65,12 @@ function Controller.Init(ctx: { Config: any })
 		end
 		local id = if vehicle then vehicle:GetAttribute(Names.Attr.VehicleId) else nil
 		local info = if type(id) == "string" then Vehicles.Info[id] else nil
-		local flying = cfg.MouseFlight
-			and (
-				(driver and info and info.Class == "Air" and (info.FlightModel ~= "Rotary" or cfg.MouseHelicopter))
-				or (character and character:GetAttribute(Names.Attr.MonsterFlying) == true)
-			)
+		local fighter = driver and info and cfg.FighterKeys and (info.EquipmentBase or id) == Names.Item.Mil_Fighter_T1
+		local flying = fighter
+			or cfg.MouseFlight
+				and ((driver and info and info.FlightModel == "FixedWing") or (character and character:GetAttribute(
+					Names.Attr.MonsterFlying
+				) == true))
 		local root = if flying
 			then (if info
 					and vehicle
@@ -84,11 +85,10 @@ function Controller.Init(ctx: { Config: any })
 				restore()
 				camera, body, previousType = current, root, current.CameraType
 				previousMouse, previousIcon = Input.MouseBehavior, Input.MouseIconEnabled
-				-- 헬기는 탑승 전 내려다보던 카메라가 곧바로 전진 입력이 되지 않게 기체 방향에서 시작한다.
-				local look = if info and info.FlightModel == "Rotary"
-					then root.CFrame.LookVector
-					else current.CFrame.LookVector
-				yaw, pitch = math.atan2(-look.X, -look.Z), math.asin(math.clamp(look.Y, -1, 1))
+				local look = current.CFrame.LookVector
+				yaw, pitch =
+					if fighter then 0 else math.atan2(-look.X, -look.Z),
+					if fighter then 0 else math.asin(math.clamp(look.Y, -1, 1))
 				local size = if character and not info
 					then character:GetAttribute(Names.Attr.MonsterBodySize)
 					else root.Size
@@ -97,10 +97,26 @@ function Controller.Init(ctx: { Config: any })
 				end
 				distance = math.max(cfg.CameraMinDistance, size.Magnitude * cfg.CameraDistanceRatio)
 			end
-			Input.MouseBehavior, Input.MouseIconEnabled = Enum.MouseBehavior.LockCenter, false
-			local delta = Input:GetMouseDelta()
-			yaw, pitch = Flight.orbit(yaw, pitch, delta.X, delta.Y, cfg.Sensitivity, cfg.PitchLimit)
-			local rotation = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+			local orbiting = not fighter or Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+			Input.MouseBehavior = if orbiting then Enum.MouseBehavior.LockCenter else previousMouse
+			Input.MouseIconEnabled = not orbiting and previousIcon
+			if orbiting then
+				local delta = Input:GetMouseDelta()
+				yaw, pitch = Flight.orbit(yaw, pitch, delta.X, delta.Y, cfg.Sensitivity, cfg.PitchLimit)
+			else
+				yaw, pitch = 0, 0
+			end
+			local heading, elevation = yaw, pitch
+			if fighter then
+				local look = root.CFrame.LookVector
+				heading += math.atan2(-look.X, -look.Z)
+				elevation = math.clamp(
+					pitch + math.rad(cfg.FighterChasePitch),
+					-math.rad(cfg.PitchLimit),
+					math.rad(cfg.PitchLimit)
+				)
+			end
+			local rotation = CFrame.Angles(0, heading, 0) * CFrame.Angles(elevation, 0, 0)
 			local target = root.Position + Vector3.new(0, root.Size.Y * cfg.CameraHeightRatio, 0)
 			local desired = CFrame.new(target - rotation.LookVector * distance) * rotation
 			current.CameraType = Enum.CameraType.Scriptable

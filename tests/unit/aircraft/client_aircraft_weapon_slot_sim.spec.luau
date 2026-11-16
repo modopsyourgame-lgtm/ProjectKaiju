@@ -1,7 +1,7 @@
 --!nonstrict
 -- 6c단계 항공 무기 슬롯(Controllers/VehicleWeaponController 의 활성 슬롯·고정 무기 조준 + AircraftController 의 슬롯 입력) 시뮬레이션 스펙. 계약: docs/stages/stage-6c.md §3.8·§9.2, 결정 D-165.
 -- 사양: "서버 권한: 데미지는 서버에서만 확정"(클라이언트는 슬롯 번호·방향·시각·번호만 보낸다) · "PC·모바일 모두 지원". 진짜 컨트롤러·순수 규칙(VehicleWeapon·WeaponRules)을 ClientWorld(opts.aircraft)의 가짜 세계에서 실행한다.
--- 확인하는 것: 1/2/Q 키·전환 버튼 → 활성 슬롯(채팅·처리된 입력·승객석은 무시)·발사 Vehicle.Fire 의 slot 인자·발사 번호는 슬롯과 무관하게 단조·슬롯별 예측 탄창과 서버 스냅샷 정정(슬롯별 미확인 발사 수)·
+-- 확인하는 것: 1/2 키·휠·전환 버튼 → 활성 슬롯(채팅·처리된 입력·승객석은 무시)·발사 Vehicle.Fire 의 slot 인자·발사 번호는 슬롯과 무관하게 단조·슬롯별 예측 탄창과 서버 스냅샷 정정(슬롯별 미확인 발사 수)·
 --   재장전은 활성 슬롯(Vehicle.Reload 의 slot 인자)·고정 무기 조준 원뿔(경계 안은 그대로, 밖은 원뿔 가장자리로 자름, 헬기 원뿔 축 기울임)·Vehicle.Aim 미전송·내리면/갈아타면 슬롯 1·API 검증·
 --   슬롯이 하나인 차량(전차)은 6b 와 같음(기존 6b 시험이 그 동작 보존을 지킨다).
 -- 확인하지 못하는 것: 실제 마우스·터치·카메라 감각·실제 서버 거절 → PROGRESS.md 의 사용자 직접 확인 목록.
@@ -76,24 +76,27 @@ return function(t)
 	end
 
 	t.describe("활성 슬롯 키·버튼", function()
-		t.test("처음은 슬롯 1. 1/2 키로 직접 고르고 Q 는 한 바퀴 돈다. 내리면 다시 1", function()
-			local world = newWorld()
-			expect(weapon(world).getActiveSlot()).toBe(1)
-			board(world)
-			expect(weapon(world).getActiveSlot()).toBe(1)
-			world.input.tap("Two")
-			expect(weapon(world).getActiveSlot()).toBe(2)
-			world.input.tap("One")
-			expect(weapon(world).getActiveSlot()).toBe(1)
-			world.input.tap("Q")
-			expect(weapon(world).getActiveSlot()).toBe(2)
-			world.input.tap("Q")
-			expect(weapon(world).getActiveSlot()).toBe(1)
-			world.input.tap("Two")
-			world.unseatLocal()
-			expect(weapon(world).getActiveSlot()).toBe(1) -- 활성 해제에서 1 로
-			noProblems(world)
-		end)
+		t.test(
+			"처음은 슬롯 1. 1/2 키로 직접 고르고 휠은 한 바퀴 돈다. 내리면 다시 1",
+			function()
+				local world = newWorld()
+				expect(weapon(world).getActiveSlot()).toBe(1)
+				board(world)
+				expect(weapon(world).getActiveSlot()).toBe(1)
+				world.input.tap("Two")
+				expect(weapon(world).getActiveSlot()).toBe(2)
+				world.input.tap("One")
+				expect(weapon(world).getActiveSlot()).toBe(1)
+				world.input.scroll(1)
+				expect(weapon(world).getActiveSlot()).toBe(2)
+				world.input.scroll(-1)
+				expect(weapon(world).getActiveSlot()).toBe(1)
+				world.input.tap("Two")
+				world.unseatLocal()
+				expect(weapon(world).getActiveSlot()).toBe(1) -- 활성 해제에서 1 로
+				noProblems(world)
+			end
+		)
 
 		t.test("처리된 입력(gameProcessed)·채팅 중이면 슬롯 키를 무시한다", function()
 			local world = newWorld()

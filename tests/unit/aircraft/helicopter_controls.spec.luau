@@ -16,14 +16,20 @@ return function(t)
 		return state, output
 	end
 	t.test(
-		"W/S는 높이, A/D는 롤, 방향키·숫자패드와 두 모바일 스틱도 독립 축을 만든다",
+		"Shift/Ctrl은 높이, A/D는 롤과 요, 방향키·숫자패드와 두 모바일 스틱도 독립 축을 만든다",
 		function()
-			t.expect(Input.axes(Heli.Keys, { W = true }, nil, nil))
+			t.expect(Input.axes(Heli.Keys, { LeftShift = true }, nil, nil))
 				.toEqual({ Lift = 1, Steer = 0, Throttle = 0, Strafe = 0 })
-			t.expect(Input.axes(Heli.Keys, { S = true, D = true, Up = true }, nil, nil))
-				.toEqual({ Lift = -1, Steer = 0, Throttle = 1, Strafe = 1 })
+			t.expect(Input.axes(Heli.Keys, { RightControl = true, E = true, D = true, Up = true }, nil, nil))
+				.toEqual({ Lift = -1, Steer = 1, Throttle = 1, Strafe = 1 })
 			t.expect(Input.axes(Heli.Keys, { A = true }, nil, nil))
-				.toEqual({ Lift = 0, Steer = 0, Throttle = 0, Strafe = -1 })
+				.toEqual({ Lift = 0, Steer = -1, Throttle = 0, Strafe = -1 })
+			t.expect(Input.axes(Heli.Keys, { A = true, Q = true }, nil, nil))
+				.toEqual(Input.axes(Heli.Keys, { A = true }, nil, nil))
+			t.expect(Input.axes(Heli.Keys, { D = true, E = true }, nil, nil))
+				.toEqual(Input.axes(Heli.Keys, { D = true }, nil, nil))
+			t.expect(Input.axes(Heli.Keys, { E = true }, nil, nil))
+				.toEqual({ Lift = 0, Steer = 1, Throttle = 0, Strafe = 0 })
 			t.expect(Input.axes(Heli.Keys, { KeypadEight = true, KeypadSix = true }, nil, nil))
 				.toEqual({ Lift = 0, Steer = 0, Throttle = 1, Strafe = 1 })
 			t.expect(Input.axes(Heli.Keys, {}, { 1, -1 }, { -1, 1 }))
@@ -54,13 +60,13 @@ return function(t)
 		local settled = fly({ Throttle = 0, Steer = 0, Lift = 0, Strafe = 0 }, 20, state)
 		t.expect({ settled.Pitch, settled.Roll, settled.Speed, settled.Side }).toEqual({ 0, 0, 0, 0 })
 	end)
-	t.test("W 상승은 로터 준비가 끝나기 전 이륙하지 않는다", function()
+	t.test("Shift 상승은 로터 준비가 끝나기 전 이륙하지 않는다", function()
 		local custom = table.clone(stats)
 		custom.EngineSpoolSeconds = 4
 		local ground = { X = 0, Z = 0, Altitude = 0, Clearance = 0 }
-		local start = fly(Input.axes(Heli.Keys, { W = true }), 3, nil, custom, ground)
+		local start = fly(Input.axes(Heli.Keys, { LeftShift = true }), 3, nil, custom, ground)
 		t.expect(start.Vy).toBe(0)
-		local endState = fly(Input.axes(Heli.Keys, { W = true }), 2, start, custom, ground)
+		local endState = fly(Input.axes(Heli.Keys, { LeftShift = true }), 2, start, custom, ground)
 		t.expect(endState.Vy > 0 and endState.Spool == 1).toBe(true)
 	end)
 end

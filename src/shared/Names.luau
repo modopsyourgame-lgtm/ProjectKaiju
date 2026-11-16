@@ -138,7 +138,7 @@ return {
 		KaijuAbility = "Monster.Ability",
 		DetectionState = "Detection.State", -- RemoteEvent, 서버→괴수 진영 클라이언트만: 감지된 인간 대상 전체 ({ Seq, Targets = { { Id, Instance, IsVehicle } } }, Seq 로 순서 보장)
 		VehicleSummon = "Vehicle.Summon", -- RemoteFunction, 클라이언트→서버: 차량 소환 요청 (itemId) → (ok, code). 6a
-		VehicleGear = "Vehicle.Gear", -- RemoteEvent: 헬기 운전자만 랜딩 기어 전환
+		VehicleGear = "Vehicle.Gear", -- RemoteEvent: 헬기·전투기 운전자의 착륙장치 전환
 		VehicleBoard = "Vehicle.Board", -- RemoteFunction: 모델·역할·조준점, 서버 거리·진영·시선·점유 검증
 		VehicleExit = "Vehicle.Exit", -- RemoteEvent, 클라이언트→서버: 하차 요청(인자 없음, 터치 하차 버튼). 응답 없음(결과 = Humanoid.SeatPart 가 nil 이 됨). 6a
 		VehicleGetState = "Vehicle.GetState", -- RemoteFunction, 클라이언트→서버: 소환 창용 상태 스냅샷(패드 상태·쿨다운·현재 소환 차량) 조회 → Snapshot?. 6a

@@ -3,7 +3,8 @@ return {
 	Enabled = true,
 	MouseAim = true,
 	MouseFlight = true,
-	MouseHelicopter = true,
+	FighterKeys = true,
+	FighterChasePitch = -8, -- 임시값 (도): 기체 뒤에서 바라보는 기본 각도
 	Sensitivity = 0.003, -- 임시값 (라디안/픽셀)
 	PitchLimit = 75, -- 임시값 (도)
 	FollowResponse = 5, -- 임시값 (1/초)

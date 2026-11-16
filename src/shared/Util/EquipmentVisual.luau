@@ -10,6 +10,44 @@ local EquipmentVisual = {}
 local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
 local originals = setmetatable({}, { __mode = "k" })
 local cornerCache = setmetatable({}, { __mode = "k" })
+local GEAR_PART = Config.Helicopter.Gear.PartAttribute
+local ROTOR_GROUP = "AircraftRotorGroup"
+
+local function identifyMovingParts(model: Model, id: string)
+	local gear = Config.Helicopter.Gear.Models[id]
+	local rotors = Config.Helicopter.Rotors.Models[id]
+	if not gear and not rotors then
+		return
+	end
+	local descendants = model:GetDescendants()
+	local function matches(index: number, name: string): boolean
+		local part = descendants[index]
+		return part ~= nil and part:IsA("BasePart") and part.Name == name
+	end
+	if gear then
+		for index, name in gear do
+			if not matches(index, name) then
+				return
+			end
+		end
+		for index in gear do
+			descendants[index]:SetAttribute(GEAR_PART, true)
+		end
+	end
+	if rotors then
+		for group, rotor in rotors do
+			local valid = true
+			for _, index in rotor.Indices do
+				valid = valid and matches(index, rotor.Name)
+			end
+			if valid then
+				for _, index in rotor.Indices do
+					descendants[index]:SetAttribute(ROTOR_GROUP, group)
+				end
+			end
+		end
+	end
+end
 function EquipmentVisual.rotation(yaw: number?, roll: number?, pitch: number?): CFrame
 	return CFrame.Angles(0, math.rad(yaw or 0), 0) * CFrame.Angles(math.rad(pitch or 0), 0, math.rad(roll or 0))
 end
@@ -88,7 +126,11 @@ function EquipmentVisual.template(group: string, id: string): (Model?, number)
 			visible = visible or part.Transparency < 1
 		end
 	end
-	return if count == expected and visible then model else nil, expected
+	if count == expected and visible then
+		identifyMovingParts(model, id)
+		return model, expected
+	end
+	return nil, expected
 end
 
 function EquipmentVisual.attach(
@@ -136,6 +178,46 @@ function EquipmentVisual.attach(
 	end
 	skin.Parent = parent
 	return skin
+end
+
+-- 원래 부품을 회전축에 연결한다. 축은 로컬 차체 좌표에 고정된다.
+function EquipmentVisual.attachRotors(skin: Model, anchor: BasePart, id: string): { { Motor: Motor6D, Axis: Vector3 } }
+	local motors = {}
+	local rotors = Config.Helicopter.Rotors.Models[id]
+	if not rotors then
+		return motors
+	end
+	local descendants = skin:GetDescendants()
+	for group, rotor in rotors do
+		local parts: { BasePart } = {}
+		local center = Vector3.zero
+		for _, part in descendants do
+			if part:IsA("BasePart") and part:GetAttribute(ROTOR_GROUP) == group then
+				table.insert(parts, part)
+				center += part.Position
+			end
+		end
+		if #parts ~= #rotor.Indices then
+			continue
+		end
+		local pivot = CFrame.new(anchor.CFrame:PointToObjectSpace(center / #parts))
+		for _, part in parts do
+			local weld = part:FindFirstChildOfClass("WeldConstraint")
+			if weld and weld.Part0 == anchor then
+				weld:Destroy()
+				local motor = Instance.new("Motor6D")
+				motor.Name = Config.Helicopter.Rotors.MotorName
+				motor.Part0, motor.Part1 = anchor, part
+				motor.C0, motor.C1 = pivot, part.CFrame:ToObjectSpace(anchor.CFrame * pivot)
+				motor.Parent = part
+				table.insert(
+					motors,
+					{ Motor = motor, Axis = if rotor.Axis == "X" then Vector3.xAxis else Vector3.yAxis }
+				)
+			end
+		end
+	end
+	return motors
 end
 
 -- 상세 외형은 차량 밖의 로컬 폴더에 있으므로 차량의 서버 기어 상태를 전달한다.

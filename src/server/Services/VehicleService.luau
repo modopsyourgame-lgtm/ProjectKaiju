@@ -2014,7 +2014,7 @@ function VehicleService.toggleGear(player: Player): boolean
 		or seatRecord.Occupant ~= player
 		or seatRecord.Role ~= "Driver"
 		or not info
-		or info.FlightModel ~= "Rotary"
+		or (info.FlightModel ~= "Rotary" and (info.EquipmentBase or record.Id) ~= Names.Item.Mil_Fighter_T1)
 	then
 		return false
 	end

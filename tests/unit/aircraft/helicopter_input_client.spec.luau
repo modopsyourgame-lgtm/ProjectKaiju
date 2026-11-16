@@ -3,7 +3,7 @@ return function(t)
 	local World = require("../../support/ClientWorld")
 	local V = require("../../support/MapWorld").Vector3
 	t.test(
-		"헬기 Space는 발사 시작/종료를 전달하고 W·방향키는 조종하며 하차하면 바인딩이 풀린다",
+		"헬기 Space는 발사 시작/종료를 전달하고 Shift·방향키는 조종하며 하차하면 바인딩이 풀린다",
 		function()
 			local world = World.new({ controllers = { "AircraftDriveController" }, aircraft = true })
 			world.boot()
@@ -23,7 +23,7 @@ return function(t)
 			world.pressSunk("Space")
 			t.expect(firing[#firing]).toBe(false)
 			world.runSource("game:GetService('GuiService').MenuIsOpen = false")
-			world.keyDown("W")
+			world.keyDown("LeftShift")
 			world.keyDown("Up")
 			world.step(0.1)
 			local velocity = world.liveInstances("LinearVelocity")[1].VectorVelocity

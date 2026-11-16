@@ -313,25 +313,28 @@ return function(t)
 			near(linearOf(world).VectorVelocity, 0, 0, -150, 1e-6)
 		end)
 
-		t.test("헬기: 전진 가속·상승 키 수직 가속·입력 0 이면 제자리 정지(호버)", function()
-			local world, model, seats = buildWorld({ vehicleId = HELI })
-			sit(world, seats)
-			controller(world).setTouchRotary("Right", 0, -1)
-			world.keyDown("W")
-			run(world, model, TICK)
-			near(
-				linearOf(world).VectorVelocity,
-				0,
-				HELI_STATS.VerticalAcceleration * TICK,
-				-HELI_STATS.Acceleration * TICK,
-				1e-9
-			)
-			controller(world).setTouchRotary("Right", 0, 0)
-			world.keyUp("W")
-			run(world, model, 5)
-			near(linearOf(world).VectorVelocity, 0, 0, 0, 1e-9)
-			expect(controller(world).getFlightInfo().Speed).toBeNear(0, 1e-9)
-		end)
+		t.test(
+			"헬기: 전진 가속·상승 키 수직 가속·입력을 놓으면 수평으로 감속하며 서서히 침하",
+			function()
+				local world, model, seats = buildWorld({ vehicleId = HELI })
+				sit(world, seats)
+				controller(world).setTouchRotary("Right", 0, -1)
+				world.keyDown("LeftShift")
+				run(world, model, TICK)
+				near(
+					linearOf(world).VectorVelocity,
+					0,
+					HELI_STATS.VerticalAcceleration * TICK,
+					-HELI_STATS.Acceleration * TICK,
+					1e-9
+				)
+				controller(world).setTouchRotary("Right", 0, 0)
+				world.keyUp("LeftShift")
+				run(world, model, 5)
+				near(linearOf(world).VectorVelocity, 0, -world.config.Helicopter.IdleSinkSpeed, 0, 1e-9)
+				expect(controller(world).getFlightInfo().Speed).toBeNear(world.config.Helicopter.IdleSinkSpeed, 1e-9)
+			end
+		)
 
 		t.test(
 			"헬기 방위 회전: 오른쪽 입력은 방위를 줄인다. 데드존 아래의 입력은 0 이다",
@@ -341,7 +344,7 @@ return function(t)
 				controller(world).setTouchRotary("Left", CLIENT.InputDeadzone / 2, 0)
 				controller(world).setTouchRotary("Right", 0, -CLIENT.InputDeadzone / 2)
 				run(world, model, TICK)
-				near(linearOf(world).VectorVelocity, 0, 0, 0, 1e-9)
+				near(linearOf(world).VectorVelocity, 0, -world.config.Helicopter.IdleSinkSpeed, 0, 1e-9)
 				near(alignOf(world).CFrame.LookVector, 0, 0, -1, 1e-9)
 				controller(world).setTouchRotary("Left", 1, 0)
 				run(world, model, TICK)
@@ -355,7 +358,13 @@ return function(t)
 			sit(world, seats)
 			controller(world).setTouchRotary("Right", 0, -1)
 			run(world, model, TICK)
-			near(linearOf(world).VectorVelocity, -HELI_STATS.Acceleration * TICK, 0, 0, 1e-9) -- yaw 90 = 서쪽(-X)을 본다
+			near(
+				linearOf(world).VectorVelocity,
+				-HELI_STATS.Acceleration * TICK,
+				-world.config.Helicopter.IdleSinkSpeed,
+				0,
+				1e-9
+			) -- yaw 90 = 서쪽(-X)을 본다
 		end)
 
 		t.test(
@@ -369,7 +378,13 @@ return function(t)
 				controller(world).setTouchRotary("Right", 0, -1)
 				world.setMoveDirection(Vector3.new(0, 0, -1))
 				run(world, model, TICK)
-				near(linearOf(world).VectorVelocity, 0, 0, -HELI_STATS.Acceleration * TICK, 1e-9)
+				near(
+					linearOf(world).VectorVelocity,
+					0,
+					-world.config.Helicopter.IdleSinkSpeed,
+					-HELI_STATS.Acceleration * TICK,
+					1e-9
+				)
 				world.setMoveDirection(Vector3.new(1, 0, 0))
 				controller(world).setTouchRotary("Left", 1, 0)
 				run(world, model, TICK)
@@ -389,7 +404,13 @@ return function(t)
 					world.setAssemblyVelocity(model, Vector3.zero) -- 막혔다
 					world.step(TICK)
 				end
-				near(linearOf(world).VectorVelocity, 0, 0, -HELI_STATS.Acceleration * TICK, 1e-9)
+				near(
+					linearOf(world).VectorVelocity,
+					0,
+					-world.config.Helicopter.IdleSinkSpeed,
+					-HELI_STATS.Acceleration * TICK,
+					1e-9
+				)
 			end
 		)
 
@@ -452,7 +473,7 @@ return function(t)
 				buildWorld({ vehicleId = HELI, model = { position = Vector3.new(0, GROUND + 3, 0) } })
 			world.setGround(GROUND)
 			sit(world, seats)
-			world.keyDown("S")
+			world.keyDown("LeftControl")
 			run(world, model, 1)
 			expect(linearOf(world).VectorVelocity.Y >= 0).toBe(true)
 			expect(controller(world).getFlightInfo().Grounded).toBe(true)
@@ -469,7 +490,7 @@ return function(t)
 				sit(world, seats)
 				controller(world).setTouchRotary("Right", 0, -1)
 				run(world, model, TICK)
-				near(linearOf(world).VectorVelocity, 0, 0, 0, 1e-9) -- 바깥(+X)으로 가는 속도는 0
+				near(linearOf(world).VectorVelocity, 0, -world.config.Helicopter.IdleSinkSpeed, 0, 1e-9) -- 바깥(+X)으로 가는 속도는 0
 				controller(world).setTouchRotary("Right", 0, 1)
 				run(world, model, TICK * 3)
 				expect(linearOf(world).VectorVelocity.X < 0).toBe(true) -- 안쪽(후진 = -X)은 그대로
@@ -485,7 +506,7 @@ return function(t)
 					model = { position = Vector3.new(0, GROUND + AircraftConfig.Altitude.MaxHeight + halfHeight, 0) },
 				})
 				sit(world, seats)
-				world.keyDown("W")
+				world.keyDown("LeftShift")
 				run(world, model, 1)
 				expect(linearOf(world).VectorVelocity.Y <= 0).toBe(true)
 				expect(controller(world).getFlightInfo().Altitude).toBeNear(AircraftConfig.Altitude.MaxHeight, 1e-6)

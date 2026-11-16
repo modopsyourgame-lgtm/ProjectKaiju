@@ -28,6 +28,7 @@ type Detail = {
 	Gear: boolean?,
 	Rig: any?,
 	Deployment: any?,
+	Rotors: { { Motor: Motor6D, Axis: Vector3 } },
 	TurretYaw: number?,
 	TurretPitch: number?,
 }
@@ -41,6 +42,8 @@ function Controller.Start(ctx: { Config: any })
 	folder.Parent = workspace
 	local active: { [Model]: Detail } = {}
 	local templates: { [string]: Visual } = {}
+	local rotorConfig = ctx.Config.Helicopter.Rotors
+	local spinning: { [Model]: { Motor: Motor6D?, Speed: number, Angle: number } } = {}
 
 	local function remove(vehicle: Model)
 		local detail = active[vehicle]
@@ -114,6 +117,9 @@ function Controller.Start(ctx: { Config: any })
 			Roll = roll,
 			Pitch = pitch,
 			Rig = rig,
+			Rotors = if mode == "Detail" and type(id) == "string"
+				then EquipmentVisual.attachRotors(skin, anchor, id)
+				else {},
 			Deployment = if type(id) == "string" then Deployment.attach(skin, anchor, id) else nil,
 		}
 		holder.Parent = folder
@@ -127,6 +133,16 @@ function Controller.Start(ctx: { Config: any })
 			for _, vehicle in CollectionService:GetTagged(Names.Tag.Vehicle) do
 				if not vehicle:IsA("Model") or not vehicle:IsDescendantOf(workspace) then
 					continue
+				end
+				local rotor = vehicle:FindFirstChild("Rotor")
+				local motor = rotor and rotor:FindFirstChild(rotorConfig.MotorName)
+				if motor and motor:IsA("Motor6D") then
+					local current = spinning[vehicle]
+					if not current then
+						spinning[vehicle] = { Motor = motor, Speed = 0, Angle = 0 }
+					else
+						current.Motor = motor
+					end
 				end
 				local body = vehicle.PrimaryPart
 				local id = vehicle:GetAttribute(Names.Attr.EquipmentAppearance)
@@ -177,6 +193,9 @@ function Controller.Start(ctx: { Config: any })
 			local body = vehicle.PrimaryPart
 			if selected[vehicle] and body and not active[vehicle] then
 				add(vehicle, body, visual, selected[vehicle])
+				if #active[vehicle].Rotors > 0 and not spinning[vehicle] then
+					spinning[vehicle] = { Speed = 0, Angle = 0 }
+				end
 			end
 		end
 	end
@@ -187,6 +206,7 @@ function Controller.Start(ctx: { Config: any })
 	CollectionService:GetInstanceRemovedSignal(Names.Tag.Vehicle):Connect(function(vehicle)
 		if vehicle:IsA("Model") then
 			remove(vehicle)
+			spinning[vehicle] = nil
 		end
 	end)
 	RunService.RenderStepped:Connect(function(dt)
@@ -194,6 +214,27 @@ function Controller.Start(ctx: { Config: any })
 		if elapsed >= config.RefreshSeconds then
 			elapsed = 0
 			refresh()
+		end
+		for vehicle, rotor in spinning do
+			local detail = active[vehicle]
+			local hasVisual = detail and #detail.Rotors > 0
+			local motor = rotor.Motor
+			if not vehicle:IsDescendantOf(workspace) or (not hasVisual and (not motor or not motor.Parent)) then
+				spinning[vehicle] = nil
+				continue
+			end
+			local target = if vehicle:GetAttribute(Names.Attr.VehicleDriver) ~= nil then 1 else 0
+			local change = dt / rotorConfig.SpinUpSeconds
+			rotor.Speed += math.clamp(target - rotor.Speed, -change, change)
+			rotor.Angle = (rotor.Angle + dt * rotor.Speed * rotorConfig.RevolutionsPerSecond * 2 * math.pi)
+				% (2 * math.pi)
+			if hasVisual and detail then
+				for _, joint in detail.Rotors do
+					joint.Motor.Transform = CFrame.fromAxisAngle(joint.Axis, rotor.Angle)
+				end
+			elseif motor then
+				motor.Transform = CFrame.Angles(0, rotor.Angle, 0)
+			end
 		end
 		table.clear(anchors)
 		table.clear(frames)

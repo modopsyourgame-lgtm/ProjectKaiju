@@ -14,6 +14,7 @@
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
@@ -41,6 +42,7 @@ type SeatInfo = {
 	Vehicle: Model,
 	VehicleId: string,
 	Role: string?, -- "Driver" | "Passenger"
+	Fighter: boolean,
 	FlightModel: string?, -- Data/Vehicles.Info[ID].FlightModel
 }
 
@@ -144,6 +146,7 @@ local function seatedAircraft(player: Player): SeatInfo?
 		Seat = seat,
 		Vehicle = vehicle,
 		VehicleId = vehicleId,
+		Fighter = (info.EquipmentBase or vehicleId) == Names.Item.Mil_Fighter_T1,
 		Role = role,
 		FlightModel = if type(flightModel) == "string" then flightModel else nil,
 	}
@@ -194,7 +197,11 @@ local function computeHud(s: State): AircraftHudState.ViewModel
 		Speed = if flight ~= nil then flight.Speed else nil,
 		Altitude = if flight ~= nil then flight.Altitude else nil,
 		Grounded = if flight ~= nil then flight.Grounded else nil,
-		GearDown = if info and info.FlightModel == "Rotary"
+		FighterKeys = info
+			and info.Fighter
+			and s.config.DesktopControls.Enabled
+			and s.config.DesktopControls.FighterKeys,
+		GearDown = if info and (info.FlightModel == "Rotary" or info.Fighter)
 			then info.Vehicle:GetAttribute(s.config.Helicopter.Gear.Attribute) ~= false
 			else nil,
 		IsTouch = s.mobile,
@@ -338,7 +345,12 @@ local function onInputBegan(s: State, input: InputObject, gameProcessed: boolean
 		return
 	end
 	local code = input.KeyCode
-	if gameProcessed or UserInputService:GetFocusedTextBox() ~= nil then
+	if
+		gameProcessed
+		or UserInputService:GetFocusedTextBox() ~= nil
+		or GuiService.MenuIsOpen
+		or s.player:GetAttribute(Names.Attr.DevToolsInputActive) == true
+	then
 		return
 	end
 	local info = seatedAircraft(s.player)
@@ -352,7 +364,12 @@ local function onInputBegan(s: State, input: InputObject, gameProcessed: boolean
 	if info.Role ~= "Driver" then
 		return -- 무기 슬롯은 운전석에서만(승객은 사격하지 않는다 — 서버도 거절)
 	end
-	if code == s.cycleKey and info.FlightModel ~= "Rotary" then
+	if info.Fighter and code == Enum.KeyCode[s.aircraft.Fighter.Keys.Gear] then
+		Net.fireServer(Names.Remote.VehicleGear)
+		return
+	end
+	local keyboardFighter = info.Fighter and s.config.DesktopControls.Enabled and s.config.DesktopControls.FighterKeys
+	if code == s.cycleKey and info.FlightModel ~= "Rotary" and not keyboardFighter then
 		callController(s, "VehicleWeaponController", "cycleSlot", 1)
 		return
 	end
@@ -484,6 +501,23 @@ function AircraftController.Init(ctx: Context)
 	state = s
 
 	-- 입력(PC 하차·무기 슬롯 키). 터치 버튼은 View 신호로 들어온다.
+	s.janitor:Add(UserInputService.InputChanged:Connect(function(input: InputObject, gameProcessed: boolean)
+		if
+			s.destroyed
+			or gameProcessed
+			or input.UserInputType ~= Enum.UserInputType.MouseWheel
+			or UserInputService:GetFocusedTextBox() ~= nil
+			or GuiService.MenuIsOpen
+			or s.player:GetAttribute(Names.Attr.DevToolsInputActive) == true
+		then
+			return
+		end
+		local info = seatedAircraft(s.player)
+		local step = math.sign(input.Position.Z)
+		if info and info.Role == "Driver" and slotCountOf(info.VehicleId) > 1 and step ~= 0 then
+			callController(s, "VehicleWeaponController", "cycleSlot", step)
+		end
+	end))
 	s.janitor:Add(UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
 		onInputBegan(s, input, gameProcessed)
 	end))

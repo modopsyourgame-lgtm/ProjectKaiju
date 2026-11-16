@@ -4,7 +4,7 @@ return function(t)
 	local math3d = require("../../support/MapWorld")
 	local V, C = math3d.Vector3, math3d.CFrame
 	t.test(
-		"헬기 운전자만 기어 상태를 바꿀 수 있으며 승객·비탑승자·다른 차량은 거부된다",
+		"헬기·전투기 운전자는 착륙장치를 바꾸고 승객·비탑승자·지상 차량은 거부된다",
 		function()
 			local world = World.new({
 				services = { "FactionService", "RelationService", "VehicleService" },
@@ -37,6 +37,13 @@ return function(t)
 			world.moveCharacter(a.Character, V.new(0, 20, 0))
 			t.expect(service.boardSeat(a, tank, "SeatDriver")).toBe(true)
 			t.expect(service.toggleGear(a)).toBe(false)
+			service.eject(a)
+			world.advance(3)
+			local jet = service.summonForTest("Eq_Fighter_17", C.new(0, 20, 0))
+			world.moveCharacter(a.Character, V.new(0, 20, 0))
+			t.expect(service.boardSeat(a, jet, "SeatDriver")).toBe(true)
+			t.expect(service.toggleGear(a)).toBe(true)
+			t.expect(jet:GetAttribute("LandingGearDown")).toBe(false)
 		end
 	)
 end

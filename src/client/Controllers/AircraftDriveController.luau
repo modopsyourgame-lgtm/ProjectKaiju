@@ -44,6 +44,7 @@ type Rig = {
 	Seat: BasePart, -- 운전석(VehicleSeat)
 	Root: BasePart, -- 차량 PrimaryPart
 	Humanoid: Humanoid,
+	Fighter: boolean,
 	FlightModel: string, -- Data/Vehicles.Info[ID].FlightModel
 	Stats: any, -- Config.Aircraft.Stats[ID]
 	Seats: { BasePart }, -- 이 차량의 모든 좌석(탑승자 캐릭터를 지면 프로브에서 빼려고)
@@ -191,7 +192,10 @@ local function bindSink(s: State, rig: Rig)
 		for _, names in s.helicopter.Keys do
 			if type(names) == "table" then
 				for _, name in names do
-					table.insert(inputs, Enum.KeyCode[name])
+					local key = Enum.KeyCode[name]
+					if not table.find(inputs, key) then
+						table.insert(inputs, key)
+					end
 				end
 			end
 		end
@@ -208,6 +212,24 @@ local function bindSink(s: State, rig: Rig)
 			end
 			return Enum.ContextActionResult.Sink
 		end, false, s.client.SinkPriority, table.unpack(inputs))
+		return
+	end
+	if rig.Fighter and not UserInputService.TouchEnabled then
+		local inputs = { s.ascendKey }
+		for _, names in s.aircraft.Fighter.Keys do
+			if type(names) == "table" then
+				for _, name in names do
+					table.insert(inputs, Enum.KeyCode[name])
+				end
+			end
+		end
+		ContextActionService:BindActionAtPriority(
+			s.client.SinkActionName,
+			sinkHandler,
+			false,
+			s.client.SinkPriority,
+			table.unpack(inputs)
+		)
 		return
 	end
 	ContextActionService:BindActionAtPriority(
@@ -320,6 +342,14 @@ local function createDrive(
 		Seat = seat,
 		Root = root,
 		Humanoid = humanoid,
+		Fighter = s.desktop
+			and s.desktop.Enabled
+			and s.desktop.FighterKeys
+			and (
+				vehicle:GetAttribute(Names.Attr.VehicleId) == Names.Item.Mil_Fighter_T1
+				or (VehiclesData.Info :: any)[vehicle:GetAttribute(Names.Attr.VehicleId)].EquipmentBase
+					== Names.Item.Mil_Fighter_T1
+			),
 		FlightModel = flightModel,
 		Stats = stats,
 		Seats = seatsOf(vehicle),
@@ -507,6 +537,8 @@ function onHeartbeat(s: State, dt: number)
 		desktop
 		and desktop.Enabled
 		and desktop.MouseFlight
+		and not rig.Fighter
+		and rig.FlightModel == AircraftDrive.Model.FixedWing
 		and camera
 		and not UserInputService.TouchEnabled
 		and not blocked
@@ -521,12 +553,24 @@ function onHeartbeat(s: State, dt: number)
 			rig.Stats.TurnRate,
 			desktop.TurnResponse
 		)
-		if rig.FlightModel ~= AircraftDrive.Model.Rotary then
-			raw.Steer, raw.TargetPitch = mouseSteer, targetPitch
-		elseif desktop.MouseHelicopter then
-			raw.Steer = mouseSteer
-			raw.Throttle = MouseFlight.rotaryThrottle(raw.Throttle, targetPitch, rig.Stats.TiltAngle)
+		raw.Steer, raw.TargetPitch = mouseSteer, targetPitch
+	end
+	if not blocked and rig.Fighter and not UserInputService.TouchEnabled then
+		local keys = s.aircraft.Fighter.Keys
+		local function held(names: { string }): number
+			for _, name in names do
+				if UserInputService:IsKeyDown(Enum.KeyCode[name]) then
+					return 1
+				end
+			end
+			return 0
 		end
+		raw = {
+			Throttle = held(keys.Accelerate) - held(keys.Brake),
+			Steer = held(keys.TurnRight) - held(keys.TurnLeft),
+			Lift = held(keys.NoseUp) - held(keys.NoseDown),
+			Bank = held(keys.BankRight) - held(keys.BankLeft),
+		}
 	end
 	local input = AircraftDrive.sanitizeInput(raw, s.deadzone)
 
@@ -540,6 +584,7 @@ function onHeartbeat(s: State, dt: number)
 		X = position.X,
 		Z = position.Z,
 		Half = s.half,
+		IdleSinkSpeed = if rig.FlightModel == AircraftDrive.Model.Rotary then s.helicopter.IdleSinkSpeed else nil,
 	}
 
 	-- 실제 속도로 상태를 다시 맞춘다(벽·지면에 막혀 멈추면 가속이 이어지지 않는다).

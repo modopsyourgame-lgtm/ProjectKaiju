@@ -41,14 +41,4 @@ return function(t)
 		local _, pitch = mouse.orbit(0, 0, 100, -100000, 0.003, 75)
 		t.expect(pitch).toBe(math.rad(75))
 	end)
-	t.test(
-		"헬기 마우스 피치는 기체 한도에 맞추고 키 조작과 수평 중립을 보존한다",
-		function()
-			local tilt = cfg.Stats.Mil_Heli_T1.TiltAngle
-			t.expect(mouse.rotaryThrottle(0, -math.rad(tilt / 2), tilt)).toBeNear(0.5, 1e-6)
-			t.expect(mouse.rotaryThrottle(0, math.rad(tilt * 2), tilt)).toBe(-1)
-			t.expect(mouse.rotaryThrottle(0, 0, tilt)).toBe(0)
-			t.expect(mouse.rotaryThrottle(-1, -math.rad(tilt), tilt)).toBe(-1)
-		end
-	)
 end

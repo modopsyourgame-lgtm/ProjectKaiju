@@ -153,7 +153,7 @@ return function(t)
 				-- 몸체 바닥 높이 = 120 - 1.5 - GroundY = 98.5 → 반올림 99
 				local scale = VehicleConfig.Client.SpeedDisplayScale
 				expect(element(world, "Status").Text).toBe(string.format(AIR.Status, 99, 150 * scale))
-				expect(element(world, "State").Text).toBe(AIR.StateAir)
+				expect(element(world, "State").Text).toBe(AIR.StateAir .. AIR.GearDown)
 				world.setAssemblyVelocity(model, Vector3.new(0, 0, -100))
 				world.step(INTERVAL / 2)
 				expect(element(world, "Status").Text).toBe(string.format(AIR.Status, 99, 150 * scale)) -- 아직 간격 전
@@ -169,7 +169,7 @@ return function(t)
 				world.setGround(GROUND)
 				local _, _ = board(world, { model = { position = Vector3.new(0, GROUND + 2.5, 0) } })
 				world.step(TICK)
-				expect(element(world, "State").Text).toBe(AIR.StateGround)
+				expect(element(world, "State").Text).toBe(AIR.StateGround .. AIR.GearDown)
 				local normalColor = element(world, "State").TextColor3
 				local high = buildWorld()
 				local altitude = AircraftConfig.Altitude.MaxHeight - AircraftConfig.Altitude.WarnMargin
@@ -184,12 +184,13 @@ return function(t)
 	t.describe("PC 안내와 터치 버튼(기종별)", function()
 		local function keys(rotary)
 			local k = AircraftConfig.Client.Keys
+			local fighter = AircraftConfig.Fighter.Keys
 			local names = AIR.KeyNames
 			local function label(key)
 				return names[key] or key
 			end
-			return if rotary then "W" else label(k.Ascend),
-				if rotary then "S" else label(k.Descend),
+			return if rotary then "Shift" else label(fighter.NoseUp[1]),
+				if rotary then "Ctrl" else label(fighter.NoseDown[1]),
 				label(k.Exit),
 				label(k.Slot[1]),
 				label(k.Slot[2])
@@ -198,7 +199,7 @@ return function(t)
 		t.test(
 			"PC: 안내 알약이 보이고(전투기·헬기 문구가 다르다) 터치 버튼은 없다",
 			function()
-				for _, case in { { FIGHTER, AIR.HintFixedWing }, { HELI, AIR.HintRotary } } do
+				for _, case in { { FIGHTER, AIR.HintFighterKeyboard }, { HELI, AIR.HintRotary } } do
 					local world = buildWorld()
 					board(world, { vehicleId = case[1] })
 					expect(visible(world, "Hint")).toBe(true)
@@ -234,6 +235,29 @@ return function(t)
 				end
 			end
 		)
+	end)
+
+	t.test("전투기 G는 기어를 전환하고 휠로 무기 슬롯을 순환한다", function()
+		local world = buildWorld()
+		local cycles = {}
+		world.controllers.VehicleWeaponController = {
+			cycleSlot = function(step)
+				table.insert(cycles, step)
+			end,
+		}
+		board(world)
+		world.input.tap("G")
+		world.input.tap("Q")
+		world.input.tap("E")
+		world.input.scroll(1)
+		world.input.scroll(-1)
+		world.input.scroll(1, true)
+		world.player:SetAttribute("DevToolsInputActive", true)
+		world.input.tap("G")
+		world.input.scroll(1)
+		expect(#world.firedServer(Names.Remote.VehicleGear)).toBe(1)
+		expect(cycles).toEqual({ 1, -1 })
+		noProblems(world)
 	end)
 
 	t.describe("터치 버튼 → 조종·무기 전환", function()

@@ -106,6 +106,34 @@ return function(t)
 		end
 	end)
 
+	t.test("Meshy 헬기 세 종은 업로드된 차체·로터에 같은 텍스처를 유지한다", function()
+		for id, count in { Eq_Helicopter_03 = 2, Eq_Helicopter_11 = 3, Eq_Helicopter_15 = 3 } do
+			local model = roblox.deserializeModel(fs.readFile("assets/equipment/Helicopter/" .. id .. ".rbxm"))[1]
+			local meshes = {}
+			local texture
+			for _, part in model:GetDescendants() do
+				if part:IsA("MeshPart") then
+					local uri = part.MeshContent.Uri
+					expect(uri:match("^rbxassetid://%d+$") ~= nil).toBe(true)
+					expect(meshes[uri]).toBeNil()
+					meshes[uri] = true
+					texture = texture or part.TextureContent.Uri
+					expect(part.TextureContent.Uri).toBe(texture)
+				end
+			end
+			local distinct = 0
+			for _ in meshes do
+				distinct += 1
+			end
+			expect(distinct).toBe(count)
+			expect(texture:match("^rbxassetid://%d+$") ~= nil).toBe(true)
+		end
+		local coaxial = t.load("shared/Config/Helicopter").Rotors.Models.Eq_Helicopter_15
+		expect(coaxial[1].Axis).toBe("Y")
+		expect(coaxial[2].Axis).toBe("Y")
+		expect(coaxial[2].Reverse).toBe(true)
+	end)
+
 	t.test("편성 104종은 고유 ID이며 가격표의 모든 단계에 장비가 있다", function()
 		expect(#roster).toBe(104)
 		expect(#registry.Vehicles.List - #vehicles.List).toBe(89)

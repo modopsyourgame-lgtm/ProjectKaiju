@@ -270,7 +270,17 @@ function EquipmentVisual.attachRotors(skin: Model, anchor: BasePart, id: string)
 		if #parts ~= #rotor.Parts then
 			continue
 		end
-		local pivot = CFrame.new(anchor.CFrame:PointToObjectSpace(center / #parts))
+		center /= #parts
+		local offset = rotor.PivotOffsetZ
+		if offset then
+			local part = parts[1]
+			center -= part.CFrame.LookVector * (part.Size.Z * offset)
+		end
+		local pivot = CFrame.new(anchor.CFrame:PointToObjectSpace(center))
+		local axis = if rotor.Axis == "X" then Vector3.xAxis else Vector3.yAxis
+		if rotor.Reverse then
+			axis = -axis
+		end
 		for _, part in parts do
 			local weld = part:FindFirstChildOfClass("WeldConstraint")
 			if weld and weld.Part0 == anchor then
@@ -280,10 +290,7 @@ function EquipmentVisual.attachRotors(skin: Model, anchor: BasePart, id: string)
 				motor.Part0, motor.Part1 = anchor, part
 				motor.C0, motor.C1 = pivot, part.CFrame:ToObjectSpace(anchor.CFrame * pivot)
 				motor.Parent = part
-				table.insert(
-					motors,
-					{ Motor = motor, Axis = if rotor.Axis == "X" then Vector3.xAxis else Vector3.yAxis }
-				)
+				table.insert(motors, { Motor = motor, Axis = axis })
 			end
 		end
 	end

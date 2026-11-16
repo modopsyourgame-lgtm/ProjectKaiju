@@ -21,13 +21,24 @@ return {
 		SpinUpSeconds = 2, -- 임시값: 시각 회전 가속·감속 시간
 		-- 가져오기에서 기록한 고정 부품 ID. 통짜 차체는 등록하지 않는다.
 		Models = {
+			Eq_Helicopter_03 = {
+				{ Parts = { "p002" }, Axis = "Y", PivotOffsetZ = 0.04 }, -- 고정값(에셋): 로터 길이 대비 허브 위치
+			},
 			Eq_Helicopter_05 = {
 				{ Parts = { "p069", "p070" }, Axis = "Y" }, -- 고정값(에셋)
 				{ Parts = { "p064", "p065", "p066", "p067", "p068" }, Axis = "X" }, -- 고정값(에셋)
 			},
+			Eq_Helicopter_11 = {
+				{ Parts = { "p002" }, Axis = "Y" }, -- 고정값(에셋)
+				{ Parts = { "p003" }, Axis = "X" }, -- 고정값(에셋)
+			},
 			Eq_Helicopter_13 = {
 				{ Parts = { "p010" }, Axis = "Y" }, -- 고정값(에셋)
 				{ Parts = { "p004" }, Axis = "X" }, -- 고정값(에셋)
+			},
+			Eq_Helicopter_15 = {
+				{ Parts = { "p003" }, Axis = "Y", PivotOffsetZ = -0.185 }, -- 고정값(에셋): 동축 상단 로터
+				{ Parts = { "p002" }, Axis = "Y", PivotOffsetZ = -0.02475, Reverse = true }, -- 고정값(에셋): 동축 하단 로터
 			},
 		},
 	},

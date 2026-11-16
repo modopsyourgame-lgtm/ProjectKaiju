@@ -22,7 +22,7 @@ return function(t)
 	local performance = t.load("shared/Logic/PerfBudget")
 
 	t.test(
-		"저장한 외형 모델만 보정 대상으로 삼고 대체 장비에 같은 배율을 적용한다",
+		"대체 외형을 공유하는 차량에도 해당 차량의 제원과 보정 방향을 적용한다",
 		function()
 			local models = t.load("shared/Data/EquipmentModels")
 			local count = 0
@@ -57,7 +57,7 @@ return function(t)
 			expect(base.Appearances[fallback]).toBe(direct)
 			expect(base.Appearances[gray]).toBeNil()
 			local corrections = {}
-			corrections[direct] = { Scale = 1.1 }
+			corrections[direct] = { Scale = 1.1, Yaw = 90 }
 			corrections[fallback] = { Scale = 1.2 }
 			corrections[gray] = { Scale = 1.2 }
 			local updated = rules.registries(
@@ -73,8 +73,11 @@ return function(t)
 				corrections
 			)
 			for _, id in { direct, fallback } do
-				expect(updated.Geometry[id].Size[3]).toBeNear(base.Geometry[id].Size[3] * 1.1, 1e-6)
+				for axis = 1, 3 do
+					expect(updated.Geometry[id].Size[axis]).toBeNear(base.Geometry[id].Size[axis])
+				end
 			end
+			expect(updated.Geometry[direct].Size[3] > updated.Geometry[fallback].Size[3]).toBe(true)
 			expect(updated.Geometry[gray].Size[3]).toBe(base.Geometry[gray].Size[3])
 		end
 	)

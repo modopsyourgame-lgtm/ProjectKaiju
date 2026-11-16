@@ -83,7 +83,17 @@ function QualityTour.new(player, update, hudHeight)
 		local roll, pitch = correction.Roll or 0, correction.Pitch or 0
 		local stage, _, size = Stage.create(character, model.Id, template, yaw, roll, pitch, false)
 		preview = stage
-		Visual.attach(template, stage, stage.PrimaryPart, size.Z, yaw, roll, pitch, -size.Y / 2)
+		Visual.attach(
+			template,
+			stage,
+			stage.PrimaryPart,
+			size.Z,
+			yaw,
+			roll,
+			pitch,
+			-size.Y / 2,
+			stage:GetAttribute("EquipmentVisualSize")
+		)
 		originalPivot, angle = stage:GetPivot(), 0
 		frame, restore, setFreeCamera = Stage.camera(stage, hudHeight)
 		frame()

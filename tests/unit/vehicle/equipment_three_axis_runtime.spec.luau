@@ -28,6 +28,23 @@ return function(t)
 		end
 		t.expect(w.errors and w.errors[1]).toBeNil()
 	end)
+	t.test("방향을 돌린 외형을 폭·높이·길이에 맞추고 바닥 높이를 유지한다", function()
+		local world = World.new({ services = {}, monster = true })
+		local visual = world.load("Shared/Util/EquipmentVisual")
+		local template, parent, body, size = world.runSource([[
+			local model=Instance.new('Model')
+			local part=Instance.new('Part'); part.Size=Vector3.new(3,4,10); part.Parent=model
+			local parent=Instance.new('Model')
+			local body=Instance.new('Part'); body.Parent=parent
+			return model, parent, body, Vector3.new(30,8,6)
+		]])
+		local skin = visual.attach(template, parent, body, size.Z, 90, 0, 0, -4, size)
+		local part = skin:FindFirstChildWhichIsA("BasePart")
+		t.expect(part.Size.X).toBeNear(6)
+		t.expect(part.Size.Y).toBeNear(8)
+		t.expect(part.Size.Z).toBeNear(30)
+		t.expect(part.Position.Y - part.Size.Y / 2).toBeNear(-4)
+	end)
 	if not require("@lune/fs").isFile("src/client/DevTools/Ui/RotationInput.luau") then
 		return
 	end

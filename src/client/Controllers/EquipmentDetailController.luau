@@ -87,7 +87,8 @@ function Controller.Start(ctx: { Config: any })
 			if type(yaw) == "number" then yaw else nil,
 			roll,
 			pitch,
-			-body.Size.Y / 2
+			-body.Size.Y / 2,
+			vehicle:GetAttribute("EquipmentVisualSize")
 		)
 		local source = Instance.new("ObjectValue")
 		source.Name = "SourceVehicle"

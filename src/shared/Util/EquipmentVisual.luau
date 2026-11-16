@@ -133,6 +133,29 @@ function EquipmentVisual.template(group: string, id: string): (Model?, number)
 	return nil, expected
 end
 
+local function localPartScale(frame: CFrame, fit: Vector3): Vector3
+	-- Roblox 부품은 전단을 표현할 수 없어 회전한 부품의 각 로컬 축에 투영한다.
+	local x, y, z = frame.RightVector, frame.UpVector, frame.LookVector
+	return Vector3.new((x * x):Dot(fit), (y * y):Dot(fit), (z * z):Dot(fit))
+end
+
+local function fittedBottom(template: Model, origin: CFrame, rotation: CFrame, fit: Vector3): number
+	local bottom = math.huge
+	for _, part in (originals[template] or template):GetDescendants() do
+		if part:IsA("BasePart") and part.Transparency < 1 then
+			local frame = rotation * origin:ToObjectSpace(part.CFrame)
+			local size = part.Size * localPartScale(frame, fit)
+			local halfHeight = (
+				math.abs(frame.RightVector.Y) * size.X
+				+ math.abs(frame.UpVector.Y) * size.Y
+				+ math.abs(frame.LookVector.Y) * size.Z
+			) / 2
+			bottom = math.min(bottom, frame.Position.Y * fit.Y - halfHeight)
+		end
+	end
+	return bottom
+end
+
 function EquipmentVisual.attach(
 	template: Model,
 	parent: Instance,
@@ -141,31 +164,49 @@ function EquipmentVisual.attach(
 	yaw: number?,
 	roll: number?,
 	pitch: number?,
-	floorY: number?
+	floorY: number?,
+	targetSize: Vector3?
 ): Model
 	local skin = template:Clone()
 	skin.Name = "EquipmentVisual"
 	local origin = skin:GetAttribute("EquipmentSourceOrigin") or skin:GetPivot()
 	local rotation = EquipmentVisual.rotation(yaw, roll, pitch)
 	local size = skin:GetAttribute("EquipmentSourceSize") or skin:GetExtentsSize()
-	local length = Equipment.orientedSize({ size.X, size.Y, size.Z }, yaw or 0, roll, pitch)[3]
+	local oriented = Equipment.orientedSize({ size.X, size.Y, size.Z }, yaw or 0, roll, pitch)
+	local length = oriented[3]
 	local factor = if targetLength and length > 0 then targetLength / length else 1
-	local lift = if floorY ~= nil
-		then Rotation.floorOffset(corners(template), yaw or 0, roll or 0, pitch or 0, factor, floorY)
-		else 0
+	local fit = if targetSize
+			and targetLength
+			and oriented[1] > 0
+			and oriented[2] > 0
+		then Vector3.new(targetSize.X / oriented[1], targetSize.Y / oriented[2], factor) * Vector3.new(
+			targetLength / targetSize.Z,
+			targetLength / targetSize.Z,
+			1
+		)
+		else Vector3.one * factor
+	local lift = 0
+	if floorY ~= nil then
+		lift = if targetSize
+			then floorY - fittedBottom(template, origin, rotation, fit)
+			else Rotation.floorOffset(corners(template), yaw or 0, roll or 0, pitch or 0, fit.Y, floorY)
+	end
 	skin:SetAttribute("EquipmentVisualLift", lift)
+	skin:SetAttribute("EquipmentVisualSize", targetSize)
+	skin:SetAttribute("EquipmentVisualStretch", fit / factor)
 	skin:SetAttribute("EquipmentFloorY", floorY)
 	for _, part in skin:GetDescendants() do
 		if part:IsA("BasePart") then
 			local offset = rotation * origin:ToObjectSpace(part.CFrame)
-			part.CFrame = body.CFrame * CFrame.new(offset.Position * factor + Vector3.yAxis * lift) * offset.Rotation
-			if factor ~= 1 then
-				part.Size *= factor
+			part.CFrame = body.CFrame * CFrame.new(offset.Position * fit + Vector3.yAxis * lift) * offset.Rotation
+			if fit ~= Vector3.one then
+				local localFit = if targetSize then localPartScale(offset, fit) else fit
+				part.Size *= localFit
 				for _, mesh in part:GetChildren() do
 					if mesh:IsA("SpecialMesh") then
-						mesh.Offset *= factor
+						mesh.Offset *= localFit
 						if mesh.MeshType == Enum.MeshType.FileMesh then
-							mesh.Scale *= factor
+							mesh.Scale *= localFit
 						end
 					end
 				end

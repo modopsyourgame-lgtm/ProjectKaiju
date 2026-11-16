@@ -54,7 +54,7 @@ return function(t)
 	end)
 
 	t.test(
-		"모든 차량의 보정된 차체와 탑승·피격·갑판 기준점에 확대율을 함께 적용한다",
+		"실제 치수 세 축을 차량별로 적용하며 좌석·갑판·창문을 각 축에 맞춘다",
 		function()
 			local specs = table.clone(t.load("shared/Assets/Vehicles"))
 			for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
@@ -79,33 +79,48 @@ return function(t)
 				)
 			end
 			local stock = table.clone(dimensions)
-			stock.VehicleScale = 1
+			stock.VehicleDimensions = nil
 			local before, after = registry(stock), registry(dimensions)
-			local factor = dimensions.VehicleScale
-			t.expect(factor > 1 and factor <= 1.1).toBe(true)
+			local studsPerMeter = dimensions.ReferenceHeightStuds / dimensions.ReferenceHeightMeters
+			for id, real in dimensions.VehicleDimensions do
+				local hull = after.Geometry[id]
+				local factor = if after.Vehicles.Info[id].Class == "Ship"
+					then dimensions.ShipScale
+					else dimensions.VehicleScale
+				for axis = 1, 3 do
+					local meters = real[axis] or (axis == 3 and dimensions.Length[id])
+					if meters then
+						t.expect(hull.Size[axis]).toBeNear(meters * studsPerMeter * factor)
+					end
+				end
+			end
 			for _, id in after.Vehicles.List do
 				local entry = after.ById[id]
 				local spec = specs[if entry then entry.Base else id]
 				local previous = rules.resizeSpec(spec, before.Geometry[id])
 				local current = rules.resizeSpec(spec, after.Geometry[id])
 				for axis = 1, 3 do
-					t.expect(current.Size[axis]).toBeNear(previous.Size[axis] * factor)
+					local factor = current.Size[axis] / previous.Size[axis]
 					for index, part in current.Parts do
 						t.expect(part.Offset[axis]).toBeNear(previous.Parts[index].Offset[axis] * factor)
 					end
 				end
 				local previousDeck, deck = before.Vehicles.Info[id].Deck, after.Vehicles.Info[id].Deck
 				if deck then
-					t.expect(deck.TopY).toBeNear(previousDeck.TopY * factor)
-					t.expect(deck.Pads[1].Offset[3]).toBeNear(previousDeck.Pads[1].Offset[3] * factor)
+					t.expect(deck.TopY).toBeNear(previousDeck.TopY * current.Size[2] / previous.Size[2])
+					t.expect(deck.Pads[1].Offset[3])
+						.toBeNear(previousDeck.Pads[1].Offset[3] * current.Size[3] / previous.Size[3])
 				end
 				for index, window in windows[id] or {} do
 					local scaled = after.Geometry[id].Windows[index]
+					local factor = current.Size[3] / previous.Size[3]
 					t.expect(scaled.Size[3]).toBeNear(window.Size[3] * factor)
 					t.expect(scaled.Offset[3]).toBeNear(window.Offset[3] * factor)
 				end
 			end
 			t.expect(after.Geometry.Eq_Rifle_12.Size[3]).toBeNear(before.Geometry.Eq_Rifle_12.Size[3])
+			t.expect(after.Geometry.Eq_Fighter_17.Size[3] < before.Geometry.Eq_Fighter_17.Size[3]).toBe(true)
+			t.expect(after.Geometry.Eq_Bomber_16.Size[3]).toBeNear(before.Geometry.Eq_Bomber_16.Size[3])
 		end
 	)
 
@@ -130,5 +145,14 @@ return function(t)
 			end
 		end
 		error("항모 갑판 표식 누락")
+	end)
+
+	t.test("차량 방향을 적용한 뒤 폭·높이·길이별 충돌 상자 배율을 적용한다", function()
+		local collision = t.load("shared/Logic/EquipmentCollision")
+		local box = collision.transform({ Lo = { -1, -2, -3 }, Hi = { 1, 2, 3 } }, 90, { 2, 3, 4 })
+		for axis, extent in { 6, 6, 4 } do
+			t.expect(box.Lo[axis]).toBeNear(-extent)
+			t.expect(box.Hi[axis]).toBeNear(extent)
+		end
 	end)
 end

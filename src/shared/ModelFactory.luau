@@ -44,7 +44,9 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 	local roll, pitch = correction and correction.Roll or 0, correction and correction.Pitch or 0
 	local geometry = EquipmentData.Geometry[entry.Id]
 	local length = if geometry then geometry.Size[3] else nil
+	local fitSize = if geometry and geometry.FitAxes then Vector3.new(table.unpack(geometry.Size)) else nil
 	model:SetAttribute("EquipmentVisualLength", length)
+	model:SetAttribute("EquipmentVisualSize", fitSize)
 	model:SetAttribute("EquipmentVisualYaw", yaw)
 	model:SetAttribute("EquipmentVisualRoll", roll)
 	model:SetAttribute("EquipmentVisualPitch", pitch)
@@ -63,7 +65,8 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 		yaw,
 		roll,
 		pitch,
-		if entry.Group == "Rifle" then nil else -body.Size.Y / 2
+		if entry.Group == "Rifle" then nil else -body.Size.Y / 2,
+		fitSize
 	)
 	removeNameplates(model)
 	for _, part in model:GetChildren() do

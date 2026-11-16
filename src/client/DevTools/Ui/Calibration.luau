@@ -162,7 +162,8 @@ function Calibration.new(player, updateTour, tourHudHeight)
 			active.Yaw,
 			active.Roll,
 			active.Pitch,
-			if active.Floor then active.Preview.PrimaryPart.CFrame:PointToObjectSpace(active.Floor.Position).Y else nil
+			if active.Floor then active.Preview.PrimaryPart.CFrame:PointToObjectSpace(active.Floor.Position).Y else nil,
+			active.Preview:GetAttribute("EquipmentVisualSize")
 		)
 		active.GripLift = skin:GetAttribute("EquipmentVisualLift") or 0
 		updateGrip()

@@ -55,7 +55,14 @@ function Collision.partition(items: { Box }, config: any): { Box }
 	return boxes
 end
 
-function Collision.transform(box: Box, yaw: number, factor: number, roll: number?, pitch: number?, rotate: any?): Box
+function Collision.transform(
+	box: Box,
+	yaw: number,
+	factor: number | { number },
+	roll: number?,
+	pitch: number?,
+	rotate: any?
+): Box
 	local angle = math.rad(yaw)
 	local cos, sin = math.cos(angle), math.sin(angle)
 	local points = {}
@@ -66,7 +73,7 @@ function Collision.transform(box: Box, yaw: number, factor: number, roll: number
 					then rotate({ x, y, z }, yaw, roll or 0, pitch or 0)
 					else { x * cos + z * sin, y, -x * sin + z * cos }
 				for axis = 1, 3 do
-					p[axis] *= factor
+					p[axis] *= if type(factor) == "number" then factor else factor[axis]
 				end
 				table.insert(points, { Lo = p, Hi = p })
 			end

@@ -17,11 +17,13 @@ function CollisionBody.boxes(model: Model): { Collision.Box }?
 	local yaw = model:GetAttribute("EquipmentVisualYaw") or 0
 	local length = model:GetAttribute("EquipmentVisualLength")
 	local roll, pitch = model:GetAttribute("EquipmentVisualRoll") or 0, model:GetAttribute("EquipmentVisualPitch") or 0
-	local original = Equipment.orientedSize(source.SourceSize, yaw, roll, pitch)[3]
-	local factor = if type(length) == "number" then length / original else 1
+	local original = Equipment.orientedSize(source.SourceSize, yaw, roll, pitch)
+	local factor = if type(length) == "number" then length / original[3] else 1
+	local size = model:GetAttribute("EquipmentVisualSize")
+	local scales = if typeof(size) == "Vector3" then { size.X / original[1], size.Y / original[2], factor } else factor
 	local boxes = {}
 	for _, box in source.Boxes do
-		table.insert(boxes, Collision.transform(box, yaw, factor, roll, pitch, Rotation.point))
+		table.insert(boxes, Collision.transform(box, yaw, scales, roll, pitch, Rotation.point))
 	end
 	if model.PrimaryPart then
 		local low = Collision.bounds(boxes).Lo[2]

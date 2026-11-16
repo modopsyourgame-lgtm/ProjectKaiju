@@ -20,7 +20,6 @@ return function(t)
 	local YAW, PITCH = Names.Attr.TurretYaw, Names.Attr.TurretPitch
 	local RATE = ProjectileConfig.Client.TurretTurnRate
 	local TANK_MOUNT = VehicleWeapons[Names.VehicleWeapon.TankCannon].Mount
-	local SCALE = t.load("shared/Config/EquipmentDimensions").VehicleScale
 
 	local function newWorld(config)
 		local world =
@@ -67,11 +66,10 @@ return function(t)
 				local motor = world.liveInstances("Motor6D")[1]
 				expect(motor.Part0).toBe(model.PrimaryPart)
 				expect(motor.Part1).toBe(turret)
-				local pivot = TANK_MOUNT.PivotOffset
-				near(motor.C0.Position, pivot[1] * SCALE, pivot[2] * SCALE, pivot[3] * SCALE)
+				near(motor.C0.Position, TANK_MOUNT.PivotOffset[1], TANK_MOUNT.PivotOffset[2], TANK_MOUNT.PivotOffset[3])
 				near(motor.C1.Position, 0, 0, 0)
 				-- 처음 자리는 그대로(Transform 항등 = 원래 위치)
-				near(turret.CFrame.Position, 30, 3 + 2.5 * SCALE, -0.5 * SCALE)
+				near(turret.CFrame.Position, 30, 5.5, -0.5)
 				expect(state(world).Rigs).toBe(1)
 				expect(world.errors[1]).toBeNil()
 			end
@@ -83,12 +81,7 @@ return function(t)
 				local world = newWorld()
 				local model = world.addVehicleModel(LAUNCHER_ID, { position = Vector3.new(30, 3, 0) })
 				local pivot = VehicleWeapons[Names.VehicleWeapon.MissileLauncher].Mount.PivotOffset
-				near(
-					world.liveInstances("Motor6D")[1].C0.Position,
-					pivot[1] * SCALE,
-					pivot[2] * SCALE,
-					pivot[3] * SCALE
-				)
+				near(world.liveInstances("Motor6D")[1].C0.Position, pivot[1], pivot[2], pivot[3])
 				expect(model).never.toBeNil()
 				world.addVehicleModel(CIVILIAN_ID, { position = Vector3.new(60, 3, 0) })
 				expect(world.liveCount("Motor6D")).toBe(1)

@@ -33,6 +33,7 @@ function Rig.attach(
 	local factor = Rig.scale(id, length, yaw, roll, pitch)
 	local rotation = Visual.rotation(yaw, roll, pitch)
 	local lift = Vector3.yAxis * (skin:GetAttribute("EquipmentVisualLift") or 0)
+	local stretch = skin:GetAttribute("EquipmentVisualStretch") or Vector3.one
 	local indexed = {}
 	for _, part in skin:GetDescendants() do
 		if part:IsA("BasePart") then
@@ -41,8 +42,10 @@ function Rig.attach(
 	end
 	local entries = {}
 	for _, group in spec.Groups do
-		local yawPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.YawPivot)) * factor) + lift
-		local pitchPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.PitchPivot)) * factor) + lift
+		local yawPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.YawPivot)) * factor) * stretch
+			+ lift
+		local pitchPoint = rotation:VectorToWorldSpace(Vector3.new(table.unpack(group.PitchPivot)) * factor) * stretch
+			+ lift
 		for _, field in { "Turret", "Barrel" } do
 			for _, partId in group[field] do
 				local part = indexed[partId]

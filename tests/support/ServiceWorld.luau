@@ -1311,7 +1311,7 @@ function ServiceWorld.new(opts)
 	-- 시뮬레이션 픽스처의 패드·벽·좌석 좌표는 조정 전 차체 기준이다.
 	configOverrides.EquipmentDimensions = configOverrides.EquipmentDimensions
 		or function(dimensions)
-			dimensions.VehicleScale = 1
+			dimensions.VehicleDimensions = nil
 		end
 	local patches = opts.patches
 	local appliedOverrides = {}

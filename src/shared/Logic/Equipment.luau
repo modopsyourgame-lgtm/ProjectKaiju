@@ -9,6 +9,7 @@ export type Hull = {
 	Seats: { [string]: { number } }?,
 	SeatYaw: { [string]: number }?,
 	Windows: { { Offset: { number }, Size: { number } } }?,
+	FitAxes: boolean?,
 }
 
 local function multiply(values: { number }, factor: number): { number }
@@ -53,16 +54,41 @@ function Equipment.lengthStuds(settings: any, entry: Entry): number?
 		* (if entry.Group == "Ship" then settings.ShipScale else 1)
 end
 
+-- X=폭(항공기는 날개폭), Y=높이, Z=길이. 미확인 축은 원본 비율을 사용한다.
+function Equipment.vehicleSize(settings: any, id: string, ship: boolean): { number }?
+	if not settings.VehicleDimensions then
+		return nil
+	end
+	local dimensions = settings.VehicleDimensions[id]
+	local length = settings.Length[id]
+	if not dimensions and not length then
+		return nil
+	end
+	local factor = settings.ReferenceHeightStuds
+		/ settings.ReferenceHeightMeters
+		* (if ship then settings.ShipScale else settings.VehicleScale)
+	local size = {}
+	for axis = 1, 3 do
+		local meters = if dimensions then dimensions[axis] else nil
+		if axis == 3 and not meters then
+			meters = length
+		end
+		if meters then
+			size[axis] = meters * factor
+		end
+	end
+	return size
+end
+
 function Equipment.scaleHull(
 	hull: Hull?,
 	baseSize: { number },
 	targetLength: number?,
 	correction: any?,
 	autoYaw: number?,
-	vehicleScale: number?
+	targetSize: { number }?
 ): Hull?
-	local extra = vehicleScale or 1
-	if targetLength == nil and correction == nil and autoYaw == nil and extra == 1 then
+	if not targetSize and targetLength == nil and correction == nil and autoYaw == nil then
 		return hull
 	end
 	local source: Hull = hull or { Size = baseSize, Center = { 0, 0, 0 }, Scale = { 1, 1, 1 } }
@@ -70,7 +96,15 @@ function Equipment.scaleHull(
 	local oriented =
 		Equipment.orientedSize(source.Size, yaw or 0, correction and correction.Roll, correction and correction.Pitch)
 	local factor = (targetLength or oriented[3]) / oriented[3] * (if correction then correction.Scale or 1 else 1)
-	local size = multiply(oriented, factor * extra)
+	local baseline = multiply(oriented, factor)
+	local size = baseline
+	if targetSize then
+		local fittedLength = targetSize[3] or targetLength or oriented[3]
+		size = multiply(oriented, fittedLength / oriented[3])
+		for axis = 1, 2 do
+			size[axis] = targetSize[axis] or size[axis]
+		end
+	end
 	local function resize(values: { number }): { number }
 		return {
 			values[1] * size[1] / source.Size[1],
@@ -84,7 +118,11 @@ function Equipment.scaleHull(
 	end
 	if correction and correction.Seats then
 		for name, position in correction.Seats do
-			seats[name] = multiply(position, extra)
+			seats[name] = {
+				position[1] * size[1] / baseline[1],
+				position[2] * size[2] / baseline[2],
+				position[3] * size[3] / baseline[3],
+			}
 		end
 	end
 	local windows = {}
@@ -98,6 +136,7 @@ function Equipment.scaleHull(
 		Seats = seats,
 		Windows = windows,
 		SeatYaw = source.SeatYaw,
+		FitAxes = targetSize ~= nil and (targetSize[1] ~= nil or targetSize[2] ~= nil),
 	}
 end
 
@@ -264,8 +303,7 @@ function Equipment.registries(
 ): { [string]: any }
 	local vehicles, rifles, weapons = copyRegistry(baseVehicles), copyRegistry(baseRifles), copyRegistry(baseWeapons)
 	local items, byId, legacy, geometry, appearances = {}, {}, {}, {}, {}
-	local vehicleScale = if dimensions then dimensions.VehicleScale else nil
-	if specs and vehicleScale and vehicleScale ~= 1 then
+	if specs and dimensions and dimensions.VehicleDimensions then
 		for _, id in baseVehicles.List do
 			local spec = specs[id]
 			if not spec then
@@ -277,7 +315,12 @@ function Equipment.registries(
 				Scale = { 1, 1, 1 },
 				Windows = if baseWindows then baseWindows[id] else nil,
 			}
-			local hull = Equipment.scaleHull(source, spec.Size, nil, nil, nil, vehicleScale) :: Hull
+			local ship = baseVehicles.Info[id].Class == "Ship"
+			local targetSize = Equipment.vehicleSize(dimensions, id, ship)
+			local hull = Equipment.scaleHull(source, spec.Size, nil, nil, nil, targetSize)
+			if not hull then
+				continue
+			end
 			local info = table.clone(baseVehicles.Info[id])
 			info.Geometry = hull
 			if info.Deck then
@@ -302,6 +345,7 @@ function Equipment.registries(
 		appearances[id] = modelId
 		local hull = if hulls then hulls.Shapes[modelId or hulls.Sources[id] or id] else nil
 		if dimensions and specs then
+			local targetSize = if rifle then nil else Equipment.vehicleSize(dimensions, id, entry.Group == "Ship")
 			local correction = if modelId then (corrections or {})[modelId] else nil
 			if correction and modelId == entry.Appearance then
 				-- 지정한 공유 외형의 방향은 빌리되 장비 자체의 길이를 사용한다.
@@ -314,7 +358,7 @@ function Equipment.registries(
 				Equipment.lengthStuds(dimensions, entry),
 				correction,
 				if modelId and autoYaw then autoYaw[modelId] else nil,
-				if rifle then nil else vehicleScale
+				targetSize
 			)
 		end
 		geometry[id] = hull

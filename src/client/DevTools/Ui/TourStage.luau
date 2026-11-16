@@ -4,6 +4,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Assets = require(Shared:WaitForChild("Assets"))
+local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local settings = Config.Debug.DevTools.Calibration.Tour
 
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
@@ -120,6 +121,10 @@ function TourStage.create(character, id, template, yaw, roll, pitch, markers)
 	local arrowLength = math.clamp(size.Z * settings.ArrowRatio, settings.ArrowMinLength, settings.ArrowMaxLength)
 	local floor = floorAt(character, reserved)
 	local stage = Instance.new("Model")
+	local hull = EquipmentData.Geometry[id]
+	if hull and hull.FitAxes then
+		stage:SetAttribute("EquipmentVisualSize", size)
+	end
 	stage.Name = "EquipmentCalibrationTour"
 	local root = part(stage, "PreviewRoot", floor * CFrame.new(0, size.Y / 2, 0), size, Color3.new(1, 1, 1))
 	root.Transparency = 1

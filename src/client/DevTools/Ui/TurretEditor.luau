@@ -32,7 +32,18 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 	anchor.CFrame = follow.CFrame
 	anchor.Parent = holder
 	local floorY = original:GetAttribute("EquipmentFloorY")
-	local skin = Visual.attach(template, holder, anchor, length, yaw, roll, pitch, floorY)
+	local skin = Visual.attach(
+		template,
+		holder,
+		anchor,
+		length,
+		yaw,
+		roll,
+		pitch,
+		floorY,
+		original:GetAttribute("EquipmentVisualSize")
+	)
+	local stretch = skin:GetAttribute("EquipmentVisualStretch") or Vector3.one
 	holder.Parent = workspace
 	janitor:Add(holder)
 	local hidden = {}
@@ -121,10 +132,9 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 			Selection.cycle(definition.Groups, groupIndex, partId)
 		else
 			local inverse = Visual.rotation(yaw, roll, pitch):Inverse()
-			local point = inverse:VectorToWorldSpace(
-				anchor.CFrame:PointToObjectSpace(position)
-					- Vector3.yAxis * (skin:GetAttribute("EquipmentVisualLift") or 0)
-			) / Rig.scale(id, length, yaw, roll, pitch)
+			local fitted = anchor.CFrame:PointToObjectSpace(position)
+				- Vector3.yAxis * (skin:GetAttribute("EquipmentVisualLift") or 0)
+			local point = inverse:VectorToWorldSpace(fitted / stretch) / Rig.scale(id, length, yaw, roll, pitch)
 			g[mode] = { point.X, point.Y, point.Z }
 		end
 		draw()
@@ -192,7 +202,7 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 		for kind, marker in markers do
 			local localPoint = rotation:VectorToWorldSpace(
 				Vector3.new(table.unpack(g[kind .. "Pivot"])) * Rig.scale(id, length, yaw, roll, pitch)
-			)
+			) * stretch
 			marker.CFrame = anchor.CFrame
 				* CFrame.new(localPoint + Vector3.yAxis * (skin:GetAttribute("EquipmentVisualLift") or 0))
 		end

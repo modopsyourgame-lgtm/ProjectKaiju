@@ -306,6 +306,17 @@ return function(t)
 			end
 		)
 
+		t.test("망원경 사용 중 휠은 무기를 바꾸지 않는다", function()
+			local world = newWorld()
+			ready(world, { Slots = { slotInfo(RIFLE), slotInfo(PISTOL, 12, 48) } })
+			world.player:SetAttribute(Names.Attr.BinocularInUse, true)
+			world.input.scroll(1)
+			expect(#fired(world, EQUIP)).toBe(0)
+			world.player:SetAttribute(Names.Attr.BinocularInUse, nil)
+			world.input.scroll(1)
+			expect(#fired(world, EQUIP)).toBe(1)
+		end)
+
 		t.test(
 			"휠: 아래로 굴리면 다음 슬롯, 위로 굴리면 이전 슬롯, 끝에서 돌아온다",
 			function()

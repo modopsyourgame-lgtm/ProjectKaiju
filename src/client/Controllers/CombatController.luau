@@ -683,7 +683,11 @@ local function onInputEnded(s: State, input: InputObject)
 end
 
 local function onInputChanged(s: State, input: InputObject, gameProcessed: boolean)
-	if input.UserInputType ~= Enum.UserInputType.MouseWheel or not canAct(s, gameProcessed) then
+	if
+		input.UserInputType ~= Enum.UserInputType.MouseWheel
+		or s.player:GetAttribute(Names.Attr.BinocularInUse) == true
+		or not canAct(s, gameProcessed)
+	then
 		return
 	end
 	local wheel = input.Position.Z -- 앞으로(위로) 굴리면 +1

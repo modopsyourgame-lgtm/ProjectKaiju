@@ -64,6 +64,7 @@ type ViewFields = {
 	_uiScale: UIScale,
 	_hud: Frame,
 	_crosshair: Frame,
+	_dropping: boolean,
 	_bombMarker: Frame,
 	_bombCaption: TextLabel,
 	_bombArrow: TextLabel,
@@ -539,6 +540,7 @@ function VehicleWeaponHudView.new(options: Options): View
 		_uiScale = uiScale,
 		_hud = hud,
 		_crosshair = crosshair,
+		_dropping = false,
 		_bombMarker = bombMarker,
 		_bombCaption = label,
 		_bombArrow = arrow,
@@ -625,15 +627,9 @@ end
 
 -- VehicleWeaponHudState.compute 의 결과를 그린다. 여러 번 불러도 안전하다(바뀐 값만 반영).
 function VehicleWeaponHudView.UpdateAim(self: View)
-	local camera = workspace.CurrentCamera
 	local pointer = AimPointer.usesPointer(self._desktop, self._isTouch)
 	local scoped = pointer and AimPointer.scoped()
-	if camera and pointer then
-		local point = AimPointer.position(camera, self._desktop, self._isTouch)
-		local origin, scale = self._hud.AbsolutePosition, self._uiScale.Scale
-		local x, y = (point.X - origin.X) / scale, (point.Y - origin.Y) / scale
-		self._crosshair.Position = UDim2.fromOffset(x - self._crosshairCenter, y - self._crosshairCenter)
-	end
+	setVisible(self._crosshair, not self._dropping and not AimPointer.visibleCursor(self._desktop, self._isTouch))
 	local gap = if scoped then self._desktop.ScopeGap else self._normalGap
 	if gap ~= self._gap or scoped ~= self._scoped then
 		self._scoped = scoped
@@ -642,7 +638,8 @@ function VehicleWeaponHudView.UpdateAim(self: View)
 end
 
 function VehicleWeaponHudView.ShowBombImpact(self: View, position: Vector3?, dropping: boolean)
-	setVisible(self._crosshair, not dropping)
+	self._dropping = dropping
+	self:UpdateAim()
 	local camera = workspace.CurrentCamera
 	if camera ~= nil and position ~= nil then
 		local screen, visible = camera:WorldToViewportPoint(position)

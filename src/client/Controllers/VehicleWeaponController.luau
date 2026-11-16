@@ -725,9 +725,9 @@ local function computeAim(s: State): Aim?
 	local aim: Aim? = nil
 	for _ = 1, AIM_REFINE_PASSES do
 		local direction = rayDirection
+		local artillery = cfg.Targeting ~= nil and cfg.Targeting.HighArc == true
 		if gravity > 0 then
-			local highArc = cfg.Targeting ~= nil and cfg.Targeting.HighArc == true
-			local lofted = Projectile.launchDirection(speed, gravity, toVec(muzzle), toVec(target), highArc)
+			local lofted = Projectile.launchDirection(speed, gravity, toVec(muzzle), toVec(target))
 			if lofted ~= nil then
 				direction = fromVec(lofted)
 			end
@@ -738,6 +738,27 @@ local function computeAim(s: State): Aim?
 			end
 		end
 		local clamped = VehicleWeapon.clamp(s.isTurret, mount, toVec(frame:VectorToObjectSpace(direction)))
+		if artillery and (result == nil or not clamped or clamped.Clamped) then
+			local shortShot = if result
+				then Projectile.chargeAtPitch(
+					gravity,
+					toVec(muzzle),
+					toVec(target),
+					cfg.Targeting.ShortShotPitch,
+					speed
+				)
+				else nil
+			clamped = if shortShot
+				then VehicleWeapon.clamp(true, mount, toVec(frame:VectorToObjectSpace(fromVec(shortShot))))
+				else nil
+			if not clamped or clamped.Clamped then
+				local localRay = frame:VectorToObjectSpace(rayDirection)
+				clamped = VehicleWeapon.clamp(true, mount, { x = localRay.X, y = 0, z = localRay.Z })
+				if clamped then
+					clamped.Clamped = true
+				end
+			end
+		end
 		if clamped == nil then
 			return nil
 		end
@@ -785,7 +806,7 @@ local function updateBombImpact(s: State, now: number): boolean
 		local spec =
 			VehicleWeapon.projectileSpec(cfg, toVec(origin), toVec(direction), toVec(body.AssemblyLinearVelocity))
 		if spec then
-			local hit = Projectile.firstContact(spec, s.projectile.Step.MaxStepSeconds, function(start, finish)
+			local hit = Projectile.firstContact(spec, s.client.BombPredictionStep, function(start, finish)
 				local from = fromVec(start)
 				local offset = fromVec(finish) - from
 				local result = if offset.Magnitude > 0 then workspace:Raycast(from, offset, params) else nil
@@ -805,7 +826,12 @@ local function applyAim(s: State, aim: Aim, now: number)
 		s.aimLimited = aim.Clamped
 		s.dirty = true
 	end
-	if not s.isTurret or s.role ~= "Driver" or s.vehicle == nil then
+	if
+		not s.isTurret
+		or s.role ~= "Driver"
+		or s.vehicle == nil
+		or s.vehicle:GetAttribute("CoordinateFirePending") == true
+	then
 		return
 	end
 	local entry = s.entries[s.vehicle]

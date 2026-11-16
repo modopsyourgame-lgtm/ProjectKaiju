@@ -26,6 +26,7 @@ function Controller.Init(ctx: { Config: any })
 	local previousMouse = Input.MouseBehavior
 	local previousIcon = Input.MouseIconEnabled
 	local yaw, pitch, distance = 0, 0, 0
+	local chaseHeading: number? = nil
 	local cursorWasFree = false
 	local fovCamera: Camera? = nil
 	local fov: number? = nil
@@ -45,6 +46,7 @@ function Controller.Init(ctx: { Config: any })
 		end
 		camera, body, previousType = nil, nil, nil
 		cursorWasFree = false
+		chaseHeading = nil
 	end
 	reset = function()
 		RunService:UnbindFromRenderStep("DesktopCombatCamera")
@@ -110,6 +112,8 @@ function Controller.Init(ctx: { Config: any })
 				end
 				distance = math.max(cfg.CameraMinDistance, size.Magnitude * cfg.CameraDistanceRatio)
 			end
+			local smoothChase = fighter and cfg.SmoothChaseBases[info.EquipmentBase or id] == true
+			local followAlpha = 1 - math.exp(-cfg.FollowResponse * dt)
 			local orbiting = not freeCursor
 				and (not fighter or Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2))
 			Input.MouseBehavior = if freeCursor
@@ -120,6 +124,8 @@ function Controller.Init(ctx: { Config: any })
 			if orbiting and not cursorWasFree then
 				local delta = Input:GetMouseDelta()
 				yaw, pitch = Flight.orbit(yaw, pitch, delta.X, delta.Y, cfg.Sensitivity, cfg.PitchLimit)
+			elseif smoothChase and not orbiting then
+				yaw, pitch = yaw * (1 - followAlpha), pitch * (1 - followAlpha)
 			elseif fighter and not orbiting then
 				yaw, pitch = 0, 0
 			end
@@ -127,7 +133,13 @@ function Controller.Init(ctx: { Config: any })
 			local heading, elevation = yaw, pitch
 			if fighter then
 				local look = root.CFrame.LookVector
-				heading += math.atan2(-look.X, -look.Z)
+				local bodyHeading = math.atan2(-look.X, -look.Z)
+				if smoothChase and chaseHeading ~= nil then
+					local delta = bodyHeading - chaseHeading
+					bodyHeading = chaseHeading + math.atan2(math.sin(delta), math.cos(delta)) * followAlpha
+				end
+				chaseHeading = bodyHeading
+				heading += bodyHeading
 				elevation = math.clamp(
 					pitch + math.rad(cfg.FighterChasePitch),
 					-math.rad(cfg.PitchLimit),
@@ -138,8 +150,10 @@ function Controller.Init(ctx: { Config: any })
 			local target = root.Position + Vector3.new(0, root.Size.Y * cfg.CameraHeightRatio, 0)
 			local desired = CFrame.new(target - rotation.LookVector * distance) * rotation
 			current.CameraType = Enum.CameraType.Scriptable
-			local follow = current.CFrame.Position
-				+ (desired.Position - current.CFrame.Position) * (1 - math.exp(-cfg.FollowResponse * dt))
+			-- 대형 기체는 위치 지연을 따로 두면 시선과 위치가 엇나가 화면이 흔들린다.
+			local follow = if smoothChase
+				then desired.Position
+				else current.CFrame.Position + (desired.Position - current.CFrame.Position) * followAlpha
 			current.CFrame = CFrame.new(follow) * rotation
 			current.Focus = CFrame.new(target)
 		end

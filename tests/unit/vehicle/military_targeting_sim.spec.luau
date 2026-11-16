@@ -51,6 +51,16 @@ return function(t)
 		return world, radar, awards, driven, human, snapshot
 	end
 
+	t.test("망원경 휠은 1~20배로 제한하고 광학 배율을 시야각으로 바꾼다", function()
+		local cfg = t.load("shared/Config/Radar").Binoculars
+		local zoom = Radar.zoomStep(cfg.InitialZoom, 1, cfg)
+		expect(zoom).toBeGreaterThan(cfg.InitialZoom)
+		expect(Radar.zoomStep(zoom, -1, cfg)).toBeNear(cfg.InitialZoom)
+		expect(Radar.zoomStep(zoom, 100, cfg)).toBe(20)
+		expect(Radar.zoomStep(zoom, -100, cfg)).toBe(1)
+		expect(math.tan(math.rad(70) / 2) / math.tan(math.rad(Radar.zoomFov(70, 20)) / 2)).toBeNear(20)
+	end)
+
 	t.test("자주포 직접 조준은 가까운 지점에도 필요한 장약으로 정확히 도착한다", function()
 		local world, _, _, driven = scene()
 		local artillery = driven("Mil_Artillery_T1", 0, 22, 0)
@@ -62,7 +72,10 @@ return function(t)
 			+ shot.Velocity * shot.Lifetime
 			+ V.new(0, -shot.Gravity * shot.Lifetime ^ 2 / 2, 0)
 		expect((expected - target).Magnitude).toBeNear(0, 1e-4)
-		expect(shot.Velocity.Magnitude).toBeLessThan(world.Config.VehicleWeapons.VWpn_Artillery_T1.Projectile.Speed)
+		local config = world.Config.VehicleWeapons.VWpn_Artillery_T1
+		expect(shot.Velocity.Magnitude).toBeLessThan(config.Projectile.Speed)
+		local pitch = math.deg(math.asin(shot.Velocity.Y / shot.Velocity.Magnitude))
+		expect(pitch).toBeNear(config.Targeting.ShortShotPitch, 1e-4)
 	end)
 
 	t.test("지상과 항공 레이더는 괴수만 포착하고 포인트와 락온을 갱신한다", function()

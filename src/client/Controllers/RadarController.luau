@@ -133,7 +133,7 @@ function RadarController.Start()
 	mapButton.AnchorPoint = Vector2.new(1, 0)
 	mapButton.Size = UDim2.fromOffset(cfg.Hud.ButtonWidth, cfg.Hud.ButtonHeight)
 	mapButton.Position =
-		UDim2.new(1, -cfg.Hud.Margin - cfg.FireControl.Width - cfg.Hud.ControlGap, 0, cfg.Hud.ControlTop)
+		UDim2.new(1, -cfg.Hud.Margin - cfg.FireControl.InlineWidth - cfg.Hud.ControlGap, 0, cfg.Hud.ControlTop)
 	local backdrop = button(modal, "Backdrop", "")
 	backdrop.Size = UDim2.fromScale(1, 1)
 	backdrop.BackgroundTransparency = cfg.Map.BackdropTransparency

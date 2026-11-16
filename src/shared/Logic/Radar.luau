@@ -40,4 +40,16 @@ function Radar.cellCenter(size: number, scale: number, x: any, z: any): (number?
 	return ((x + 0.5) / scale - 0.5) * size, ((z + 0.5) / scale - 0.5) * size
 end
 
+-- 확대율은 시야각의 절반 탄젠트에 대한 비율이다.
+function Radar.zoomStep(current: number, wheel: number, cfg: any): number
+	if wheel ~= wheel then
+		return current
+	end
+	return math.clamp(current * cfg.WheelZoomFactor ^ wheel, cfg.MinZoom, cfg.MaxZoom)
+end
+
+function Radar.zoomFov(normalFov: number, zoom: number): number
+	return math.deg(2 * math.atan(math.tan(math.rad(normalFov) / 2) / zoom))
+end
+
 return Radar

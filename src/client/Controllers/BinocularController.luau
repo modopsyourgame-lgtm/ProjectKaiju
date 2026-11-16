@@ -48,8 +48,7 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 		b.Parent = gui
 		return b
 	end
-	local toggle = button("Toggle", text.Binoculars, -cfg.Margin, Config.Radar.Hud.ControlTop)
-	local hold = button("Hold", text.HoldBinoculars, -cfg.Margin, Config.Radar.Hud.ControlTop + cfg.Height + cfg.Margin)
+	local hold = button("Hold", text.HoldBinoculars, -cfg.Margin, Config.Radar.Hud.ControlTop)
 	local send = button("Send", text.Send, 0, 0)
 	send.AnchorPoint = Vector2.new(0.5, 0)
 	send.Position = UDim2.new(0.5, 0, 0.5, cfg.Height + cfg.Margin)
@@ -87,7 +86,8 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 	local camera: Camera? = nil
 	local previousFov: number? = nil
 	local previousCameraMode: Enum.CameraMode? = nil
-	local enabled, active, mouseHeld = false, false, false
+	local active, mouseHeld = false, false
+	local zoom = cfg.InitialZoom
 	local touchHold: InputObject? = nil
 	local message: string? = nil
 	local cellX: number? = nil
@@ -106,6 +106,7 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			return
 		end
 		active = value
+		player:SetAttribute(Names.Attr.BinocularInUse, if value then true else nil)
 		nightVision.Enabled = value
 		if value then
 			previousCameraMode = player.CameraMode
@@ -121,12 +122,6 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 	janitor:Add(function()
 		setActive(false)
 	end)
-	janitor:Add(toggle.Activated:Connect(function()
-		if gui.Enabled then
-			enabled = not enabled
-			toggle.Text = if enabled then text.CloseBinoculars else text.Binoculars
-		end
-	end))
 	local function sendCoordinates()
 		local x, z = cellX, cellZ
 		if not active or x == nil or z == nil or sending or os.clock() < statusUntil then
@@ -149,7 +144,7 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			return
 		end
 		if input.UserInputType == Enum.UserInputType.MouseButton2 then
-			mouseHeld = enabled
+			mouseHeld = true
 		elseif input.KeyCode == Enum.KeyCode[cfg.SendKey] then
 			sendCoordinates()
 		end
@@ -163,6 +158,11 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 	end))
 	janitor:Add(Input.WindowFocusReleased:Connect(function()
 		mouseHeld, touchHold = false, nil
+	end))
+	janitor:Add(Input.InputChanged:Connect(function(input, processed)
+		if not processed and active and input.UserInputType == Enum.UserInputType.MouseWheel then
+			zoom = Radar.zoomStep(zoom, input.Position.Z, cfg)
+		end
 	end))
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -181,12 +181,11 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			or player:GetAttribute(Names.Attr.DevToolsInputActive) == true
 			or Input:GetFocusedTextBox() ~= nil
 		local emptyHands = character ~= nil and character:GetAttribute(Names.Attr.EquippedWeapon) == nil
-		setActive(allowed and enabled and emptyHands and not blocked and (mouseHeld or touchHold ~= nil))
+		setActive(allowed and emptyHands and not blocked and (mouseHeld or touchHold ~= nil))
 		if not allowed then
-			enabled, mouseHeld, touchHold = false, false, nil
-			toggle.Text = text.Binoculars
+			mouseHeld, touchHold = false, nil
 		end
-		hold.Visible = allowed and enabled and emptyHands and Input.TouchEnabled
+		hold.Visible = allowed and emptyHands and Input.TouchEnabled
 		aim.Visible = active
 		reticle.Visible = active
 		send.Visible = active and Input.TouchEnabled
@@ -199,12 +198,12 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			camera = current
 			if current then
 				previousFov = current.FieldOfView
-				current.FieldOfView = cfg.Fov
 			end
 		end
-		if current == nil then
+		if current == nil or previousFov == nil then
 			return
 		end
+		current.FieldOfView = Radar.zoomFov(previousFov, zoom)
 		local center = current.ViewportSize / 2
 		local ray = current:ViewportPointToRay(center.X, center.Y)
 		params.FilterDescendantsInstances = if character then { character } else {}
@@ -219,7 +218,10 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 		end
 		send.Active = message ~= nil and not sending
 		local readout = if os.clock() < statusUntil then text.RadioUnavailable else (message or text.NoCoordinate)
-		aim.Text = if Input.TouchEnabled then readout else readout .. "\n" .. text.BinocularsSendHint
+		aim.Text = string.format(text.BinocularZoom, zoom) .. "\n" .. readout
+		if not Input.TouchEnabled then
+			aim.Text ..= "\n" .. text.BinocularsSendHint
+		end
 	end))
 end
 

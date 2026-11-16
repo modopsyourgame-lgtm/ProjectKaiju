@@ -65,6 +65,7 @@ type ViewFields = {
 	_uiScale: UIScale,
 	_hud: Frame,
 	_crosshair: Frame,
+	_hasWeapon: boolean,
 	_arms: { [string]: Frame },
 	_marker: Frame,
 	_markerBars: { Frame },
@@ -530,6 +531,7 @@ function CombatHudView.new(options: Options): View
 		_uiScale = uiScale,
 		_hud = hud,
 		_crosshair = crosshair,
+		_hasWeapon = false,
 		_arms = arms,
 		_marker = marker,
 		_markerBars = markerBars,
@@ -634,6 +636,7 @@ function CombatHudView.UpdateAim(self: View)
 	local camera = workspace.CurrentCamera
 	local pointer = AimPointer.usesPointer(self._desktop, self._isTouch)
 	local scoped = pointer and AimPointer.scoped()
+	setVisible(self._crosshair, self._hasWeapon and not AimPointer.visibleCursor(self._desktop, self._isTouch))
 	if camera and pointer then
 		local point = AimPointer.position(camera, self._desktop, self._isTouch)
 		local origin, scale = self._hud.AbsolutePosition, self._uiScale.Scale
@@ -667,6 +670,7 @@ function CombatHudView.Render(self: View, vm: CombatUiState.ViewModel)
 	end
 
 	-- 조준선
+	self._hasWeapon = vm.HasWeapon
 	self._normalGap = vm.CrosshairGap
 	self:UpdateAim()
 

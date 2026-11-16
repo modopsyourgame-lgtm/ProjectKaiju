@@ -9,6 +9,12 @@ function AimPointer.usesPointer(desktop: any, touch: boolean): boolean
 	return desktop ~= nil and desktop.Enabled and desktop.MouseAim and not touch
 end
 
+function AimPointer.visibleCursor(desktop: any, touch: boolean): boolean
+	return AimPointer.usesPointer(desktop, touch)
+		and Input.MouseBehavior ~= Enum.MouseBehavior.LockCenter
+		and Input.MouseIconEnabled ~= false
+end
+
 function AimPointer.position(camera: Camera, desktop: any, touch: boolean): Vector2
 	if AimPointer.usesPointer(desktop, touch) and Input.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 		return Input:GetMouseLocation()

@@ -511,7 +511,7 @@ local function coordinateAim(
 			cfg.Projectile.Gravity,
 			toVec(origin),
 			toVec(target),
-			cfg.Targeting.HighArc
+			cfg.Targeting.HighArc and not allowShortShot
 		)
 		result = if reachable and direction
 			then VehicleWeapon.clamp(true, cfg.Mount, toVec(root.CFrame:VectorToObjectSpace(fromVec(direction))))
@@ -783,7 +783,13 @@ local function onFire(
 			targeted = adjusted
 			launchSpeed = charge or launchSpeed
 		else
-			targeted = Projectile.launchDirection(launchSpeed, gravity, toVec(origin), toVec(target), targeting.HighArc)
+			targeted = Projectile.launchDirection(
+				launchSpeed,
+				gravity,
+				toVec(origin),
+				toVec(target),
+				targeting.HighArc and mode ~= "Pointer"
+			)
 		end
 		if targeted == nil then
 			vehicleRecord.Slots[slot] = settledBefore

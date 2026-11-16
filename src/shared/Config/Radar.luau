@@ -34,11 +34,12 @@ return {
 		ControlGap = 6, -- 임시값
 	}, -- 임시값
 	FireControl = {
-		Width = 240, -- 임시값
-		ButtonHeight = 44, -- 임시값
-		Gap = 4, -- 임시값
-		InlineWidth = 156, -- 임시값 (px)
-		InlineHeight = 30, -- 임시값 (px)
+		Gap = 3, -- 임시값 (px)
+		InlineWidth = 132, -- 임시값 (px)
+		InlineHeight = 23, -- 임시값 (px)
+		TouchHeight = 32, -- 임시값 (px)
+		TextSize = 12, -- 임시값 (px)
+		CornerRadius = 4, -- 임시값 (px)
 		MarkerSize = 28, -- 임시값 (px)
 		MarkerEdge = 22, -- 임시값 (px)
 		Margin = 8, -- 임시값
@@ -46,7 +47,10 @@ return {
 		CyclePriority = 3000, -- 임시값
 	}, -- 임시값
 	Binoculars = {
-		Fov = 28, -- 임시값
+		InitialZoom = 2.5, -- 임시값 (배)
+		WheelZoomFactor = 1.25, -- 임시값 (배/칸)
+		MaxZoom = 20, -- 고정값(사양)
+		MinZoom = 1, -- 고정값: 기본 시야의 배율
 		NightBrightness = 0.12, -- 임시값
 		NightContrast = 0.12, -- 임시값
 		NightSaturation = -0.75, -- 임시값

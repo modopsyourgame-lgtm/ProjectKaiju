@@ -126,18 +126,29 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 	janitor:Add(gui)
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	local panelHeight = cfg.InlineHeight * 3 + cfg.Gap * 2
+	local rowHeight = if Input.TouchEnabled then cfg.TouchHeight else cfg.InlineHeight
+	local panelHeight = rowHeight * 3 + cfg.Gap * 2
+	panel.AnchorPoint = Vector2.new(1, 0)
+	panel.Position = UDim2.new(1, -cfg.Margin, 0, Config.Radar.Hud.ControlTop)
 	panel.Size = UDim2.fromOffset(cfg.InlineWidth, panelHeight)
 	panel.BackgroundTransparency = 1
 	panel.Parent = gui
+	local function style(control: TextButton | TextBox)
+		control.TextSize = cfg.TextSize
+		control.TextColor3 = Color3.fromRGB(table.unpack(Config.Radar.TextColor))
+		control.BackgroundColor3 = Color3.fromRGB(table.unpack(Config.Radar.PanelColor))
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, cfg.CornerRadius)
+		corner.Parent = control
+	end
 	local function row(name: string, value: string, index: number): TextButton
 		local button = Instance.new("TextButton")
 		button.Name = name
 		button.Text = value
-		button.TextSize = Config.Radar.TextSize
+		style(button)
 		button.TextTruncate = Enum.TextTruncate.AtEnd
-		button.Position = UDim2.fromOffset(0, index * (cfg.InlineHeight + cfg.Gap))
-		button.Size = UDim2.new(1, 0, 0, cfg.InlineHeight)
+		button.Position = UDim2.fromOffset(0, index * (rowHeight + cfg.Gap))
+		button.Size = UDim2.new(1, 0, 0, rowHeight)
 		button.Parent = panel
 		return button
 	end
@@ -146,12 +157,12 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 	local function input(name: string, value: string, index: number): TextBox
 		local box = Instance.new("TextBox")
 		box.Name = name
-		box.PlaceholderText = name .. " 000"
+		box.PlaceholderText = name
 		box.Text = value
-		box.TextSize = Config.Radar.TextSize
+		style(box)
 		box.ClearTextOnFocus = false
-		box.Size = UDim2.new(1 / 3, -cfg.Gap, 0, cfg.InlineHeight)
-		box.Position = UDim2.new(index / 3, 0, 0, cfg.InlineHeight + cfg.Gap)
+		box.Size = UDim2.new(1 / 3, -cfg.Gap, 0, rowHeight)
+		box.Position = UDim2.new(index / 3, 0, 0, rowHeight + cfg.Gap)
 		box.Parent = panel
 		return box
 	end
@@ -290,27 +301,6 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 		if notice and (player:GetAttribute("VehicleFireNoticeUntil") or 0) > workspace:GetServerTimeNow() then
 			toggle.Text = Config.FirePreparation.Text[notice] or toggle.Text
 		end
-		local origin = gui.AbsolutePosition
-		local x, y = gui.AbsoluteSize.X - cfg.InlineWidth - cfg.Margin, Config.Radar.Hud.ControlTop
-		for _, name in { "AircraftHud", "ShipHud", "VehicleHud" } do
-			local other = parent:FindFirstChild(name)
-			local status = if other
-					and other:IsA("ScreenGui")
-					and other.Enabled
-				then other:FindFirstChild("Status", true)
-				else nil
-			if status and status:IsA("GuiObject") and status.Visible and status.AbsoluteSize.X > 0 then
-				local left = status.AbsolutePosition.X - origin.X - cfg.InlineWidth - cfg.Margin
-				if left >= cfg.Margin then
-					x, y = left, status.AbsolutePosition.Y - origin.Y
-				end
-				break
-			end
-		end
-		panel.Position = UDim2.fromOffset(
-			x,
-			math.clamp(y, cfg.Margin, math.max(cfg.Margin, gui.AbsoluteSize.Y - panelHeight - cfg.Margin))
-		)
 	end))
 end
 

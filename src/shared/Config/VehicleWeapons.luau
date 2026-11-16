@@ -79,7 +79,7 @@ return {
 			Lifetime = 13, -- 임시값 (초)
 			PathRange = 1900, -- 임시값 (studs)
 			HighArc = true,
-			ShortShotPitch = 50, -- 임시값 (도): 가까운 직접 조준의 장약 계산 각도
+			ShortShotPitch = 30, -- 임시값 (도): 가까운 직접 조준의 장약 계산 각도
 		},
 		FireMode = "Semi",
 		Kind = "Heavy",

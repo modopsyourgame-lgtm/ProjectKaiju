@@ -85,6 +85,11 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 
 	local camera: Camera? = nil
 	local previousFov: number? = nil
+	local previousCameraType: Enum.CameraType? = nil
+	local previousMouse: Enum.MouseBehavior? = nil
+	local previousIcon: boolean? = nil
+	local yaw, pitch = 0, 0
+	local cameraJustSet = false
 	local previousCameraMode: Enum.CameraMode? = nil
 	local active, mouseHeld = false, false
 	local zoom = cfg.InitialZoom
@@ -98,8 +103,17 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 	local function restore()
 		if camera ~= nil and previousFov ~= nil then
 			camera.FieldOfView = previousFov
+			if previousCameraType ~= nil and camera.CameraType == Enum.CameraType.Scriptable then
+				camera.CameraType = previousCameraType
+			end
 		end
-		camera, previousFov = nil, nil
+		if previousMouse ~= nil then
+			Input.MouseBehavior = previousMouse
+			if previousIcon ~= nil then
+				Input.MouseIconEnabled = previousIcon
+			end
+		end
+		camera, previousFov, previousCameraType, previousMouse, previousIcon = nil, nil, nil, nil, nil
 	end
 	local function setActive(value: boolean)
 		if value == active then
@@ -166,7 +180,7 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 	end))
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	janitor:Add(RunService.RenderStepped:Connect(function()
+	janitor:Add(RunService.RenderStepped:Connect(function(dt)
 		local profile = data.getProfile()
 		local character = player.Character
 		local human = if character then character:FindFirstChildOfClass("Humanoid") else nil
@@ -198,12 +212,47 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			camera = current
 			if current then
 				previousFov = current.FieldOfView
+				if mouseHeld and touchHold == nil then
+					previousCameraType = current.CameraType
+					previousMouse, previousIcon = Input.MouseBehavior, Input.MouseIconEnabled
+					local look = current.CFrame.LookVector
+					yaw = math.atan2(-look.X, -look.Z)
+					pitch = math.asin(math.clamp(look.Y, -1, 1))
+					cameraJustSet = true
+					current.CameraType = Enum.CameraType.Scriptable
+				end
 			end
 		end
 		if current == nil or previousFov == nil then
 			return
 		end
 		current.FieldOfView = Radar.zoomFov(previousFov, zoom)
+		if previousCameraType ~= nil and character ~= nil then
+			Input.MouseBehavior = Enum.MouseBehavior.LockCenter
+			Input.MouseIconEnabled = false
+			local delta = Input:GetMouseDelta()
+			local keys = cfg.FineKeys
+			local function held(name: string): number
+				return if Input:IsKeyDown(Enum.KeyCode[name]) then 1 else 0
+			end
+			yaw, pitch = Radar.scopeAim(
+				yaw,
+				pitch,
+				if cameraJustSet then 0 else delta.X,
+				if cameraJustSet then 0 else delta.Y,
+				held(keys.Right) - held(keys.Left),
+				held(keys.Up) - held(keys.Down),
+				dt,
+				zoom,
+				cfg
+			)
+			cameraJustSet = false
+			local head = character:FindFirstChild("Head") or character.PrimaryPart
+			if head and head:IsA("BasePart") then
+				current.CFrame = CFrame.new(head.Position) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0)
+				current.Focus = CFrame.new(head.Position + current.CFrame.LookVector * cfg.FocusDistance)
+			end
+		end
 		local center = current.ViewportSize / 2
 		local ray = current:ViewportPointToRay(center.X, center.Y)
 		params.FilterDescendantsInstances = if character then { character } else {}

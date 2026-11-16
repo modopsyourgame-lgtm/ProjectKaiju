@@ -8,7 +8,7 @@ return function(t)
 	local expect = t.expect
 	local forward = V.new(0, 0, -1)
 
-	local function scene()
+	local function scene(config)
 		local awards = {}
 		local world = ServiceWorld.new({
 			services = {
@@ -20,6 +20,7 @@ return function(t)
 				"RadarService",
 			},
 			aircraft = true,
+			config = config,
 			overrides = {
 				PointsService = {
 					awardRadar = function(player, reward)
@@ -61,22 +62,72 @@ return function(t)
 		expect(math.tan(math.rad(70) / 2) / math.tan(math.rad(Radar.zoomFov(70, 20)) / 2)).toBeNear(20)
 	end)
 
-	t.test("자주포 직접 조준은 가까운 지점에도 필요한 장약으로 정확히 도착한다", function()
-		local world, _, _, driven = scene()
-		local artillery = driven("Mil_Artillery_T1", 0, 22, 0)
-		world.advance(1)
-		local target = V.new(0, 22, -120)
-		world.fireEvent(artillery.Player, "VehicleFire", 1, forward, world.serverTime, 1, "Pointer", target)
-		local shot = world.firedTo(artillery.Player, "ProjectileSpawned")[1].args[1]
-		local expected = shot.Origin
-			+ shot.Velocity * shot.Lifetime
-			+ V.new(0, -shot.Gravity * shot.Lifetime ^ 2 / 2, 0)
-		expect((expected - target).Magnitude).toBeNear(0, 1e-4)
-		local config = world.Config.VehicleWeapons.VWpn_Artillery_T1
-		expect(shot.Velocity.Magnitude).toBeLessThan(config.Projectile.Speed)
-		local pitch = math.deg(math.asin(shot.Velocity.Y / shot.Velocity.Magnitude))
-		expect(pitch).toBeNear(config.Targeting.ShortShotPitch, 1e-4)
+	t.test("망원경은 고배율에서 마우스·방향키 모두 더 천천히 움직인다", function()
+		local cfg = t.load("shared/Config/Radar").Binoculars
+		local yaw1, pitch1 = Radar.scopeAim(1, 0, 40, -30, 0, 1, 0.1, 1, cfg)
+		local yaw20, pitch20 = Radar.scopeAim(1, 0, 40, -30, 0, 1, 0.1, 20, cfg)
+		expect((1 - yaw1) / (1 - yaw20)).toBeNear(20)
+		expect(pitch1 / pitch20).toBeNear(20)
+		local keyYaw, keyPitch = Radar.scopeAim(1, 0, 0, 0, 1, 1, 0.1, 20, cfg)
+		expect(keyYaw < 1 and keyPitch > 0).toBe(true)
 	end)
+
+	t.test("자주포 직접 조준은 근거리 직선과 원거리 포물선으로 목표에 닿는다", function()
+		for _, distance in { 120, 650 } do
+			local world, _, _, driven = scene()
+			local artillery = driven("Mil_Artillery_T1", 0, 22, 0)
+			world.advance(1)
+			local target = V.new(0, 22, -distance)
+			world.fireEvent(artillery.Player, "VehicleFire", 1, forward, world.serverTime, 1, "Pointer", target)
+			world.stepFrames(60, 1 / 30)
+			local shot = world.firedTo(artillery.Player, "ProjectileSpawned")[1].args[1]
+			local expected = shot.Origin
+				+ shot.Velocity * shot.Lifetime
+				- V.new(0, shot.Gravity * shot.Lifetime ^ 2 / 2, 0)
+			expect((expected - target).Magnitude).toBeNear(0, 1e-4)
+			expect(shot.Gravity).toBe(
+				if distance == 120 then 0 else world.Config.VehicleWeapons.VWpn_Artillery_T1.Projectile.Gravity
+			)
+		end
+	end)
+
+	t.test(
+		"전차와 자주포는 정렬 전에는 탄을 쓰지 않고 포신이 따라온 뒤 포구에서 한 번 발사한다",
+		function()
+			for _, id in { "Mil_Tank_T1", "Mil_Artillery_T1" } do
+				local world, _, _, driven = scene({
+					VehicleDynamics = function(cfg)
+						cfg.ClassById[id] = "Heavy"
+					end,
+				})
+				local driver = driven(id, 0, 22, 0)
+				local player, model = driver.Player, driver.Vehicle
+				local tip = V.new(0, 4, -10)
+				local pivot = V.new(0, 4, 0)
+				model:SetAttribute("EquipmentMuzzle", tip)
+				model:SetAttribute("EquipmentMuzzleYaw", pivot)
+				model:SetAttribute("EquipmentMuzzlePitch", pivot)
+				world.advance(1)
+				local weapon = world.Services.VehicleWeaponService
+				local mag = weapon.getSnapshot(player).Slots[1].Mag
+				local side = V.new(1, 0, 0)
+				if id == "Mil_Tank_T1" then
+					world.fireEvent(player, "VehicleFire", 1, side, world.serverTime, 1)
+				else
+					world.fireEvent(player, "VehicleFire", 1, side, world.serverTime, 1, "Pointer", V.new(140, 26, 0))
+				end
+				expect(model:GetAttribute("CoordinateFirePending")).toBe(true)
+				expect(weapon.getSnapshot(player).Slots[1].Mag).toBe(mag)
+				world.stepFrames(15, 1 / 30)
+				expect(weapon.getCounters().Shots).toBe(0)
+				world.stepFrames(100, 1 / 30)
+				expect(weapon.getCounters().Shots).toBe(1)
+				local first = world.firedTo(player, "ProjectileSpawned")[1].args[1]
+				expect(first.Origin.X).toBeNear(model.PrimaryPart.Position.X + 10, 0.2)
+				expect(weapon.getSnapshot(player).Slots[1].Mag).toBe(mag - 1)
+			end
+		end
+	)
 
 	t.test("지상과 항공 레이더는 괴수만 포착하고 포인트와 락온을 갱신한다", function()
 		local world, radar, awards, driven, human, snapshot = scene()
@@ -170,6 +221,7 @@ return function(t)
 				end
 			end
 			expect(projectile.getLiveCount()).toBe(1)
+			world.stepFrames(60, 1 / 30)
 			local shot = world.firedTo(artillery.Player, "ProjectileSpawned")[1].args[1]
 			expect(shot.Velocity.Y).toBeGreaterThan(100)
 			local x, z = Radar.cellCenter(world.Config.Map.Size, world.Config.Radar.GridScale, 500, 440)

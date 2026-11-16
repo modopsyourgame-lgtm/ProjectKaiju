@@ -94,7 +94,20 @@ local REJECT_NOT_ALIVE = "NotAlive"
 local REJECT_BAD_TIME = "BadTime"
 local REJECT_BAD_DIRECTION = "BadDirection"
 local REJECT_NOT_READY = "NotReady"
-local queuedShots: { [Player]: any } = {}
+type QueuedShot = {
+	Vehicle: Model,
+	Character: Model?,
+	Slot: number,
+	Seq: number,
+	Mode: string?,
+	First: any,
+	Second: number?,
+	Height: number?,
+	Direction: Vector3,
+	At: number,
+	AlignedAt: number?,
+}
+local queuedShots: { [Player]: QueuedShot } = {}
 
 local function cancelQueued(player: Player)
 	local shot = queuedShots[player]
@@ -492,51 +505,38 @@ local function targetOf(mode: string, first: number?, second: number?, height: n
 	return if height ~= nil then Vector3.new(x, height, z) else coordinateGround(x, z), nil
 end
 
-local function coordinateAim(
-	vehicle: Model,
-	cfg: any,
-	target: Vector3,
-	allowShortShot: boolean?
-): (VehicleWeapon.Aim?, boolean?)
+local function coordinateAim(vehicle: Model, cfg: any, target: Vector3, direct: boolean?): (VehicleWeapon.Aim?, number?)
 	local root = vehicle.PrimaryPart
 	if not root then
 		return nil
 	end
 	local origin = root.CFrame:PointToWorldSpace(VehicleGeometry.point(vehicle, pivotLocal(cfg.Mount)))
 	local result: any = nil
-	local shortShot = false
-	for _ = 1, 2 do
-		local direction, reachable = Projectile.launchDirection(
-			cfg.Projectile.Speed,
-			cfg.Projectile.Gravity,
-			toVec(origin),
-			toVec(target),
-			cfg.Targeting.HighArc and not allowShortShot
-		)
+	local gravity = Projectile.artilleryGravity(
+		cfg.Projectile.Gravity,
+		toVec(root.Position),
+		toVec(target),
+		cfg.Targeting.StraightRange
+	)
+	for _ = 1, 3 do
+		local direction, reachable =
+			Projectile.launchDirection(cfg.Projectile.Speed, gravity, toVec(origin), toVec(target), not direct)
 		result = if reachable and direction
 			then VehicleWeapon.clamp(true, cfg.Mount, toVec(root.CFrame:VectorToObjectSpace(fromVec(direction))))
 			else nil
-		shortShot = allowShortShot == true and (not result or result.Clamped)
-		if shortShot then
-			local adjusted = Projectile.chargeAtPitch(
-				cfg.Projectile.Gravity,
-				toVec(origin),
-				toVec(target),
-				cfg.Targeting.ShortShotPitch,
-				cfg.Projectile.Speed
-			)
-			result = if adjusted
-				then VehicleWeapon.clamp(true, cfg.Mount, toVec(root.CFrame:VectorToObjectSpace(fromVec(adjusted))))
-				else nil
-		end
 		if not result or result.Clamped then
 			return nil
 		end
-		origin = root.CFrame:PointToWorldSpace(
-			VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(cfg.Mount, result.Dir)))
+		local _, muzzle = VehicleGeometry.muzzle(
+			vehicle,
+			pivotLocal(cfg.Mount),
+			fromVec(VehicleWeapon.muzzleLocal(cfg.Mount, result.Dir)),
+			result.Yaw,
+			result.Pitch
 		)
+		origin = root.CFrame:PointToWorldSpace(muzzle)
 	end
-	return result, shortShot
+	return result, gravity
 end
 
 local function onFire(
@@ -694,25 +694,6 @@ local function onFire(
 			end
 		end
 	end
-	if mode == "Coordinate" and targeting and targeting.HighArc and target and not fromQueue then
-		if not coordinateAim(vehicle, wcfg, target) then
-			reject(player, "OutOfRange", now)
-			return
-		end
-		queuedShots[player] = {
-			Vehicle = vehicle,
-			Character = player.Character,
-			Slot = slot,
-			Seq = seq,
-			X = first,
-			Z = second,
-			Y = height,
-			At = now,
-		}
-		vehicle:SetAttribute("CoordinateFirePending", true)
-		vehicleRecord.Dirty = true
-		return
-	end
 	local before = vehicleRecord.Slots[slot]
 	local settledBefore = WeaponRules.update(wcfg, before, now)
 	local code, after = WeaponRules.tryFire(wcfg, before, now, Config.Combat.FireIntervalTolerance)
@@ -734,16 +715,46 @@ local function onFire(
 		else toVec(bodyFrame:VectorToObjectSpace(fromVec(unit)))
 	local turret = isTurretWeapon(weaponId)
 	local aim = VehicleWeapon.clamp(turret, wcfg.Mount, localDirection)
-	local shortShot = false
+	local shotGravity = wcfg.Projectile.Gravity
 	if target and targeting and targeting.HighArc then
-		local targetAim, limitedCharge = coordinateAim(vehicle, wcfg, target, mode == "Pointer")
+		local targetAim, gravity = coordinateAim(vehicle, wcfg, target, mode == "Pointer")
 		aim = targetAim
-		shortShot = limitedCharge == true
+		shotGravity = gravity or shotGravity
 	end
 	if aim == nil then
 		vehicleRecord.Slots[slot] = settledBefore
 		reject(player, if target ~= nil then "OutOfRange" else REJECT_BAD_DIRECTION, now)
 		return
+	end
+
+	local waitForAlignment = wcfg.WaitForAlignment
+		and VehicleDynamics.turretRate(Config.VehicleDynamics, vehicleRecord.Id) ~= nil
+	local coordinateArtillery = mode == "Coordinate" and targeting and targeting.HighArc
+	if not fromQueue and turret and (waitForAlignment or coordinateArtillery) then
+		local currentYaw = vehicle:GetAttribute(Names.Attr.TurretYaw) or 0
+		local currentPitch = vehicle:GetAttribute(Names.Attr.TurretPitch) or 0
+		local tolerance = Config.FirePreparation.AimTolerance
+		if
+			coordinateArtillery
+			or VehicleWeapon.angleChanged(aim.Yaw, currentYaw, tolerance)
+			or math.abs(aim.Pitch - currentPitch) > tolerance
+		then
+			queuedShots[player] = {
+				Vehicle = vehicle,
+				Character = player.Character,
+				Slot = slot,
+				Seq = seq,
+				Mode = mode,
+				First = first,
+				Second = second,
+				Height = height,
+				Direction = direction,
+				At = now,
+			}
+			vehicle:SetAttribute("CoordinateFirePending", true)
+			vehicleRecord.Dirty = true
+			return
+		end
 	end
 
 	if launchProfile then
@@ -763,11 +774,15 @@ local function onFire(
 			table.insert(ignore, character)
 		end
 	end
-	local muzzle = VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(wcfg.Mount, aim.Dir)))
-	local origin = bodyFrame:PointToWorldSpace(muzzle)
-	-- 회전축 → 포구 구간이 벽·지형에 막히면 포구가 장애물 반대편이므로 회전축을 원점으로 쓴다(얇은 벽 너머 사격 차단)
-	local pivot = VehicleGeometry.point(vehicle, pivotLocal(wcfg.Mount))
-	origin = muzzleOriginChecked(bodyFrame:PointToWorldSpace(pivot), origin, ignore)
+	local pivot, muzzle = VehicleGeometry.muzzle(
+		vehicle,
+		pivotLocal(wcfg.Mount),
+		fromVec(VehicleWeapon.muzzleLocal(wcfg.Mount, aim.Dir)),
+		aim.Yaw,
+		aim.Pitch
+	)
+	-- 회전축 → 포구가 장애물에 가려지면 그 장애물 앞에서 충돌시킨다.
+	local origin = muzzleOriginChecked(bodyFrame:PointToWorldSpace(pivot), bodyFrame:PointToWorldSpace(muzzle), ignore)
 	local worldDir = toVec(bodyFrame:VectorToWorldSpace(fromVec(aim.Dir)))
 	local spread = Ballistics.currentSpread(wcfg, WeaponRules.currentBloom(wcfg, settledBefore, now), false)
 	local shotDir = Ballistics.sampleCone(worldDir, spread, rng:NextNumber(), rng:NextNumber())
@@ -775,22 +790,14 @@ local function onFire(
 	local launchSpeed = wcfg.Projectile.Speed
 	local guidedPosition = if target and targeting and targeting.TurnRate and not homingTarget then target else nil
 	if target ~= nil then
-		local gravity = if homingTarget or guidedPosition then 0 else wcfg.Projectile.Gravity
-		local targeted
-		if shortShot then
-			local adjusted, charge =
-				Projectile.chargeAtPitch(gravity, toVec(origin), toVec(target), targeting.ShortShotPitch, launchSpeed)
-			targeted = adjusted
-			launchSpeed = charge or launchSpeed
-		else
-			targeted = Projectile.launchDirection(
-				launchSpeed,
-				gravity,
-				toVec(origin),
-				toVec(target),
-				targeting.HighArc and mode ~= "Pointer"
-			)
-		end
+		local gravity = if homingTarget or guidedPosition then 0 else shotGravity
+		local targeted = Projectile.launchDirection(
+			launchSpeed,
+			gravity,
+			toVec(origin),
+			toVec(target),
+			targeting.HighArc and mode ~= "Pointer"
+		)
 		if targeted == nil then
 			vehicleRecord.Slots[slot] = settledBefore
 			vehicleRecord.Dirty = true
@@ -823,9 +830,6 @@ local function onFire(
 		reject(player, REJECT_BAD_DIRECTION, now)
 		return
 	end
-	if shortShot then
-		spec.Velocity = toVec(fromVec(shotDir) * launchSpeed)
-	end
 	local pelletVelocities: { Vector3 }? = nil
 	if weaponId == Config.Mod.WeaponMount.Allowed.Wpn_Shotgun_T1 then
 		local pellets = { fromVec(spec.Velocity) }
@@ -841,10 +845,10 @@ local function onFire(
 		Kind = wcfg.Kind,
 		Origin = origin,
 		Velocity = fromVec(spec.Velocity),
-		Gravity = if homingTarget or guidedPosition then 0 else spec.Gravity,
+		Gravity = if homingTarget or guidedPosition then 0 else shotGravity,
 		Lifetime = targetedLifetime or spec.Lifetime,
 		MaxRange = if target then targeting.PathRange else spec.MaxRange,
-		ServerVisual = target ~= nil or launchProfile ~= nil or release == "Drop",
+		ServerVisual = waitForAlignment or target ~= nil or launchProfile ~= nil or release == "Drop",
 		HomingTarget = homingTarget,
 		HomingPosition = guidedPosition,
 		HomingTurnRate = if homingTarget or guidedPosition then targeting.TurnRate else nil,
@@ -998,8 +1002,25 @@ local function onHeartbeat(deltaTime: number)
 			shot.Slot
 		)
 		local cfg = if weapon then weaponCfg(weapon) else nil
-		local target = targetOf("Coordinate", shot.X, shot.Z, shot.Y)
-		local aim = if cfg and target then coordinateAim(vehicle, cfg, target) else nil
+		local root = vehicle.PrimaryPart
+		local target = if shot.Mode == "Coordinate"
+			then targetOf("Coordinate", shot.First, shot.Second, shot.Height)
+			elseif shot.Mode == "Pointer" then shot.First
+			else nil
+		local aim = if cfg and target
+			then coordinateAim(vehicle, cfg, target, shot.Mode == "Pointer")
+			elseif
+				cfg
+				and root
+				and not target
+				and shot.Mode ~= "Coordinate"
+				and shot.Mode ~= "Pointer"
+			then VehicleWeapon.clamp(
+				true,
+				cfg.Mount,
+				toVec(root.CFrame:VectorToObjectSpace(shot.Direction))
+			)
+			else nil
 		if not aim then
 			cancelQueued(player)
 			reject(player, "OutOfRange", now)
@@ -1010,19 +1031,28 @@ local function onHeartbeat(deltaTime: number)
 			math.abs(VehicleWeapon.normalizeYaw(actual.Yaw - aim.Yaw)) <= Config.FirePreparation.AimTolerance
 			and math.abs(actual.Pitch - aim.Pitch) <= Config.FirePreparation.AimTolerance
 		then
-			cancelQueued(player)
-			onFire(
-				player,
-				shot.Slot,
-				vehicle.PrimaryPart.CFrame:VectorToWorldSpace(fromVec(aim.Dir)),
-				now,
-				shot.Seq,
-				"Coordinate",
-				shot.X,
-				shot.Z,
-				shot.Y,
-				true
-			)
+			if shot.AlignedAt == nil then
+				shot.AlignedAt = now
+				vehicle:SetAttribute(Names.Attr.TurretYaw, aim.Yaw)
+				vehicle:SetAttribute(Names.Attr.TurretPitch, aim.Pitch)
+			end
+			if now - (shot.AlignedAt or now) >= Config.FirePreparation.AimSettleSeconds then
+				cancelQueued(player)
+				onFire(
+					player,
+					shot.Slot,
+					shot.Direction,
+					now,
+					shot.Seq,
+					shot.Mode,
+					shot.First,
+					shot.Second,
+					shot.Height,
+					true
+				)
+			end
+		else
+			shot.AlignedAt = nil
 		end
 	end
 	for vehicle, record in vehicles do

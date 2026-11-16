@@ -1,6 +1,7 @@
 --!strict
 -- 상세 외형은 별도 로컬 조립체로 차체를 따라간다. 차량 물리·레이캐스트에는 들어가지 않는다.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -131,6 +132,10 @@ function Controller.Start(ctx: { Config: any })
 		local candidates = {}
 		local visuals: { [Model]: Visual } = {}
 		if camera then
+			local localPlayer = Players.LocalPlayer
+			local character = if localPlayer then localPlayer.Character else nil
+			local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+			local seat = if humanoid then humanoid.SeatPart else nil
 			for _, vehicle in CollectionService:GetTagged(Names.Tag.Vehicle) do
 				if not vehicle:IsA("Model") or not vehicle:IsDescendantOf(workspace) then
 					continue
@@ -152,10 +157,12 @@ function Controller.Start(ctx: { Config: any })
 					continue
 				end
 				local point = body.CFrame:PointToObjectSpace(camera.CFrame.Position)
-				local distance = Lod.surfaceDistance(
-					{ point.X, point.Y, point.Z },
-					{ body.Size.X, body.Size.Y, body.Size.Z }
-				)
+				local distance = if seat and seat:IsDescendantOf(vehicle)
+					then 0
+					else Lod.surfaceDistance(
+						{ point.X, point.Y, point.Z },
+						{ body.Size.X, body.Size.Y, body.Size.Z }
+					)
 				local visual = templates[entry.Id]
 				if visual == nil then
 					local template, parts = EquipmentVisual.template(entry.Group, entry.Id)

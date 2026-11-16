@@ -424,26 +424,8 @@ function Projectile.launchDirection(
 	return { x = dirX * cosPitch, y = math.sin(pitch), z = dirZ * cosPitch }, reachable
 end
 
-function Projectile.chargeAtPitch(
-	gravity: number,
-	origin: Vec3,
-	target: Vec3,
-	pitch: number,
-	maximumSpeed: number
-): (Vec3?, number?)
-	local angle = math.rad(pitch)
-	local x, z = target.x - origin.x, target.z - origin.z
-	local range = math.sqrt(x * x + z * z)
-	local cosine = math.cos(angle)
-	local drop = range * math.tan(angle) - (target.y - origin.y)
-	if range <= 0 or drop <= 0 or cosine <= 0 then
-		return nil, nil
-	end
-	local speed = math.sqrt(gravity * range ^ 2 / (2 * cosine ^ 2 * drop))
-	if speed <= 0 or speed > maximumSpeed then
-		return nil, nil
-	end
-	return { x = x / range * cosine, y = math.sin(angle), z = z / range * cosine }, speed
+function Projectile.artilleryGravity(gravity: number, origin: Vec3, target: Vec3, straightRange: number): number
+	return if distanceBetween(origin, target) <= straightRange then 0 else gravity
 end
 
 function Projectile.timeToTarget(speed: number, gravity: number, origin: Vec3, target: Vec3, dir: Vec3): number?

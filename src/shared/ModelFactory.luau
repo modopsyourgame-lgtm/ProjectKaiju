@@ -16,6 +16,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local Placeholder = require(Shared:WaitForChild("Util"):WaitForChild("Placeholder"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
+local EquipmentMuzzle = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentMuzzle"))
 local Names = require(Shared:WaitForChild("Names"))
 local KaijuDesign = require(Shared:WaitForChild("Data"):WaitForChild("KaijuDesign"))
 
@@ -32,7 +33,7 @@ local function removeNameplates(model: Model)
 end
 
 local function attachEquipment(model: Model, entry: { Id: string, Group: string }, chassisOnly: boolean?)
-	local modelId = EquipmentData.Appearances[entry.Id]
+	local modelId = EquipmentData.Appearances[entry.Id] or Config.Equipment.BaseAppearances[entry.Id]
 	local stored = if modelId then EquipmentVisual.template(entry.Group, modelId) else nil
 	local body = model.PrimaryPart
 	if modelId == nil or stored == nil or body == nil then
@@ -43,8 +44,11 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 	local yaw = if correction and correction.Yaw ~= nil then correction.Yaw else AutoYaw[modelId]
 	local roll, pitch = correction and correction.Roll or 0, correction and correction.Pitch or 0
 	local geometry = EquipmentData.Geometry[entry.Id]
-	local length = if geometry then geometry.Size[3] else nil
-	local fitSize = if geometry and geometry.FitAxes then Vector3.new(table.unpack(geometry.Size)) else nil
+	local length = if geometry then geometry.Size[3] elseif chassisOnly then body.Size.Z else nil
+	local fitSize = if geometry and geometry.FitAxes
+		then Vector3.new(table.unpack(geometry.Size))
+		elseif chassisOnly and not geometry then body.Size
+		else nil
 	model:SetAttribute("EquipmentVisualLength", length)
 	model:SetAttribute("EquipmentVisualSize", fitSize)
 	model:SetAttribute("EquipmentVisualYaw", yaw)
@@ -52,6 +56,9 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 	model:SetAttribute("EquipmentVisualPitch", pitch)
 	removeNameplates(model)
 	if chassisOnly then
+		if entry.Group == "Tank" or entry.Group == "Artillery" or entry.Group == "Launcher" then
+			EquipmentMuzzle.apply(model, stored, modelId, entry.Group, length, yaw, roll, pitch, fitSize)
+		end
 		return
 	end
 	local hull, size = model:GetBoundingBox()
@@ -164,6 +171,11 @@ function ModelFactory.create(id: string, chassisOnly: boolean?): Model
 		LabelMaxDistance = Config.Debug.PlaceholderLabelMaxDistance,
 	})
 	local entry = EquipmentData.ById[id]
+	local baseAppearance = if chassisOnly then Config.Equipment.BaseAppearances[id] else nil
+	local source = if baseAppearance then EquipmentData.ById[baseAppearance] else nil
+	if not entry and source then
+		entry = { Id = id, Group = source.Group }
+	end
 	if entry ~= nil then
 		attachEquipment(model, entry, chassisOnly)
 	end

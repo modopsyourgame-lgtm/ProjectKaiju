@@ -50,6 +50,20 @@ return {
 		"CivilVehicle",
 		"CivilWeapon",
 	},
+	-- 구형 스폰 경로의 범용 군 장비도 이미 검증된 같은 분류의 외형을 쓴다.
+	BaseAppearances = {
+		Mil_Tank_T1 = "Eq_Tank_04",
+		Mil_Apc_T1 = "Eq_Apc_04",
+		Mil_Artillery_T1 = "Eq_Artillery_06",
+		Mil_MissileLauncher_T1 = "Eq_Launcher_10",
+		Mil_RadarTruck_T1 = "Eq_Radar_06",
+		Mil_Heli_T1 = "Eq_Helicopter_05",
+		Mil_Fighter_T1 = "Eq_Fighter_17",
+		Mil_Bomber_T1 = "Eq_Bomber_15",
+		Mil_Destroyer_T1 = "Eq_Ship_05",
+		Mil_Battleship_T1 = "Eq_Ship_08",
+		Mil_Carrier_T1 = "Eq_Ship_11",
+	},
 	LegacyGroups = {
 		Mil_Apc_T1 = "Apc",
 		Mil_Tank_T1 = "Tank",

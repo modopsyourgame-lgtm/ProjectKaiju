@@ -720,12 +720,15 @@ local function computeAim(s: State): Aim?
 
 	local mount = cfg.Mount
 	local speed, gravity = cfg.Projectile.Speed, cfg.Projectile.Gravity
+	local artillery = cfg.Targeting ~= nil and cfg.Targeting.HighArc == true
+	if artillery then
+		gravity = Projectile.artilleryGravity(gravity, toVec(body.Position), toVec(target), cfg.Targeting.StraightRange)
+	end
 	local frame = body.CFrame
 	local muzzle = frame:PointToWorldSpace(VehicleGeometry.point(vehicle, pivotOf(mount))) -- 첫 추정: 회전축
 	local aim: Aim? = nil
 	for _ = 1, AIM_REFINE_PASSES do
 		local direction = rayDirection
-		local artillery = cfg.Targeting ~= nil and cfg.Targeting.HighArc == true
 		if gravity > 0 then
 			local lofted = Projectile.launchDirection(speed, gravity, toVec(muzzle), toVec(target))
 			if lofted ~= nil then
@@ -739,30 +742,22 @@ local function computeAim(s: State): Aim?
 		end
 		local clamped = VehicleWeapon.clamp(s.isTurret, mount, toVec(frame:VectorToObjectSpace(direction)))
 		if artillery and (result == nil or not clamped or clamped.Clamped) then
-			local shortShot = if result
-				then Projectile.chargeAtPitch(
-					gravity,
-					toVec(muzzle),
-					toVec(target),
-					cfg.Targeting.ShortShotPitch,
-					speed
-				)
-				else nil
-			clamped = if shortShot
-				then VehicleWeapon.clamp(true, mount, toVec(frame:VectorToObjectSpace(fromVec(shortShot))))
-				else nil
-			if not clamped or clamped.Clamped then
-				local localRay = frame:VectorToObjectSpace(rayDirection)
-				clamped = VehicleWeapon.clamp(true, mount, { x = localRay.X, y = 0, z = localRay.Z })
-				if clamped then
-					clamped.Clamped = true
-				end
+			local localRay = frame:VectorToObjectSpace(rayDirection)
+			clamped = VehicleWeapon.clamp(true, mount, { x = localRay.X, y = 0, z = localRay.Z })
+			if clamped then
+				clamped.Clamped = true
 			end
 		end
 		if clamped == nil then
 			return nil
 		end
-		local localMuzzle = VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(mount, clamped.Dir)))
+		local _, localMuzzle = VehicleGeometry.muzzle(
+			vehicle,
+			pivotOf(mount),
+			fromVec(VehicleWeapon.muzzleLocal(mount, clamped.Dir)),
+			clamped.Yaw,
+			clamped.Pitch
+		)
 		muzzle = frame:PointToWorldSpace(localMuzzle)
 		aim = {
 			Dir = frame:VectorToWorldSpace(fromVec(clamped.Dir)),
@@ -940,6 +935,7 @@ local function tryShoot(s: State, now: number): boolean
 	if
 		direct
 		and not pointerShot
+		and not (cfg.WaitForAlignment and VehicleDynamics.turretRate(s.config.VehicleDynamics, s.vehicleId))
 		and profile == nil
 		and release ~= "Drop"
 		and projectileController ~= nil

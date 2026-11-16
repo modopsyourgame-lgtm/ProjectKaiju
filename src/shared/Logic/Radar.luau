@@ -52,4 +52,22 @@ function Radar.zoomFov(normalFov: number, zoom: number): number
 	return math.deg(2 * math.atan(math.tan(math.rad(normalFov) / 2) / zoom))
 end
 
+function Radar.scopeAim(
+	yaw: number,
+	pitch: number,
+	dx: number,
+	dy: number,
+	fineX: number,
+	fineY: number,
+	dt: number,
+	zoom: number,
+	cfg: any
+): (number, number)
+	local fineStep = math.rad(cfg.FineTurnSpeed) * dt
+	local limit = math.rad(cfg.PitchLimit)
+	yaw = (yaw - (dx * cfg.MouseSensitivity + fineX * fineStep) / zoom) % (2 * math.pi)
+	pitch = math.clamp(pitch + (-dy * cfg.MouseSensitivity + fineY * fineStep) / zoom, -limit, limit)
+	return yaw, pitch
+end
+
 return Radar

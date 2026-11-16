@@ -35,14 +35,20 @@ local function identifyMovingParts(model: Model, id: string)
 		end
 	end
 	if rotors then
-		for group, rotor in rotors do
-			local valid = true
-			for _, index in rotor.Indices do
-				valid = valid and matches(index, rotor.Name)
+		local indexed = {}
+		for _, part in descendants do
+			if part:IsA("BasePart") then
+				local partId = part:GetAttribute(Config.EquipmentRig.PartAttribute)
+				if type(partId) == "string" then
+					indexed[partId] = part
+				end
 			end
-			if valid then
-				for _, index in rotor.Indices do
-					descendants[index]:SetAttribute(ROTOR_GROUP, group)
+		end
+		for group, rotor in rotors do
+			for _, partId in rotor.Parts do
+				local part = indexed[partId]
+				if part then
+					part:SetAttribute(ROTOR_GROUP, group)
 				end
 			end
 		end
@@ -156,22 +162,18 @@ local function fittedBottom(template: Model, origin: CFrame, rotation: CFrame, f
 	return bottom
 end
 
-function EquipmentVisual.attach(
+function EquipmentVisual.pose(
 	template: Model,
-	parent: Instance,
-	body: BasePart,
 	targetLength: number?,
 	yaw: number?,
 	roll: number?,
 	pitch: number?,
 	floorY: number?,
 	targetSize: Vector3?
-): Model
-	local skin = template:Clone()
-	skin.Name = "EquipmentVisual"
-	local origin = skin:GetAttribute("EquipmentSourceOrigin") or skin:GetPivot()
+)
+	local origin = template:GetAttribute("EquipmentSourceOrigin") or template:GetPivot()
 	local rotation = EquipmentVisual.rotation(yaw, roll, pitch)
-	local size = skin:GetAttribute("EquipmentSourceSize") or skin:GetExtentsSize()
+	local size = template:GetAttribute("EquipmentSourceSize") or template:GetExtentsSize()
 	local oriented = Equipment.orientedSize({ size.X, size.Y, size.Z }, yaw or 0, roll, pitch)
 	local length = oriented[3]
 	local factor = if targetLength and length > 0 then targetLength / length else 1
@@ -191,16 +193,43 @@ function EquipmentVisual.attach(
 			then floorY - fittedBottom(template, origin, rotation, fit)
 			else Rotation.floorOffset(corners(template), yaw or 0, roll or 0, pitch or 0, fit.Y, floorY)
 	end
-	skin:SetAttribute("EquipmentVisualLift", lift)
+	local liftOffset = Vector3.yAxis * lift
+	local pose = { Lift = lift, Stretch = fit / factor }
+	function pose.point(point: Vector3): Vector3
+		return rotation:VectorToWorldSpace(point) * fit + liftOffset
+	end
+	function pose.part(part: BasePart): (CFrame, Vector3)
+		local offset = rotation * origin:ToObjectSpace(part.CFrame)
+		local localFit = if targetSize then localPartScale(offset, fit) else fit
+		return CFrame.new(offset.Position * fit + liftOffset) * offset.Rotation, localFit
+	end
+	return pose
+end
+
+function EquipmentVisual.attach(
+	template: Model,
+	parent: Instance,
+	body: BasePart,
+	targetLength: number?,
+	yaw: number?,
+	roll: number?,
+	pitch: number?,
+	floorY: number?,
+	targetSize: Vector3?
+): Model
+	local skin = template:Clone()
+	skin.Name = "EquipmentVisual"
+	local pose = EquipmentVisual.pose(template, targetLength, yaw, roll, pitch, floorY, targetSize)
+
+	skin:SetAttribute("EquipmentVisualLift", pose.Lift)
 	skin:SetAttribute("EquipmentVisualSize", targetSize)
-	skin:SetAttribute("EquipmentVisualStretch", fit / factor)
+	skin:SetAttribute("EquipmentVisualStretch", pose.Stretch)
 	skin:SetAttribute("EquipmentFloorY", floorY)
 	for _, part in skin:GetDescendants() do
 		if part:IsA("BasePart") then
-			local offset = rotation * origin:ToObjectSpace(part.CFrame)
-			part.CFrame = body.CFrame * CFrame.new(offset.Position * fit + Vector3.yAxis * lift) * offset.Rotation
-			if fit ~= Vector3.one then
-				local localFit = if targetSize then localPartScale(offset, fit) else fit
+			local offset, localFit = pose.part(part)
+			part.CFrame = body.CFrame * offset
+			if localFit ~= Vector3.one then
 				part.Size *= localFit
 				for _, mesh in part:GetChildren() do
 					if mesh:IsA("SpecialMesh") then
@@ -238,7 +267,7 @@ function EquipmentVisual.attachRotors(skin: Model, anchor: BasePart, id: string)
 				center += part.Position
 			end
 		end
-		if #parts ~= #rotor.Indices then
+		if #parts ~= #rotor.Parts then
 			continue
 		end
 		local pivot = CFrame.new(anchor.CFrame:PointToObjectSpace(center / #parts))

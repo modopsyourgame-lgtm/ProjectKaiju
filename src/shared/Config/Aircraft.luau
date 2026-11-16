@@ -155,14 +155,14 @@ return {
 			Deceleration = 25, -- 임시값
 			GroundFriction = 20, -- 임시값
 			Brake = 70, -- 임시값
-			PitchRate = 35, -- 임시값
-			PitchUpLimit = 50, -- 임시값
-			PitchDownLimit = 55, -- 임시값
+			PitchRate = 55, -- 임시값
+			PitchUpLimit = 60, -- 임시값
+			PitchDownLimit = 70, -- 임시값
 			AutoLevelRate = 30, -- 임시값
-			TurnRate = 42, -- 임시값
+			TurnRate = 70, -- 임시값
 			BankAngle = 60, -- 임시값
-			RollRate = 85, -- 임시값
-			GroundTurnRate = 42, -- 임시값
+			RollRate = 150, -- 임시값
+			GroundTurnRate = 35, -- 임시값
 			GroundTurnFullSpeedRatio = 0.5, -- 임시값 (배): 지상 활주 중 방향 전환이 전권(GroundTurnRate)이 되는 속도 = TakeoffSpeed × 이 값(그 아래는 속도에 비례해 약해진다)
 			TakeoffPitchLimit = 15, -- 임시값
 			GroundContactHeight = 4, -- 임시값

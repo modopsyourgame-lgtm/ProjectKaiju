@@ -19,15 +19,15 @@ return {
 		MotorName = "AircraftRotor",
 		RevolutionsPerSecond = 7, -- 임시값: 최고 시각 회전 속도
 		SpinUpSeconds = 2, -- 임시값: 시각 회전 가속·감속 시간
-		-- 검증한 외형의 순서와 이름을 사용한다. 통짜 차체는 등록하지 않는다.
+		-- 가져오기에서 기록한 고정 부품 ID. 통짜 차체는 등록하지 않는다.
 		Models = {
 			Eq_Helicopter_05 = {
-				{ Indices = { 69, 70 }, Name = "Union", Axis = "Y" }, -- 고정값(에셋)
-				{ Indices = { 64, 65, 66, 67, 68 }, Name = "Part", Axis = "X" }, -- 고정값(에셋)
+				{ Parts = { "p069", "p070" }, Axis = "Y" }, -- 고정값(에셋)
+				{ Parts = { "p064", "p065", "p066", "p067", "p068" }, Axis = "X" }, -- 고정값(에셋)
 			},
 			Eq_Helicopter_13 = {
-				{ Indices = { 10 }, Name = "MeshPart", Axis = "Y" }, -- 고정값(에셋)
-				{ Indices = { 4 }, Name = "MeshPart", Axis = "X" }, -- 고정값(에셋)
+				{ Parts = { "p010" }, Axis = "Y" }, -- 고정값(에셋)
+				{ Parts = { "p004" }, Axis = "X" }, -- 고정값(에셋)
 			},
 		},
 	},

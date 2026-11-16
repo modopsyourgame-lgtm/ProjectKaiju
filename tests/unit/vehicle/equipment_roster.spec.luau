@@ -82,6 +82,30 @@ return function(t)
 		end
 	)
 
+	t.test("기본 군 장비 외형과 로터 부품은 설치된 외형에서 확인할 수 있다", function()
+		local models = t.load("shared/Data/EquipmentModels")
+		local equipment = t.load("shared/Config/Equipment")
+		for base, id in equipment.BaseAppearances do
+			local group = equipment.LegacyGroups[base]
+			expect(models[id]).toBe(true)
+			expect(fs.isFile("assets/equipment/" .. group .. "/" .. id .. ".rbxm")).toBe(true)
+		end
+		for id, rotors in t.load("shared/Config/Helicopter").Rotors.Models do
+			local asset = roblox.deserializeModel(fs.readFile("assets/equipment/Helicopter/" .. id .. ".rbxm"))[1]
+			local parts = {}
+			for _, part in asset:GetDescendants() do
+				if part:IsA("BasePart") then
+					parts[part:GetAttribute("EquipmentPartId")] = true
+				end
+			end
+			for _, rotor in rotors do
+				for _, partId in rotor.Parts do
+					expect(parts[partId]).toBe(true)
+				end
+			end
+		end
+	end)
+
 	t.test("편성 104종은 고유 ID이며 가격표의 모든 단계에 장비가 있다", function()
 		expect(#roster).toBe(104)
 		expect(#registry.Vehicles.List - #vehicles.List).toBe(89)

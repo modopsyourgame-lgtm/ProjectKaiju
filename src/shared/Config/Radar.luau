@@ -48,6 +48,11 @@ return {
 	}, -- 임시값
 	Binoculars = {
 		InitialZoom = 2.5, -- 임시값 (배)
+		MouseSensitivity = 0.003, -- 임시값 (라디안/픽셀, 1배)
+		FineTurnSpeed = 12, -- 임시값 (도/초, 1배)
+		PitchLimit = 85, -- 임시값 (도)
+		FocusDistance = 16, -- 임시값 (studs)
+		FineKeys = { Left = "Left", Right = "Right", Up = "Up", Down = "Down" },
 		WheelZoomFactor = 1.25, -- 임시값 (배/칸)
 		MaxZoom = 20, -- 고정값(사양)
 		MinZoom = 1, -- 고정값: 기본 시야의 배율

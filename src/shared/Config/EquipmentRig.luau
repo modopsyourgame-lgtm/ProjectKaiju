@@ -1,5 +1,47 @@
 --!strict
 return {
+	Measured = { -- 로컬 모델에서 분리 부품의 경계를 측정한 회전축
+		Eq_Tank_04 = {
+			Groups = {
+				{
+					Turret = { "p009" },
+					Barrel = { "p001" },
+					YawPivot = { 0.000479, -0.002346, 0.065613 }, -- 고정값(모델 측정)
+					PitchPivot = { 0.001953, 0.053180, -0.071809 }, -- 고정값(모델 측정)
+				},
+			},
+		},
+		Eq_Tank_06 = {
+			Groups = {
+				{
+					Turret = { "p004" },
+					Barrel = { "p001" },
+					YawPivot = { -0.001254, 0.022765, 0.088115 }, -- 고정값(모델 측정)
+					PitchPivot = { -0.001254, 0.069165, -0.046463 }, -- 고정값(모델 측정)
+				},
+			},
+		},
+		Eq_Tank_10 = {
+			Groups = {
+				{
+					Turret = { "p002" },
+					Barrel = { "p003" },
+					YawPivot = { 0.006854, -0.032812, -0.165176 }, -- 고정값(모델 측정)
+					PitchPivot = { -0.000029, 0.006167, -0.042279 }, -- 고정값(모델 측정)
+				},
+			},
+		},
+		Eq_Artillery_11 = {
+			Groups = {
+				{
+					Turret = { "p003" },
+					Barrel = { "p005" },
+					YawPivot = { -0.004911, -0.029870, 0.274041 }, -- 고정값(모델 측정)
+					PitchPivot = { 0.007139, 0.036749, 0.262841 }, -- 고정값(모델 측정)
+				},
+			},
+		},
+	},
 	PartAttribute = "EquipmentPartId",
 	Groups = { Tank = true, Apc = true, Artillery = true, Ship = true },
 	MaxGroups = 16, -- 임시값: 외형 하나의 독립 회전 중심 수

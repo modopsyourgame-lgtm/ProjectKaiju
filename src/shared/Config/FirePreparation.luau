@@ -25,6 +25,7 @@ return {
 		},
 	},
 	AimTolerance = 0.5, -- 임시값 (도)
+	AimSettleSeconds = 0.12, -- 임시값 (초): 외형이 목표 각도에 닿는 시간
 	QueueTimeout = 25, -- 임시값 (초)
 	NoticeSeconds = 3, -- 임시값 (초)
 	Visuals = {

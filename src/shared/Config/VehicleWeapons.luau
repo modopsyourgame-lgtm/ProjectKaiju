@@ -74,12 +74,13 @@ return {
 	},
 
 	VWpn_Artillery_T1 = {
+		WaitForAlignment = true,
 		Targeting = {
 			Range = 1200, -- 임시값 (studs)
 			Lifetime = 13, -- 임시값 (초)
 			PathRange = 1900, -- 임시값 (studs)
 			HighArc = true,
-			ShortShotPitch = 30, -- 임시값 (도): 가까운 직접 조준의 장약 계산 각도
+			StraightRange = 180, -- 임시값 (studs): 이 안의 직접 조준은 직선으로 발사한다
 		},
 		FireMode = "Semi",
 		Kind = "Heavy",
@@ -108,7 +109,7 @@ return {
 			MuzzleLength = 4, -- 임시값
 			YawMin = -180, -- 임시값
 			YawMax = 180, -- 임시값
-			PitchMin = 20, -- 임시값
+			PitchMin = -12, -- 임시값
 			PitchMax = 78, -- 임시값
 		},
 		VisualSize = { 0.5, 0.5, 1 }, -- 임시값
@@ -149,6 +150,7 @@ return {
 	},
 
 	VWpn_TankCannon_T1 = {
+		WaitForAlignment = true,
 		FireMode = "Semi",
 		RoundsPerMinute = 15, -- 임시값 (느린 단발: 4초 간격)
 		MagazineSize = 6, -- 임시값

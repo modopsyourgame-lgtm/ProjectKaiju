@@ -18,6 +18,9 @@ return {
 		DesktopScoped = "DesktopScoped", -- 로컬 Player: 정밀 조준선과 카메라 확대
 		BinocularInUse = "BinocularInUse", -- 로컬 플레이어: 망원경 조작 중
 		EquipmentAppearance = "EquipmentAppearance", -- 차량 차체에 적용할 외형 ID
+		EquipmentMuzzle = "EquipmentMuzzle", -- 외형 좌표계 포신/발사관 끝
+		EquipmentMuzzleYaw = "EquipmentMuzzleYaw", -- 차체 기준 포탑 회전축
+		EquipmentMuzzlePitch = "EquipmentMuzzlePitch", -- 차체 기준 포신 회전축
 		EquipmentPartCount = "EquipmentPartCount", -- 저장된 외형 사본의 BasePart 수
 		Faction = "Faction", -- Player, Character: 현재 진영(string). 진영 미선택이면 Player 에는 설정되지 않는다(nil)
 		SpawnPhase = "SpawnPhase", -- Player: 스폰 단계(string, Logic/SpawnFlow.Phase 값). 서버만 설정, 클라이언트는 읽기만

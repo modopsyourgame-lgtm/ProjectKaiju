@@ -9,7 +9,7 @@ local Visual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual
 local Rig = {}
 function Rig.definition(id: string): any
 	local saved = Config.EquipmentCorrections[id]
-	return if saved and saved.Rig then saved.Rig else Data[id]
+	return if saved and saved.Rig then saved.Rig else Config.EquipmentRig.Measured[id] or Data[id]
 end
 function Rig.scale(id: string, length: number, yaw: number, roll: number?, pitch: number?): number
 	local size = Data[id].Size

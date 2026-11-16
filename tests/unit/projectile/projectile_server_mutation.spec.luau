@@ -421,8 +421,8 @@ return function(t)
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"local origin = bodyFrame:PointToWorldSpace(muzzle)",
-							"local origin = operator.Character.PrimaryPart.Position",
+							"bodyFrame:PointToWorldSpace(muzzle), ignore",
+							"operator.Character.PrimaryPart.Position, ignore",
 						},
 					},
 				},

@@ -64,6 +64,8 @@ return {
 			TurnRight = { "E" },
 			Gear = "G",
 		},
+		BankAngle = 90, -- 고정값(사양): PC 전투기의 최대 롤 각도(도)
+		YawRateMultiplier = 0.25, -- 임시값: Q/E 수평 회전 속도 배율
 	},
 	Client = {
 		-- 입력(KeyCode 이름: Enum.KeyCode[이름]). 추력·선회는 운전석 VehicleSeat 의 ThrottleFloat/SteerFloat(Config.Vehicle.Client.InputSource 를 따른다), 상승·하강은 이 키·터치 버튼.

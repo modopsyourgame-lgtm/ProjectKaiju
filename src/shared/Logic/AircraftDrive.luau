@@ -313,6 +313,13 @@ local function stepFixedWing(
 	local bank = math.rad(numberOf(stats, "BankAngle", "stats"))
 	local rollRate = math.rad(numberOf(stats, "RollRate", "stats"))
 	local groundTurn = math.rad(numberOf(stats, "GroundTurnRate", "stats"))
+	local keyboardFighter = input.Bank ~= nil
+	if keyboardFighter then
+		local yawRateMultiplier = numberOf(cfg.Fighter, "YawRateMultiplier", "cfg.Fighter")
+		bank = math.rad(numberOf(cfg.Fighter, "BankAngle", "cfg.Fighter"))
+		turnRate *= yawRateMultiplier
+		groundTurn *= yawRateMultiplier
+	end
 	local groundTurnFull = numberOf(stats, "GroundTurnFullSpeedRatio", "stats")
 	if groundTurnFull <= 0 then
 		error("AircraftDrive: stats.GroundTurnFullSpeedRatio 는 0 보다 커야 한다", 2)
@@ -361,10 +368,19 @@ local function stepFixedWing(
 			speed = speed - deceleration * -input.Throttle * dt
 		end
 		speed = math.min(math.max(speed, minFlight), maxSpeed)
+		roll = approach(roll, (input.Bank or input.Steer) * bank, rollRate * dt)
 		if input.TargetPitch ~= nil then
 			pitch = approach(pitch, math.clamp(input.TargetPitch, -pitchDown, pitchUp), pitchRate * dt)
 		elseif input.Lift ~= 0 then
-			pitch = math.clamp(pitch + input.Lift * pitchRate * dt, -pitchDown, pitchUp)
+			local pull = input.Lift * pitchRate * dt
+			if keyboardFighter then
+				-- 기체가 기운 만큼 기수 조작을 수직·수평 회전으로 나눈다.
+				-- 경사진 비행 경로에서는 같은 수평 방향 변화에 필요한 방위 각도가 커진다.
+				local horizontal = math.cos(math.clamp(pitch, -pitchDown, pitchUp))
+				yaw -= pull * math.sin(roll) / horizontal
+				pull *= math.cos(roll)
+			end
+			pitch = math.clamp(pitch + pull, -pitchDown, pitchUp)
 		else
 			pitch = approach(pitch, 0, autoLevel * dt)
 		end
@@ -382,7 +398,6 @@ local function stepFixedWing(
 			end
 		end
 		yaw = yaw - input.Steer * turnRate * dt
-		roll = approach(roll, (input.Bank or input.Steer) * bank, rollRate * dt)
 		local forward = AircraftDrive.forwardOf(yaw, pitch)
 		velocity = { x = forward.x * speed, y = forward.y * speed, z = forward.z * speed }
 	end

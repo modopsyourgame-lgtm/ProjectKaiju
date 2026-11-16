@@ -2,6 +2,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Input = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
@@ -90,6 +92,7 @@ end
 
 function controller.Start(ctx: { Controllers: { [string]: any } })
 	janitor:Cleanup()
+	weaponId, mode, selected = nil, "Direct", nil
 	controllers = ctx.Controllers
 	local weapons = controllers.VehicleWeaponController
 	if weapons == nil then
@@ -115,6 +118,7 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 	open.Position = UDim2.new(1, -cfg.Margin, 0, Config.Radar.Hud.ControlTop)
 	open.Size = UDim2.fromOffset(cfg.Width, cfg.ButtonHeight)
 	open.TextSize = Config.Radar.TextSize
+	open.TextTruncate = Enum.TextTruncate.AtEnd
 	open.Parent = gui
 
 	local panel = Instance.new("Frame")
@@ -184,6 +188,36 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 	janitor:Add(target.Activated:Connect(function()
 		controller.cycleTarget(1)
 	end))
+	local function cycleOnTab()
+		local current = weapons.getActiveWeaponId()
+		local weapon = if current then (Config.VehicleWeapons :: any)[current] else nil
+		if
+			not weapon
+			or not weapon.Targeting
+			or not weapon.Targeting.TurnRate
+			or player:GetAttribute(Names.Attr.Faction) ~= Names.Faction.Military
+			or player:GetAttribute(Names.Attr.DevToolsInputActive)
+			or Input:GetFocusedTextBox() ~= nil
+			or GuiService.MenuIsOpen
+			or #lockedContacts() == 0
+		then
+			return false
+		end
+		weaponId = current
+		controller.cycleTarget(1)
+		return true
+	end
+	local actions = game:GetService("ContextActionService")
+	local actionName = "CycleGuidedTarget"
+	actions:BindActionAtPriority(actionName, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin and cycleOnTab() then
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, cfg.CyclePriority, Enum.KeyCode[cfg.CycleKey])
+	janitor:Add(function()
+		actions:UnbindAction(actionName)
+	end)
 	janitor:Add(RunService.RenderStepped:Connect(function()
 		local current = weapons.getActiveWeaponId()
 		if weaponId ~= current then
@@ -213,8 +247,12 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 				selected = if active then active.Id else nil
 			end
 			target.Text = if active then string.format(text.Target, active.Name) else text.NoLock
+			open.Text = if active and not Input.TouchEnabled
+				then string.format(text.CycleTarget, active.Name)
+				else text.Radar
+		else
+			open.Text = (text :: any)[mode]
 		end
-		open.Text = (text :: any)[mode]
 		local character = player.Character
 		local human = if character then character:FindFirstChildOfClass("Humanoid") else nil
 		local seat = if human then human.SeatPart else nil

@@ -1261,7 +1261,6 @@ function CombatWorld.installClient(world, hooks)
 
 	local input = { focusedTextBox = nil, down = {} }
 	world.input = input
-	local mouse = Vector2.new(screen[1] / 2, screen[2] / 2) -- 기본 마우스 위치 = 화면 가운데
 
 	function uis.GetFocusedTextBox(_self)
 		return input.focusedTextBox
@@ -1272,7 +1271,7 @@ function CombatWorld.installClient(world, hooks)
 	end
 
 	function uis.GetMouseLocation(_self)
-		return mouse
+		return input.mousePosition or Vector2.new(camera.ViewportSize.X / 2, camera.ViewportSize.Y / 2)
 	end
 
 	function uis.IsKeyDown(_self, keyCode)
@@ -1292,6 +1291,7 @@ function CombatWorld.installClient(world, hooks)
 			inputType = Enum.UserInputType.Keyboard
 			keyCode = Enum.KeyCode[name]
 		end
+		local mouse = uis:GetMouseLocation()
 		return {
 			UserInputType = inputType,
 			KeyCode = keyCode,
@@ -1332,14 +1332,15 @@ function CombatWorld.installClient(world, hooks)
 
 	-- 마우스 휠(진짜는 InputChanged 의 MouseWheel 이고 Position.Z = ±1). delta > 0 = 앞으로(위로) 굴림.
 	function input.scroll(delta, gameProcessed)
+		local mouse = uis:GetMouseLocation()
 		local object = newInputObject("MouseWheel", "Change", Vector3.new(mouse.X, mouse.Y, delta))
 		uis.InputChanged:Fire(object, gameProcessed == true)
 		hooks.flush()
 	end
 
 	function input.moveMouse(x, y, gameProcessed)
-		local old = mouse
-		mouse = Vector2.new(x, y)
+		local old = uis:GetMouseLocation()
+		input.mousePosition = Vector2.new(x, y)
 		local object =
 			newInputObject("MouseMovement", "Change", Vector3.new(x, y, 0), Vector3.new(x - old.X, y - old.Y, 0))
 		uis.InputChanged:Fire(object, gameProcessed == true)

@@ -185,6 +185,12 @@ local function localCooldown(s: State): number
 	return s.flightConfig.ToggleCooldown + client.ToggleCooldownMargin
 end
 
+local function cursorKey(s: State, character: Model?): string?
+	local cursor = s.flightConfig.CursorRelease
+	local id = if character then readString(character, Names.Attr.MonsterId) else nil
+	return if cursor and id and cursor.Monsters[id] then cursor.Key else nil
+end
+
 -- 지금 HUD 상태(FlightHudState.compute). 서버 값(진영·스폰 단계·캐릭터 Attribute)과 로컬 값(마지막 전환 시각·터치 여부)으로 계산한다.
 local function computeViewModel(s: State, now: number): FlightHudState.ViewModel
 	local player = s.player
@@ -205,6 +211,7 @@ local function computeViewModel(s: State, now: number): FlightHudState.ViewModel
 		LastToggleAt = s.lastToggleAt,
 		Cooldown = localCooldown(s),
 		Keys = s.flightConfig.Keys,
+		CursorKey = cursorKey(s, character),
 		Strings = s.config.Strings,
 	})
 end
@@ -453,7 +460,11 @@ local function verticalInput(s: State): number
 	local up, down = s.touchAscend, s.touchDescend
 	if not textBoxFocused() then
 		up = up or UserInputService:IsKeyDown((Enum.KeyCode :: any)[keys.Ascend])
-		down = down or UserInputService:IsKeyDown((Enum.KeyCode :: any)[keys.Descend])
+		down = down
+			or (
+				cursorKey(s, s.player.Character) == nil
+				and UserInputService:IsKeyDown((Enum.KeyCode :: any)[keys.Descend])
+			)
 	end
 	return (if up then 1 else 0) - (if down then 1 else 0)
 end

@@ -36,6 +36,7 @@ local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("Vehicl
 local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 
 type Rect = VehicleWeaponHudState.Rect
 
@@ -56,6 +57,8 @@ type ViewFields = {
 	_uiAll: any, -- Config.Ui 전체
 	_platform: any, -- Config.Platform
 	_desktop: any,
+	_scoped: boolean,
+	_normalGap: number,
 	_colors: { [string]: Color3 }, -- Config 색(키 → Color3) 캐시
 	_gui: ScreenGui,
 	_uiScale: UIScale,
@@ -268,7 +271,7 @@ end
 -- 조준선 네 팔을 벌어짐 gap 에 맞춰 놓는다(Crosshair 정사각형의 중심 기준).
 local function placeArms(self: View, gap: number)
 	local center = self._crosshairCenter
-	local arm = numberOf(self._ui, "CrosshairArm")
+	local arm = if self._scoped then self._desktop.ScopeArm else numberOf(self._ui, "CrosshairArm")
 	local thick = numberOf(self._ui, "CrosshairThickness")
 	local function place(name: string, x: number, y: number, w: number, h: number)
 		local frame = self._arms[name]
@@ -488,6 +491,8 @@ function VehicleWeaponHudView.new(options: Options): View
 		}),
 		_platform = platform,
 		_desktop = config.DesktopControls,
+		_scoped = false,
+		_normalGap = numberOf(ui, "CrosshairGap"),
 		_colors = {},
 		_gui = gui,
 		_uiScale = uiScale,
@@ -573,6 +578,23 @@ function VehicleWeaponHudView.GetScale(self: View): number
 end
 
 -- VehicleWeaponHudState.compute 의 결과를 그린다. 여러 번 불러도 안전하다(바뀐 값만 반영).
+function VehicleWeaponHudView.UpdateAim(self: View)
+	local camera = workspace.CurrentCamera
+	local pointer = AimPointer.usesPointer(self._desktop, self._isTouch)
+	local scoped = pointer and AimPointer.scoped()
+	if camera and pointer then
+		local point = AimPointer.position(camera, self._desktop, self._isTouch)
+		local origin, scale = self._hud.AbsolutePosition, self._uiScale.Scale
+		local x, y = (point.X - origin.X) / scale, (point.Y - origin.Y) / scale
+		self._crosshair.Position = UDim2.fromOffset(x - self._crosshairCenter, y - self._crosshairCenter)
+	end
+	local gap = if scoped then self._desktop.ScopeGap else self._normalGap
+	if gap ~= self._gap or scoped ~= self._scoped then
+		self._scoped = scoped
+		placeArms(self, gap)
+	end
+end
+
 function VehicleWeaponHudView.Render(self: View, vm: VehicleWeaponHudState.HudViewModel)
 	if self._destroyed then
 		return
@@ -586,25 +608,8 @@ function VehicleWeaponHudView.Render(self: View, vm: VehicleWeaponHudState.HudVi
 	local ui = self._ui
 
 	-- 조준선(벌어짐·한계 색)
-	local camera = workspace.CurrentCamera
-	if self._desktop and self._desktop.Enabled and self._desktop.MouseAim and not self._isTouch and camera then
-		local origin = self._hud.AbsolutePosition
-		if camera.CameraType ~= Enum.CameraType.Scriptable then
-			local mouse = UserInputService:GetMouseLocation()
-			self._crosshair.Position = UDim2.fromOffset(
-				(mouse.X - origin.X) / self._uiScale.Scale - self._crosshairCenter,
-				(mouse.Y - origin.Y) / self._uiScale.Scale - self._crosshairCenter
-			)
-		else
-			self._crosshair.Position = UDim2.fromOffset(
-				self._viewport.w / self._uiScale.Scale / 2 - self._crosshairCenter,
-				self._viewport.h / self._uiScale.Scale / 2 - self._crosshairCenter
-			)
-		end
-	end
-	if vm.CrosshairGap ~= self._gap then
-		placeArms(self, vm.CrosshairGap)
-	end
+	self._normalGap = vm.CrosshairGap
+	self:UpdateAim()
 	if vm.CrosshairLimited ~= self._limited then
 		self._limited = vm.CrosshairLimited
 		local color = cachedColor(self, if vm.CrosshairLimited then "CrosshairLimitColor" else "CrosshairColor")

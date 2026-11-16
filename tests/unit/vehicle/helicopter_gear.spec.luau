@@ -44,6 +44,13 @@ return function(t)
 			t.expect(service.boardSeat(a, jet, "SeatDriver")).toBe(true)
 			t.expect(service.toggleGear(a)).toBe(true)
 			t.expect(jet:GetAttribute("LandingGearDown")).toBe(false)
+			service.eject(a)
+			world.advance(3)
+			local bomber = service.summonForTest("Mil_Bomber_T1", C.new(0, 20, 0))
+			world.moveCharacter(a.Character, V.new(0, 20, 0))
+			t.expect(service.boardSeat(a, bomber, "SeatDriver")).toBe(true)
+			t.expect(service.toggleGear(a)).toBe(true)
+			t.expect(bomber:GetAttribute("LandingGearDown")).toBe(false)
 		end
 	)
 end

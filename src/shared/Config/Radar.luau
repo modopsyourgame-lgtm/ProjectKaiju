@@ -33,7 +33,15 @@ return {
 		ControlTop = 54, -- 임시값
 		ControlGap = 6, -- 임시값
 	}, -- 임시값
-	FireControl = { Width = 240, ButtonHeight = 44, Gap = 4, Rows = 4, Margin = 8 }, -- 임시값
+	FireControl = {
+		Width = 240, -- 임시값
+		ButtonHeight = 44, -- 임시값
+		Gap = 4, -- 임시값
+		Rows = 4, -- 임시값
+		Margin = 8, -- 임시값
+		CycleKey = "Tab",
+		CyclePriority = 3000, -- 임시값
+	}, -- 임시값
 	Binoculars = {
 		Fov = 28, -- 임시값
 		ProbeDistance = 2800, -- 임시값

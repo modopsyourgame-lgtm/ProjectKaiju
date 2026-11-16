@@ -72,7 +72,7 @@ return function(t)
 
 	local function flyingWorld(opts)
 		local world = buildWorld(opts)
-		local model = spawnMonster(world)
+		local model = spawnMonster(world, opts)
 		takeoff(world, model)
 		return world, model
 	end
@@ -428,7 +428,7 @@ return function(t)
 		t.test(
 			"Space 를 누르는 동안 상승(VerticalSpeed), Descend 키(LeftControl)는 하강, 둘 다 누르면 0, 떼면 멈춘다",
 			function()
-				local world = flyingWorld()
+				local world = flyingWorld({ monsterId = "NonBio_Air_T1" })
 				world.keyDown("Space")
 				near(frame(world), 0, VERTICAL, 0)
 				world.keyDown(FlightConfig.Keys.Descend)
@@ -449,10 +449,19 @@ return function(t)
 			near(frame(world), 0, VERTICAL, 0)
 		end)
 
+		t.test("스카이만타와 변이체의 Ctrl은 하강 대신 커서 안내에 표시된다", function()
+			for _, id in { "Bio_Air_T1", "Bio_Air_T2" } do
+				local world = flyingWorld({ monsterId = id })
+				world.keyDown("LeftControl")
+				near(frame(world), 0, 0, 0)
+				expect(world.get("FlightHud", "Hint").Text:find("커서", 1, true) ~= nil).toBe(true)
+			end
+		end)
+
 		t.test(
 			"고도 제한: 기준 높이 + MaxAltitude 에서는 상승이 멈추고 하강은 된다(그 아래는 상승 가능)",
 			function()
-				local world, model = flyingWorld()
+				local world, model = flyingWorld({ monsterId = "NonBio_Air_T1" })
 				world.keyDown("Space")
 				world.moveModel(model, Vector3.new(0, BASE_Y + MAX_ALTITUDE - 1, 0))
 				near(frame(world), 0, VERTICAL, 0)

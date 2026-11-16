@@ -30,6 +30,7 @@ local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("Vehicl
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
 local WeaponRegistry = require(Shared:WaitForChild("EquipmentData")).Rifles
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
+local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
 
@@ -475,8 +476,7 @@ local function computeAim(s: State, cfg: any): Aim?
 	if camera == nil or character == nil then
 		return nil
 	end
-	local viewport = camera.ViewportSize
-	local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
+	local ray = AimPointer.ray(camera, s.config.DesktopControls, s.mobile)
 	local rayDirection = ray.Direction.Unit
 	local base, kicked = s.recoilBase, s.recoilFrame
 	if camera == s.recoilCamera and base and kicked and camera.CFrame == kicked then
@@ -809,6 +809,8 @@ local function onHeartbeat(s: State)
 	end
 	if s.dirty or s.animating then
 		render(s, now)
+	elseif s.alive and s.view then
+		s.view:UpdateAim()
 	end
 end
 

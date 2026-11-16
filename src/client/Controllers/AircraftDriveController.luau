@@ -336,6 +336,8 @@ local function createDrive(
 	local speed = if flightModel == AircraftDrive.Model.FixedWing
 		then actual.X * look.X + actual.Y * look.Y + actual.Z * look.Z
 		else VehicleDrive.forwardSpeed(actual.X, actual.Z, look.X, look.Z)
+	local id = vehicle:GetAttribute(Names.Attr.VehicleId) :: string
+	local info = (VehiclesData.Info :: any)[id]
 
 	return {
 		Vehicle = vehicle,
@@ -345,11 +347,7 @@ local function createDrive(
 		Fighter = s.desktop
 			and s.desktop.Enabled
 			and s.desktop.FighterKeys
-			and (
-				vehicle:GetAttribute(Names.Attr.VehicleId) == Names.Item.Mil_Fighter_T1
-				or (VehiclesData.Info :: any)[vehicle:GetAttribute(Names.Attr.VehicleId)].EquipmentBase
-					== Names.Item.Mil_Fighter_T1
-			),
+			and s.aircraft.Fighter.Bases[info.EquipmentBase or id] == true,
 		FlightModel = flightModel,
 		Stats = stats,
 		Seats = seatsOf(vehicle),

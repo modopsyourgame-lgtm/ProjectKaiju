@@ -35,20 +35,91 @@ return {
 		Thickness = 1, -- 임시값 (studs)
 	},
 	Animation = {
-		GaitHz = 1.2, -- 임시값
-		WalkThreshold = 1, -- 임시값 (studs/초)
-		Swing = 28, -- 임시값 (도)
+		IdleHz = 0.48, -- 임시값 (Hz)
+		FlapHz = 0.85, -- 임시값 (Hz)
+		SwimHz = 0.45, -- 임시값 (Hz)
+		Swing = 36, -- 임시값 (도)
 		RingVelocity = 75, -- 임시값 (도/초)
-		ActionDuration = 0.55, -- 임시값 (초)
+		Melee = { Windup = 0.09, Strike = 0.08, Recover = 0.35, Pitch = -15, Reach = 0.045, Lift = 0 }, -- 임시값
 		BlendRate = 8, -- 임시값 (1/초)
-		StrideHeightRatio = 0.35, -- 임시값: 몸 키 대비 보폭
-		BodyBob = 0.006, -- 임시값: 몸 키 대비 이동 상하폭
-		IdleBob = 0.002, -- 임시값: 부유형 호흡 상하폭
-		BodyRoll = 2, -- 임시값
-		SwimYaw = 4, -- 임시값 (도)
-		AttackPitch = 9, -- 임시값
-		AttackReach = 0.025, -- 임시값 (도, 몸 길이 비율)
-		PhaseOffset = 1.57, -- 임시값 (라디안): 여러 다리 파동 간격
+		PoseRate = 18, -- 임시값 (1/초)
+		TurnSpeed = 2.2, -- 임시값: 이 각속도에서 최대 기울기 (rad/s)
+		StrideHeightRatio = 0.3, -- 임시값: 몸 키 대비 보폭
+		BodyBob = 0.018, -- 임시값: 몸 높이 대비 보행 상하폭
+		IdleBob = 0.003, -- 임시값: 몸 높이 대비 대기 상하폭
+		HoverBob = 0.016, -- 임시값: 몸 높이 대비 부유 상하폭
+		GaitPitch = 4, -- 임시값 (도)
+		BodyRoll = 5, -- 임시값 (도)
+		SwimYaw = 9, -- 임시값 (도)
+		Bank = 19, -- 임시값 (도)
+		ClimbPitch = 14, -- 임시값 (도)
+		PhaseOffset = 1.05, -- 임시값 (라디안)
+		ChainSwing = 0.6, -- 임시값: 끝 관절 각도 배율
+		Recoil = 0.33, -- 임시값: 공격 준비 시 반대 방향으로 당기는 정도
+		HingeInset = 0.42, -- 임시값: 부위 중심부터 경계까지 크기 대비 기본 관절 거리 상한
+		Profiles = {
+			Charge = {
+				Gait = 1, -- 임시값
+				Weight = 1.15, -- 임시값
+				Action = { Windup = 0.12, Strike = 0.25, Recover = 0.48, Pitch = -16, Reach = 0.062, Lift = -0.018 }, -- 임시값
+			}, -- 임시값
+			Wrap = {
+				Gait = 0.9, -- 임시값
+				Weight = 1, -- 임시값
+				Swim = true,
+				Action = {
+					Windup = 0.16, -- 임시값
+					Strike = 0.32, -- 임시값
+					Recover = 0.55, -- 임시값
+					Pitch = -10, -- 임시값
+					Reach = 0.022, -- 임시값
+					Lift = 0.035, -- 임시값
+					Yaw = 15, -- 임시값
+				},
+			}, -- 임시값
+			Dive = {
+				Gait = 1.05, -- 임시값
+				Weight = 0.9, -- 임시값
+				Wings = true,
+				Action = { Windup = 0.15, Strike = 0.28, Recover = 0.5, Pitch = -33, Reach = 0.035, Lift = -0.038 }, -- 임시값
+			}, -- 임시값
+			Slam = {
+				Gait = 0.67, -- 임시값
+				Weight = 1.35, -- 임시값
+				Action = { Windup = 0.21, Strike = 0.14, Recover = 0.55, Pitch = -24, Reach = 0.02, Lift = -0.034 }, -- 임시값
+			}, -- 임시값
+			Spikes = {
+				Gait = 1.2, -- 임시값
+				Weight = 0.8, -- 임시값
+				Swim = true,
+				Action = { Windup = 0.24, Strike = 0.1, Recover = 0.43, Pitch = 16, Reach = -0.018, Lift = 0.023 }, -- 임시값
+			}, -- 임시값
+			Emp = {
+				Gait = 0.8, -- 임시값
+				Weight = 0.7, -- 임시값
+				Hover = true,
+				Action = { Windup = 0.23, Strike = 0.12, Recover = 0.58, Pitch = 8, Reach = 0, Lift = 0.046, Roll = 15 }, -- 임시값
+			}, -- 임시값
+			Phase = {
+				Gait = 0.72, -- 임시값
+				Weight = 0.65, -- 임시값
+				Hover = true,
+				Action = {
+					Windup = 0.16, -- 임시값
+					Strike = 0.22, -- 임시값
+					Recover = 0.57, -- 임시값
+					Pitch = -12, -- 임시값
+					Reach = 0.032, -- 임시값
+					Lift = 0.028, -- 임시값
+					Yaw = 19, -- 임시값
+				},
+			}, -- 임시값
+			Mimic = {
+				Gait = 1.38, -- 임시값
+				Weight = 1.22, -- 임시값
+				Action = { Windup = 0.24, Strike = 0.42, Recover = 0.7, Pitch = -19, Reach = 0, Lift = -0.04 }, -- 임시값
+			}, -- 임시값
+		},
 	},
 	Segmentation = {
 		MaxTriangles = 19000, -- 고정값(사양): 개별 메시

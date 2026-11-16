@@ -269,6 +269,7 @@ return {
 		Status = "비행 중 · 고도 %d", -- 비행 중 알약. %d = 지면 대비 고도(반올림 정수)
 		StatusNoAltitude = "비행 중", -- 고도를 모를 때(기준 높이 Attribute 없음)
 		HintPc = "[%s] 비행/착륙 · [%s] 상승 · [%s] 하강", -- PC 안내. %s = 키 이름 3개(KeyNames 로 표시 이름을 바꾼다)
+		HintCursorPc = "[%s] 비행/착륙 · [%s] 상승 · [%s 유지] 커서",
 		KeyNames = { Space = "Space", LeftShift = "Shift", LeftControl = "Ctrl" }, -- Config.Monster.Flight.Keys 의 KeyCode 이름 → 표시 이름(없으면 KeyCode 이름 그대로)
 	},
 
@@ -381,8 +382,8 @@ return {
 		SwitchButton = "무기 전환", -- 터치 무기 전환 버튼(무기 슬롯이 둘 이상일 때만 보인다)
 		-- PC 안내. %s = 키 표시 이름(KeyNames): 기수(상승·하강) 키 2개, 하차 키, 무기 슬롯 키 2개.
 		HintFixedWing = "[W/S] 추력 · [A/D] 선회 · [%s/%s] 기수 · [%s] 하차 · [%s/%s] 무기",
-		HintFighterKeyboard = "[%s/%s] 기수 올림/내림 · [A/D 유지] 연속 롤 · [Q/E] 느린 수평 선회\n[Shift/Ctrl] 가속/제동 · [Z 유지] 수평 · [우클릭 유지] 둘러보기\n[G] 착륙장치 · [%s] 하차 · [%s/%s/휠] 무장",
-		HintRotary = "[%s/%s] 높이 · [W/S] 전후 · [A/D] 이동+회전 · [Q/E] 회전\n[G] 착륙장치 · [Space] 발사 · [%s] 하차 · [%s/%s/U/휠] 무장",
+		HintFighterKeyboard = "[%s/%s] 기수 올림/내림 · [A/D 유지] 연속 롤 · [Q/E] 느린 수평 선회\n[Shift/Ctrl] 가속/제동 · [Z 유지] 수평 · [우클릭 유지] 확대 조준\n[G] 착륙장치 · [%s] 하차 · [%s/%s/휠] 무장",
+		HintRotary = "[%s/%s] 높이 · [W/S] 전후 · [A/D] 이동+회전 · [Q/E] 회전\n[G] 착륙장치 · [Space] 발사 · [우클릭] 확대 · [%s] 하차 · [%s/%s/U/휠] 무장",
 		GearDown = "/기어↓",
 		GearUp = "/기어↑",
 		KeyNames = {
@@ -636,6 +637,7 @@ return {
 		Coordinate = "좌표 사격",
 		NoLock = "선택할 락온 없음",
 		Target = "%s ▸",
+		CycleTarget = "[Tab] %s",
 		Binoculars = "망원경",
 		CloseBinoculars = "망원경 내리기",
 		Send = "클랜 좌표 공유",

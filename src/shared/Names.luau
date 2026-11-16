@@ -15,6 +15,7 @@ return {
 	-- (포인트·해금·업그레이드는 Attribute 로 복제하지 않는다: 다른 플레이어에게도 보인다. 2a단계 D-035)
 	Attr = {
 		DevToolsInputActive = "DevToolsInputActive", -- 로컬 Player: F8 조작 중 게임 무기 입력 보류
+		DesktopScoped = "DesktopScoped", -- 로컬 Player: 정밀 조준선과 카메라 확대
 		EquipmentAppearance = "EquipmentAppearance", -- 차량 차체에 적용할 외형 ID
 		EquipmentPartCount = "EquipmentPartCount", -- 저장된 외형 사본의 BasePart 수
 		Faction = "Faction", -- Player, Character: 현재 진영(string). 진영 미선택이면 Player 에는 설정되지 않는다(nil)

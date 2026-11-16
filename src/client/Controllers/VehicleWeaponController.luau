@@ -38,6 +38,7 @@ local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local VehicleWeaponsData = require(Shared:WaitForChild("EquipmentData")).Weapons
 local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
 local VehicleGeometry = require(Shared:WaitForChild("Util"):WaitForChild("VehicleGeometry"))
+local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
 local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
@@ -703,19 +704,7 @@ local function computeAim(s: State): Aim?
 	if camera == nil or vehicle == nil or body == nil or cfg == nil then
 		return nil
 	end
-	local viewport = camera.ViewportSize
-	local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
-	local desktop = s.config.DesktopControls
-	if
-		desktop
-		and desktop.Enabled
-		and desktop.MouseAim
-		and not s.mobile
-		and camera.CameraType ~= Enum.CameraType.Scriptable
-	then
-		local pointer = UserInputService:GetMouseLocation()
-		ray = camera:ScreenPointToRay(pointer.X, pointer.Y)
-	end
+	local ray = AimPointer.ray(camera, s.config.DesktopControls, s.mobile)
 	local rayDirection = ray.Direction.Unit
 
 	s.rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -1175,6 +1164,8 @@ function onHeartbeat(s: State, dt: number)
 		end
 		if s.dirty or s.animating then
 			render(s, now)
+		elseif s.active and s.view then
+			s.view:UpdateAim()
 		end
 	end
 

@@ -53,6 +53,7 @@ return {
 	-- 클라이언트 조종(AircraftDriveController, AircraftController). 서버는 이 값을 신뢰하지 않는다(서버는 Check·Crash 로 점검).
 	----------------------------------------------------------------------
 	Fighter = {
+		Bases = { Mil_Fighter_T1 = true, Mil_Bomber_T1 = true },
 		Keys = {
 			NoseUp = { "S" },
 			NoseDown = { "W" },

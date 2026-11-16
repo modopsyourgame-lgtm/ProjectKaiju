@@ -42,6 +42,7 @@ export type Input = {
 	LastToggleAt: number?, -- 로컬이 마지막으로 전환 요청을 보낸 시각(전환 버튼 잠깐 비활성 표시용)
 	Cooldown: number, -- Config.Monster.Flight.ToggleCooldown
 	Keys: { Toggle: string, Ascend: string, Descend: string }, -- Config.Monster.Flight.Keys (KeyCode 이름)
+	CursorKey: string?,
 	Strings: any, -- Config.Strings
 }
 
@@ -106,10 +107,10 @@ function FlightHudState.compute(input: Input): ViewModel
 		StatusText = statusText,
 		HintVisible = visible and not input.IsTouch,
 		HintText = string.format(
-			strings.HintPc,
+			if input.CursorKey then strings.HintCursorPc else strings.HintPc,
 			keyLabel(strings.KeyNames, input.Keys.Toggle),
 			keyLabel(strings.KeyNames, input.Keys.Ascend),
-			keyLabel(strings.KeyNames, input.Keys.Descend)
+			keyLabel(strings.KeyNames, input.CursorKey or input.Keys.Descend)
 		),
 	}
 end

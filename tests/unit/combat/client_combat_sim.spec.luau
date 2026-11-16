@@ -93,6 +93,21 @@ return function(t)
 		return color.R == rgb[1] and color.G == rgb[2] and color.B == rgb[3]
 	end
 
+	t.test(
+		"PC 마우스가 화면 중앙에서 벗어나면 조준선과 발사 방향이 함께 따라간다",
+		function()
+			local world = newWorld()
+			ready(world)
+			local cross = world.get("Combat", "Crosshair")
+			local baseline = cross.Position.XOffset
+			world.input.mousePosition = MapWorld.Vector2.new(900, 360)
+			world.step(TICK)
+			expect(cross.Position.XOffset > baseline).toBe(true)
+			world.input.press("MouseButton1")
+			expect(fired(world)[1].args[2].X > 0.2).toBe(true)
+		end
+	)
+
 	t.describe("조준: 화면 가운데 카메라 레이 → 총구에서 목표로 가는 단위 방향", function()
 		t.test(
 			"서버로는 (슬롯, 방향, 시각, 발사 번호) 4개뿐 — 원점·피해량·대상은 보내지 않는다",

@@ -35,6 +35,18 @@ TouchActions.List = {
 			Note = "터치에서는 마우스를 잠그지 않아 메뉴 버튼을 바로 탭한다.",
 		},
 	},
+	{
+		Id = "Monster.SkymantaCursor",
+		Context = "Monster",
+		Pc = { Kind = "Key", ConfigPath = "Monster.Flight.CursorRelease.Key" },
+		Touch = { Kind = "Auto", Note = "마우스 잠금 없이 바로 화면을 탭한다." },
+	},
+	{
+		Id = "Guided.CycleTarget",
+		Context = "Vehicle",
+		Pc = { Kind = "Key", ConfigPath = "Radar.FireControl.CycleKey" },
+		Touch = { Kind = "Auto", Note = "기존 사격 방식 패널에서 목표 버튼을 탭한다." },
+	},
 	-- 걷는 인간: 전투(4단계)
 	{
 		Id = "Combat.Fire",
@@ -645,6 +657,8 @@ end
 
 -- 별도 입력표를 쓰거나 PC에서만 제공하는 키는 역방향 검사에서 제외한다.
 TouchActions.IgnoreConfigKeys = {
+	"DesktopControls.ScopeAlternateKey", -- 좌우 Shift는 같은 확대 조작이다.
+	"Monster.Flight.CursorRelease.AlternateKey", -- 좌우 Ctrl은 같은 커서 조작이다.
 	"Data.ProbeKey",
 	"Radio.Client.PanelKey", -- 비활성화된 구 무전 호환 자료
 	"Radio.Client.TalkKey",

@@ -219,6 +219,11 @@ return {
 			Ascend = "Space", -- 임시값: 상승(PC, 누르는 동안)
 			Descend = "LeftControl", -- 임시값: 하강(PC, 누르는 동안). Shift 는 Roblox 기본 Shift 잠금(마우스 잠금) 토글 키라 피한다(조준 때 Shift 잠금을 권장)
 		},
+		CursorRelease = {
+			Key = "LeftControl",
+			AlternateKey = "RightControl",
+			Monsters = { Bio_Air_T1 = true, Bio_Air_T2 = true },
+		},
 		-- 클라이언트 비행 제어(FlightController가 로컬로 만드는 제약)
 		Client = {
 			VelocityMaxForce = 10000000, -- 임시값: LinearVelocity.MaxForce(중력·관성을 이기도록 크게. 루트 질량이 작아 이 값이면 목표 속도를 즉시 따른다)

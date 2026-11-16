@@ -1,20 +1,51 @@
 --!nonstrict
 return function(t)
-	local m = t.load("shared/Logic/KaijuMotion")
+	local motion = t.load("shared/Logic/KaijuMotion")
 	local cfg = t.load("shared/Config/KaijuAbilities").Animation
-	t.test("출발·정지 모션 강도가 갑자기 바뀌지 않고 멈추면 수렴한다", function()
-		local a = m.intensity(0, 30, 30, 0.02, cfg)
-		t.expect(a > 0 and a < 1).toBe(true)
-		for _ = 1, 100 do
-			a = m.intensity(a, 0, 30, 0.02, cfg)
+	local function pose()
+		return { Phase = 0.8, Speed = 1, Flight = 0, Swimming = 0, Turn = 0.5, Climb = 0.6, Time = 0.25 }
+	end
+
+	t.test("출발·정지 모션 강도는 프레임 길이와 관계없이 부드럽게 수렴한다", function()
+		local strength = motion.intensity(0, 30, 30, 0.02, cfg)
+		t.expect(strength > 0 and strength < 1).toBe(true)
+		for _ = 1, 25 do
+			strength = motion.intensity(strength, 0, 30, 0.02, cfg)
 		end
-		t.expect(a < 0.001).toBe(true)
+		local same = motion.intensity(motion.intensity(0, 30, 30, 0.02, cfg), 0, 30, 0.5, cfg)
+		t.expect(strength).toBeNear(same)
+		t.expect(strength < 0.01).toBe(true)
 	end)
-	t.test("통합 몸통도 공격 때 앞으로 움직이고 끝나면 원위치로 돌아온다", function()
-		local attack = m.body(cfg, "Bio_Land_T1", 0, 0, false, 0, cfg.ActionDuration / 2)
-		t.expect(attack[3] < 0 and attack[4] < 0).toBe(true)
-		t.expect(m.body(cfg, "Bio_Land_T1", 0, 0, false, 0, cfg.ActionDuration)).toEqual({ 0, 0, 0, 0, 0, 0 })
-		t.expect(m.segment(cfg, "Leg", 1, 1, 0, 1, false, 0, 10)[1])
-			.toBe(-m.segment(cfg, "Leg", 1, -1, 0, 1, false, 0, 10)[1])
+
+	t.test("준비·타격·회복 경계가 이어지고 특수 공격마다 몸 반응이 다르다", function()
+		for _, profile in cfg.Profiles do
+			local a = profile.Action
+			t.expect(motion.action(cfg, a, 0)).toBeNear(0)
+			t.expect(motion.action(cfg, a, a.Windup)).toBeNear(-cfg.Recoil)
+			t.expect(motion.action(cfg, a, a.Windup + a.Strike)).toBeNear(1)
+			t.expect(motion.action(cfg, a, a.Windup + a.Strike + a.Recover)).toBeNear(0)
+		end
+		local dive, slam = cfg.Profiles.Dive, cfg.Profiles.Slam
+		local d = motion.body(cfg, dive, pose(), dive.Action, 1)
+		local s = motion.body(cfg, slam, pose(), slam.Action, 1)
+		t.expect(d[4] < s[4] and d[3] < 0).toBe(true)
+	end)
+
+	t.test("대각 걸음·연쇄 관절과 비행·유영 층을 분리한다", function()
+		local p = pose()
+		local function segment(kind, side, depth)
+			return motion.segment(cfg, p, kind, 1, side, depth, 0)
+		end
+		t.expect(segment("Leg", 1, 1)[1] > 0 and segment("Leg", -1, 1)[1] < 0).toBe(true)
+		t.expect(segment("Leg", 1, 2)[1] ~= segment("Leg", 1, 1)[1]).toBe(true)
+		p.Flight = 1
+		t.expect(segment("Leg", 1, 1)[1]).toBeNear(0)
+		t.expect(segment("Wing", 1, 1)[3]).toBeNear(-segment("Wing", -1, 1)[3])
+		local dive = cfg.Profiles.Dive
+		t.expect(motion.body(cfg, dive, p, dive.Action, 0)[6] > 0).toBe(true)
+		p.Flight, p.Swimming = 0, 1
+		t.expect(segment("Leg", 1, 1)[1]).toBeNear(0)
+		local wrap = cfg.Profiles.Wrap
+		t.expect(motion.body(cfg, wrap, p, wrap.Action, 0)[5] > 0).toBe(true)
 	end)
 end

@@ -35,6 +35,7 @@ local BuildUiState = require(Shared:WaitForChild("Logic"):WaitForChild("BuildUiS
 local RadioUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RadioUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
+local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 
 export type Options = {
 	Parent: Instance, -- ScreenGui 를 넣을 곳(보통 LocalPlayer.PlayerGui)
@@ -57,6 +58,9 @@ type ViewFields = {
 	_hudCtx: any, -- HudLayout.contextFor(Config, 모듈 표). 12단계: 고정 HUD·전투 HUD 배치를 HudLayout 한 곳에서 계산한다
 	_strings: any, -- Config.Strings.Combat
 	_platform: any, -- Config.Platform
+	_desktop: any,
+	_scoped: boolean,
+	_normalGap: number,
 	_gui: ScreenGui,
 	_uiScale: UIScale,
 	_hud: Frame,
@@ -262,7 +266,7 @@ end
 -- 조준선 네 팔을 벌어짐 gap 에 맞춰 놓는다(Crosshair 정사각형의 중심 기준).
 local function placeArms(self: View, gap: number)
 	local center = self._crosshairCenter
-	local arm = numberOf(self._ui, "CrosshairArm")
+	local arm = if self._scoped then self._desktop.ScopeArm else numberOf(self._ui, "CrosshairArm")
 	local thick = numberOf(self._ui, "CrosshairThickness")
 	local arms = self._arms
 	local function place(name: string, x: number, y: number, w: number, h: number)
@@ -544,6 +548,9 @@ function CombatHudView.new(options: Options): View
 		_viewport = nil,
 		_isTouch = false,
 		_slotCount = 0,
+		_desktop = options.Config.DesktopControls,
+		_scoped = false,
+		_normalGap = numberOf(ui, "CrosshairGap"),
 		_crosshairCenter = 0,
 		_gap = numberOf(ui, "CrosshairGap"),
 		_holdInput = nil,
@@ -623,6 +630,25 @@ function CombatHudView.SetLayout(self: View, screen: ScreenSize, isTouch: boolea
 end
 
 -- CombatUiState.compute 의 결과를 그린다. 여러 번 불러도 안전하다(바뀐 값만 반영).
+function CombatHudView.UpdateAim(self: View)
+	local camera = workspace.CurrentCamera
+	local pointer = AimPointer.usesPointer(self._desktop, self._isTouch)
+	local scoped = pointer and AimPointer.scoped()
+	if camera and pointer then
+		local point = AimPointer.position(camera, self._desktop, self._isTouch)
+		local origin, scale = self._hud.AbsolutePosition, self._uiScale.Scale
+		local x, y = (point.X - origin.X) / scale, (point.Y - origin.Y) / scale
+		local marker = numberOf(self._ui, "HitMarkerSize") / 2
+		self._crosshair.Position = UDim2.fromOffset(x - self._crosshairCenter, y - self._crosshairCenter)
+		self._marker.Position = UDim2.fromOffset(x - marker, y - marker)
+	end
+	local gap = if scoped then self._desktop.ScopeGap else self._normalGap
+	if gap ~= self._gap or scoped ~= self._scoped then
+		self._scoped = scoped
+		placeArms(self, gap)
+	end
+end
+
 function CombatHudView.Render(self: View, vm: CombatUiState.ViewModel)
 	if self._destroyed then
 		return
@@ -641,9 +667,8 @@ function CombatHudView.Render(self: View, vm: CombatUiState.ViewModel)
 	end
 
 	-- 조준선
-	if vm.CrosshairGap ~= self._gap then
-		placeArms(self, vm.CrosshairGap)
-	end
+	self._normalGap = vm.CrosshairGap
+	self:UpdateAim()
 
 	-- 히트 마커
 	setVisible(self._marker, vm.MarkerVisible)

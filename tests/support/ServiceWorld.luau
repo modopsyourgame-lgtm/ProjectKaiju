@@ -1307,7 +1307,12 @@ function ServiceWorld.new(opts)
 	-- 가짜 require: ModuleScript 인스턴스의 소스를 가짜 환경으로 로드해서 한 번만 실행한다
 	----------------------------------------------------------------
 	local cache = {}
-	local configOverrides = opts.config or {}
+	local configOverrides = table.clone(opts.config or {})
+	-- 시뮬레이션 픽스처의 패드·벽·좌석 좌표는 조정 전 차체 기준이다.
+	configOverrides.EquipmentDimensions = configOverrides.EquipmentDimensions
+		or function(dimensions)
+			dimensions.VehicleScale = 1
+		end
 	local patches = opts.patches
 	local appliedOverrides = {}
 

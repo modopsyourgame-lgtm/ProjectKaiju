@@ -58,9 +58,11 @@ function Equipment.scaleHull(
 	baseSize: { number },
 	targetLength: number?,
 	correction: any?,
-	autoYaw: number?
+	autoYaw: number?,
+	vehicleScale: number?
 ): Hull?
-	if targetLength == nil and correction == nil and autoYaw == nil then
+	local extra = vehicleScale or 1
+	if targetLength == nil and correction == nil and autoYaw == nil and extra == 1 then
 		return hull
 	end
 	local source: Hull = hull or { Size = baseSize, Center = { 0, 0, 0 }, Scale = { 1, 1, 1 } }
@@ -68,7 +70,7 @@ function Equipment.scaleHull(
 	local oriented =
 		Equipment.orientedSize(source.Size, yaw or 0, correction and correction.Roll, correction and correction.Pitch)
 	local factor = (targetLength or oriented[3]) / oriented[3] * (if correction then correction.Scale or 1 else 1)
-	local size = multiply(oriented, factor)
+	local size = multiply(oriented, factor * extra)
 	local function resize(values: { number }): { number }
 		return {
 			values[1] * size[1] / source.Size[1],
@@ -82,7 +84,7 @@ function Equipment.scaleHull(
 	end
 	if correction and correction.Seats then
 		for name, position in correction.Seats do
-			seats[name] = position
+			seats[name] = multiply(position, extra)
 		end
 	end
 	local windows = {}
@@ -141,6 +143,14 @@ local function deckPositions(points: { any }, hull: Hull): { any }
 		table.insert(positions, position)
 	end
 	return positions
+end
+
+local function resizeDeck(deck: any, hull: Hull): any
+	return {
+		TopY = Equipment.hullPoint(hull, { 0, deck.TopY, 0 })[2],
+		Pads = deckPositions(deck.Pads, hull),
+		Spawns = deckPositions(deck.Spawns, hull),
+	}
 end
 
 local speedFields = {
@@ -249,10 +259,33 @@ function Equipment.registries(
 	specs: any?,
 	models: { [string]: boolean }?,
 	autoYaw: { [string]: number }?,
-	corrections: any?
+	corrections: any?,
+	baseWindows: any?
 ): { [string]: any }
 	local vehicles, rifles, weapons = copyRegistry(baseVehicles), copyRegistry(baseRifles), copyRegistry(baseWeapons)
 	local items, byId, legacy, geometry, appearances = {}, {}, {}, {}, {}
+	local vehicleScale = if dimensions then dimensions.VehicleScale else nil
+	if specs and vehicleScale and vehicleScale ~= 1 then
+		for _, id in baseVehicles.List do
+			local spec = specs[id]
+			if not spec then
+				continue
+			end
+			local source = {
+				Size = spec.Size,
+				Center = { 0, 0, 0 },
+				Scale = { 1, 1, 1 },
+				Windows = if baseWindows then baseWindows[id] else nil,
+			}
+			local hull = Equipment.scaleHull(source, spec.Size, nil, nil, nil, vehicleScale) :: Hull
+			local info = table.clone(baseVehicles.Info[id])
+			info.Geometry = hull
+			if info.Deck then
+				info.Deck = resizeDeck(info.Deck, hull)
+			end
+			vehicles.Info[id], geometry[id] = info, hull
+		end
+	end
 	for index, entry in roster do
 		local id = entry.Id
 		local rifle = entry.Group == "Rifle"
@@ -280,7 +313,8 @@ function Equipment.registries(
 				specs[entry.Base].Size,
 				Equipment.lengthStuds(dimensions, entry),
 				correction,
-				if modelId and autoYaw then autoYaw[modelId] else nil
+				if modelId and autoYaw then autoYaw[modelId] else nil,
+				if rifle then nil else vehicleScale
 			)
 		end
 		geometry[id] = hull
@@ -295,12 +329,7 @@ function Equipment.registries(
 			info.EquipmentTier = entry.Tier
 			info.Geometry = hull
 			if hull and info.Deck then
-				local deck = info.Deck
-				info.Deck = {
-					TopY = Equipment.hullPoint(hull, { 0, deck.TopY, 0 })[2],
-					Pads = deckPositions(deck.Pads, hull),
-					Spawns = deckPositions(deck.Spawns, hull),
-				}
+				info.Deck = resizeDeck(info.Deck, hull)
 			end
 			kind = if info.Class == "Air" then "Aircraft" elseif info.Class == "Ship" then "Ship" else "Vehicle"
 			if info.Weapons then

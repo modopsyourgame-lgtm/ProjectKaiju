@@ -26,7 +26,8 @@ local result = rules.registries(
 	specs,
 	require(data:WaitForChild("EquipmentModels")),
 	yaws,
-	require(config:WaitForChild("EquipmentCorrections"))
+	require(config:WaitForChild("EquipmentCorrections")),
+	require(config:WaitForChild("Vehicle")).Windows.Placeholder
 )
 
 return result

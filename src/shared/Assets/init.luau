@@ -35,11 +35,17 @@ for id, design in require(data:WaitForChild("KaijuDesign")) do
 	spec.Size = { spec.Size[1] * ratio, spec.Size[2] * ratio, spec.Size[3] * ratio }
 end
 local equipment = require(script.Parent:WaitForChild("Logic"):WaitForChild("Equipment"))
-local geometry = require(script.Parent:WaitForChild("EquipmentData")).Geometry
+local equipmentData = require(script.Parent:WaitForChild("EquipmentData"))
+local geometry = equipmentData.Geometry
 for _, entry in require(data:WaitForChild("EquipmentRoster")) do
 	local spec = equipment.resizeSpec(models[entry.Base], geometry[entry.Id])
 	spec.Label = entry.Name
 	models[entry.Id] = spec
+end
+for id, hull in geometry do
+	if models[id] and equipmentData.ById[id] == nil then
+		models[id] = equipment.resizeSpec(models[id], hull)
+	end
 end
 
 table.freeze(models)

@@ -58,7 +58,7 @@ local COST_HINTS = {
 }
 
 -- 자식 한 개가 이 시간(초) 안에 끝나지 않으면 강제 종료하고 실패로 기록한다.
-local CHILD_TIMEOUT_SECONDS = 300
+local CHILD_TIMEOUT_SECONDS = math.max(300, tonumber(process.env.PROJECTKAIJU_TEST_TIMEOUT_SECONDS) or 300)
 
 local filter = nil
 local verbose = false

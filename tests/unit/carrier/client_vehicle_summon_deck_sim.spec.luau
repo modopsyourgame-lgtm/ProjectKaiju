@@ -14,7 +14,7 @@ return function(t)
 	local TANK, FIGHTER, HELI = Names.Item.Mil_Tank_T1, Names.Item.Mil_Fighter_T1, Names.Item.Mil_Heli_T1
 	local POLL = VehicleConfig.Client.SnapshotPollSeconds
 
-	-- oversized: 전투기를 대형으로 만든 세계(Data/Vehicles 는 세계마다 따로 읽으므로 다른 시험에 번지지 않는다)
+	-- oversized: 이 클라이언트 세계의 합성 차량 레지스트리에서만 대형으로 분류한다.
 	local function buildWorld(oversized)
 		local world = ClientWorld.new({ controllers = { "VehicleController" }, carrier = true })
 		local Signal = world.loadShared("Util/Signal")
@@ -25,7 +25,7 @@ return function(t)
 			ProfileChanged = Signal.new(),
 		}
 		if oversized then
-			world.loadShared("Data/Vehicles").Info[FIGHTER].Size = "Oversized"
+			world.loadShared("EquipmentData").Vehicles.Info[FIGHTER].Size = "Oversized"
 		end
 		world.player.UserId = 7
 		world.boot()

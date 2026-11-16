@@ -4,6 +4,7 @@ return {
 	ReferenceHeightStuds = 5.09375, -- 임시값: Studio R15 실측(장신구 제외)
 	ReferenceHeightMeters = 1.75, -- 고정값(사양)
 	ShipScale = 0.4, -- 고정값(사양)
+	VehicleScale = 1.05, -- 임시값: 장비별 기준과 기존 보정 적용 후 전체 차량을 조금 확대
 	Length = {
 		Eq_Rifle_01 = 1.232, -- 임시값 (m): Mosin–Nagant
 		Eq_Rifle_02 = 1.13, -- 임시값 (m): Lee–Enfield

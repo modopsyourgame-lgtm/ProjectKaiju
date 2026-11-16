@@ -212,10 +212,10 @@ return function(t)
 				local direction = fires(world)[1].args[2]
 				local p = VehicleWeapons[CANNON].Projectile
 				local mount = VehicleWeapons[CANNON].Mount
-				-- 포구 = 차체 + (PivotOffset + 방향 × MuzzleLength) (차체가 회전하지 않았다)
+				-- 포구 오프셋은 차체와 함께 커진다(차체가 회전하지 않았다).
+				local scale = world.config.EquipmentDimensions.VehicleScale
 				local muzzle = body.CFrame.Position
-					+ Vector3.new(mount.PivotOffset[1], mount.PivotOffset[2], mount.PivotOffset[3])
-					+ direction * mount.MuzzleLength
+					+ (Vector3.new(table.unpack(mount.PivotOffset)) + direction * mount.MuzzleLength) * scale
 				local target = Vector3.new(0, 0, -80)
 				local flightSeconds = (target.Z - muzzle.Z) / (direction.Z * p.Speed)
 				local spec = {
@@ -812,8 +812,8 @@ return function(t)
 				local mount = VehicleWeapons[CANNON].Mount
 				local direction = fires(world)[1].args[2]
 				local muzzle = body.CFrame.Position
-					+ Vector3.new(mount.PivotOffset[1], mount.PivotOffset[2], mount.PivotOffset[3])
-					+ direction * mount.MuzzleLength
+					+ (Vector3.new(table.unpack(mount.PivotOffset)) + direction * mount.MuzzleLength)
+						* world.config.EquipmentDimensions.VehicleScale
 				near(parts.Flash.CFrame.Position, muzzle.X, muzzle.Y, muzzle.Z, 1e-6)
 				near(parts.Projectile.CFrame.Position, muzzle.X, muzzle.Y, muzzle.Z, 1e-6)
 				expect(world.controllers.ProjectileController.getLiveCount()).toBe(1)

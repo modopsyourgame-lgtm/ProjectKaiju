@@ -52,4 +52,83 @@ return function(t)
 			t.expect(rules.hullPoint(b, { 1, 2, 3 })[axis]).toBeNear(rules.hullPoint(a, { 1, 2, 3 })[axis] * 0.8)
 		end
 	end)
+
+	t.test(
+		"모든 차량의 보정된 차체와 탑승·피격·갑판 기준점에 확대율을 함께 적용한다",
+		function()
+			local specs = table.clone(t.load("shared/Assets/Vehicles"))
+			for id, spec in t.load("shared/Config/MilitaryVehiclePlaceholders") do
+				specs[id] = spec
+			end
+			specs.Wpn_Rifle_T1 = t.load("shared/Assets/Combat").Wpn_Rifle_T1
+			local vehicles = t.load("shared/Data/Vehicles")
+			local windows = t.load("shared/Config/Vehicle").Windows.Placeholder
+			local function registry(settings)
+				return rules.registries(
+					roster,
+					vehicles,
+					t.load("shared/Data/Weapons"),
+					t.load("shared/Data/VehicleWeapons"),
+					t.load("shared/Config/EquipmentHulls"),
+					settings,
+					specs,
+					t.load("shared/Data/EquipmentModels"),
+					t.load("shared/Data/EquipmentAutoYaw"),
+					t.load("shared/Config/EquipmentCorrections"),
+					windows
+				)
+			end
+			local stock = table.clone(dimensions)
+			stock.VehicleScale = 1
+			local before, after = registry(stock), registry(dimensions)
+			local factor = dimensions.VehicleScale
+			t.expect(factor > 1 and factor <= 1.1).toBe(true)
+			for _, id in after.Vehicles.List do
+				local entry = after.ById[id]
+				local spec = specs[if entry then entry.Base else id]
+				local previous = rules.resizeSpec(spec, before.Geometry[id])
+				local current = rules.resizeSpec(spec, after.Geometry[id])
+				for axis = 1, 3 do
+					t.expect(current.Size[axis]).toBeNear(previous.Size[axis] * factor)
+					for index, part in current.Parts do
+						t.expect(part.Offset[axis]).toBeNear(previous.Parts[index].Offset[axis] * factor)
+					end
+				end
+				local previousDeck, deck = before.Vehicles.Info[id].Deck, after.Vehicles.Info[id].Deck
+				if deck then
+					t.expect(deck.TopY).toBeNear(previousDeck.TopY * factor)
+					t.expect(deck.Pads[1].Offset[3]).toBeNear(previousDeck.Pads[1].Offset[3] * factor)
+				end
+				for index, window in windows[id] or {} do
+					local scaled = after.Geometry[id].Windows[index]
+					t.expect(scaled.Size[3]).toBeNear(window.Size[3] * factor)
+					t.expect(scaled.Offset[3]).toBeNear(window.Offset[3] * factor)
+				end
+			end
+			t.expect(after.Geometry.Eq_Rifle_12.Size[3]).toBeNear(before.Geometry.Eq_Rifle_12.Size[3])
+		end
+	)
+
+	t.test("항모 모형의 갑판 표식과 실제 소환 위치에 확대율을 한 번만 적용한다", function()
+		local ServiceWorld = require("../../support/ServiceWorld")
+		local world = ServiceWorld.new({
+			services = {},
+			vehicle = true,
+			config = {
+				EquipmentDimensions = function(cfg)
+					cfg.VehicleScale = dimensions.VehicleScale
+				end,
+			},
+		})
+		local assets = world.load("Shared/Assets")
+		local pad = world.load("Shared/EquipmentData").Vehicles.Info.Eq_Ship_11.Deck.Pads[1]
+		for _, part in assets.get("Eq_Ship_11").Parts do
+			if part.Name == pad.Id then
+				t.expect(part.Offset[1]).toBeNear(pad.Offset[1])
+				t.expect(part.Offset[3]).toBeNear(pad.Offset[3])
+				return
+			end
+		end
+		error("항모 갑판 표식 누락")
+	end)
 end

@@ -823,9 +823,13 @@ return function(t)
 		)
 
 		t.test(
-			"반동은 켜져 있을 때만 카메라 렌더 바인딩이 생기고, 다 회복되면 풀린다",
+			"차량 무기는 기본 카메라 반동을 끄며 설정에서 켠 경우만 렌더 바인딩을 만든다",
 			function()
-				local world = newWorld()
+				local world = newWorld({
+					config = function(config)
+						config.Projectile.Client.RecoilEnabled = true
+					end,
+				})
 				board(world)
 				world.step(EQUIP_WAIT)
 				expect(world.renderBindCount()).toBe(0)
@@ -833,11 +837,7 @@ return function(t)
 				expect(world.renderBindCount()).toBe(1)
 				world.step(CLIENT.RecoilPitch / CLIENT.RecoilRecoverPerSecond + 0.5, 0.05)
 				expect(world.renderBindCount()).toBe(0)
-				local off = newWorld({
-					config = function(config)
-						config.Projectile.Client.RecoilEnabled = false
-					end,
-				})
+				local off = newWorld()
 				board(off)
 				off.step(EQUIP_WAIT)
 				click(off)

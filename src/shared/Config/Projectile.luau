@@ -86,7 +86,7 @@ return {
 		FlashSize = 2, -- 임시값 (studs): 포구 섬광(발사 순간) 크기
 		FlashLifetime = 0.08, -- 임시값 (초)
 		FlashColor = { 255, 220, 120 }, -- 임시값
-		RecoilEnabled = true, -- 임시값(불리언): 발사 때 카메라를 위로 살짝 튀긴다(문제가 되면 끈다. 값은 RecoilPitch)
+		RecoilEnabled = false, -- 임시값(불리언): 차량·거치 무기 카메라 반동은 기본으로 끈다
 		RecoilPitch = 1.5, -- 임시값 (도)
 		RecoilRecoverPerSecond = 6, -- 임시값 (도/초)
 	},

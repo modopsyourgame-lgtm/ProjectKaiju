@@ -77,6 +77,9 @@ type State = {
 	recoil: number, -- 지금 카메라에 덧씌우는 시각 반동(도)
 	recoilRate: number, -- 반동이 돌아오는 속도(도/초)
 	recoilBound: boolean,
+	recoilCamera: Camera?,
+	recoilBase: CFrame?,
+	recoilFrame: CFrame?,
 	gotState: boolean, -- 첫 스냅샷을 받았다(재시도 중단)
 	retryThread: thread?, -- Start 의 첫 스냅샷 재시도 루프(대기 중일 수 있다)
 	rayParams: RaycastParams,
@@ -87,6 +90,7 @@ type State = {
 
 local LOG_TAG = "Combat"
 local RECOIL_BIND_NAME = "CombatRecoil"
+local RECOIL_RESTORE_BIND_NAME = "CombatRecoilRestore"
 
 -- 클라이언트의 발사 허용 오차: 서버(FireIntervalTolerance)보다 느슨하지 않게 0. 지터는 서버 쪽 여유가 흡수한다.
 local CLIENT_FIRE_TOLERANCE = 0
@@ -405,10 +409,21 @@ end
 -- 시각 반동(카메라에 덧씌움)
 ----------------------------------------------------------------------
 
+-- 기본 카메라가 반동이 붙은 시점에서 다시 계산하지 않게 덧씌운 값만 먼저 걷어낸다.
+local function restoreRecoil(s: State)
+	local camera, base = s.recoilCamera, s.recoilBase
+	if camera and base and camera.CFrame == s.recoilFrame then
+		camera.CFrame = base
+	end
+	s.recoilCamera, s.recoilBase, s.recoilFrame = nil, nil, nil
+end
+
 local function unbindRecoil(s: State)
+	restoreRecoil(s)
 	if s.recoilBound then
 		s.recoilBound = false
 		RunService:UnbindFromRenderStep(RECOIL_BIND_NAME)
+		RunService:UnbindFromRenderStep(RECOIL_RESTORE_BIND_NAME)
 	end
 	s.recoil = 0
 end
@@ -418,19 +433,22 @@ local function bindRecoil(s: State)
 		return
 	end
 	s.recoilBound = true
-	RunService:BindToRenderStep(RECOIL_BIND_NAME, recoilPriority(), function(dt: number)
+	local priority = recoilPriority()
+	RunService:BindToRenderStep(RECOIL_RESTORE_BIND_NAME, priority - 2 * RENDER_PRIORITY_AFTER_CAMERA, function()
+		restoreRecoil(s)
+	end)
+	RunService:BindToRenderStep(RECOIL_BIND_NAME, priority, function(dt: number)
 		if s.destroyed or s.recoil <= 0 then
 			unbindRecoil(s)
 			return
 		end
 		local camera = workspace.CurrentCamera
 		if camera ~= nil then
-			camera.CFrame = camera.CFrame * CFrame.Angles(math.rad(s.recoil), 0, 0)
+			local base = camera.CFrame
+			camera.CFrame = base * CFrame.Angles(math.rad(s.recoil), 0, 0)
+			s.recoilCamera, s.recoilBase, s.recoilFrame = camera, base, camera.CFrame
 		end
 		s.recoil = math.max(0, s.recoil - s.recoilRate * dt)
-		if s.recoil <= 0 then
-			unbindRecoil(s)
-		end
 	end)
 end
 
@@ -439,7 +457,7 @@ local function kickRecoil(s: State, cfg: any)
 	if s.client.RecoilEnabled ~= true or s.destroyed or cfg.RecoilPitch <= 0 then
 		return
 	end
-	s.recoil += cfg.RecoilPitch
+	s.recoil = cfg.RecoilPitch
 	s.recoilRate = cfg.RecoilRecoverPerSecond
 	bindRecoil(s)
 end
@@ -460,6 +478,10 @@ local function computeAim(s: State, cfg: any): Aim?
 	local viewport = camera.ViewportSize
 	local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
 	local rayDirection = ray.Direction.Unit
+	local base, kicked = s.recoilBase, s.recoilFrame
+	if camera == s.recoilCamera and base and kicked and camera.CFrame == kicked then
+		rayDirection = base:VectorToWorldSpace(kicked:VectorToObjectSpace(rayDirection))
+	end
 
 	s.rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	s.rayParams.FilterDescendantsInstances = { character }

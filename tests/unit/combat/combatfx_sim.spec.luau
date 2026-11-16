@@ -296,36 +296,27 @@ return function(t)
 		)
 
 		t.test(
-			"시각 반동: 발사 때 카메라를 위로 튕기고 RecoilRecoverPerSecond 로 돌아오며, 끝나면 렌더 연결을 푼다",
+			"작은 반동은 카메라가 직접 갱신되지 않아도 누적 없이 원래 시점으로 돌아온다",
 			function()
 				local world = newWorld()
 				wall(world)
 				ready(world)
-				-- 기본 카메라 스크립트 흉내: 매 프레임 카메라를 원래 자세로 되돌린다(Camera 우선순위 200)
-				local base = world.camera.CFrame
-				world.runSource([[
-				local RunService = game:GetService("RunService")
-				return function(base)
-					RunService:BindToRenderStep("TestCamera", 200, function()
-						workspace.CurrentCamera.CFrame = base
-					end)
-				end
-			]])(base)
+				local base = world.camera.CFrame.LookVector
 				local cfg = t.load("shared/Config/Weapons")[RIFLE]
-				expect(world.renderBindCount()).toBe(1) -- 시험용 카메라만
 				tap(world, "MouseButton1")
 				expect(world.renderBindCount()).toBe(2)
-				world.step(0.1)
+				world.step(0.01, 0.01)
 				local pitch = math.asin(world.camera.CFrame.LookVector.Y)
-				expect(pitch).toBeNear(math.rad(cfg.RecoilPitch), 1e-6) -- 카메라 갱신 뒤에 덧씌워진다
-				world.step(0.1)
+				expect(pitch).toBeNear(math.rad(cfg.RecoilPitch), 1e-6)
+				world.step(0.01, 0.01)
 				expect(math.asin(world.camera.CFrame.LookVector.Y)).toBeNear(
-					math.rad(cfg.RecoilPitch - cfg.RecoilRecoverPerSecond * 0.1),
+					math.rad(cfg.RecoilPitch - cfg.RecoilRecoverPerSecond * 0.01),
 					1e-6
 				)
-				world.step(1)
-				expect(world.renderBindCount()).toBe(1)
-				expect(math.asin(world.camera.CFrame.LookVector.Y)).toBeNear(0, 1e-9)
+				world.step(0.1, 0.01)
+				expect(world.renderBindCount()).toBe(0)
+				expect(world.camera.CFrame.LookVector.Y).toBeNear(base.Y, 1e-9)
+				expect(world.camera.CFrame.LookVector.Z).toBeNear(base.Z, 1e-9)
 			end
 		)
 

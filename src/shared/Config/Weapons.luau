@@ -43,8 +43,8 @@ return {
 		FalloffEnd = 150, -- 임시값 (studs)
 		MinDamageRatio = 0.5, -- 임시값
 		MuzzleOffset = { 0.4, -0.3, 0.6 }, -- 임시값 (studs)
-		RecoilPitch = 1.2, -- 임시값 (도)
-		RecoilRecoverPerSecond = 8, -- 임시값 (도/초)
+		RecoilPitch = 0.12, -- 임시값 (도)
+		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
 	},
 	Wpn_Smg_T1 = {
 		FireMode = "Auto",
@@ -65,8 +65,8 @@ return {
 		FalloffEnd = 120, -- 임시값 (studs)
 		MinDamageRatio = 0.4, -- 임시값
 		MuzzleOffset = { 0.4, -0.3, 0.8 }, -- 임시값 (studs)
-		RecoilPitch = 0.7, -- 임시값 (도)
-		RecoilRecoverPerSecond = 10, -- 임시값 (도/초)
+		RecoilPitch = 0.10, -- 임시값 (도)
+		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
 	},
 	Wpn_Shotgun_T1 = {
 		FireMode = "Semi",
@@ -87,8 +87,8 @@ return {
 		FalloffEnd = 60, -- 임시값 (studs)
 		MinDamageRatio = 0.2, -- 임시값
 		MuzzleOffset = { 0.4, -0.3, 0.9 }, -- 임시값 (studs)
-		RecoilPitch = 3.0, -- 임시값 (도)
-		RecoilRecoverPerSecond = 6, -- 임시값 (도/초)
+		RecoilPitch = 0.20, -- 임시값 (도)
+		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
 	},
 	Wpn_Rifle_T1 = {
 		FireMode = "Auto",
@@ -109,7 +109,7 @@ return {
 		FalloffEnd = 400, -- 임시값 (studs)
 		MinDamageRatio = 0.6, -- 임시값
 		MuzzleOffset = { 0.4, -0.3, 1.0 }, -- 임시값 (studs)
-		RecoilPitch = 1.0, -- 임시값 (도)
-		RecoilRecoverPerSecond = 9, -- 임시값 (도/초)
+		RecoilPitch = 0.14, -- 임시값 (도)
+		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
 	},
 }

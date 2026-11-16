@@ -10,6 +10,15 @@ function Flight.axes(yaw: number, x: number, y: number, z: number, rate: number,
 	return steer, targetPitch
 end
 
+-- 헬기는 시선 아래 = 전진 기울임, 시선 위 = 후진 기울임. 높이/롤은 독립 키로 조절한다.
+-- 방향키 피치를 누르면 마우스 피치보다 우선하므로 기존 보조 조작도 사용할 수 있다.
+function Flight.rotaryThrottle(keyThrottle: number, targetPitch: number, tiltAngle: number): number
+	if keyThrottle ~= 0 then
+		return math.clamp(keyThrottle, -1, 1)
+	end
+	return -math.clamp(targetPitch / math.max(math.rad(tiltAngle), 1e-6), -1, 1)
+end
+
 function Flight.orbit(
 	yaw: number,
 	pitch: number,

@@ -202,7 +202,7 @@ TouchActions.List = {
 	{
 		Id = "Helicopter.YawLeft",
 		Context = "Aircraft",
-		Pc = { Kind = "Key", ConfigPath = "Helicopter.Keys.YawLeft" },
+		Pc = { Kind = "Mouse", Note = "마우스로 왼쪽을 바라보면 기체가 선회한다" },
 		Touch = {
 			Kind = "Button",
 			Element = "Helicopter.LeftStick",
@@ -213,7 +213,7 @@ TouchActions.List = {
 	{
 		Id = "Helicopter.YawRight",
 		Context = "Aircraft",
-		Pc = { Kind = "Key", ConfigPath = "Helicopter.Keys.YawRight" },
+		Pc = { Kind = "Mouse", Note = "마우스로 오른쪽을 바라보면 기체가 선회한다" },
 		Touch = {
 			Kind = "Button",
 			Element = "Helicopter.LeftStick",

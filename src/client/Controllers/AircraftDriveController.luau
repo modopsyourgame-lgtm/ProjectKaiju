@@ -525,6 +525,7 @@ function onHeartbeat(s: State, dt: number)
 			raw.Steer, raw.TargetPitch = mouseSteer, targetPitch
 		elseif desktop.MouseHelicopter then
 			raw.Steer = mouseSteer
+			raw.Throttle = MouseFlight.rotaryThrottle(raw.Throttle, targetPitch, rig.Stats.TiltAngle)
 		end
 	end
 	local input = AircraftDrive.sanitizeInput(raw, s.deadzone)

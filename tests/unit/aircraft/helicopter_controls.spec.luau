@@ -16,12 +16,14 @@ return function(t)
 		return state, output
 	end
 	t.test(
-		"W/S는 높이, 방향키·숫자패드는 피치/롤, 두 모바일 스틱도 같은 축을 만든다",
+		"W/S는 높이, A/D는 롤, 방향키·숫자패드와 두 모바일 스틱도 독립 축을 만든다",
 		function()
 			t.expect(Input.axes(Heli.Keys, { W = true }, nil, nil))
 				.toEqual({ Lift = 1, Steer = 0, Throttle = 0, Strafe = 0 })
-			t.expect(Input.axes(Heli.Keys, { S = true, D = true, Up = true, Left = true }, nil, nil))
-				.toEqual({ Lift = -1, Steer = 1, Throttle = 1, Strafe = -1 })
+			t.expect(Input.axes(Heli.Keys, { S = true, D = true, Up = true }, nil, nil))
+				.toEqual({ Lift = -1, Steer = 0, Throttle = 1, Strafe = 1 })
+			t.expect(Input.axes(Heli.Keys, { A = true }, nil, nil))
+				.toEqual({ Lift = 0, Steer = 0, Throttle = 0, Strafe = -1 })
 			t.expect(Input.axes(Heli.Keys, { KeypadEight = true, KeypadSix = true }, nil, nil))
 				.toEqual({ Lift = 0, Steer = 0, Throttle = 1, Strafe = 1 })
 			t.expect(Input.axes(Heli.Keys, {}, { 1, -1 }, { -1, 1 }))

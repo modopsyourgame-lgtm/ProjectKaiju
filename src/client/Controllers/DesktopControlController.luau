@@ -84,7 +84,10 @@ function Controller.Init(ctx: { Config: any })
 				restore()
 				camera, body, previousType = current, root, current.CameraType
 				previousMouse, previousIcon = Input.MouseBehavior, Input.MouseIconEnabled
-				local look = current.CFrame.LookVector
+				-- 헬기는 탑승 전 내려다보던 카메라가 곧바로 전진 입력이 되지 않게 기체 방향에서 시작한다.
+				local look = if info and info.FlightModel == "Rotary"
+					then root.CFrame.LookVector
+					else current.CFrame.LookVector
 				yaw, pitch = math.atan2(-look.X, -look.Z), math.asin(math.clamp(look.Y, -1, 1))
 				local size = if character and not info
 					then character:GetAttribute(Names.Attr.MonsterBodySize)

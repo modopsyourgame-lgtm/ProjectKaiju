@@ -426,6 +426,11 @@ return {
 	-- 배치 원칙(최종은 12단계): 조준선·재장전 막대는 화면 가운데, PC 탄약 패널은 오른쪽 아래(6a 상태 알약은 아래 가운데라 y 로 분리), 터치 발사 버튼은 점프 영역 왼쪽, 터치 재장전 버튼은 발사 버튼 위.
 	-- 모든 ScreenGui 는 ResetOnSpawn=false, UIScale(Config.Platform) 적용. 점프·이동 스틱·플레이어 목록·채팅 추정 영역은 Config.Ui.Combat 의 *Reserve 를 그대로 읽는다(중복 정의하지 않는다).
 	VehicleWeaponHud = {
+		BombMarkerColor = { 255, 192, 80 }, -- 임시값
+		BombMarkerEdge = 54, -- 임시값 (px): 화면 밖 착탄점의 가장자리 안내 여백
+		BombMarkerSize = 28, -- 임시값 (px)
+		BombMarkerStroke = 2, -- 임시값 (px)
+		BombMarkerTextSize = 14, -- 임시값 (px)
 		DisplayOrder = 42, -- 임시값: ScreenGui.DisplayOrder (6a 운전 HUD 41 위, 열기 버튼 43 아래. 탑승 중에는 4단계 전투 HUD 가 숨는다)
 		CrosshairArm = 14, -- 임시값 (px): 조준선 한 팔의 길이
 		CrosshairThickness = 2, -- 임시값 (px)

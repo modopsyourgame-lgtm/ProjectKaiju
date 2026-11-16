@@ -436,7 +436,7 @@ return function(t)
 			"잘못된 슬롯(범위 밖·정수 아님·문자열·NaN)과 죽은 뒤의 요청은 무시한다",
 			function()
 				local world, player, model = civilianWithTwo()
-				for _, bad in { 0, 3, 99, 1.5, "2", -1, 0 / 0 } do
+				for _, bad in { 3, 99, 1.5, "2", -1, 0 / 0 } do
 					world.fireEvent(player, "Combat.Equip", bad)
 					expect(world.Weapon.getLoadout(player).Equipped).toBe(1)
 				end
@@ -445,6 +445,17 @@ return function(t)
 				expect(world.Weapon.getLoadout(player)).toBeNil()
 			end
 		)
+
+		t.test("맨손 요청은 무기 외형과 발사 권한을 해제하고 슬롯은 보존한다", function()
+			local world, player, model = civilianWithTwo()
+			world.fireEvent(player, "Combat.Equip", 0)
+			local view = world.Weapon.getLoadout(player)
+			expect(view.Equipped).toBeNil()
+			expect(#view.Slots).toBe(2)
+			expect(model:GetAttribute("EquippedWeapon")).toBeNil()
+			world.fireEvent(player, "Combat.Equip", 1)
+			expect(world.Weapon.getLoadout(player).Equipped).toBe(1)
+		end)
 
 		t.test(
 			"무기를 바꾸면 이전 슬롯의 재장전이 취소되고 새 슬롯은 장착 대기(EquipTime)에 들어간다",

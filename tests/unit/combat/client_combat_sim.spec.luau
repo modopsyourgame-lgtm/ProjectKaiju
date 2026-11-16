@@ -289,19 +289,20 @@ return function(t)
 		)
 
 		t.test(
-			"숫자 키: 슬롯 N 장착 요청 한 번. 없는 슬롯·이미 장착·MaxSlots 밖은 무시",
+			"숫자 키: 장착 중인 슬롯을 누르면 맨손이 되고 없는 슬롯은 무시한다",
 			function()
 				local world = newWorld()
 				ready(world, { Slots = { slotInfo(RIFLE), slotInfo(PISTOL, 12, 48), slotInfo(SMG, 30, 120) } })
 				tap(world, "Two")
 				expect(#fired(world, EQUIP)).toBe(1)
 				expect(fired(world, EQUIP)[1].args[1]).toBe(2)
-				tap(world, "Two") -- 이미 장착
+				tap(world, "Two") -- 맨손으로 전환
 				tap(world, "Four") -- 슬롯 4 는 없다
 				tap(world, "Five") -- MaxSlots(4) 밖의 키
-				expect(#fired(world, EQUIP)).toBe(1)
+				expect(#fired(world, EQUIP)).toBe(2)
+				expect(fired(world, EQUIP)[2].args[1]).toBe(0)
 				tap(world, "Three")
-				expect(fired(world, EQUIP)[2].args[1]).toBe(3)
+				expect(fired(world, EQUIP)[3].args[1]).toBe(3)
 			end
 		)
 

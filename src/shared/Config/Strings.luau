@@ -339,6 +339,8 @@ return {
 
 	-- 6b단계 차량 무기 HUD(docs/stages/stage-6b.md §3.3·§4, Logic/VehicleWeaponHudState). Names = 차량 무기 ID → 표시 이름(Data/VehicleWeapons 의 모든 ID 가 있어야 한다).
 	VehicleWeapon = {
+		BombImpact = "예상 착탄점",
+		BombBearing = "착탄점 방향",
 		Names = {
 			VWpn_MachineGun_T1 = "기관총",
 			VWpn_Artillery_T1 = "자주포 곡사포",
@@ -639,10 +641,14 @@ return {
 		Target = "%s ▸",
 		CycleTarget = "[Tab] %s",
 		Binoculars = "망원경",
-		CloseBinoculars = "망원경 내리기",
+		CloseBinoculars = "망원경 해제",
+		HoldBinoculars = "망원경 보기 (꾹)",
+		BinocularsSendHint = "K · 좌표 공유",
 		Send = "클랜 좌표 공유",
 		CoordinateText = "X %03d Z %03d",
 		NoCoordinate = "좌표 없음",
+		FireCoordinate = "좌표 발사",
+		CoordinateMarker = "◆ 목표",
 		RadioUnavailable = "클랜 가입과 공유 거리를 확인하세요",
 	},
 	Radio = {

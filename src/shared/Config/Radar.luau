@@ -37,13 +37,23 @@ return {
 		Width = 240, -- 임시값
 		ButtonHeight = 44, -- 임시값
 		Gap = 4, -- 임시값
-		Rows = 4, -- 임시값
+		InlineWidth = 156, -- 임시값 (px)
+		InlineHeight = 30, -- 임시값 (px)
+		MarkerSize = 28, -- 임시값 (px)
+		MarkerEdge = 22, -- 임시값 (px)
 		Margin = 8, -- 임시값
 		CycleKey = "Tab",
 		CyclePriority = 3000, -- 임시값
 	}, -- 임시값
 	Binoculars = {
 		Fov = 28, -- 임시값
+		NightBrightness = 0.12, -- 임시값
+		NightContrast = 0.12, -- 임시값
+		NightSaturation = -0.75, -- 임시값
+		NightTint = { 156, 255, 177 }, -- 임시값
+		ReticleSize = 23, -- 임시값 (px)
+		ReticleText = "········ + ········",
+		SendKey = "K",
 		ProbeDistance = 2800, -- 임시값
 		CameraAllowance = 64, -- 임시값 (studs): 3인칭 시점의 캐릭터와 카메라 사이 여유
 		Width = 144, -- 임시값

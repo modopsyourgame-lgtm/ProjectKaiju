@@ -2,6 +2,9 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Input = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
+local Lighting = game:GetService("Lighting")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
@@ -46,6 +49,7 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 		return b
 	end
 	local toggle = button("Toggle", text.Binoculars, -cfg.Margin, Config.Radar.Hud.ControlTop)
+	local hold = button("Hold", text.HoldBinoculars, -cfg.Margin, Config.Radar.Hud.ControlTop + cfg.Height + cfg.Margin)
 	local send = button("Send", text.Send, 0, 0)
 	send.AnchorPoint = Vector2.new(0.5, 0)
 	send.Position = UDim2.new(0.5, 0, 0.5, cfg.Height + cfg.Margin)
@@ -56,13 +60,35 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 	aim.TextStrokeTransparency = cfg.TextStrokeTransparency
 	aim.TextSize = Config.Radar.TextSize
 	aim.AnchorPoint = Vector2.new(0.5, 0)
-	aim.Position = UDim2.fromScale(0.5, 0.5)
+	aim.Position = UDim2.new(0.5, 0, 0.5, cfg.Margin)
 	aim.Size = UDim2.fromOffset(cfg.Width, cfg.Height)
 	aim.Parent = gui
+	local reticle = Instance.new("TextLabel")
+	reticle.Name = "Reticle"
+	reticle.Position = UDim2.fromScale(0.5, 0.5)
+	reticle.AnchorPoint = Vector2.new(0.5, 0.5)
+	reticle.AutomaticSize = Enum.AutomaticSize.XY
+	reticle.BackgroundTransparency = 1
+	reticle.TextSize = cfg.ReticleSize
+	reticle.TextColor3 = aim.TextColor3
+	reticle.TextStrokeTransparency = cfg.TextStrokeTransparency
+	reticle.Text = cfg.ReticleText
+	reticle.Parent = gui
+	local nightVision = Instance.new("ColorCorrectionEffect")
+	nightVision.Name = "BinocularNightVision"
+	nightVision.Enabled = false
+	nightVision.Brightness = cfg.NightBrightness
+	nightVision.Contrast = cfg.NightContrast
+	nightVision.Saturation = cfg.NightSaturation
+	nightVision.TintColor = Color3.fromRGB(table.unpack(cfg.NightTint))
+	nightVision.Parent = Lighting
+	janitor:Add(nightVision)
 
 	local camera: Camera? = nil
 	local previousFov: number? = nil
-	local active = false
+	local previousCameraMode: Enum.CameraMode? = nil
+	local enabled, active, mouseHeld = false, false, false
+	local touchHold: InputObject? = nil
 	local message: string? = nil
 	local cellX: number? = nil
 	local cellY: number? = nil
@@ -76,19 +102,32 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 		camera, previousFov = nil, nil
 	end
 	local function setActive(value: boolean)
+		if value == active then
+			return
+		end
 		active = value
-		toggle.Text = if active then text.CloseBinoculars else text.Binoculars
-		if not value then
+		nightVision.Enabled = value
+		if value then
+			previousCameraMode = player.CameraMode
+			player.CameraMode = Enum.CameraMode.LockFirstPerson
+		else
 			restore()
+			if previousCameraMode ~= nil then
+				player.CameraMode = previousCameraMode
+			end
+			previousCameraMode = nil
 		end
 	end
-	janitor:Add(restore)
+	janitor:Add(function()
+		setActive(false)
+	end)
 	janitor:Add(toggle.Activated:Connect(function()
 		if gui.Enabled then
-			setActive(not active)
+			enabled = not enabled
+			toggle.Text = if enabled then text.CloseBinoculars else text.Binoculars
 		end
 	end))
-	janitor:Add(send.Activated:Connect(function()
+	local function sendCoordinates()
 		local x, z = cellX, cellZ
 		if not active or x == nil or z == nil or sending or os.clock() < statusUntil then
 			return
@@ -98,6 +137,32 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			statusUntil = os.clock() + cfg.StatusSeconds
 		end
 		sending = false
+	end
+	janitor:Add(send.Activated:Connect(sendCoordinates))
+	janitor:Add(hold.InputBegan:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.Touch then
+			touchHold = input
+		end
+	end))
+	janitor:Add(Input.InputBegan:Connect(function(input, processed)
+		if processed or Input:GetFocusedTextBox() ~= nil then
+			return
+		end
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			mouseHeld = enabled
+		elseif input.KeyCode == Enum.KeyCode[cfg.SendKey] then
+			sendCoordinates()
+		end
+	end))
+	janitor:Add(Input.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton2 then
+			mouseHeld = false
+		elseif input == touchHold then
+			touchHold = nil
+		end
+	end))
+	janitor:Add(Input.WindowFocusReleased:Connect(function()
+		mouseHeld, touchHold = false, nil
 	end))
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -112,11 +177,19 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			and human.Health > 0
 			and human.SeatPart == nil
 		gui.Enabled = allowed
-		aim.Visible = allowed and active
-		send.Visible = aim.Visible
-		if not allowed and active then
-			setActive(false)
+		local blocked = GuiService.MenuIsOpen
+			or player:GetAttribute(Names.Attr.DevToolsInputActive) == true
+			or Input:GetFocusedTextBox() ~= nil
+		local emptyHands = character ~= nil and character:GetAttribute(Names.Attr.EquippedWeapon) == nil
+		setActive(allowed and enabled and emptyHands and not blocked and (mouseHeld or touchHold ~= nil))
+		if not allowed then
+			enabled, mouseHeld, touchHold = false, false, nil
+			toggle.Text = text.Binoculars
 		end
+		hold.Visible = allowed and enabled and emptyHands and Input.TouchEnabled
+		aim.Visible = active
+		reticle.Visible = active
+		send.Visible = active and Input.TouchEnabled
 		if not active then
 			return
 		end
@@ -145,7 +218,8 @@ function BinocularController.Start(ctx: { Controllers: { [string]: any } })
 			end
 		end
 		send.Active = message ~= nil and not sending
-		aim.Text = "+\n" .. (if os.clock() < statusUntil then text.RadioUnavailable else (message or text.NoCoordinate))
+		local readout = if os.clock() < statusUntil then text.RadioUnavailable else (message or text.NoCoordinate)
+		aim.Text = if Input.TouchEnabled then readout else readout .. "\n" .. text.BinocularsSendHint
 	end))
 end
 

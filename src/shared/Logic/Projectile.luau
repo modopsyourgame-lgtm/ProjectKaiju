@@ -225,6 +225,31 @@ function Projectile.advance(spec: Spec, state: State, dt: number, maxStep: numbe
 	return { Age = newAge, Travelled = travelled + length }, here, to, ended
 end
 
+-- 서버와 같은 운동과 수명·사거리 제한으로 첫 충돌점을 예측한다.
+function Projectile.loftedPosition(origin: Vec3, forward: Vec3, goal: Vec3, distance: number, t: number, cfg: any): Vec3
+	local lift = math.clamp(distance * cfg.ArcHeightFraction, cfg.MinArcHeight, cfg.MaxArcHeight)
+	local boost = math.max(distance * cfg.BoostFraction, lift)
+	local u = 1 - t
+	local a, b, c, d = u ^ 3, 3 * u * u * t, 3 * u * t * t, t ^ 3
+	return {
+		x = (a + b) * origin.x + b * boost * forward.x + (c + d) * goal.x,
+		y = (a + b) * origin.y + b * boost * forward.y + (c + d) * goal.y + c * lift,
+		z = (a + b) * origin.z + b * boost * forward.z + (c + d) * goal.z,
+	}
+end
+
+function Projectile.firstContact(spec: Spec, maxStep: number, cast: (Vec3, Vec3) -> Vec3?): Vec3?
+	local state = Projectile.newState()
+	while true do
+		local nextState, start, finish, ended = Projectile.advance(spec, state, maxStep, maxStep)
+		local hit = cast(start, finish)
+		if hit ~= nil or ended ~= nil then
+			return hit
+		end
+		state = nextState
+	end
+end
+
 -- 폭발 감쇠 비율 0~1(머리말)
 function Projectile.explosionFactor(ecfg: ExplosionCfg, distance: number): number
 	local radius, full, edge = ecfg.Radius, ecfg.FullRadius, ecfg.EdgeRatio
@@ -397,6 +422,28 @@ function Projectile.launchDirection(
 	end
 	local cosPitch = math.cos(pitch)
 	return { x = dirX * cosPitch, y = math.sin(pitch), z = dirZ * cosPitch }, reachable
+end
+
+function Projectile.chargeAtPitch(
+	gravity: number,
+	origin: Vec3,
+	target: Vec3,
+	pitch: number,
+	maximumSpeed: number
+): (Vec3?, number?)
+	local angle = math.rad(pitch)
+	local x, z = target.x - origin.x, target.z - origin.z
+	local range = math.sqrt(x * x + z * z)
+	local cosine = math.cos(angle)
+	local drop = range * math.tan(angle) - (target.y - origin.y)
+	if range <= 0 or drop <= 0 or cosine <= 0 then
+		return nil, nil
+	end
+	local speed = math.sqrt(gravity * range ^ 2 / (2 * cosine ^ 2 * drop))
+	if speed <= 0 or speed > maximumSpeed then
+		return nil, nil
+	end
+	return { x = x / range * cosine, y = math.sin(angle), z = z / range * cosine }, speed
 end
 
 function Projectile.timeToTarget(speed: number, gravity: number, origin: Vec3, target: Vec3, dir: Vec3): number?

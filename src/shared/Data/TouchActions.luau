@@ -45,7 +45,13 @@ TouchActions.List = {
 		Id = "Guided.CycleTarget",
 		Context = "Vehicle",
 		Pc = { Kind = "Key", ConfigPath = "Radar.FireControl.CycleKey" },
-		Touch = { Kind = "Auto", Note = "기존 사격 방식 패널에서 목표 버튼을 탭한다." },
+		Touch = { Kind = "Auto", Note = "사격 방식 버튼을 탭해 레이더를 선택한다." },
+	},
+	{
+		Id = "Binocular.Share",
+		Context = "Walk",
+		Pc = { Kind = "Key", ConfigPath = "Radar.Binoculars.SendKey" },
+		Touch = { Kind = "Auto", Note = "망원경을 보는 동안 좌표 공유 버튼을 탭한다." },
 	},
 	-- 걷는 인간: 전투(4단계)
 	{

@@ -734,7 +734,7 @@ end
 -- 리모트
 ----------------------------------------------------------------------
 
--- Combat.Equip (RemoteEvent, C→S). 인자는 슬롯 번호뿐이다. 이미 장착 중이면 무시.
+-- Combat.Equip (RemoteEvent, C→S). 실제 슬롯 번호 또는 맨손 요청 0.
 local function handleEquip(player: Player, slot: any)
 	local record = records[player]
 	if record == nil or not record.Alive or player.Parent ~= Players then
@@ -743,10 +743,12 @@ local function handleEquip(player: Player, slot: any)
 	local now = serverNow()
 	settle(record, now)
 	local previous = record.State.Equipped
-	if previous == slot then
+	if previous == slot or (slot == 0 and previous == nil) then
 		return
 	end
-	if Loadout.equip(record.State, slot) ~= Loadout.Code.Ok then
+	if slot == 0 then
+		record.State.Equipped = nil
+	elseif Loadout.equip(record.State, slot) ~= Loadout.Code.Ok then
 		return -- 없는 슬롯(상태는 그대로)
 	end
 	if previous ~= nil then
@@ -810,7 +812,9 @@ function WeaponService.Init(ctx: Context)
 
 	-- 클라이언트가 WaitForChild 하는 이벤트는 첫 사용 전에 미리 만들어 둔다
 	Net.event(Names.Remote.CombatState)
-	Net.onServerEvent(Names.Remote.CombatEquip, handleEquip, validateSlot)
+	Net.onServerEvent(Names.Remote.CombatEquip, handleEquip, function(slot: any): boolean
+		return slot == 0 or validateSlot(slot)
+	end)
 	Net.onServerEvent(Names.Remote.CombatReload, handleReload, validateSlot)
 	Net.onServerInvoke(Names.Remote.CombatGetState, handleGetState)
 	Net.onServerInvoke(Names.Remote.EquipmentRifle, selectMilitaryRifle)

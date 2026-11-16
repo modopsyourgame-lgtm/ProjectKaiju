@@ -106,7 +106,11 @@ return function(t)
 		world.setWeaponSnapshot(function()
 			return world.weaponSnapshot({ VehicleId = id })
 		end)
-		return world.addDrivenVehicle(id, { position = Vector3.new(0, 3, 0), seat = seat })
+		local vehicle, seats = world.addDrivenVehicle(id, { position = Vector3.new(0, 3, 0), seat = seat })
+		if id == LAUNCHER_ID then
+			vehicle:SetAttribute("DeploymentState", "Deployed")
+		end
+		return vehicle, seats
 	end
 
 	local function fires(world)

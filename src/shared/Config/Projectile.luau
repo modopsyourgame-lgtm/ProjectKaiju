@@ -70,6 +70,7 @@ return {
 	-- 클라이언트(VehicleWeaponController·ProjectileController·ProjectileFx). 서버는 이 값을 신뢰하지 않는다.
 	----------------------------------------------------------------------
 	Client = {
+		BombPredictionInterval = 0.1, -- 임시값 (초): 예상 착탄점의 지형 검사 간격
 		AimMaxDistance = 1000, -- 임시값 (studs): 화면 가운데 레이로 목표 지점을 찾는 최대 거리(맞는 것이 없으면 이 거리의 점을 조준)
 		AimSendInterval = 0.1, -- 임시값 (초): 운전자가 포탑 조준 방향(Vehicle.Aim)을 보내는 간격(Vehicle.Aim 호출 제한보다 길게)
 		TurretTurnRate = 120, -- 임시값 (도/초): 포탑 파트가 목표 각도로 도는 시각 속도(Attribute 는 계단식이라 부드럽게 따라간다)

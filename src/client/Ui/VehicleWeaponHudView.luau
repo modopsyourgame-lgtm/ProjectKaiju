@@ -64,6 +64,11 @@ type ViewFields = {
 	_uiScale: UIScale,
 	_hud: Frame,
 	_crosshair: Frame,
+	_bombMarker: Frame,
+	_bombCaption: TextLabel,
+	_bombArrow: TextLabel,
+	_bombImpactText: string,
+	_bombBearingText: string,
 	_arms: { [string]: Frame },
 	_reloadBar: Frame,
 	_reloadFill: Frame,
@@ -430,6 +435,42 @@ function VehicleWeaponHudView.new(options: Options): View
 		arms[name] = arm
 	end
 
+	local bombMarker = newFrame("BombImpact", hud)
+	local markerSize = numberOf(ui, "BombMarkerSize")
+	local markerColor = colorOf(ui, "BombMarkerColor")
+	bombMarker.Size = UDim2.fromOffset(markerSize, markerSize)
+	bombMarker.AnchorPoint = Vector2.new(0.5, 0.5)
+	bombMarker.Visible = false
+	local markerCorner = Instance.new("UICorner")
+	markerCorner.CornerRadius = UDim.new(0.5, 0)
+	markerCorner.Parent = bombMarker
+	local markerStroke = Instance.new("UIStroke")
+	markerStroke.Color = markerColor
+	markerStroke.Thickness = numberOf(ui, "BombMarkerStroke")
+	markerStroke.Parent = bombMarker
+	local label = Instance.new("TextLabel")
+	label.Name = "Caption"
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 1)
+	label.AutomaticSize = Enum.AutomaticSize.XY
+	label.BackgroundTransparency = 1
+	label.Font = FONT_BOLD
+	label.TextColor3 = markerColor
+	label.TextStrokeTransparency = 0
+	label.TextSize = numberOf(ui, "BombMarkerTextSize")
+	label.Text = strings.BombImpact
+	label.Parent = bombMarker
+	local arrow = Instance.new("TextLabel")
+	arrow.Name = "Direction"
+	arrow.Size = UDim2.fromScale(1, 1)
+	arrow.BackgroundTransparency = 1
+	arrow.TextColor3 = markerColor
+	arrow.TextStrokeTransparency = 0
+	arrow.TextScaled = true
+	arrow.Text = "▲"
+	arrow.Visible = false
+	arrow.Parent = bombMarker
+
 	-- 재장전 막대
 	local reloadBar = newFrame("ReloadBar", hud)
 	reloadBar.BackgroundColor3 = panelColor
@@ -498,6 +539,11 @@ function VehicleWeaponHudView.new(options: Options): View
 		_uiScale = uiScale,
 		_hud = hud,
 		_crosshair = crosshair,
+		_bombMarker = bombMarker,
+		_bombCaption = label,
+		_bombArrow = arrow,
+		_bombImpactText = strings.BombImpact,
+		_bombBearingText = strings.BombBearing,
 		_arms = arms,
 		_reloadBar = reloadBar,
 		_reloadFill = reloadFill,
@@ -593,6 +639,38 @@ function VehicleWeaponHudView.UpdateAim(self: View)
 		self._scoped = scoped
 		placeArms(self, gap)
 	end
+end
+
+function VehicleWeaponHudView.ShowBombImpact(self: View, position: Vector3?, dropping: boolean)
+	setVisible(self._crosshair, not dropping)
+	local camera = workspace.CurrentCamera
+	if camera ~= nil and position ~= nil then
+		local screen, visible = camera:WorldToViewportPoint(position)
+		local origin, scale = self._hud.AbsolutePosition, self._uiScale.Scale
+		local point = (Vector2.new(screen.X, screen.Y) - origin) / scale
+		if not visible then
+			local center = self._hud.AbsoluteSize / scale * 0.5
+			local offset = point - center
+			if screen.Z <= 0 then
+				local localPoint = camera.CFrame:PointToObjectSpace(position)
+				offset = Vector2.new(localPoint.X, -localPoint.Y)
+			end
+			if offset.Magnitude == 0 then
+				offset = Vector2.yAxis
+			end
+			local margin = numberOf(self._ui, "BombMarkerEdge")
+			local xScale = if offset.X == 0 then math.huge else math.max(0, center.X - margin) / math.abs(offset.X)
+			local yScale = if offset.Y == 0 then math.huge else math.max(0, center.Y - margin) / math.abs(offset.Y)
+			point = center + offset * math.min(xScale, yScale)
+			self._bombArrow.Rotation = math.deg(math.atan2(offset.X, -offset.Y))
+		end
+		setVisible(self._bombArrow, not visible)
+		setText(self._bombCaption, if visible then self._bombImpactText else self._bombBearingText)
+		self._bombMarker.Position = UDim2.fromOffset(point.X, point.Y)
+		setVisible(self._bombMarker, true)
+		return
+	end
+	setVisible(self._bombMarker, false)
 end
 
 function VehicleWeaponHudView.Render(self: View, vm: VehicleWeaponHudState.HudViewModel)

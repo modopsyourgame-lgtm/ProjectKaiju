@@ -52,6 +52,8 @@ export type SpawnRequest = {
 	HomingTarget: Model?,
 	HomingPosition: Vector3?,
 	HomingTurnRate: number?,
+	LaunchPath: string?,
+	VerticalLaunch: boolean?,
 	OwnerKey: string?,
 	PelletVelocities: { Vector3 }?, -- 거치 산탄총의 차량 피격용 펠릿. 시각 효과는 대표 투사체 하나를 쓴다.
 	TargetFactions: { string }?, -- 8단계: 이 진영(Names.Faction 값)의 대상만 맞힌다(아군 오사 필터). nil 이면 필터 없음(6b 동작 그대로)
@@ -71,6 +73,9 @@ type ProjectileRecord = {
 		Velocity: Projectile.Vec3,
 		TurnRate: number,
 		LastUpdate: number,
+		Path: string?,
+		Vertical: boolean?,
+		PathGoal: Vector3?,
 	}?,
 	Attacker: Player?,
 	AttackerFaction: string?,
@@ -543,6 +548,9 @@ function ProjectileService.spawn(req: SpawnRequest): (number?, string)
 				Velocity = spec.Velocity,
 				TurnRate = req.HomingTurnRate,
 				LastUpdate = 0,
+				Path = req.LaunchPath,
+				Vertical = req.VerticalLaunch,
+				PathGoal = req.HomingPosition,
 			}
 			else nil,
 		Attacker = attacker,
@@ -872,14 +880,7 @@ local function advanceRecord(
 	local target = if model and model.Parent ~= nil then model:FindFirstChild(ROOT_PART) else nil
 	local player = if model then Players:GetPlayerFromCharacter(model) else nil
 	local humanoid = if model then model:FindFirstChildOfClass("Humanoid") else nil
-	if guidance.Goal then
-		guidance.Velocity = Projectile.steer(
-			guidance.Velocity,
-			guidance.Position,
-			toVec(guidance.Goal),
-			guidance.TurnRate * math.min(dt, maxStep)
-		)
-	end
+	local targetPoint = guidance.Goal
 	if
 		target
 		and target:IsA("BasePart")
@@ -888,18 +889,72 @@ local function advanceRecord(
 		and player
 		and services.FactionService.getFaction(player) == Names.Faction.Monster
 	then
-		guidance.Velocity = Projectile.steer(
-			guidance.Velocity,
-			guidance.Position,
-			toVec(target.Position),
-			guidance.TurnRate * math.min(dt, maxStep)
-		)
+		targetPoint = target.Position
 	end
 	local previous = record.State
-	local segment = table.clone(record.Spec)
+	local duration = math.min(dt, maxStep)
+	local fromPoint = fromVec(guidance.Position)
+	local launch = Config.FirePreparation.LaunchPaths
+	local spec = record.Spec
+	local start = fromVec(spec.Origin)
+	if targetPoint ~= nil and guidance.Path == "Ballistic" and duration > 0 then
+		guidance.PathGoal = guidance.PathGoal or targetPoint
+		local goal = guidance.PathGoal
+		local distance = (goal - start).Magnitude
+		local initial = fromVec(spec.Velocity)
+		local flight =
+			math.clamp(distance / initial.Magnitude * launch.Ballistic.DurationFactor, maxStep, spec.Lifetime)
+		local pathStep = math.min(duration, math.max(0, flight - previous.Age))
+		local t = (previous.Age + pathStep) / flight
+		local nextPoint =
+			Projectile.loftedPosition(spec.Origin, toVec(initial.Unit), toVec(goal), distance, t, launch.Ballistic)
+		if pathStep > 0 then
+			guidance.Velocity = toVec((fromVec(nextPoint) - fromPoint) / pathStep)
+		end
+		spec = table.clone(spec)
+		spec.Lifetime = flight
+	elseif targetPoint ~= nil then
+		local cruise = if guidance.Path == "Cruise" then launch.Cruise else nil
+		local ascending = cruise
+			and guidance.Vertical
+			and fromPoint.Y - start.Y < cruise.BoostHeight
+			and guidance.Velocity.y > 0
+		local toward = targetPoint
+		if cruise and not ascending then
+			local flat = Vector3.new(targetPoint.X - fromPoint.X, 0, targetPoint.Z - fromPoint.Z)
+			if flat.Magnitude > cruise.TerminalDistance then
+				local probeAt = fromPoint + flat.Unit * cruise.ProbeAhead
+				local params = RaycastParams.new()
+				params.FilterType = Enum.RaycastFilterType.Include
+				params.FilterDescendantsInstances = { workspace.Terrain }
+				params.IgnoreWater = Config.Projectile.Collision.IgnoreWater
+				local probe = Config.Radar
+				local hit = workspace:Raycast(
+					probeAt + Vector3.new(0, probe.CoordinateProbeHeight, 0),
+					Vector3.new(0, -probe.CoordinateProbeDepth, 0),
+					params
+				)
+				local ground = if hit then hit.Position.Y else Config.Map.GroundY
+				toward = Vector3.new(probeAt.X, ground + cruise.Clearance, probeAt.Z)
+			end
+		end
+		if not ascending then
+			guidance.Velocity =
+				Projectile.steer(guidance.Velocity, guidance.Position, toVec(toward), guidance.TurnRate * duration)
+		end
+	end
+	local segment = table.clone(spec)
 	segment.Origin = guidance.Position
 	segment.Velocity = guidance.Velocity
 	segment.Lifetime -= previous.Age
+	if targetPoint and guidance.Path ~= "Ballistic" and duration > 0 then
+		local velocity = fromVec(guidance.Velocity)
+		local offset = targetPoint - fromPoint
+		if offset.Magnitude <= velocity.Magnitude * duration and velocity:Dot(offset) > 0 then
+			segment.Velocity = toVec(offset / duration)
+			segment.Lifetime = math.min(segment.Lifetime, duration)
+		end
+	end
 	local step, from, to, ended = Projectile.advance(segment, { Age = 0, Travelled = previous.Travelled }, dt, maxStep)
 	step.Age += previous.Age
 	guidance.Position = to

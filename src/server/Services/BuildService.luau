@@ -285,8 +285,8 @@ local function buildStatic(force: boolean)
 		return
 	end
 	clearStatic()
-	local groundY: number = if type(plan.GroundY) == "number" then plan.GroundY else mapService.getGroundY()
-	local data = PlacementProbe.collectStatic(plan, groundY)
+	-- 맵 건물·기지 구조물은 자기 자리의 지면 높이 위에 선다(D-377 2단계 높이 지형). 설치할 건설물의 지면은 Raycast 로 따로 구한다.
+	local data = PlacementProbe.collectStatic(plan, mapService.getGroundYAt)
 	for _, obstacle in data.Obstacles do
 		local bounds = BuildPlacement.bounds(obstacle.Box)
 		SpatialGrid.insert(staticGrid, obstacle.Key, bounds.MinX, bounds.MinZ, bounds.MaxX, bounds.MaxZ)

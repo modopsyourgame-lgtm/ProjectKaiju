@@ -289,6 +289,10 @@ function RoadNetwork.build(ctx: any, nodes: { NodeInput }, obstacles: { Obstacle
 	local landCost, riverCost = rc.LandCost, rc.RiverCost
 	local navMinWidth = cfg.NavMinWidth or math.huge
 	local navBridgeCost = rc.NavBridgeCost or 0
+	-- 경사 비용(D-377 2단계): ctx.HeightAt(도시·기지 평탄지까지 반영한 높이)이 있으면 한 칸 이동의 높이 차 1 stud 마다 landCost × SlopeCost 를 더한다(등고선을 따라가고 가파른 곳을 피한다)
+	local heightAt: ((number, number) -> number)? = ctx.HeightAt
+	local slopeCost = if heightAt ~= nil and cfg.Heights ~= nil then cfg.Heights.Roads.SlopeCost or 0 else 0
+	local cellHeights: { [number]: number } = {}
 	local wideWidth = rc.WideRiverWidth
 	local maxBridge = cfg.MaxBridgeLength
 	-- 표본 간격: 셀 길이를 정수 n 으로 나눈다(셀 중심이 표본 격자 위에 놓이게). 간격 <= min(Raster.CellSize, 셀/4)/2
@@ -668,6 +672,18 @@ function RoadNetwork.build(ctx: any, nodes: { NodeInput }, obstacles: { Obstacle
 					local cost = cell * landCost * (1 + (riverCost - 1) * info.Wet / (n + 1))
 					if info.Navigable then
 						cost += cell * landCost * navBridgeCost -- 항행 물길 위 다리는 상판이 높아(D-377) 되도록 적게 놓는다
+					end
+					if slopeCost > 0 and heightAt ~= nil then
+						local ha, hb = cellHeights[a], cellHeights[b]
+						if ha == nil then
+							ha = heightAt(centerX0 + (a % cols) * cell, centerX0 + (a // cols) * cell)
+							cellHeights[a] = ha
+						end
+						if hb == nil then
+							hb = heightAt(centerX0 + (b % cols) * cell, centerX0 + (b // cols) * cell)
+							cellHeights[b] = hb
+						end
+						cost += landCost * slopeCost * math.abs(hb - ha)
 					end
 					if inUnion[key] then
 						cost *= discount

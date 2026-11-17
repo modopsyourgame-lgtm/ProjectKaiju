@@ -98,6 +98,35 @@ return function(t)
 		expect(plane:GetPivot().Position.Z).toBeNear(origin.Z, 1e-6)
 	end)
 
+	-- D-377 2단계 높이 지형: 활주로가 있는 공군기지는 GroundY 위 8 의 평탄지다. 플레이어가 "지면에 서 있는지"를 평지 GroundY 로 재면 서 있는 높이가 맞지 않아 활주로 방향 선택이 꺼진다.
+	t.test("높이 지형: 평탄지(GroundY 위 8)에 있는 활주로의 장축도 따른다", function()
+		local id = "Mil_PatrolPlane_T1"
+		local world, player = setup(id)
+		local map = world.fakes.MapService
+		map.setHeightField(function()
+			return 8
+		end)
+		local groundTop = map.getGroundYAt(origin.X, origin.Z) -- 28
+		world.moveCharacter(
+			player.Character,
+			Vector3.new(origin.X, groundTop + world.Config.Vehicle.Summon.Field.RootToFoot, origin.Z)
+		)
+		world.setFarmGround(groundTop)
+		map.setBases({
+			{
+				Id = "Air",
+				SummonPads = {},
+				Structures = {
+					{ Kind = "Runway", Center = { x = origin.X, z = origin.Z }, Size = { w = 600, d = 60 }, Yaw = 0 },
+				},
+			},
+		})
+		expect(field(world, player, id)).toEqual({ true, "Ok" })
+		local plane = world.Services.VehicleService.getOwnedVehicles(player)[1]
+		expect(math.abs(plane.PrimaryPart.CFrame.LookVector.X)).toBeNear(1, 1e-6)
+		expect(plane:GetPivot().Position.Z).toBeNear(origin.Z, 1e-6)
+	end)
+
 	t.test("함선은 항행 가능한 가장 가까운 빈 셀을 쓰고 수역이 없으면 거절한다", function()
 		local id = "Mil_Destroyer_T1"
 		local world, player = setup(id)

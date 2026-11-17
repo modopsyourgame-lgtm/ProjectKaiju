@@ -186,6 +186,125 @@ return function(t)
 		end)
 	end)
 
+	-- 높이 지형(D-377 2단계): 기지는 고지대 평탄지에 서므로 구조물 판정 상자의 높이 구간은 그 자리의 지면(MapService.getGroundYAt)에서 시작한다.
+	-- 기지 A(중심 (1000, 1000)) 일대는 GroundY + 150 의 평탄지, 기지 B(중심 (-3000, 1000))는 낮은 땅(GroundY 그대로).
+	t.describe("고지대 기지의 구조물 상자는 그 자리 지면에서 시작한다", function()
+		local ELEVATION = 150
+		local function highlands(x, z)
+			if math.abs(x - 1000) <= 400 and math.abs(z - 1000) <= 400 then
+				return ELEVATION
+			end
+			return 0
+		end
+		local TOP = GROUND + ELEVATION + 16 -- 고지대 Hq 윗면(구조물 높이 16)
+
+		t.test(
+			"가짜 지형이 구조물 파트를 고지대에 놓는다(진짜 MapBuildPlan 과 같은 중심 y = 자리 지면 + h/2)",
+			function()
+				local world = newWorld({ base = { relief = highlands } })
+				expect(world.structureCenter("BaseA/Hq").Y).toBe(GROUND + ELEVATION + 8)
+				expect(world.structureCenter("BaseB/Hq").Y).toBe(GROUND + 8)
+				expect(world.mapGroundYAt(1000, 1000)).toBe(GROUND + ELEVATION)
+			end
+		)
+
+		t.test(
+			"고지대 Hq 는 고지대 높이에서 친 근접 공격에 맞는다(평지 높이 가정이면 수직 도달 밖이라 못 맞는다)",
+			function()
+				local world = newWorld({ base = { relief = highlands } })
+				attack(world, {
+					Origin = Vector3.new(1000, GROUND + ELEVATION + 10, 1045),
+					Direction = Vector3.new(0, 0, -1),
+					Range = MELEE.Range,
+				})
+				expect(world.Base.getStructureHp("BaseA/Hq")).toBe(4000 - HIT)
+				expect(world.Base.getCounters().MeleeHits).toBe(1)
+			end
+		)
+
+		t.test(
+			"고지대 Hq 는 평지 높이(아래쪽)에서 친 공격에는 맞지 않는다 — 상자가 실제 높이에 있다",
+			function()
+				local world = newWorld({ base = { relief = highlands } })
+				attack(world, {
+					Origin = Vector3.new(1000, GROUND + 10, 1045),
+					Direction = Vector3.new(0, 0, -1),
+					Range = MELEE.Range,
+				})
+				expect(world.Base.getStructureHp("BaseA/Hq")).toBe(4000)
+				expect(world.Base.getCounters().MeleeHits).toBe(0)
+			end
+		)
+
+		t.test(
+			"수직 도달 경계가 고지대 윗면에서 잰다(윗면 + VerticalReach 는 맞고 +1 은 안 맞는다)",
+			function()
+				for _, case in { { TOP + MELEE.VerticalReach, true }, { TOP + MELEE.VerticalReach + 1, false } } do
+					local world = newWorld({ base = { relief = highlands } })
+					attack(world, {
+						Origin = Vector3.new(1000, case[1], 1045),
+						Direction = Vector3.new(0, 0, -1),
+						Range = MELEE.Range,
+					})
+					expect(world.Base.getStructureHp("BaseA/Hq") < 4000).toBe(case[2])
+				end
+			end
+		)
+
+		t.test(
+			"아래쪽 경계도 고지대 지면에서 잰다(지면 - VerticalReach 는 맞고 -1 은 안 맞는다)",
+			function()
+				local floor = GROUND + ELEVATION
+				for _, case in { { floor - MELEE.VerticalReach, true }, { floor - MELEE.VerticalReach - 1, false } } do
+					local world = newWorld({ base = { relief = highlands } })
+					attack(world, {
+						Origin = Vector3.new(1000, case[1], 1045),
+						Direction = Vector3.new(0, 0, -1),
+						Range = MELEE.Range,
+					})
+					expect(world.Base.getStructureHp("BaseA/Hq") < 4000).toBe(case[2])
+				end
+			end
+		)
+
+		t.test(
+			"구조물마다 자기 자리의 지면을 쓴다 — 같은 맵의 낮은 기지 B 는 평지 높이에서 맞는다",
+			function()
+				local world = newWorld({ base = { relief = highlands } })
+				-- 기지 B 의 Hq 자리는 계획에서 읽는다
+				local hq = nil
+				for _, structure in world.fakes.MapService.getBase("BaseB").Structures do
+					if structure.Id == "BaseB/Hq" then
+						hq = structure
+					end
+				end
+				expect(hq ~= nil).toBe(true)
+				attack(world, {
+					Origin = Vector3.new(hq.Center.x, GROUND + 5, hq.Center.z + hq.Size.d / 2 + 10),
+					Direction = Vector3.new(0, 0, -1),
+					Range = MELEE.Range,
+				})
+				expect(world.Base.getStructureHp("BaseB/Hq")).toBe(4000 - HIT)
+				expect(world.Base.getStructureHp("BaseA/Hq")).toBe(4000)
+			end
+		)
+
+		t.test(
+			"기본(평지) 가짜 지형이면 전과 같다 — 윗면 36 에서 VerticalReach 위까지 맞는다",
+			function()
+				local world = newWorld()
+				expect(world.mapGroundYAt(1000, 1000)).toBe(GROUND)
+				expect(world.fakes.MapService.getHeightGrid()).toBeNil()
+				attack(world, {
+					Origin = Vector3.new(1000, GROUND + 16 + MELEE.VerticalReach, 1045),
+					Direction = Vector3.new(0, 0, -1),
+					Range = MELEE.Range,
+				})
+				expect(world.Base.getStructureHp("BaseA/Hq") < 4000).toBe(true)
+			end
+		)
+	end)
+
 	t.describe("가까운 순 상한과 HP 0 구조물", function()
 		t.test("후보가 5개여도 가까운 3개만 맞는다(MaxStructuresPerAttack)", function()
 			local world = newWorld({ base = { bases = { rowBase() } } })

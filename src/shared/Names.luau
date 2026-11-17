@@ -62,7 +62,7 @@ return {
 		-- 5b단계 감지 공유·항공형 비행(docs/stages/stage-5b.md §5)
 		MonsterFlying = "MonsterFlying", -- Character: 괴수가 지금 비행 중인가(boolean). 서버(FlightService)만 설정한다. 항공형이 아니거나 한 번도 뜨지 않았으면 nil/false. 클라이언트 FlightController 가 이 값에 반응해 제약을 만들고 지운다
 		MonsterFlightSpeed = "MonsterFlightSpeed", -- Character: 비행 수평 최고 속도(number, studs/초). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(= Flight.limits(cfg, 능력치 WalkSpeed).Horizontal). 클라이언트 FlightController 가 목표 속도에 쓴다(지상 속도 배율의 영향을 받지 않는다)
-		MonsterFlightBaseY = "MonsterFlightBaseY", -- Character: 비행 고도의 기준 높이(number, studs). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(맵 계획의 GroundY, 계획이 없으면 이륙 순간 루트 높이). 고도 = 루트 Y - 이 값. 서버 점검·클라이언트 HUD·고도 제한이 같은 값을 쓴다
+		MonsterFlightBaseY = "MonsterFlightBaseY", -- Character: 비행 고도의 기준 높이(number, studs). 서버가 이륙 때 MonsterFlying 보다 먼저 설정(이륙 자리의 계획 지면 높이 getGroundYAt, 베일만 평지 GroundY, 계획이 없으면 이륙 순간 루트 높이). 고도 = 루트 Y - 이 값. 서버 점검·클라이언트 HUD·고도 제한이 같은 값을 쓴다
 		DetectionScale = "DetectionScale", -- 차량 Model 또는 캐릭터 Model: 괴수 감지 거리 배율(number, 없으면 1). 10단계 반사판 개조가 1 미만 값을 설정한다(5b 는 읽기만). 서버가 쓰고 서버만 읽는다
 		-- 6a단계 차량 공통(docs/stages/stage-6a.md §5). 차량 Model 의 Attribute 는 VehicleService 만 쓴다(모든 클라이언트가 읽을 수 있다). OwnerUserId(위)도 차량 Model 에 쓴다(소유자 있는 소환 차량만, 맵 기본 차량은 nil)
 		VehicleHideOccupants = "VehicleHideOccupants",

@@ -290,6 +290,61 @@ return function(t)
 			end
 		)
 
+		-- D-377 2단계 높이 지형: 항공 고도는 지형이 아니라 GroundY 고정 기준면(BaseY = MapService.getGroundY())에서 잰다. 산·고지 기지 위를 나는 것은 정상이고
+		-- (최고봉 약 375 위 PeakMargin 만큼의 여유가 MaxHeight 안에 이미 있다), 산 속(지형 아래)으로 들어가는 것은 물리 충돌이 막는다 — 점검은 기준면 아래로 빠지는 것만 본다.
+		t.test(
+			"높이 지형: 최고봉(GroundY + 375) 위 PeakMargin 만큼 높이(고도 475)에서도 정상이고, 고지 기지(176) 이륙·이착륙 높이도 정상이다",
+			function()
+				local MapCfg = t.load("shared/Config/Map")
+				local groundY = MapCfg.GroundY
+				local peak = 0
+				for _, range in MapCfg.Heights.Ranges do
+					peak = math.max(peak, range.Max)
+				end
+				local check = fresh(vec(0, groundY + MapCfg.Heights.Bases.BaseNorthwest + 3, 0))
+				-- 기지에서 이륙해 봉우리 위(고도 peak + PeakMargin)로 올라가는 위치들은 전부 고도 위반이 아니다(속도는 한도를 풀고 고도만 본다)
+				for _, altitude in
+					{
+						MapCfg.Heights.Bases.BaseNorthwest + 3,
+						MapCfg.Heights.Bases.BaseAir + 3,
+						peak + MapCfg.Heights.PeakMargin,
+						Aircraft.Altitude.MaxHeight,
+					}
+				do
+					local _, verdict =
+						step(check, vec(500, groundY + altitude, 0), TICK, { BaseY = groundY, MaxSpeed = 1e6 })
+					expect(verdict.Stop).toBe(false)
+					expect(verdict.Height).toBe(altitude)
+				end
+			end
+		)
+
+		t.test(
+			"높이 지형: 고도 판정은 y 로만 정해지고 x·z 위치(어느 산 위인지)와 무관하다 — 하한은 기준면 아래(월드 밑)만 막는다",
+			function()
+				local groundY = t.load("shared/Config/Map").GroundY
+				local check = fresh(vec(0, groundY + 200, 0))
+				local outcomes = {}
+				for _, spot in
+					{ vec(0, groundY + 200, 0), vec(300, groundY + 200, -300), vec(-400, groundY + 200, 100) }
+				do
+					local _, verdict = step(check, spot, TICK, { BaseY = groundY, MaxSpeed = 1e6 })
+					table.insert(outcomes, { verdict.Stop, verdict.Height })
+				end
+				expect(outcomes[1]).toEqual({ false, 200 })
+				expect(outcomes[2]).toEqual(outcomes[1])
+				expect(outcomes[3]).toEqual(outcomes[1])
+				local _, below = step(
+					check,
+					vec(300, groundY + Aircraft.Altitude.MinHeight - 0.5, -300),
+					TICK,
+					{ BaseY = groundY, MaxSpeed = 1e6 }
+				)
+				expect(below.Stop).toBe(true)
+				expect(below.Reason).toBe(AircraftCheck.Reason.Altitude)
+			end
+		)
+
 		t.test(
 			"맵 경계(±Half)를 ServerMargin 넘게 벗어나면 즉시 Stop(Bounds)(x·z·음수 모두), 경계는 통과",
 			function()

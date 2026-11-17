@@ -254,6 +254,46 @@ return function(t)
 	end)
 
 	t.describe("소환 성공: 패드 위에 차량이 생기고 소유가 등록된다", function()
+		-- D-377 2단계 높이 지형: 기지는 높이가 다른 평탄지다(북부 구릉 64·서북 산지 176·나머지 8). 패드 윗면 = 패드 자리의 지면 높이 + 패드 두께라 소환 높이도 패드 자리의 지면을 따라야 한다.
+		-- 평지 GroundY 로 놓으면 고지 기지에서는 차량이 땅속에 묻힌다.
+		t.test(
+			"높이 지형: 패드가 있는 평탄지의 높이만큼 차량이 높게 생긴다(묻히지도 뜨지도 않는다)",
+			function()
+				local function summonedY(heightAtPad)
+					local world = newWorld()
+					if heightAtPad ~= nil then
+						world.fakes.MapService.setHeightField(function(x)
+							return if x > 0 then heightAtPad else 8 -- BaseA(x > 0) 는 이 높이, BaseB(x < 0) 는 8
+						end)
+					end
+					local player = addSoldier(world, "A")
+					world.unlock(player, "Mil_Tank_T1")
+					expect({ summon(world, player, "Mil_Tank_T1") }).toEqual({ true, "Ok" })
+					return pivotOf(world.Vehicle.getOwnedVehicles(player)[1]).Y, world
+				end
+				local flatY, flatWorld = summonedY(nil)
+				local plateauY = summonedY(176)
+				expect(plateauY - flatY).toBeNear(176, 1e-6) -- 서북 기지 평탄지 높이만큼 위
+				-- 바닥 접점 = 패드 윗면 + 여유(= 위의 평지 식과 같은 식에 지면 높이만 달라진다)
+				local spec = flatWorld.load("Shared/Assets/Vehicles").Mil_Tank_T1
+				local cfg = flatWorld.cfg
+				local groundY = flatWorld.Config.Map.GroundY
+				expect(plateauY).toBeNear(
+					groundY + 176 + cfg.Summon.PadTopThickness + cfg.Summon.SpawnClearance + spec.Size[2] / 2,
+					1e-6
+				)
+				-- 같은 세계에서도 패드마다 다르다: BaseB(x < 0) 패드는 8
+				local world = newWorld()
+				world.fakes.MapService.setHeightField(function(x)
+					return if x > 0 then 176 else 8
+				end)
+				local player = addSoldier(world, "B", BASE_B)
+				world.unlock(player, "Mil_Tank_T1")
+				expect({ summon(world, player, "Mil_Tank_T1") }).toEqual({ true, "Ok" })
+				expect(pivotOf(world.Vehicle.getOwnedVehicles(player)[1]).Y - flatY).toBeNear(8, 1e-6)
+			end
+		)
+
 		t.test(
 			"패드 중심·방향·높이(윗면 + 여유 + 바닥 오프셋), 태그·Attribute·프롬프트·좌석 잠금",
 			function()

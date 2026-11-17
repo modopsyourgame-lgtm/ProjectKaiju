@@ -350,6 +350,9 @@ return function(t)
 				for _, key in { "CheckInterval", "StallAllowanceSeconds", "MaxHeightAboveGround", "ForcedLockSeconds" } do
 					t.expect(isPositive(check[key])).toBe(true)
 				end
+				-- D-377 2단계 높이 지형: 다리 상판으로 보는 여유(DeckMargin = 차폭의 절반 + 여유)는 0 이상의 유한한 수다
+				t.expect(type(check.DeckMargin) == "number" and check.DeckMargin >= 0 and check.DeckMargin < math.huge)
+					.toBe(true)
 			end
 		)
 

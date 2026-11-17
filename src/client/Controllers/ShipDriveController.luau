@@ -63,7 +63,7 @@ type State = {
 	client: any, -- Config.Ship.Client
 	vehicleClient: any, -- Config.Vehicle.Client (InputSource 를 6a 와 같이 쓴다)
 	groundY: number, -- Config.Map.GroundY
-	waterDrop: number, -- Config.Map.WaterDrop (수면 높이 = GroundY - WaterDrop. 서버 MapService.getWaterY() 와 같은 식)
+	waterDrop: number, -- Config.Map.WaterDrop (수면 높이 = GroundY - WaterDrop. 서버 MapService.getWaterY() 와 같은 식. 높이 지형(D-377)은 육지 윗면만 올릴 뿐 수면은 어디서나 이 한 값이라 함선 규칙은 그대로다)
 	waitTimeout: number,
 	deadzone: number,
 	rig: Rig?, -- 함선 제약(없으면 운전 중이 아니다)

@@ -216,6 +216,207 @@ return function(t)
 		end)
 	end)
 
+	-- D-377 2단계 높이 지형: 지면이 어디에나 GroundY 인 평지가 아니다(구릉 40~96·산지 150~270·봉우리 최대 약 375, 기지 평탄지 8~176, 다리 상판 약 127).
+	-- 서버는 차량 자리의 받침 높이 함수(GroundAt)를 넘긴다. 평지 BaseY 로만 재면 산·언덕 위 정상 주행이 '공중에 뜸'으로 읽혀 강제 하차된다.
+	t.describe("지면 높이 함수(GroundAt): 높이 지형 위의 지면 위 높이", function()
+		-- x 를 따라 오르는 비탈: 높이 = x × 0.5 (x = 750 에서 375, 최고봉 규모)
+		local function slope(x)
+			return 20 + math.max(0, x) * 0.5
+		end
+		local function climb(extra)
+			local check = Check.newCheck(pos(0, slope(0) + 2, 0), 0)
+			local verdict
+			for tick = 1, 40 do
+				local x = tick * TOP * 0.5 -- 한도 안의 속도(수평)
+				local input = { Position = pos(x, slope(x) + 2, 0), Now = tick * 0.5, MaxSpeed = TOP }
+				for key, value in extra do
+					input[key] = value
+				end
+				check, verdict = Check.checkStep(CFG, check, input)
+				if verdict.Stop then
+					return check, verdict, tick
+				end
+			end
+			return check, verdict, nil
+		end
+
+		t.test(
+			"산비탈을 한도 속도로 올라가도(지면 위 2 studs) 위반이 아니다 — 평지 BaseY 로 재면 같은 주행이 Height 로 멈춘다",
+			function()
+				local _, verdict, stoppedAt = climb({ GroundAt = slope, BaseY = 20 })
+				expect(stoppedAt).toBeNil()
+				expect(verdict.Stop).toBe(false)
+				expect(verdict.Height).toBeNear(2, 1e-9)
+				-- 같은 주행을 평지 기준(BaseY 만)으로 재면 높이가 60 을 넘는 시점에 Stop(Height) — GroundAt 이 필요한 이유
+				local _, flat, flatStop = climb({ BaseY = 20 })
+				expect(flat.Stop).toBe(true)
+				expect(flat.Reason).toBe(Check.Reason.Height)
+				expect(flatStop).never.toBeNil()
+			end
+		)
+
+		t.test(
+			"고지 위(지면 376)에서 지면 위 높이는 GroundAt 기준이다: 한도(60)까지 통과, 넘으면 즉시 Stop(Height)",
+			function()
+				local function ground()
+					return 376
+				end
+				local check = Check.newCheck(pos(0, 376, 0), 0)
+				local _, edge = Check.checkStep(
+					CFG,
+					check,
+					{ Position = pos(0, 376 + 60, 0), Now = 0.5, MaxSpeed = TOP, GroundAt = ground }
+				)
+				expect(edge.Stop).toBe(false)
+				expect(edge.Height).toBe(60)
+				local _, airborne = Check.checkStep(
+					CFG,
+					check,
+					{ Position = pos(0, 376 + 60.01, 0), Now = 0.5, MaxSpeed = TOP, GroundAt = ground }
+				)
+				expect(airborne.Stop).toBe(true)
+				expect(airborne.Reason).toBe(Check.Reason.Height)
+				expect(airborne.ReturnTo).toEqual({ x = 0, y = 376, z = 0 })
+			end
+		)
+
+		t.test(
+			"GroundAt 은 차량의 x·z 로 불린다(자리마다 다른 지면): 같은 높이도 낮은 골짜기 위에서는 위반",
+			function()
+				local function ground(x)
+					if x < 100 then
+						return 20 -- 평야
+					end
+					return 200 -- 고지 기지 평탄지
+				end
+				local check = Check.newCheck(pos(0, 22, 0), 0)
+				local _, onPlain = Check.checkStep(
+					CFG,
+					check,
+					{ Position = pos(50, 222, 0), Now = 0.5, MaxSpeed = TOP, GroundAt = ground }
+				)
+				expect(onPlain.Stop).toBe(true) -- 평야 위 202 높이는 공중
+				expect(onPlain.Height).toBe(202)
+				local _, onPlateau = Check.checkStep(
+					CFG,
+					check,
+					{ Position = pos(120, 222, 0), Now = 0.5, MaxSpeed = TOP, GroundAt = ground }
+				)
+				expect(onPlateau.Stop).toBe(false) -- 고지 위 22 높이는 정상
+				expect(onPlateau.Height).toBe(22)
+			end
+		)
+
+		t.test(
+			"다리 상판처럼 격자보다 높은 받침 위(127)도 정상이고, 다리 밖에서 같은 높이는 위반이다",
+			function()
+				local function ground(x)
+					return if math.abs(x) <= 10 then 147 else 20 -- 폭 20 다리(상판 147) · 그 밖 지면 20
+				end
+				local check = Check.newCheck(pos(0, 149, 0), 0)
+				local _, onBridge = Check.checkStep(
+					CFG,
+					check,
+					{ Position = pos(5, 149, 0), Now = 0.5, MaxSpeed = TOP, GroundAt = ground }
+				)
+				expect(onBridge.Stop).toBe(false)
+				expect(onBridge.Height).toBe(2)
+				local _, offBridge = Check.checkStep(
+					CFG,
+					check,
+					{ Position = pos(30, 149, 0), Now = 0.5, MaxSpeed = TOP, GroundAt = ground }
+				)
+				expect(offBridge.Stop).toBe(true)
+				expect(offBridge.Reason).toBe(Check.Reason.Height)
+			end
+		)
+
+		t.test(
+			"GroundAt 이 우선이고, 모르면(nil·유한하지 않은 값) BaseY 로 되돌아간다",
+			function()
+				local check = Check.newCheck(pos(0, 100, 0), 0)
+				local at = pos(0, 130, 0)
+				local function reading(extra)
+					local input = { Position = at, Now = 0.5, MaxSpeed = TOP }
+					for key, value in extra do
+						input[key] = value
+					end
+					local _, verdict = Check.checkStep(CFG, check, input)
+					return verdict
+				end
+				-- BaseY 0 이면 130 은 공중, GroundAt 이 100 이라고 하면 30 이라 정상(GroundAt 우선)
+				local prefer = reading({
+					BaseY = 0,
+					GroundAt = function()
+						return 100
+					end,
+				})
+				expect(prefer.Stop).toBe(false)
+				expect(prefer.Height).toBe(30)
+				-- GroundAt 이 nil·NaN·무한대를 주면 모르는 것: BaseY(0)로 잰다 → 공중
+				for _, unknown in { "<nil>", 0 / 0, math.huge, -math.huge } do
+					local verdict = reading({
+						BaseY = 0,
+						GroundAt = function()
+							if unknown == "<nil>" then
+								return nil
+							end
+							return unknown
+						end,
+					})
+					expect(verdict.Stop).toBe(true)
+					expect(verdict.Reason).toBe(Check.Reason.Height)
+					expect(verdict.Height).toBe(130)
+				end
+				-- 둘 다 모르면 이 검사를 건너뛴다
+				local none = reading({
+					GroundAt = function()
+						return nil
+					end,
+				})
+				expect(none.Stop).toBe(false)
+				expect(none.Height).toBeNil()
+			end
+		)
+
+		t.test(
+			"GroundAt 은 점검마다 현재 위치의 x·z 만 받는다(다른 값·표를 만들지 않는다)",
+			function()
+				local seen = {}
+				local check = Check.newCheck(pos(7, 22, -9), 0)
+				Check.checkStep(CFG, check, {
+					Position = pos(7, 22, -9),
+					Now = 0.5,
+					MaxSpeed = TOP,
+					GroundAt = function(...)
+						table.insert(seen, { ... })
+						return 20
+					end,
+				})
+				expect(#seen).toBe(1)
+				expect(seen[1]).toEqual({ 7, -9 })
+			end
+		)
+
+		t.test(
+			"경과 시간이 0 이하여도 Height 값은 GroundAt 으로 보고한다(판정은 안 한다)",
+			function()
+				local check = Check.newCheck(pos(0, 30, 0), 10)
+				local after, verdict = Check.checkStep(CFG, check, {
+					Position = pos(0, 500, 0),
+					Now = 10,
+					MaxSpeed = TOP,
+					GroundAt = function()
+						return 400
+					end,
+				})
+				expect(verdict.Stop).toBe(false)
+				expect(verdict.Height).toBe(100)
+				expect(after).toEqual(check)
+			end
+		)
+	end)
+
 	t.describe("비정상 입력", function()
 		t.test("위치가 유한하지 않으면 즉시 Stop(Invalid), 어떤 축이든", function()
 			local check = Check.newCheck(pos(1, 2, 3), 0)

@@ -38,15 +38,20 @@ return {
 		ClassifyMargin = 8, -- 임시값: 타일이 "전부 육지/전부 깊은 바다"인지 판정할 때 더하는 안전 여유(studs)
 		LandMaterial = "Grass", -- 임시값: 육지 재질(Enum.Material 항목 이름). 색은 바꾸지 않는다(SetMaterialColor 쓰지 않음)
 		BedMaterial = "Sand", -- 임시값: 바다·강 바닥 재질(Enum.Material 항목 이름)
-		MaxOps = 4000, -- 임시값: 연산(Block + Voxels) 개수 상한. 넘으면 계획 생성이 error
-		MaxVoxelCells = 24000000, -- 임시값(D-377: 새 맵은 물길·해안이 길어 1600만 → 2400만. 2단계 높이 지형에서 다시 잰다): WriteVoxels 로 쓰는 복셀 칸 수 합계 상한. 넘으면 error
+		BedThickness = 8, -- 임시값(D-377): 물 바닥 아래 Bed(모래) 층 두께. 그 아래는 Land 고체다(VoxelSize 의 배수). Voxels 연산이 깊은 고체 부분을 Block 으로 덜어 내는 데 쓴다
+		MaxBandCells = 16, -- 임시값(D-377): 기복이 있는 육지 타일을 한 Voxels 연산으로 쓸 수 있는 세로 칸 수(밴드 높이 / VoxelSize). 넘으면 타일을 쪼갠다
+		OpOverheadCells = 3000, -- 임시값(D-377): 타일을 한 번에 낼지 4등분할지 비교할 때 연산 하나의 비용을 이 칸 수로 환산한다(WriteVoxels·FillBlock 호출 오버헤드 가정)
+		MaxOpCells = 400000, -- 임시값(D-377): Voxels 연산 하나의 칸 수 상한(밴드 타일). 넘으면 타일을 쪼갠다
+		MaxOps = 8000, -- 임시값: 연산(Block + Voxels) 개수 상한. 넘으면 계획 생성이 error
+		MaxVoxelCells = 48000000, -- 임시값(D-377: 새 맵 + 높이 지형 약 3950만 칸 → 4800만. Studio 에서 생성 시간을 재서 조정한다): WriteVoxels 로 쓰는 복셀 칸 수 합계 상한. 넘으면 error
 		VoxelChunkTimeWarnSeconds = 2, -- 임시값: WriteVoxels 한 번이 이보다 오래 걸리면 경고 로그(측정용)
 		VoxelCostCells = 4096, -- 임시값: 진행률·시간 분할에서 Voxels 연산 하나의 비용 = 칸 수 / 이 값(Block 한 개 = 비용 1)
 	},
 
 	-- 인스턴스(Logic/MapBuildPlan → Services/MapBuilder). 맵 파트는 전부 Anchored. 건물·도로·나무는 이름표 없음(AssetSpec.ShowLabel = false).
 	Parts = {
-		RoadTopOffset = 0.3, -- 임시값: 도로 윗면 = GroundY + 이 값(지형 윗면과의 z-파이팅 방지)
+		RoadTopOffset = 0.3, -- 임시값: 도로 윗면 = GroundY + 도로 단면 높이 + 이 값(지형 윗면과의 z-파이팅 방지)
+		ProfileTolerance = 0.4, -- 임시값 (studs, D-377 2단계): 도로·다리 단면 정점을 이 높이 오차 안에서 직선으로 합쳐 파트 수를 줄인다
 		BridgeTopOffset = 0.8, -- 임시값: 다리 윗면 = GroundY + 이 값(도로 끝과 겹치는 곳의 z-파이팅 방지로 도로보다 높게)
 		RoadEndExtend = 0.5, -- 임시값: 도로 선분 양 끝을 폭 × 이 값 만큼 늘려 꺾이는 곳의 틈을 메운다(같은 색·같은 높이라 겹쳐도 보이지 않는다)
 		MaxPartLength = 2000, -- 임시값: 파트 한 변 상한(studs). Roblox Part.Size 는 축마다 2048 로 잘리므로 여유를 두고, 도로 선분이 이보다 길면 같은 Yaw 의 조각으로 나눈다
@@ -67,10 +72,12 @@ return {
 		MaxRecordsPerFolder = 8000, -- 임시값: 폴더 하나의 자식 수 상한
 	},
 
-	-- 스폰 높이·안전장치(Logic/SpawnRules). Land/Road 높이는 기존 Config.Spawn.SpawnHeightOffset(= 5) 를 쓴다.
+	-- 스폰 높이·안전장치(Logic/SpawnRules). Land/Road 높이는 그 점의 지면 높이(높이 격자) + 기존 Config.Spawn.SpawnHeightOffset(= 5) 를 쓴다.
 	Spawn = {
 		SeaHeightOffset = 3, -- 임시값: Sea 점의 높이 = WaterY + 이 값(수면 위에서 떨어져 물에 들어간다)
-		FallbackPosition = { X = 0, Z = 0 }, -- 임시값: 후보가 하나도 없을 때(그리고 공급자가 nil 을 돌려줄 수 없을 때)의 마지막 위치
+		-- 임시값(D-377 2단계): 후보가 하나도 없을 때(그리고 공급자가 nil 을 돌려줄 수 없을 때)의 마지막 위치. 새 맵의 (0, 0) 은 내해(만)라서
+		-- 서쪽 평지(남서 공군기지 북쪽 공터, 육지·물과 400 이상·건물 1900 이상·기지 영역 390 떨어짐, 높이 약 4 의 평탄한 곳)로 옮겼다. 시험이 육지·기지 밖·건물 밖을 지킨다.
+		FallbackPosition = { X = -3000, Z = 2200 },
 		FallbackExtraHeight = 40, -- 임시값: 마지막 위치일 때 SpawnHeightOffset 에 더하는 높이(건물 위에 겹치지 않게)
 	},
 }

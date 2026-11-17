@@ -6,7 +6,7 @@
 -- 켜짐 조건 = Config.Debug.CombatDummies.Enabled 이고 (StudioOnly 가 아니거나 RunService:IsStudio()). 꺼져 있으면 Init·Start 가 아무것도 하지 않는다.
 -- Start(대기 가능): 맵이 준비될 때까지 MapWaitTimeout 초 기다린 뒤 위치를 정한다.
 --   · 맵 계획이 있으면: 군 = 기지마다 첫 점부터 PerMilitaryBase 개(그 점들의 부채꼴), 민간 = 앞에서부터 PerCivilianSpawns 개 점.
---     각 점의 Yaw 방향 앞 DistanceFromSpawn 에 하나씩 둔다. 높이 = MapService.getGroundY() + HeightOffset(몸통 아랫면 기준).
+--     각 점의 Yaw 방향 앞 DistanceFromSpawn 에 하나씩 둔다. 높이 = 그 자리의 지면 높이(MapService.getGroundYAt(x, z), 높이 지형 D-377) + HeightOffset(몸통 아랫면 기준).
 --   · 맵이 없거나 실패(시간 초과)면: Config.Spawn.Pads 의 군·민간 패드 근처(패드 윗면 위, 정북 방향 부채꼴).
 -- 죽으면 RespawnSeconds 뒤 Destroy 하고 같은 CFrame 에 새로 만든다(Humanoid 는 죽으면 되살릴 수 없다). 대기는 task.delay + 서비스 Janitor 로 취소된다.
 
@@ -129,11 +129,14 @@ local function placementCFrame(x: number, y: number, z: number, yawDegrees: numb
 	return CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(yawDegrees + TURN_AROUND_DEGREES), 0)
 end
 
--- 맵 계획의 스폰 점 주변 위치 목록
+-- 맵 계획의 스폰 점 주변 위치 목록. 더미 높이는 더미가 서는 자리(x, z)마다 그 자리의 지면 높이(MapService.getGroundYAt, D-377 2단계 높이 지형)로 정한다:
+-- 기지 평탄지(8~176)·도시 단지(40~88)·언덕에서 모두 지면 위에 선다(평지 GroundY 로 재면 고지대 기지 앞 더미가 땅에 묻힌다).
 local function mapPlacements(map: any): { CFrame }
 	local cfg = dummyConfig()
 	local plan = map.getPlan()
-	local y = centerY(map.getGroundY())
+	local function standY(x: number, z: number): number
+		return centerY(map.getGroundYAt(x, z))
+	end
 	local cframes: { CFrame } = {}
 
 	-- 군: 기지(첫 등장 순서)마다 첫 점부터 PerMilitaryBase 개 점, 그 점들의 부채꼴
@@ -154,7 +157,7 @@ local function mapPlacements(map: any): { CFrame }
 			local point = points[index]
 			local yaw = point.Yaw + fanOffset(index, count)
 			local x, z = pointAhead(point.x, point.z, yaw, cfg.DistanceFromSpawn)
-			table.insert(cframes, placementCFrame(x, y, z, yaw))
+			table.insert(cframes, placementCFrame(x, standY(x, z), z, yaw))
 		end
 	end
 
@@ -162,7 +165,7 @@ local function mapPlacements(map: any): { CFrame }
 	for index = 1, math.min(cfg.PerCivilianSpawns, #plan.Spawn.Civilian) do
 		local point = plan.Spawn.Civilian[index]
 		local x, z = pointAhead(point.x, point.z, point.Yaw, cfg.DistanceFromSpawn)
-		table.insert(cframes, placementCFrame(x, y, z, point.Yaw))
+		table.insert(cframes, placementCFrame(x, standY(x, z), z, point.Yaw))
 	end
 	return cframes
 end

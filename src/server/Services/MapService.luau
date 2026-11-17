@@ -38,6 +38,7 @@ local MapBuildPlan = require(Logic:WaitForChild("MapBuildPlan"))
 local SpawnRules = require(Logic:WaitForChild("SpawnRules"))
 local SpawnPlan = require(Logic:WaitForChild("SpawnPlan"))
 local NavMask = require(Logic:WaitForChild("NavMask"))
+local MapHeight = require(Logic:WaitForChild("MapHeight"))
 local MapProgress = require(Logic:WaitForChild("MapProgress"))
 local TimeSlicer = require(Logic:WaitForChild("TimeSlicer"))
 local Util = Shared:WaitForChild("Util")
@@ -134,6 +135,26 @@ function MapService.getGroundY(): number
 	return Config.Map.GroundY
 end
 
+-- 높이 격자(Plan.Terrain.Height, D-377 2단계). 계획이 없거나 격자가 없으면 nil.
+function MapService.getHeightGrid(): any
+	if currentPlan ~= nil and currentPlan.Terrain ~= nil then
+		return currentPlan.Terrain.Height
+	end
+	return nil
+end
+
+-- (x, z) 의 육지 지면 월드 Y(= GroundY + 높이 격자 값). 계획이 없으면 Config.Map.GroundY. 물 위에서는 "그 자리가 육지였다면"의 값이라 수면은 getWaterY 를 쓴다.
+function MapService.getGroundYAt(x: number, z: number): number
+	if currentPlan == nil then
+		return Config.Map.GroundY
+	end
+	local grid = if currentPlan.Terrain ~= nil then currentPlan.Terrain.Height else nil
+	if grid == nil then
+		return currentPlan.GroundY
+	end
+	return currentPlan.GroundY + MapHeight.at(grid, x, z)
+end
+
 function MapService.getWaterY(): number
 	if currentPlan ~= nil then
 		return currentPlan.WaterY
@@ -154,8 +175,9 @@ function MapService.pickSpawn(faction: string): any
 	if currentPlan == nil or spawnState == nil or spawnRng == nil then
 		return nil
 	end
+	-- 지면 높이 = 그 점의 높이 격자 값(D-377 2단계): 기지(평탄지 8~176)·산지 가장자리 괴수 점도 땅에 묻히지 않게 점마다 높이를 읽는다
 	local pose, source = SpawnRules.pick(
-		{ SpawnPlan = SpawnPlan },
+		{ SpawnPlan = SpawnPlan, GroundYAt = MapService.getGroundYAt },
 		Config.MapBuild.Spawn,
 		Config.Spawn.SpawnHeightOffset,
 		currentPlan,
@@ -339,7 +361,12 @@ local function runPipeline(run: number, setPhase: (string) -> ())
 			setProgress("Terrain", done, total)
 		end,
 		ChunkData = function(op: any)
-			return TerrainPlan.chunkData(buildConfig.Terrain, plan, { Coast = MapKit.Coast, River = MapKit.River }, op)
+			return TerrainPlan.chunkData(
+				buildConfig.Terrain,
+				plan,
+				{ Coast = MapKit.Coast, River = MapKit.River, MapHeight = MapHeight },
+				op
+			)
 		end,
 	}
 	if debugConfig.MapSkipTerrain then
@@ -356,8 +383,12 @@ local function runPipeline(run: number, setPhase: (string) -> ())
 		)
 	else
 		workspace:SetAttribute(Names.Attr.MapPlanHash, nil) -- 도중에 실패한 지형을 "맞는 지형"으로 오인하지 않게 먼저 지운다
-		local terrainResult =
-			TerrainPlan.build(buildConfig.Terrain, plan, { Coast = MapKit.Coast, River = MapKit.River }, step)
+		local terrainResult = TerrainPlan.build(
+			buildConfig.Terrain,
+			plan,
+			{ Coast = MapKit.Coast, River = MapKit.River, MapHeight = MapHeight },
+			step
+		)
 		checkRun(run)
 		local stats = TerrainWriter.apply(terrainEnv, terrainResult)
 		checkRun(run)
@@ -391,8 +422,12 @@ local function runPipeline(run: number, setPhase: (string) -> ())
 	if debugConfig.MapSkipInstances then
 		Log.info(LOG_TAG, "인스턴스 단계 건너뜀(Config.Debug.MapSkipInstances)")
 	else
-		local buildResult =
-			MapBuildPlan.build(buildConfig, plan, { Kinds = MapKinds, Assets = MapAssets, Names = Names }, step)
+		local buildResult = MapBuildPlan.build(
+			buildConfig,
+			plan,
+			{ Kinds = MapKinds, Assets = MapAssets, Names = Names, MapHeight = MapHeight },
+			step
+		)
 		checkRun(run)
 		local stats = MapBuilder.build({
 			workspace = workspace,

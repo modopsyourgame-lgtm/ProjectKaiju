@@ -595,7 +595,7 @@ end
 -- 스폰 위치 공급자: 선택을 잠그고(공급자 둘 사이 선택 변경 경쟁 방지) 서식지 표면의 점을 고른다.
 -- 맵이 준비되지 않았으면(플랜이 없거나, 플랜은 있어도 생성이 실패·진행 중이라 isReady() 가 거짓) 맵 서비스가 없을 때와 같이 nil(임시 패드가 남아 있다).
 --   MapService.failRun 은 플랜을 지우지 않고 임시 패드를 남기므로 플랜만 보면 지형이 없는 허공 좌표에 스폰해 추락한다(D-079 가 공급자 폴백을 택하지 않은 이유).
--- 맵이 준비됐으면 절대 nil/NaN 이 아니다(D-025): 점이 없으면 MapService.pickSpawn, 그것도 안 되면 계획 원점(경고). 몸 측정·카탈로그 항목이 없어도 기본 높이로 유한한 위치를 준다.
+-- 맵이 준비됐으면 절대 nil/NaN 이 아니다(D-025): 점이 없으면 MapService.pickSpawn, 그것도 안 되면 폴백 위치(Config.MapBuild.Spawn.FallbackPosition, 경고). 몸 측정·카탈로그 항목이 없어도 기본 높이로 유한한 위치를 준다.
 local function provideSpawn(player: Player): CFrame?
 	local mapService = services.MapService
 	if mapService == nil then
@@ -641,7 +641,9 @@ local function provideSpawn(player: Player): CFrame?
 	local point = HabitatRules.pickSpawnPoint(points or {}, surface, function(count: number): number
 		return math.floor(rng:NextNumber() * count) + 1 -- 1..count 균등(범위를 벗어나도 pickSpawnPoint 가 맞춘다)
 	end, regions)
-	local x, z, yaw, pointSurface = 0, 0, 0, "Land"
+	-- 마지막 수단의 위치: 새 맵(D-377)의 (0, 0) 은 내해(만)라서 원점이 아니라 설정된 폴백 위치(서쪽 평지 육지)를 쓴다
+	local fallback = Config.MapBuild.Spawn.FallbackPosition
+	local x, z, yaw, pointSurface = fallback.X, fallback.Z, 0, "Land"
 	if point ~= nil then
 		x, z, yaw, pointSurface = point.x, point.z, point.Yaw, point.Surface
 	else
@@ -652,13 +654,14 @@ local function provideSpawn(player: Player): CFrame?
 		else
 			Log.warn(
 				LOG_TAG,
-				"%s: 괴수 스폰 점이 없고 MapService.pickSpawn 도 쓸 수 없어 계획 원점에 스폰한다",
+				"%s: 괴수 스폰 점이 없고 MapService.pickSpawn 도 쓸 수 없어 폴백 위치(Config.MapBuild.Spawn.FallbackPosition)에 스폰한다",
 				player.Name
 			)
 		end
 	end
-	-- 점의 표면 높이(바다 점이면 수면, 그 밖은 지면)에 몸이 서는 높이를 더한다. 다른 표면 점으로 대체돼도 그 점의 높이를 쓴다
-	local baseY = if pointSurface == "Sea" then plan.WaterY else plan.GroundY
+	-- 점의 표면 높이(바다 점이면 수면, 그 밖은 "그 점의 지면 높이" = 높이 지형 D-377, 산 가장자리·고지 기지 점은 GroundY 보다 훨씬 높다)에 몸이 서는 높이를 더한다.
+	-- 다른 표면 점으로 대체돼도 그 점의 높이를 쓴다
+	local baseY = if pointSurface == "Sea" then plan.WaterY else mapService.getGroundYAt(x, z)
 	return CFrame.new(x, baseY + lift, z) * CFrame.Angles(0, math.rad(yaw), 0)
 end
 

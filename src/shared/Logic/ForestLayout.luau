@@ -114,6 +114,19 @@ function ForestLayout.spotChecker(ctx: any, obstacles: any): (number, number) ->
 				end
 			end
 		end
+		-- 높이(D-377 2단계): 수목한계선(MaxHeight) 위나 가파른 비탈(MaxSlope)에는 나무가 없다
+		local heightAt = ctx.HeightAt
+		if heightAt ~= nil and forest.MaxHeight ~= nil then
+			if heightAt(x, z) > forest.MaxHeight then
+				return false
+			end
+			local probe = forest.SlopeProbe
+			local gx = (heightAt(x + probe, z) - heightAt(x - probe, z)) / (2 * probe)
+			local gz = (heightAt(x, z + probe) - heightAt(x, z - probe)) / (2 * probe)
+			if math.sqrt(gx * gx + gz * gz) > forest.MaxSlope then
+				return false
+			end
+		end
 		for _, rect in zoneRects do
 			if distToRect(rect, x, z) < forest.CityBuffer then
 				return false

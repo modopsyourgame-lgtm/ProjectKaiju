@@ -274,6 +274,39 @@ return function(t)
 				end
 			)
 
+			-- D-377 2단계(높이 지형): 산지·고지 마을 집의 프록시는 그 자리 지면 위에 서므로 거리 판정(수평 + 높이 차)은 프록시 위치 기준이어야 한다(평지 GroundY 가정 없음).
+			t.test(
+				"높이 지형: 고지의 집에서도 집 곁(지면 위)이면 파밍되고, 평지 높이에 서 있으면 TooFar 다",
+				function()
+					local world = ServiceWorld.new({ services = SERVICES, farm = true })
+					world.setRelief(function(x, _z)
+						return 150 + math.max(0, x) / 20 -- 산비탈: 집마다 지면 높이가 다르다
+					end)
+					expect(world.init()).toBeNil()
+					world.start()
+					local flatY = world.farmGroundY()
+					local heights = {}
+					for index, id in { HOUSE_A, HOUSE_B, HOUSE_C } do
+						local center = world.buildingCenter(id)
+						expect(center.Y > flatY + 100).toBe(true) -- 프록시가 고지에 서 있다
+						heights[center.Y] = true
+						local player, model = world.addCivilianAt("P" .. index, id)
+						expect(world.nearHouse(id).Y > flatY + 100).toBe(true)
+						-- 평지 높이(그 자리 아래)에 서면 높이 차가 MaxHeightGap 을 넘어 TooFar
+						world.moveCharacter(
+							model,
+							Vector3.new(center.X + 10, flatY + world.Config.Farm.Summon.RootToFoot, center.Z)
+						)
+						expectRejected(world, player, id, "TooFar")
+						-- 집 곁 지면 위(루트 = 지면 + RootToFoot)에 서면 통과
+						world.moveCharacter(model, world.nearHouse(id))
+						world.setFarmRandom({ world.farmRandomFor(PISTOL) })
+						world.triggerFarm(player, id)
+						expect(world.farmCounters().Loots.Weapon).toBe(index)
+					end
+				end
+			)
+
 			t.test("다른 집 곁에 서 있으면 그 집의 프롬프트를 눌러도 TooFar", function()
 				local world = newWorld()
 				local player = world.addCivilianAt("A", HOUSE_A)

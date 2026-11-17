@@ -14,6 +14,7 @@ return {
 	Coast = require(Logic:WaitForChild("Coast")),
 	River = require(Logic:WaitForChild("River")),
 	NavMask = require(Logic:WaitForChild("NavMask")),
+	MapHeight = require(Logic:WaitForChild("MapHeight")),
 	CityLayout = require(Logic:WaitForChild("CityLayout")),
 	TownLayout = require(Logic:WaitForChild("TownLayout")),
 	ForestLayout = require(Logic:WaitForChild("ForestLayout")),

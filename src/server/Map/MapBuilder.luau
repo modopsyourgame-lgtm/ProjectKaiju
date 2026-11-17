@@ -27,7 +27,11 @@ export type Stats = {
 local UPRIGHT_CYLINDER_DEGREES = 90 -- Roblox 원기둥(길이 축 X)을 세우는 Z 회전(도). 엔진 규약이라 게임플레이 수치가 아니다
 
 local function standing(record: any): CFrame
-	return CFrame.new(record.Pos.x, record.Pos.y, record.Pos.z) * CFrame.Angles(0, math.rad(record.Yaw), 0)
+	local placement = CFrame.new(record.Pos.x, record.Pos.y, record.Pos.z) * CFrame.Angles(0, math.rad(record.Yaw), 0)
+	if record.Pitch ~= nil and record.Pitch ~= 0 then
+		placement = placement * CFrame.Angles(math.rad(record.Pitch), 0, 0) -- 진행 방향 기울기(높이 지형의 도로·다리, D-377)
+	end
+	return placement
 end
 
 -- 이전 실행의 결과(Workspace.Map)를 지운다. 없으면 아무 일도 하지 않는다(멱등).

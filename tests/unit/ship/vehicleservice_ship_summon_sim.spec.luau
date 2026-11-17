@@ -90,6 +90,17 @@ return function(t)
 			)
 		end
 
+		-- D-377 2단계 높이 지형: 높이는 육지 윗면만 올린다. 수면은 어디서나 GroundY - WaterDrop 한 값이라 함선 소환 자세는 지형 높이와 무관하다(해군기지 평탄지 8 위에 있는 부두도 마찬가지).
+		t.test("높이 지형: 함선 소환 자세는 지형 높이와 무관하게 수면 - 흘수다", function()
+			local world = newWorld()
+			world.fakes.MapService.setHeightField(function()
+				return 300 -- 지형이 어떤 높이여도(물 칸은 격자 0 이지만 시험은 일부러 높게) 수면 규칙은 그대로다
+			end)
+			local player = world.addShipCaptain("C")
+			expect({ world.summonVehicle(player, DESTROYER) }).toEqual({ true, "Ok" })
+			expect(world.vehicles()[1]:GetPivot().Position.Y).toBeNear(world.hullCenterY(DESTROYER), 1e-6)
+		end)
+
 		t.test("소환 자세는 수면 높이를 따른다(수면이 바뀌면 선체 중심도 같이)", function()
 			local world = newWorld()
 			world.setWaterY(30)

@@ -383,15 +383,37 @@ return function(t)
 					world.map.pickSpawn("Dragon")
 				end).toThrow("Dragon")
 				local plan = world.map.getPlan()
-				local landY = plan.GroundY + world.Config.Spawn.SpawnHeightOffset
+				local MapHeight = world.load("Shared/Logic/MapHeight")
+				local offset = world.Config.Spawn.SpawnHeightOffset
+				-- D-377 2단계(높이 지형): 높이 = 그 점의 지면 높이(높이 격자) + 오프셋. 기지는 평탄지 높이가 기지마다 다르다(8~176)
+				local function landY(pose)
+					return plan.GroundY + MapHeight.at(plan.Terrain.Height, pose.x, pose.z) + offset
+				end
 				local first = world.map.pickSpawn("Military")
 				local moved = false
+				local heights = {}
 				for _ = 1, 20 do
 					local pose = world.map.pickSpawn("Military")
-					expect(pose.y).toBe(landY)
+					expect(pose.y).toBe(landY(pose))
+					heights[pose.y] = true
 					moved = moved or pose.x ~= first.x or pose.z ~= first.z
 				end
 				expect(moved).toBe(true) -- 같은 패드만 반복하지 않는다(라운드로빈)
+				local distinct = 0
+				for _ in heights do
+					distinct += 1
+				end
+				expect(distinct).toBeGreaterThan(1) -- 기지마다 높이가 다르다(평지 가정이면 모두 같다)
+				for _, faction in { "Civilian", "Monster" } do
+					for _ = 1, 30 do
+						local pose = world.map.pickSpawn(faction)
+						expect(pose.y).toBe(
+							if pose.Surface == "Sea"
+								then plan.WaterY + world.Config.MapBuild.Spawn.SeaHeightOffset
+								else landY(pose)
+						)
+					end
+				end
 			end
 		)
 	end)
@@ -412,10 +434,15 @@ return function(t)
 			function()
 				local world = sharedWorld()
 				local plan = world.map.getPlan()
-				local allowedY = {
-					[plan.GroundY + world.Config.Spawn.SpawnHeightOffset] = true,
-					[plan.WaterY + world.Config.MapBuild.Spawn.SeaHeightOffset] = true,
-				}
+				local MapHeight = world.load("Shared/Logic/MapHeight")
+				-- 높이 = 그 점의 지면 높이 + SpawnHeightOffset(육지·도로, D-377 높이 지형) 또는 수면 + SeaHeightOffset(바다)
+				local function allowedY(position)
+					local groundY = plan.GroundY + MapHeight.at(plan.Terrain.Height, position.X, position.Z)
+					return {
+						[groundY + world.Config.Spawn.SpawnHeightOffset] = true,
+						[plan.WaterY + world.Config.MapBuild.Spawn.SeaHeightOffset] = true,
+					}
+				end
 				for _, faction in FACTIONS do
 					local provider = world.providers[faction]
 					expect(type(provider)).toBe("function")
@@ -423,7 +450,7 @@ return function(t)
 						local cframe = provider({})
 						expect(MapWorld.typeof(cframe)).toBe("CFrame")
 						expect(isFinitePosition(cframe)).toBe(true)
-						expect(allowedY[cframe.Position.Y]).toBe(true)
+						expect(allowedY(cframe.Position)[cframe.Position.Y]).toBe(true)
 						local lookLength = cframe.LookVector.Magnitude
 						expect(lookLength).toBeNear(1, 1e-6)
 					end
@@ -444,7 +471,11 @@ return function(t)
 				end
 				runToCompletion(world)
 				local spawnConfig = world.Config.MapBuild.Spawn
-				local expectedY = world.map.getGroundY()
+				local MapHeight = world.load("Shared/Logic/MapHeight")
+				local plan = world.map.getPlan()
+				-- 마지막 위치도 그 자리의 지면 높이(높이 격자)를 쓴다(D-377 2단계)
+				local expectedY = plan.GroundY
+					+ MapHeight.at(plan.Terrain.Height, spawnConfig.FallbackPosition.X, spawnConfig.FallbackPosition.Z)
 					+ world.Config.Spawn.SpawnHeightOffset
 					+ spawnConfig.FallbackExtraHeight
 				for _, faction in FACTIONS do
@@ -520,12 +551,13 @@ return function(t)
 	end)
 
 	t.describe("인스턴스: 만든 파트·폴더가 계획과 일치한다", function()
-		-- 같은 계획에서 MapBuildPlan 을 다시 돌려 기대값을 얻는다(순수·결정적)
+		-- 같은 계획에서 MapBuildPlan 을 다시 돌려 기대값을 얻는다(순수·결정적). 높이 격자(D-377 2단계)가 있는 계획이라 MapHeight 를 함께 준다.
 		local function expectedResult(world)
 			return world.load("Shared/Logic/MapBuildPlan").build(world.Config.MapBuild, world.map.getPlan(), {
 				Kinds = world.load("Shared/Data/MapKinds"),
 				Assets = world.load("Shared/Assets/Map"),
 				Names = world.load("Shared/Names"),
+				MapHeight = world.load("Shared/Logic/MapHeight"),
 			})
 		end
 
@@ -591,6 +623,44 @@ return function(t)
 				end
 				expect(world.CollectionService:tagCount("MapBuilding")).toBe(#plan.Buildings)
 				expect(tagged).toBeGreaterThan(#plan.Buildings)
+			end
+		)
+
+		t.test(
+			"기울어진 도로·다리 파트(Pitch)는 CFrame 이 Yaw 와 Pitch 를 반영한다: 앞 방향(LookVector)이 오르막 방향이고 위치는 레코드 중심이다",
+			function()
+				local world = sharedWorld()
+				local result = expectedResult(world)
+				local folders = countFolders(world.workspace:FindFirstChild("Map"))
+				local tilted, uphill, downhill = 0, 0, 0
+				for _, record in result.Records do
+					if record.Pitch ~= nil then
+						tilted += 1
+						local part = folders[record.Folder]:FindFirstChild(record.Name)
+						expect(part).never.toBeNil()
+						local yaw, pitch = math.rad(record.Yaw), math.rad(record.Pitch)
+						-- CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) 의 앞(-Z) 방향
+						local look = part.CFrame.LookVector
+						expect(look.X).toBeNear(-math.cos(pitch) * math.sin(yaw), 1e-6)
+						expect(look.Y).toBeNear(math.sin(pitch), 1e-6)
+						expect(look.Z).toBeNear(-math.cos(pitch) * math.cos(yaw), 1e-6)
+						expect(part.Position.Y).toBeNear(record.Pos.y, 1e-6)
+						if record.Pitch > 0 then
+							uphill += 1
+							expect(look.Y).toBeGreaterThan(0)
+						elseif record.Pitch < 0 then
+							downhill += 1
+							expect(look.Y).toBeLessThan(0)
+						end -- Pitch 0(0.005° 미만 기울기가 반올림된 조각)은 부호를 보지 않는다
+					else
+						-- Pitch 가 없는 파트는 수평(앞 방향의 Y = 0)이다
+						local part = folders[record.Folder]:FindFirstChild(record.Name)
+						expect(part.CFrame.LookVector.Y).toBeNear(0, 1e-9)
+					end
+				end
+				expect(tilted).toBeGreaterThan(0)
+				expect(uphill).toBeGreaterThan(0)
+				expect(downhill).toBeGreaterThan(0)
 			end
 		)
 

@@ -210,6 +210,118 @@ return function(t)
 		end)
 	end)
 
+	-- 높이 지형(D-377 2단계): 도시·마을·기지는 높이가 다른 평탄지에 서므로 조각은 건물마다 자기 중심 자리의 지면(MapService.getGroundYAt)에서 만들어진다.
+	-- 가짜 지형: Mid(중심 (-300, 300)) = 지면 + 90, Low(중심 (-300, -300)) = 지면 + 150, House·High(x > 0)는 평지.
+	t.describe("건물마다 자기 자리의 지면에서 조각이 만들어진다(높이 지형)", function()
+		local function relief(x, z)
+			if x < 0 and z > 0 then
+				return 90
+			elseif x < 0 and z < 0 then
+				return 150
+			end
+			return 0
+		end
+		local CASES = { { "House", 0 }, { "Mid", 90 }, { "Low", 150 } }
+		local function newReliefWorld()
+			return newWorld(nil, { base = { relief = relief } })
+		end
+
+		t.test("프록시(3b)가 자기 자리 지면 위에 선다 — 조각 시험의 기준점", function()
+			local world = newReliefWorld()
+			for _, case in CASES do
+				local id = world.buildingId(case[1])
+				local record = world.buildingRecord(id)
+				expect(world.buildingCenter(id).Y).toBeNear(20 + case[2] + record.Height / 2, 1e-6)
+			end
+		end)
+
+		t.test(
+			"조각은 지면에서 건물 높이까지 사이에 있고 맨 아래 조각의 밑면이 정확히 그 지면이다(땅속·공중이 아니다)",
+			function()
+				for _, case in CASES do
+					local world = newReliefWorld()
+					local id = world.buildingId(case[1])
+					local record = world.buildingRecord(id)
+					local ground = 20 + case[2]
+					blast(world, id)
+					local folder = piecesRoot(world):FindFirstChild(id)
+					expect(folder).never.toBeNil()
+					local lowest, highest = math.huge, -math.huge
+					for _, part in folder:GetChildren() do
+						lowest = math.min(lowest, part.CFrame.Position.Y - part.Size.Y / 2)
+						highest = math.max(highest, part.CFrame.Position.Y + part.Size.Y / 2)
+					end
+					expect(lowest).toBeNear(ground, 1e-6)
+					expect(highest).toBeLessThan(ground + record.Height + 1e-6)
+				end
+			end
+		)
+
+		t.test(
+			"조각 파트 위치 = 그 건물의 자리 지면에 놓은 manifest 위치(평지 기준 위치 + 지면 높이 차)",
+			function()
+				local world = newReliefWorld()
+				local id = world.buildingId("Mid")
+				local manifest = manifestOf(world, id)
+				local record = world.buildingRecord(id)
+				local pose = { X = record.Center.x, Y = 20 + 90, Z = record.Center.z, Yaw = record.Yaw }
+				blast(world, id)
+				local folder = piecesRoot(world):FindFirstChild(id)
+				local checked = 0
+				for _, piece in manifest.Pieces do
+					local part = folder:FindFirstChild(piece.Name)
+					if part ~= nil then
+						checked += 1
+						local center = table.clone(piece.Center)
+						if part.Size.Y > piece.Size.y then
+							center.y += piece.Size.y / 2 -- 위아래 두 조각을 합친 파트
+						end
+						local expected = BuildingManifest.toWorld(pose, center)
+						expect(part.CFrame.Position.X).toBeNear(expected.x, 1e-6)
+						expect(part.CFrame.Position.Y).toBeNear(expected.y, 1e-6)
+						expect(part.CFrame.Position.Z).toBeNear(expected.z, 1e-6)
+					end
+				end
+				expect(checked).toBe(world.pieceCount(id))
+				expect(checked).toBeGreaterThan(0)
+			end
+		)
+
+		t.test(
+			"고지대 건물은 자기 높이의 폭발에 맞고(조각이 떨어짐), 평지 높이의 폭발에는 닿지 않는다",
+			function()
+				-- Low 의 지면은 20 + 150 = 170. 평지 높이(건물 중심 y = 20 + 높이/2)에서 터뜨리면 150 아래라 닿지 않는다.
+				local world = newReliefWorld()
+				local id = world.buildingId("Low")
+				local record = world.buildingRecord(id)
+				world.explode({
+					Position = Vector3.new(record.Center.x, 20 + record.Height / 2, record.Center.z),
+					Radius = TINY,
+				})
+				expect(world.siteInfo(id).State).toBe("Intact")
+				expect(world.pieceCount(id)).toBe(0)
+				blast(world, id) -- 프록시 중심 = 고지대 높이
+				expect(world.siteInfo(id).State).toBe("Fractured")
+			end
+		)
+
+		t.test(
+			"복구(30분 뒤): 조각이 사라지고 고지대 건물의 프록시가 제자리(같은 높이)에서 다시 보인다",
+			function()
+				local world = newReliefWorld()
+				local id = world.buildingId("Mid")
+				local before = world.buildingCenter(id)
+				blast(world, id)
+				expect(proxyIsHidden(world.proxy(id))).toBe(true)
+				world.fastForward(RESTORE + 1)
+				expect(world.siteInfo(id).State).toBe("Intact")
+				expect(proxyIsVisible(world.proxy(id))).toBe(true)
+				expect(world.buildingCenter(id).Y).toBe(before.Y)
+				expect(world.pieceCount(id)).toBe(0)
+			end
+		)
+	end)
+
 	t.describe("큰 건물은 시간을 나눠 만든다(TimeSlicer)", function()
 		local HIGH_PIECES = 540 -- 52x52 20층: 둘레 26 + 코어 1 = 27 × 20
 

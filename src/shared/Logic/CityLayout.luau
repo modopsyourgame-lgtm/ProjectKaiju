@@ -327,6 +327,8 @@ function CityLayout.build(
 	local halfRoad = cities.RoadWidth / 2
 	local margin = cities.LotMargin
 	local clearance = cities.RoadClearance
+	local heightAt: ((number, number) -> number)? = ctx.HeightAt
+	local buildTolerance: number = if cfg.Heights ~= nil then cfg.Heights.BuildTolerance else math.huge
 	local pieceWidth = cfg.Budget.PieceWidth
 
 	-- 도로 색인(각 선분의 AABB): 간선도로·다리(RoadClearance 만큼 비킨다) + 앞쪽 구역이 만든 도시 거리(LotMargin 만큼 비킨다).
@@ -457,6 +459,19 @@ function CityLayout.build(
 							end
 							if not blocked and touchesRoad(footprint) then
 								blocked = true
+							end
+							if not blocked and heightAt ~= nil then
+								-- 높이 지형(D-377 2단계): 부지 아래 지면이 평평해야 한다(모서리·변 가운데·중심 9점의 높이 차 <= BuildTolerance)
+								local lo, hi = math.huge, -math.huge
+								for _, fx in { footprint.x0, (footprint.x0 + footprint.x1) / 2, footprint.x1 } do
+									for _, fz in { footprint.z0, (footprint.z0 + footprint.z1) / 2, footprint.z1 } do
+										local h = heightAt(fx, fz)
+										lo, hi = math.min(lo, h), math.max(hi, h)
+									end
+								end
+								if hi - lo > buildTolerance then
+									blocked = true
+								end
 							end
 							if not blocked and w > 0 and d > 0 then
 								table.insert(candidates, {

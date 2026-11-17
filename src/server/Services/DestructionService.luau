@@ -491,7 +491,6 @@ local function flushDebris()
 		return
 	end
 	local mapService = services.MapService
-	local groundY: number = if mapService ~= nil then mapService.getGroundY() else Config.Map.GroundY
 	local candidates: { DebrisPlan.Player } = {}
 	for _, player in Players:GetPlayers() do
 		local position = characterPosition(player)
@@ -504,6 +503,16 @@ local function flushDebris()
 		local keys = DebrisPlan.recipients(Config.Destruction.Debris, event, candidates)
 		if #keys > 0 then
 			counters.DebrisEvents += 1
+			-- 잔해가 떨어져 닿는 지면 = 그 건물이 선 자리의 지면(D-377 2단계: 지면은 평평하지 않다). 사이트를 모르면(복구·재생성 사이) 조각 중심 자리의 지면.
+			local site = sites[event.SiteId]
+			local groundY: number
+			if site ~= nil then
+				groundY = site.Pose.Y
+			elseif mapService ~= nil then
+				groundY = mapService.getGroundYAt(event.Center.x, event.Center.z)
+			else
+				groundY = Config.Map.GroundY
+			end
 			Net.fireClients(Names.Remote.DestructionDebris, keys, DebrisPlan.payload(event, groundY, debrisSeq))
 		end
 	end
@@ -1000,7 +1009,7 @@ local function buildSites(force: boolean)
 		return
 	end
 	clearSites()
-	local result = SiteBuilder.build(plan, mapService.getGroundY(), PieceFactory)
+	local result = SiteBuilder.build(plan, mapService.getGroundYAt, PieceFactory)
 	sites = result.Sites
 	siteOrder = result.Order
 	grid = result.Grid

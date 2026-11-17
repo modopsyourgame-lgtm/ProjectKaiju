@@ -10,8 +10,11 @@
 --   실제 모델 교체(D-006)는 MapBuilder 가 에셋 ID 별로 ModelFactory.hasReal(id) 를 보고 그 경우만 ModelFactory.create 를 쓴다).
 -- 좌표: Pos = 파트 중심(월드 studs). Yaw(도) = CFrame.Angles(0, rad(Yaw), 0), 0 = 북(-Z) (Spawn·Base 와 같은 규약).
 --   Size = 회전 전 로컬 크기 { x = 로컬 X, y = 높이, z = 로컬 Z }. 원기둥(Spec.Shape == "Cylinder")은 { x = 지름, y = 높이, z = 지름 }(세워서 만드는 것은 MapBuilder/Placeholder).
--- 높이 규칙(Y): 건물·구조물·패드·나무 중심 y = GroundY + 높이 / 2. 도로 중심 y = GroundY + Parts.RoadTopOffset - 두께 / 2 (두께 = 에셋 Size[2]).
---   다리 중심 y = GroundY + Parts.BridgeTopOffset - 두께 / 2. 함선 표식(Ship) 중심 y = WaterY + Parts.ShipMarkerRaise + 높이 / 2.
+-- 높이 규칙(Y, 2단계 D-377): h(x, z) = 계획 높이 격자(deps.MapHeight.at(plan.Terrain.Height))의 지면 높이(격자가 없으면 0 = 평지).
+--   건물·구조물·패드·나무 중심 y = GroundY + h(중심) + 높이 / 2. 도로 중심 y = GroundY + 단면 높이 + Parts.RoadTopOffset - 두께 / 2 (두께 = 에셋 Size[2]).
+--   다리 중심 y = GroundY + 단면 높이 + Parts.BridgeTopOffset - 두께 / 2. 함선 표식(Ship) 중심 y = WaterY + Parts.ShipMarkerRaise + 높이 / 2.
+--   도로·다리 단면: plan.Roads.Profiles[Id] = { { x, z, y } }(GroundY 기준). 단면 정점을 Parts.ProfileTolerance 안에서 직선으로 합친 뒤 정점 사이마다 기울어진 파트 하나(Pitch)를 만든다.
+--   파트 길이 = 3차원 길이, 끝 연장은 단면 맨 끝 조각에만. 단면이 없는 선분(도시·마을 거리)은 중점 높이의 평평한 파트 하나다(평탄지 위라 수평).
 -- 도로: 선분 Segment/Bridge(A → B)는 Pos = 중점, Yaw = 진행 방향 yaw(SpawnPlan.headingYaw 와 같은 식: atan2(-dx, -dz) 를 0~360 으로), Size = { Width, 두께, 길이 }.
 --   도로 선분은 길이에 Width × Parts.RoadEndExtend × 2 를 더한다(양 끝). 다리는 늘리지 않는다. 길이 0 이하인 선분은 error(계획 불변식 위반).
 --   긴 도로·다리: Roblox Part.Size 는 축마다 2048 로 잘리므로, 늘린 길이가 Parts.MaxPartLength 를 넘으면 같은 Yaw 의 N 조각(N = ceil(길이 / MaxPartLength))으로
@@ -38,6 +41,7 @@ export type PartRecord = {
 	Asset: string, -- Assets ID(Data/MapKinds 의 에셋)
 	Pos: Vec3,
 	Yaw: number,
+	Pitch: number?, -- 진행 방향 기울기(도, 오르막 +). 높이 지형(2단계)의 도로·다리 조각만 가진다. CFrame = Angles(0, rad(Yaw), 0) * Angles(rad(Pitch), 0, 0)
 	Size: Vec3,
 	Label: string?, -- 이름표 글자(ShowLabel 켜진 에셋만)
 	Attrs: { [string]: string | number | boolean }?,
@@ -116,12 +120,87 @@ local function stripBasePrefix(baseId: string, id: string): string
 	return id
 end
 
+-- 단면 정점 목록을 높이 허용오차(tolerance, studs) 안에서 직선으로 합친다(Douglas-Peucker. 도로는 수평으로 곧은 선분이라 높이 오차만 본다). 양 끝 정점은 남긴다.
+local function simplifyProfile(
+	points: { { x: number, z: number, y: number } },
+	tolerance: number
+): { { x: number, z: number, y: number } }
+	local n = #points
+	if n <= 2 then
+		return points
+	end
+	local keep: { boolean } = table.create(n, false)
+	keep[1], keep[n] = true, true
+	local stack: { { number } } = { { 1, n } }
+	while #stack > 0 do
+		local top = table.remove(stack) :: { number }
+		local a, b = top[1], top[2]
+		local pa, pb = points[a], points[b]
+		local dx, dz = pb.x - pa.x, pb.z - pa.z
+		local len2 = dx * dx + dz * dz
+		local worst, worstIndex = 0, 0
+		for i = a + 1, b - 1 do
+			local p = points[i]
+			local t = if len2 > 0 then ((p.x - pa.x) * dx + (p.z - pa.z) * dz) / len2 else 0
+			local err = math.abs(p.y - (pa.y + (pb.y - pa.y) * t))
+			if err > worst then
+				worst, worstIndex = err, i
+			end
+		end
+		if worstIndex > 0 and worst > tolerance then
+			keep[worstIndex] = true
+			table.insert(stack, { a, worstIndex })
+			table.insert(stack, { worstIndex, b })
+		end
+	end
+	local result: { { x: number, z: number, y: number } } = {}
+	for i = 1, n do
+		if keep[i] then
+			table.insert(result, points[i])
+		end
+	end
+	return result
+end
+
 function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): Result
 	local Kinds, Assets, Names = deps.Kinds, deps.Assets, deps.Names
 	local parts = cfg.Parts
 	local groundY, waterY = plan.GroundY, plan.WaterY
 	local folderNames = Names.Folder
 	local attrNames, tagNames = Names.Attr, Names.Tag
+
+	-- 지면 높이 질의(2단계). 격자가 없으면 평지(0). 격자가 있는데 deps.MapHeight 가 없으면 error.
+	local heightGrid = if plan.Terrain ~= nil then plan.Terrain.Height else nil
+	local MapHeight = deps.MapHeight
+	if heightGrid ~= nil and MapHeight == nil then
+		error("MapBuildPlan: Plan.Terrain.Height 가 있으면 deps.MapHeight 가 필요하다", 0)
+	end
+	local function heightAt(x: number, z: number): number
+		if heightGrid == nil then
+			return 0
+		end
+		return MapHeight.at(heightGrid, x, z)
+	end
+	-- 건물 밑면 높이: 부지 다섯 점(중심·네 모서리)의 지면 높이 중 가장 낮은 값(경사 위에서 모서리가 뜨지 않고 묻히게 한다. 평평하면 중심 높이와 같다).
+	local function footprintHeight(cx: number, cz: number, w: number, d: number, yaw: number): number
+		if heightGrid == nil then
+			return 0
+		end
+		local hw, hd = w / HALF, d / HALF
+		if yaw % 180 == 90 then
+			hw, hd = hd, hw
+		end
+		local low = heightAt(cx, cz)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				low = math.min(low, heightAt(cx + sx * hw, cz + sz * hd))
+			end
+		end
+		return low
+	end
+	local profiles: { [string]: any } = if plan.Roads ~= nil and plan.Roads.Profiles ~= nil
+		then plan.Roads.Profiles
+		else {}
 
 	local records: { PartRecord } = {}
 	local byFolder: { [string]: { PartRecord } } = {}
@@ -167,7 +246,7 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 	--   (Roblox Part.Size 는 축마다 2048 로 조용히 잘린다). 조각은 record.Pos 를 중심으로 방향 (ux, uz) 을 따라 이어 붙이므로
 	--   양 끝 연장(RoadEndExtend)은 자연히 맨 끝 조각에만 들어간다. 조각 Id = "<Id>#<n>"(n 은 1 부터), 한 조각이면 Id 그대로.
 	local maxPartLength = parts.MaxPartLength
-	local function addLong(record: PartRecord, ux: number, uz: number, group: string)
+	local function addLong(record: PartRecord, ux: number, uz: number, group: string, uy: number?)
 		local total = record.Size.z
 		local count = math.max(1, math.ceil(total / maxPartLength))
 		if count == 1 then
@@ -182,8 +261,13 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 				Name = string.format("%s#%d", record.Name, n),
 				Folder = record.Folder,
 				Asset = record.Asset,
-				Pos = { x = record.Pos.x + ux * offset, y = record.Pos.y, z = record.Pos.z + uz * offset },
+				Pos = {
+					x = record.Pos.x + ux * offset,
+					y = record.Pos.y + (uy or 0) * offset,
+					z = record.Pos.z + uz * offset,
+				},
 				Yaw = record.Yaw,
+				Pitch = record.Pitch,
 				Size = { x = record.Size.x, y = record.Size.y, z = pieceLength },
 				Label = record.Label,
 				Attrs = record.Attrs,
@@ -204,7 +288,11 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 			Name = b.Id,
 			Folder = buildingRoot .. PATH_SEPARATOR .. b.Zone,
 			Asset = assetId,
-			Pos = { x = b.Center.x, y = groundY + b.Height / HALF, z = b.Center.z },
+			Pos = {
+				x = b.Center.x,
+				y = groundY + footprintHeight(b.Center.x, b.Center.z, b.Size.w, b.Size.d, b.Yaw) + b.Height / HALF,
+				z = b.Center.z,
+			},
 			Yaw = b.Yaw,
 			Size = { x = b.Size.w, y = b.Height, z = b.Size.d },
 			Label = nil,
@@ -215,14 +303,108 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 		}, "Buildings")
 	end
 
-	-- ② 도로 선분·다리
+	-- ② 도로 선분·다리. 단면(plan.Roads.Profiles)이 있으면 정점 사이마다 기울어진 파트, 없으면 중점 높이의 수평 파트 하나.
 	local roadRoot = folderNames.MapRoads
+	-- 파트 하나(a → b, 3차원). 끝 연장(startExtend·endExtend)은 진행 방향으로 파트 길이를 늘린다.
+	local function addPiece(
+		id: string,
+		folder: string,
+		assetId: string,
+		width: number,
+		thickness: number,
+		topOffset: number,
+		a: { x: number, z: number, y: number },
+		b: { x: number, z: number, y: number },
+		startExtend: number,
+		endExtend: number,
+		castShadow: boolean,
+		group: string,
+		lengthOverride: number?
+	)
+		local dx, dz, dy = b.x - a.x, b.z - a.z, b.y - a.y
+		local run = math.sqrt(dx * dx + dz * dz)
+		local length3 = math.sqrt(run * run + dy * dy)
+		if not (length3 > 0) then
+			error(
+				string.format("MapBuildPlan: 도로 파트 '%s' 의 길이가 0 이하다(계획 불변식 위반)", id),
+				0
+			)
+		end
+		local ux, uz, uy = dx / length3, dz / length3, dy / length3
+		local base = if lengthOverride ~= nil and dy == 0 then lengthOverride else length3
+		local total = base + startExtend + endExtend
+		local shift = (endExtend - startExtend) / HALF -- 늘린 만큼 중심이 이동한 거리(진행 방향 +)
+		local midY = (a.y + b.y) / HALF
+		addLong({
+			Id = id,
+			Name = id,
+			Folder = folder,
+			Asset = assetId,
+			Pos = {
+				x = (a.x + b.x) / HALF + ux * shift,
+				y = groundY + midY + topOffset - thickness / HALF + uy * shift,
+				z = (a.z + b.z) / HALF + uz * shift,
+			},
+			Yaw = headingYaw(dx, dz),
+			Pitch = if math.abs(dy) > 0 then round2(math.deg(math.atan2(dy, run))) else nil,
+			Size = { x = width, y = thickness, z = total },
+			Label = nil,
+			Attrs = nil,
+			Tags = nil,
+			CanCollide = true,
+			CastShadow = castShadow,
+		}, ux, uz, group, uy)
+	end
+
+	-- 한 선분·다리의 파트들. profile = 단면(없으면 nil)
+	local function addProfiled(
+		id: string,
+		folder: string,
+		assetId: string,
+		width: number,
+		thickness: number,
+		topOffset: number,
+		profile: any,
+		a: { x: number, z: number },
+		b: { x: number, z: number },
+		extend: number,
+		castShadow: boolean,
+		group: string,
+		lengthOverride: number?
+	)
+		local points: { { x: number, z: number, y: number } }
+		if profile ~= nil and #profile >= 2 then
+			points = simplifyProfile(profile, parts.ProfileTolerance)
+		else
+			local y = heightAt((a.x + b.x) / HALF, (a.z + b.z) / HALF)
+			points = { { x = a.x, z = a.z, y = y }, { x = b.x, z = b.z, y = y } }
+		end
+		local count = #points - 1
+		for k = 1, count do
+			local pieceId = if count == 1 then id else string.format("%s#%d", id, k)
+			addPiece(
+				pieceId,
+				folder,
+				assetId,
+				width,
+				thickness,
+				topOffset,
+				points[k],
+				points[k + 1],
+				if k == 1 then extend else 0,
+				if k == count then extend else 0,
+				castShadow,
+				group,
+				if count == 1 then lengthOverride else nil
+			)
+		end
+	end
+
 	for _, seg in plan.Roads.Segments do
 		local assetId = kindAsset(Kinds.RoadKinds, seg.Kind, "RoadKinds", seg.Id)
 		local thickness = assetOf(Assets, assetId, "도로", seg.Id).Size[2]
 		local dx, dz = seg.B.x - seg.A.x, seg.B.z - seg.A.z
-		local length = math.sqrt(dx * dx + dz * dz)
-		if not (length > 0) then
+		if not (math.sqrt(dx * dx + dz * dz) > 0) then
 			error(
 				string.format(
 					"MapBuildPlan: 도로 선분 '%s' 의 길이가 0 이하다(계획 불변식 위반)",
@@ -231,61 +413,49 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 				0
 			)
 		end
-		local total = length + seg.Width * parts.RoadEndExtend * HALF
-		addLong({
-			Id = seg.Id,
-			Name = seg.Id,
-			Folder = roadRoot .. PATH_SEPARATOR .. seg.Kind,
-			Asset = assetId,
-			Pos = {
-				x = (seg.A.x + seg.B.x) / HALF,
-				y = groundY + parts.RoadTopOffset - thickness / HALF,
-				z = (seg.A.z + seg.B.z) / HALF,
-			},
-			Yaw = headingYaw(dx, dz),
-			Size = { x = seg.Width, y = thickness, z = total },
-			Label = nil,
-			Attrs = nil,
-			Tags = nil,
-			CanCollide = true,
-			CastShadow = parts.CastShadowRoads,
-		}, dx / length, dz / length, "Roads")
+		addProfiled(
+			seg.Id,
+			roadRoot .. PATH_SEPARATOR .. seg.Kind,
+			assetId,
+			seg.Width,
+			thickness,
+			parts.RoadTopOffset,
+			profiles[seg.Id],
+			seg.A,
+			seg.B,
+			seg.Width * parts.RoadEndExtend,
+			parts.CastShadowRoads,
+			"Roads",
+			nil
+		)
 	end
 	local bridgeAsset = Kinds.BridgeAsset
 	for _, bridge in plan.Roads.Bridges do
 		local thickness = assetOf(Assets, bridgeAsset, "다리", bridge.Id).Size[2]
 		local dx, dz = bridge.B.x - bridge.A.x, bridge.B.z - bridge.A.z
-		local length = bridge.Length or math.sqrt(dx * dx + dz * dz)
+		local chord = math.sqrt(dx * dx + dz * dz)
+		local length = bridge.Length or chord
 		if not (length > 0) then
 			error(
 				string.format("MapBuildPlan: 다리 '%s' 의 길이가 0 이하다(계획 불변식 위반)", bridge.Id),
 				0
 			)
 		end
-		-- 다리 방향 단위 벡터: A → B(Length 가 따로 주어져도 방향은 A → B, A = B 면 (0, 0))
-		local chord = math.sqrt(dx * dx + dz * dz)
-		local ux, uz = 0, 0
-		if chord > 0 then
-			ux, uz = dx / chord, dz / chord
-		end
-		addLong({
-			Id = bridge.Id,
-			Name = bridge.Id,
-			Folder = roadRoot .. PATH_SEPARATOR .. "Bridges",
-			Asset = bridgeAsset,
-			Pos = {
-				x = (bridge.A.x + bridge.B.x) / HALF,
-				y = groundY + parts.BridgeTopOffset - thickness / HALF,
-				z = (bridge.A.z + bridge.B.z) / HALF,
-			},
-			Yaw = headingYaw(dx, dz),
-			Size = { x = bridge.Width, y = thickness, z = length },
-			Label = nil,
-			Attrs = nil,
-			Tags = nil,
-			CanCollide = true,
-			CastShadow = parts.CastShadowRoads,
-		}, ux, uz, "Bridges")
+		addProfiled(
+			bridge.Id,
+			roadRoot .. PATH_SEPARATOR .. "Bridges",
+			bridgeAsset,
+			bridge.Width,
+			thickness,
+			parts.BridgeTopOffset,
+			profiles[bridge.Id],
+			bridge.A,
+			bridge.B,
+			0,
+			parts.CastShadowRoads,
+			"Bridges",
+			length
+		)
 	end
 
 	-- ③ 나무: 위치 격자(TreeGroupSize)로 묶은 폴더, 이름 "Tree%05d"(Plan.Trees 순서 번호)
@@ -302,7 +472,7 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 			Name = name,
 			Folder = string.format("%s%sG%d_%d", treeRoot, PATH_SEPARATOR, column, row),
 			Asset = treeAsset,
-			Pos = { x = tree.x, y = groundY + tree.h / HALF, z = tree.z },
+			Pos = { x = tree.x, y = groundY + heightAt(tree.x, tree.z) + tree.h / HALF, z = tree.z },
 			Yaw = 0,
 			Size = { x = tree.d, y = tree.h, z = tree.d },
 			Label = nil,
@@ -333,7 +503,11 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 				Name = stripBasePrefix(base.Id, structure.Id),
 				Folder = folder,
 				Asset = assetId,
-				Pos = { x = structure.Center.x, y = groundY + structure.Size.h / HALF, z = structure.Center.z },
+				Pos = {
+					x = structure.Center.x,
+					y = groundY + heightAt(structure.Center.x, structure.Center.z) + structure.Size.h / HALF,
+					z = structure.Center.z,
+				},
 				Yaw = structure.Yaw,
 				Size = { x = structure.Size.w, y = structure.Size.h, z = structure.Size.d },
 				Label = labelFor(spec, structure.Id),
@@ -345,7 +519,7 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 		end
 
 		-- 패드: pad.Size(w, d) 가 있으면 가로·세로는 그것, 높이는 에셋. 없으면(방공 자리·함선 표식) 에셋 크기 그대로
-		local function addPad(pad: any, assetId: string, centerY: (number) -> number, collide: boolean)
+		local function addPad(pad: any, assetId: string, centerY: (number, any) -> number, collide: boolean)
 			local spec = assetOf(Assets, assetId, "패드", pad.Id)
 			local assetSize = spec.Size
 			local height = assetSize[2]
@@ -358,7 +532,7 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 				Name = stripBasePrefix(base.Id, pad.Id),
 				Folder = folder,
 				Asset = assetId,
-				Pos = { x = pad.Center.x, y = centerY(height), z = pad.Center.z },
+				Pos = { x = pad.Center.x, y = centerY(height, pad), z = pad.Center.z },
 				Yaw = pad.Yaw,
 				Size = { x = sizeX, y = height, z = sizeZ },
 				Label = labelFor(spec, pad.Id),
@@ -368,10 +542,10 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 				CastShadow = true,
 			}, "Pads")
 		end
-		local function onGround(height: number): number
-			return groundY + height / HALF
+		local function onGround(height: number, pad: any): number
+			return groundY + heightAt(pad.Center.x, pad.Center.z) + height / HALF
 		end
-		local function onWater(height: number): number
+		local function onWater(height: number, _pad: any): number
 			return waterY + parts.ShipMarkerRaise + height / HALF
 		end
 		for _, pad in base.SpawnPads do

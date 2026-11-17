@@ -36,7 +36,7 @@ return {
 		RangeByKind = { Ship = 220 }, -- 임시값 (studs): 패드 종류별 소환 범위(없는 종류는 Range). 함선 소환 지점은 부두 끝에서 140~166 studs 앞 바다에 있어 기본 90 으로는 부두에서 닿지 않는다(ship_config.spec 이 '부두 끝에서 최소 한 지점에 닿고 기지 군인 스폰 패드에서는 안 닿는다'를 검사)
 		PadOccupyRadius = 14, -- 임시값 (studs): 패드 중심에서 수평 거리가 이 값 이하인 곳에 다른 차량의 PrimaryPart 가 있으면 그 패드는 "사용 중"(PadBusy)
 		SpawnClearance = 0.5, -- 임시값 (studs): 패드 윗면과 차량 바닥 사이 여유(차량이 박히지 않게 살짝 띄워 떨어뜨린다)
-		PadTopThickness = 1, -- 임시값 (studs): 패드 윗면 = GroundY + 이 값. Assets/Map 의 MapPad_Ground·MapPad_Air 높이(1)와 같아야 한다(tests 가 검사)
+		PadTopThickness = 1, -- 임시값 (studs): 패드 윗면 = 패드 자리의 지면 높이(MapService.getGroundYAt: 기지 평탄지 높이 8~176 포함) + 이 값. Assets/Map 의 MapPad_Ground·MapPad_Air 높이(1)와 같아야 한다(tests 가 검사)
 		MaxTotalVehicles = 100, -- 임시값 (대): 근사 충돌 파트 포함 차량 예산 유지. 기본 차량·잔해 포함, 교체 대상 제외
 		MaxByCategory = { Ground = 100, Air = 32, Bomber = 2, Ship = 8 }, -- 임시값 (대): 폭격기는 대형 항공기 별도 슬롯
 		EnabledClasses = { Ground = true, Air = true, Ship = true }, -- 임시값(불리언): 소환을 켠 차량 종류. 6c 가 Air 를 켰고(Air 패드에서만) 7a 가 Ship 을 켰다(항모 포함 세 척, 해군기지 ShipSpawns 에서만 — 항모 갑판 기능은 7b)
@@ -174,7 +174,8 @@ return {
 		SpeedTolerance = 1.5, -- 임시값 (배): 한도 = 최고 속도 × VehicleSpeedScale × 이 값(지연·충격 여유). 1 초과여야 한다
 		StallAllowanceSeconds = 2, -- 임시값 (초): 서버가 본 위치가 이 시간 이하로 멈췄다가 몰려도 받아 주는 예산 상한(한도 × 이 값)
 		ViolationTicks = 3, -- 임시값 (번): 연속 위반이 이 횟수면 강제 정지(CheckInterval × 이 값 ≥ 1 초)
-		MaxHeightAboveGround = 60, -- 임시값 (studs): 지면(맵 GroundY) 위 이 높이를 넘으면 즉시 위반(지상 차량이 하늘로 날아가는 악용 방지)
+		MaxHeightAboveGround = 60, -- 임시값 (studs): 차량 바로 아래 지면 위 이 높이를 넘으면 즉시 위반(지상 차량이 하늘로 날아가는 악용 방지). 지면 = 그 자리의 높이 격자 지면(MapService.getGroundYAt: 언덕·산·고지 기지)과 다리 상판 중 높은 쪽(D-377 2단계). 평지 GroundY 가 아니다
+		DeckMargin = 8, -- 임시값 (studs): 다리 상판으로 보는 범위 = 다리 폭 / 2 + 이 값(차폭의 절반 + 여유). 높이 격자는 물 칸을 0 으로 담아서 다리 위 차량의 지면 높이를 상판에서 가져온다(Logic/BridgeDeck)
 		ForcedLockSeconds = 5, -- 임시값 (초): 강제 정지된 운전자가 운전석에 다시 앉지 못하는 시간
 		StopOnViolation = true, -- 임시값(불리언): 위반 시 마지막 정상 위치로 되돌리고 속도를 0 으로 만든다(운전자 해제는 항상)
 	},

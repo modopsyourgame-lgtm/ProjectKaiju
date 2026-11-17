@@ -23,7 +23,7 @@ return function(t)
 	local INTERVAL = BuildCfg.Alarm.CheckInterval
 
 	local BUILD_HELPERS = string.split(
-		"buildOpts buildSite buildRoot addBuilder addSoldier standAt rootXZ crossPath addBuildMonster setBuildGround buildGroundY baseEdge spawnXZ fakeClan setClan clanOf buildService buildCounters structures buildFolder buildModels buildModel buildGetState buildPlace buildRemove placeAhead buildCalls clearBuildCalls buildSends buildAlarmsTo clearBuildSends stepBuild stepBuildTime",
+		"buildOpts buildSite buildRoot addBuilder addSoldier standAt rootXZ crossPath addBuildMonster setBuildGround setBuildRelief buildGroundAt buildGroundY baseEdge spawnXZ fakeClan setClan clanOf buildService buildCounters structures buildFolder buildModels buildModel buildGetState buildPlace buildRemove placeAhead buildCalls clearBuildCalls buildSends buildAlarmsTo clearBuildSends stepBuild stepBuildTime",
 		" "
 	)
 	local MOD_HELPERS = string.split(
@@ -253,6 +253,35 @@ return function(t)
 			world.setBuildGround(nil)
 			near(ray(world, origin, DOWN).Position, 0, world.farmGroundY(), 0)
 		end)
+
+		-- 높이 지형(D-377 2단계): setBuildRelief 는 가짜 MapService 의 높이와 지면 Raycast 주입을 같은 지형으로 맞춘다.
+		t.test(
+			"setBuildRelief: 가짜 MapService 높이·Raycast 지면·캐릭터 자리·괴수 높이가 같은 지형을 따른다",
+			function()
+				local world = newWorld()
+				local base = world.buildGroundY()
+				world.setBuildRelief(function(x, _z)
+					return if x >= 0 then 60 else 0
+				end)
+				local site = world.buildSite() -- 건설 자리 x = 600 → 고지대
+				expect(site.Y).toBe(base + 60)
+				expect(world.buildGroundAt(site.X, site.Z)).toBe(base + 60)
+				expect(world.fakes.MapService.getGroundYAt(site.X, site.Z)).toBe(base + 60)
+				near(ray(world, Vector3.new(site.X, site.Y + 30, site.Z), DOWN).Position, site.X, base + 60, site.Z)
+				-- 낮은 쪽(x < 0)은 평지
+				near(ray(world, Vector3.new(-50, base + 30, 0), DOWN).Position, -50, base, 0)
+				expect(world.buildRoot(site.X, site.Z).Y).toBe(base + 60 + BuildCfg.Place.RootToFoot)
+				expect(world.buildRoot(-50, 0).Y).toBe(base + BuildCfg.Place.RootToFoot)
+				local player, character = world.addBuilder("A")
+				expect(character.PrimaryPart.Position.Y).toBe(base + 60 + BuildCfg.Place.RootToFoot)
+				expect(player.Character).toBe(character)
+				local monster = world.addBuildMonster(site.X + 20, site.Z)
+				expect(monster.PrimaryPart.Position.Y).toBe(base + 60 + BuildWorld.MONSTER_RISE)
+				world.setBuildRelief(nil)
+				expect(world.buildGroundAt(site.X, site.Z)).toBe(base)
+				near(ray(world, Vector3.new(site.X, base + 30, site.Z), DOWN).Position, site.X, base, site.Z)
+			end
+		)
 
 		t.test("buildGroundY = 가짜 계획의 GroundY", function()
 			local world = newWorld()

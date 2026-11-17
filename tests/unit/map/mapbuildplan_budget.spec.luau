@@ -9,12 +9,14 @@ return function(t)
 	local MapPlan = t.load("shared/Logic/MapPlan")
 	local MapBuild = t.load("shared/Config/MapBuild")
 	local Kinds = t.load("shared/Data/MapKinds")
+	local MapHeight = t.load("shared/Logic/MapHeight")
 	local Assets = t.load("shared/Assets/Map")
 	local Names = t.load("shared/Names")
 	local expect = t.expect
 
-	local DEPS = { Kinds = Kinds, Assets = Assets, Names = Names }
-	local BUILD_SECONDS_LIMIT = 3 -- 시험용 상한(Lune 에서 파트 약 9.4천 개를 만드는 순수 계산)
+	-- 높이 격자(D-377 2단계)가 있는 계획은 MapHeight 가 필요하다
+	local DEPS = { Kinds = Kinds, Assets = Assets, Names = Names, MapHeight = MapHeight }
+	local BUILD_SECONDS_LIMIT = 3 -- 시험용 상한(Lune 에서 파트 약 7~9천 개를 만드는 순수 계산: 건물·도로 단면 조각·나무·기지 구조물)
 
 	-- 기본 설정 전체 계획(다른 plan 스펙과 공유: Plan, Seconds, Marks, FinishedAt)
 	-- selene: allow(global_usage)
@@ -86,24 +88,31 @@ return function(t)
 		t.test("그룹별 수 = 계획 Stats 의 수(건물·도로·다리·나무·기지 구조물)", function()
 			local by = result.Stats.ByGroup
 			expect(by.Buildings).toBe(plan.Stats.Buildings.Total)
-			-- 도로·다리는 늘린 길이가 MaxPartLength 를 넘으면 조각으로 나뉘어 레코드가 늘어난다(분할 규칙은 mapbuildplan.spec)
-			local maxLength = MapBuild.Parts.MaxPartLength
-			local roadPieces, bridgePieces = 0, 0
-			for _, seg in plan.Roads.Segments do
-				local length = math.sqrt((seg.B.x - seg.A.x) ^ 2 + (seg.B.z - seg.A.z) ^ 2)
-				roadPieces += math.max(
-					1,
-					math.ceil((length + seg.Width * MapBuild.Parts.RoadEndExtend * 2) / maxLength)
-				)
-			end
-			for _, bridge in plan.Roads.Bridges do
-				bridgePieces += math.max(1, math.ceil(bridge.Length / maxLength))
+			-- 도로·다리는 단면(높이 지형, D-377)을 직선으로 합친 정점 사이마다 한 조각이고, 긴 조각은 MaxPartLength 로 다시 나뉘어 레코드가 늘어난다
+			-- (정확한 조각 수·배치는 mapbuildplan.spec 이 정답 계산으로 본다). 여기서는 그룹 수가 폴더별 레코드 수와 같고 계획의 모든 선분·다리가 하나 이상 있는지 본다.
+			local roadRecords, bridgeRecords = 0, 0
+			local baseIds = {}
+			for _, r in result.Records do
+				local baseId = string.match(r.Id, "^([^#]*)")
+				if r.Folder == "Roads/Bridges" then
+					bridgeRecords += 1
+					baseIds[baseId] = "Bridges"
+				elseif string.sub(r.Folder, 1, 6) == "Roads/" then
+					roadRecords += 1
+					baseIds[baseId] = "Roads"
+				end
 			end
 			expect(#plan.Roads.Segments).toBe(plan.Stats.Roads.Segments)
-			expect(by.Roads).toBe(roadPieces)
+			expect(by.Roads).toBe(roadRecords)
 			expect(by.Roads).toBeGreaterThanOrEqual(plan.Stats.Roads.Segments)
-			expect(by.Bridges).toBe(bridgePieces)
+			expect(by.Bridges).toBe(bridgeRecords)
 			expect(by.Bridges).toBeGreaterThanOrEqual(plan.Stats.Roads.Bridges)
+			for _, seg in plan.Roads.Segments do
+				expect(baseIds[seg.Id]).toBe("Roads")
+			end
+			for _, bridge in plan.Roads.Bridges do
+				expect(baseIds[bridge.Id]).toBe("Bridges")
+			end
 			expect(by.Trees).toBe(plan.Stats.Trees)
 			local structures, pads = 0, 0
 			for _, base in plan.Bases do

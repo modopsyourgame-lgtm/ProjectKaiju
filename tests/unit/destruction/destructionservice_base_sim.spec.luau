@@ -11,6 +11,7 @@ return function(t)
 	local Vector3 = MapWorld.Vector3
 	local expect = t.expect
 
+	local Names = t.load("shared/Names")
 	local Cfg = t.load("shared/Config/Destruction")
 	local BaseCfg = t.load("shared/Config/Base")
 	local VehicleWeapons = t.load("shared/Config/VehicleWeapons")
@@ -397,6 +398,100 @@ return function(t)
 			expect(standing[nearest]).toBe(false)
 		end)
 	end)
+
+	-- 높이 지형(D-377 2단계): 기지는 고지대 평탄지에 서므로 구조물 사이트(조각의 기준 지면)는 그 자리의 지면에서 시작한다.
+	-- 가짜 지형: 기지 A(중심 (1000, 1000) ±400) = 지면 + 150, 나머지(기지 B·C)는 평지.
+	t.describe(
+		"고지대 기지: 구조물 사이트는 구조물이 선 자리의 지면에서 시작한다",
+		function()
+			local ELEVATION = 150
+			local DEPOT = "BaseA/Depot" -- 중심 (1110, 1070), 44x36x12, 동쪽 면 x = 1132
+			local function highlands(x, z)
+				if math.abs(x - 1000) <= 400 and math.abs(z - 1000) <= 400 then
+					return ELEVATION
+				end
+				return 0
+			end
+			local function newHighWorld()
+				local world = ServiceWorld.new({
+					services = SERVICES,
+					destruction = { base = { relief = highlands } },
+				})
+				expect(world.init()).toBeNil()
+				expect(world.start()).toBeNil()
+				world.D = world.Services.DestructionService
+				world.Base = world.Services.BaseService
+				return world
+			end
+
+			t.test(
+				"고지대 구조물은 같은 높이의 폭발에 평지와 똑같이 맞는다(피해 = 무기 폭발 피해 × 거리 감쇠)",
+				function()
+					local world = newHighWorld()
+					local calls = spyDamage(world)
+					local impact = Vector3.new(1132 + 10.5, GROUND + ELEVATION + 6, 1070)
+					world.explode({ Position = impact, Radius = CANNON.ExplosionRadius })
+					expect(#calls).toBe(1)
+					expect(calls[1].id).toBe(DEPOT)
+					expect(calls[1].amount).toBeNear(cannonDamage(10.5), 1e-6)
+					expect(world.structureHp(DEPOT)).toBeNear(1800 - cannonDamage(10.5), 1e-6)
+					expect(world.siteInfo(DEPOT).State).toBe("Fractured")
+				end
+			)
+
+			t.test(
+				"평지 높이(구조물 아래 150)에서 터뜨리면 닿지 않는다 — 사이트 높이가 평지로 잘못 잡히지 않았다",
+				function()
+					local world = newHighWorld()
+					local calls = spyDamage(world)
+					world.explode({
+						Position = Vector3.new(1132 + 10.5, GROUND + 6, 1070),
+						Radius = CANNON.ExplosionRadius,
+					})
+					expect(#calls).toBe(0)
+					expect(world.structureHp(DEPOT)).toBe(1800)
+					expect(world.siteInfo(DEPOT).State).toBe("Intact")
+				end
+			)
+
+			t.test(
+				"떨어져 나간 조각이 고지대 지면에서 구조물 높이 사이에 있다(땅속·공중이 아니다)",
+				function()
+					local world = newHighWorld()
+					world.Base.damageStructure(DEPOT, 900, HEAVY) -- 절반을 깎는다
+					local folder = world.workspace:FindFirstChild(Names.Folder.BuildingPieces):FindFirstChild(DEPOT)
+					expect(folder).never.toBeNil()
+					local ground = GROUND + ELEVATION
+					local height = structureOf(world, DEPOT).Size.h
+					local lowest, highest = math.huge, -math.huge
+					for _, part in folder:GetChildren() do
+						lowest = math.min(lowest, part.CFrame.Position.Y - part.Size.Y / 2)
+						highest = math.max(highest, part.CFrame.Position.Y + part.Size.Y / 2)
+					end
+					expect(lowest).toBeNear(ground, 1e-6)
+					expect(highest).toBeLessThanOrEqual(ground + height + 1e-6)
+					expect(world.pieceCount(DEPOT)).toBeGreaterThan(0)
+				end
+			)
+
+			t.test(
+				"같은 맵의 낮은 기지(B)는 평지 높이에서 맞는다 — 기지마다 자기 지면",
+				function()
+					local world = newHighWorld()
+					local calls = spyDamage(world)
+					-- 기지 B 의 Hq(중심 (-3520, 900), 40x40x16): 같은 높이(GROUND + 8)에서 면 곁 폭발
+					world.explode({
+						Position = Vector3.new(-3520, GROUND + 8, 900 + 20 + 4),
+						Radius = CANNON.ExplosionRadius,
+					})
+					expect(#calls).toBeGreaterThan(0)
+					expect(calls[1].id).toBe("BaseB/Hq")
+					expect(world.siteInfo("BaseB/Hq").State).toBe("Fractured")
+					expect(world.siteInfo("BaseA/Hq").State).toBe("Intact")
+				end
+			)
+		end
+	)
 
 	t.describe("BaseRebuilt: 그 기지의 구조물 사이트를 전부 복원한다", function()
 		-- 기지 A 합계 12300 의 절반(6150)까지 깎아 반파로 만든다(BaseService 의 30분 재건 타이머)

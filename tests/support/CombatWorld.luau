@@ -40,6 +40,7 @@
 --   R6: Torso 2x2x1 @P, Head 2x1x1 @P+(0,1.5,0), Left/Right Arm·Leg. HumanoidRootPart 는 몸통과 겹쳐서 기본으로 CanQuery=false(opts.rootCanQuery = true 로 켠다).
 
 local MapWorld = require("./MapWorld")
+local MapHeight = require("../../src/shared/Logic/MapHeight")
 
 local Vector3, CFrame = MapWorld.Vector3, MapWorld.CFrame
 
@@ -587,7 +588,7 @@ function CombatWorld.defaultMapPlan(groundY)
 	})
 end
 
--- MapService: isReady/hasFailed/Ready/getPlan/getBase/getGroundY/getWaterY. o = { ready = true, plan = 표|false, failed }
+-- MapService: isReady/hasFailed/Ready/getPlan/getBase/getGroundY/getGroundYAt/getHeightGrid/getWaterY. o = { ready = true, plan = 표|false, failed, relief = 함수|격자|nil }
 --   plan 을 안 주면 defaultMapPlan(), plan = false 면 계획 없음(getPlan() = nil). setReady(true) 는 Ready 를 발화한다.
 function CombatWorld.newMapService(world, o)
 	o = o or {}
@@ -643,6 +644,36 @@ function CombatWorld.newMapService(world, o)
 			return fake.plan.WaterY
 		end
 		return world.Config.Map.GroundY - world.Config.Map.WaterDrop
+	end
+
+	-- 높이 지형(D-377 2단계) 조회: 진짜 MapService.getHeightGrid / getGroundYAt 와 같은 이름·같은 규칙. 기본은 평지(계획에 Terrain.Height 가 없으면 높이 0 → getGroundYAt = getGroundY()).
+	--   o.relief / fake.setTerrainRelief(값): nil = 계획의 격자(없으면 평지) · function(x, z) → GroundY 위 높이(studs) · 표 = MapHeight 격자(진짜 MapHeight.at 으로 질의).
+	--   (BaseWorld.setRelief · VehicleWorld.setHeightField 는 이 위에 겹쳐 붙는다. 이름이 달라 서로 부딪히지 않는다.)
+	local relief = o.relief
+	function fake.setTerrainRelief(value)
+		relief = value
+	end
+
+	function fake.getHeightGrid()
+		if type(relief) == "table" then
+			return relief
+		end
+		if fake.plan ~= nil and fake.plan.Terrain ~= nil then
+			return fake.plan.Terrain.Height
+		end
+		return nil
+	end
+
+	function fake.getGroundYAt(x, z)
+		local base = fake.getGroundY()
+		if type(relief) == "function" then
+			return base + relief(x, z)
+		end
+		local grid = fake.getHeightGrid()
+		if grid ~= nil then
+			return base + MapHeight.at(grid, x, z)
+		end
+		return base
 	end
 
 	-- 맵이 준비된 것처럼(Ready 발화). ready = false 로 되돌리려면 fake.ready = false.

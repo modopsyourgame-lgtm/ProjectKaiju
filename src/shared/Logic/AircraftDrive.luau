@@ -11,7 +11,7 @@
 --   (MaxSpeed·MinFlightSpeed·TakeoffSpeed·ClimbSpeed·DescendSpeed)에만 곱하고 가속·각속도에는 곱하지 않는다. 설정 오류(키 없음·비유한)는 error, 외부 값(입력·문맥)은 안전한 값으로 처리한다.
 --
 -- ■ step(cfg, model, stats, scale, state, input, ctx, dt) → (State, Output). dt <= 0 이거나 비유한이면 상태 그대로(복사본)와 그 상태로 만든 Output. 입력은 sanitizeInput 으로 먼저 정리한다.
---   ctx = { Clearance: number?(기체 바닥에서 아래 지면·구조물까지 거리, nil = 프로브 안에 없음), Altitude: number?(지면 GroundY 대비 기체 바닥 높이, nil = 모름 → 고도 제한 없음),
+--   ctx = { Clearance: number?(기체 바닥에서 아래 지면·구조물까지 거리, nil = 프로브 안에 없음), Altitude: number?(GroundY 고정 기준면 대비 기체 바닥 높이 — 그 자리 지형 높이가 아니다(D-377 높이 지형에서도 같다), nil = 모름 → 고도 제한 없음),
 --           X: number, Z: number(월드 수평 위치), Half: number?(맵 반변 = Config.Map.Size / 2, nil = 경계 없음), IdleSinkSpeed: number?(헬기),
 --           Bomber: boolean?(true = 폭격기 기체. 컨트롤러가 Config.Aircraft.Bomber.Bases[EquipmentBase 또는 ID] 로 정한다. 아래 폭격기 규칙은 PC 키 입력(Input.Bank ~= nil)이나
 --                   터치 스틱 입력(Input.StickBank == true)일 때 쓴다) }.

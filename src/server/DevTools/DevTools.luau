@@ -31,13 +31,10 @@ function DevTools.getSpawnPlacement(player)
 		return nil
 	end
 	local slot = Rules.spawnSlot(spawnSlots, player)
-	local position = SpawnPlacement.testSpawnPosition(
-		{ x = spawn.X, y = map.getGroundY() + Config.Spawn.SpawnHeightOffset, z = spawn.Z },
-		slot,
-		spawn.Spacing,
-		spawn.Columns
-	)
-	return CFrame.new(position.x, position.y, position.z)
+	-- 슬롯 위치(x, z)를 먼저 정하고 높이는 "그 자리의 지면 높이"(높이 지형 D-377)에서 구한다: 슬롯은 한 줄로 수백 studs 퍼지므로 평탄지 가장자리·비탈에서도 땅에 묻히지 않게 한다
+	local position =
+		SpawnPlacement.testSpawnPosition({ x = spawn.X, y = 0, z = spawn.Z }, slot, spawn.Spacing, spawn.Columns)
+	return CFrame.new(position.x, map.getGroundYAt(position.x, position.z) + Config.Spawn.SpawnHeightOffset, position.z)
 end
 local nextTarget = cfg.FirstTargetId
 
@@ -51,16 +48,19 @@ local function rootOf(player)
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- (x, z) 위쪽에서 아래로 쏴서 찾은 지면(건물·다리 윗면 포함) 월드 Y. 못 찾으면 계획의 그 자리 지면 높이.
+-- 레이 시작 높이 = 그 자리의 지면 높이 + CoordinateProbeHeight(높이 지형 D-377: 산 정상은 GroundY 보다 375 이상 높아 고정 시작점으로는 모자랄 수 있다).
 local function surface(x, z, excluded)
 	local probe = Config.Radar
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = excluded
+	local planned = services.MapService.getGroundYAt(x, z)
 	local hit = workspace:Raycast(
-		Vector3.new(x, Config.Map.GroundY + probe.CoordinateProbeHeight, z),
+		Vector3.new(x, planned + probe.CoordinateProbeHeight, z),
 		Vector3.new(0, -probe.CoordinateProbeDepth, 0),
 		params
 	)
-	return if hit then hit.Position.Y else services.MapService.getGroundY()
+	return if hit then hit.Position.Y else planned
 end
 
 local function move(player, point)
@@ -147,7 +147,12 @@ function DevTools.summon(player, id)
 			Size = size,
 			Replaced = services.VehicleService.getOwnedVehicles(player),
 			Plan = plan,
-			RunwayDirection = FieldPlacement.runwayDirection(plan, root),
+			-- 서 있는 자리의 지면 높이(높이 지형 D-377: 활주로가 있는 공군기지 평탄지는 평지 GroundY 보다 높다)
+			RunwayDirection = FieldPlacement.runwayDirection(
+				plan,
+				root,
+				services.MapService.getGroundYAt(root.Position.X, root.Position.Z)
+			),
 			TakeoffDistance = Config.Aircraft.Stats[id].MinTakeoffDistance,
 		})
 		if not bottom then

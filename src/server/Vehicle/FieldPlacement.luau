@@ -25,9 +25,12 @@ export type Request = {
 	RunwayDirection: FieldSummon.Point?,
 }
 
-function FieldPlacement.runwayDirection(plan: any, root: BasePart): FieldSummon.Point?
+-- groundY = 플레이어 자리의 지면 월드 높이(MapService.getGroundYAt). 높이 지형(D-377)에서 활주로가 있는 공군기지 평탄지는 GroundY 보다 높다(8)라 평지 GroundY 로 재면 "서 있는 높이가 맞지 않다"로 거절된다.
+-- 안 주면 plan.GroundY(평지 계획·DevTools 호환).
+function FieldPlacement.runwayDirection(plan: any, root: BasePart, groundY: number?): FieldSummon.Point?
 	local point = root.Position
-	if plan.GroundY == nil or math.abs(point.Y - plan.GroundY - cfg.RootToFoot) > cfg.MaxStepUp then
+	local ground = if groundY ~= nil then groundY else plan.GroundY
+	if ground == nil or math.abs(point.Y - ground - cfg.RootToFoot) > cfg.MaxStepUp then
 		return nil
 	end
 	local look = root.CFrame.LookVector

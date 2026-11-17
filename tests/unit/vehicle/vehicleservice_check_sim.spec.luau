@@ -127,6 +127,130 @@ return function(t)
 		end)
 	end)
 
+	-- D-377 2단계 높이 지형: 지면이 평평하지 않다(구릉 40~96·산지 150~270·봉우리 최대 약 375, 고지 기지 176, 큰 강 다리 상판 GroundY 위 약 127). 서버 점검의 "지면 위 높이"는
+	-- 차량 자리의 지면(MapService.getGroundYAt, 다리 위는 상판)을 기준으로 재야 한다. 평지 GroundY 로 재면 산·언덕·다리 위의 정상 주행이 '공중에 뜸' 위반으로 강제 하차된다.
+	t.describe("높이 지형: 지면 위 높이는 그 자리의 지면 기준이다", function()
+		local MAP_Z = 0
+
+		-- 가짜 MapService 의 높이 함수(x, z) → GroundY 위 높이. 위치별 지면 = GroundY + 높이
+		local function withField(world, field)
+			world.fakes.MapService.setHeightField(field)
+			return function(x, z)
+				return world.fakes.MapService.getGroundYAt(x, z)
+			end
+		end
+
+		t.test(
+			"구릉·산비탈·봉우리를 한도 속도로 올라가도(지면 위 2 studs) 강제 정지가 없다",
+			function()
+				local world = newWorld()
+				local player, vehicle, limit = driving(world)
+				-- 오르막: 높이 = (x - 50) × 0.5, x = 50 + 750 → 375(최고봉 규모)
+				local groundAt = withField(world, function(x)
+					return math.max(0, x - START.X) * 0.5
+				end)
+				local perCheck = limit * 0.5 * world.cfg.Check.CheckInterval
+				local top = 0
+				for index = 1, 50 do
+					local x = START.X + perCheck * index
+					local y = groundAt(x, MAP_Z) + 2
+					top = math.max(top, y - world.fakes.MapService.getGroundY())
+					checkAt(world, vehicle, Vector3.new(x, y, MAP_Z))
+				end
+				expect(top).toBeGreaterThan(world.cfg.Check.MaxHeightAboveGround * 2) -- 평지 기준이었다면 한참 전에 Height 로 멈췄을 높이까지 올랐다
+				expect(world.seatOf(player)).never.toBeNil()
+				expect(next(forced(world))).toBeNil()
+				expect(world.Vehicle.getCounters().Checks).toBe(50)
+			end
+		)
+
+		t.test(
+			"고지 기지(평탄지 176) 위에서 정상 주행하면 위반이 없고, 거기서 한도를 넘는 높이로 뜨면 위반이다",
+			function()
+				local world = newWorld()
+				local player, vehicle = driving(world)
+				local groundAt = withField(world, function()
+					return 176 -- 서북 기지 평탄지
+				end)
+				local groundY = groundAt(START.X, MAP_Z)
+				expect(groundY).toBe(world.fakes.MapService.getGroundY() + 176)
+				checkAt(world, vehicle, Vector3.new(START.X, groundY + 2.5, MAP_Z)) -- 평지 기준 높이 178.5 지만 지면 위 2.5
+				checkAt(world, vehicle, Vector3.new(START.X, groundY + world.cfg.Check.MaxHeightAboveGround - 1, MAP_Z))
+				expect(world.seatOf(player)).never.toBeNil()
+				expect(next(forced(world))).toBeNil()
+				checkAt(world, vehicle, Vector3.new(START.X, groundY + world.cfg.Check.MaxHeightAboveGround + 1, MAP_Z))
+				expect(forced(world).Height).toBe(1) -- 실제로 공중에 뜬 차량은 고지에서도 잡힌다
+				expect(world.seatOf(player)).toBeNil()
+			end
+		)
+
+		t.test(
+			"낮은 평야 위 공중(평지 지면 + 한도 초과)은 높이가 있는 다른 곳이 있어도 잡힌다 — 자리마다 지면이 다르다",
+			function()
+				local world = newWorld()
+				local player, vehicle = driving(world)
+				withField(world, function(x)
+					return if x > 1000 then 300 else 0 -- 동쪽은 산, 여기는 평야
+				end)
+				local groundY = world.fakes.MapService.getGroundY()
+				checkAt(
+					world,
+					vehicle,
+					Vector3.new(START.X, groundY + world.cfg.Check.MaxHeightAboveGround + 20, MAP_Z)
+				)
+				expect(forced(world).Height).toBe(1)
+				expect(world.seatOf(player)).toBeNil()
+			end
+		)
+
+		t.test(
+			"큰 강을 건너는 다리 위(상판 GroundY + 127, 아래 격자 높이 0)를 달려도 위반이 아니고, 다리 밖 같은 높이는 위반이다",
+			function()
+				local world = newWorld()
+				local player, vehicle, limit = driving(world)
+				local map = world.fakes.MapService
+				local groundY = map.getGroundY()
+				-- 남북 다리: x = 50, z 0 ~ 400, 폭 20, 상판 높이 127(GroundY 기준). 아래는 물이라 높이 격자는 0 이다.
+				map.setRoads({
+					Bridges = { { Id = "BR_T", Width = 20 } },
+					Profiles = { BR_T = { { x = START.X, z = 0, y = 127 }, { x = START.X, z = 400, y = 127 } } },
+				})
+				local perCheck = limit * 0.5 * world.cfg.Check.CheckInterval
+				for index = 1, 12 do
+					checkAt(world, vehicle, Vector3.new(START.X, groundY + 127 + 2.5, perCheck * index))
+				end
+				expect(world.seatOf(player)).never.toBeNil()
+				expect(next(forced(world))).toBeNil()
+				-- 같은 높이로 다리 옆(폭 / 2 + DeckMargin 바깥) 공중에 있으면 위반
+				local offX = START.X + 10 + world.cfg.Check.DeckMargin + 1
+				checkAt(world, vehicle, Vector3.new(offX, groundY + 127 + 2.5, perCheck * 12))
+				expect(forced(world).Height).toBe(1)
+				expect(world.seatOf(player)).toBeNil()
+			end
+		)
+
+		t.test(
+			"다리 색인은 계획이 바뀌면 새 계획의 다리를 쓴다(다리가 사라지면 다시 위반)",
+			function()
+				local world = newWorld()
+				local player, vehicle = driving(world)
+				local map = world.fakes.MapService
+				local groundY = map.getGroundY()
+				local roads = {
+					Bridges = { { Id = "BR_T", Width = 20 } },
+					Profiles = { BR_T = { { x = START.X, z = -50, y = 127 }, { x = START.X, z = 50, y = 127 } } },
+				}
+				map.setRoads(roads)
+				checkAt(world, vehicle, Vector3.new(START.X, groundY + 129.5, 0))
+				expect(world.seatOf(player)).never.toBeNil()
+				map.setRoads({ Bridges = {}, Profiles = {} }) -- 새 계획: 다리 없음
+				checkAt(world, vehicle, Vector3.new(START.X, groundY + 129.5, 0))
+				expect(forced(world).Height).toBe(1)
+				expect(world.seatOf(player)).toBeNil()
+			end
+		)
+	end)
+
 	t.describe("위반 → 강제 정지", function()
 		t.test(
 			"연속 ViolationTicks 번 속도 한도를 넘으면 되돌리고(마지막 정상 위치) 속도 0, 운전자를 내리고 운전석을 잠근다",

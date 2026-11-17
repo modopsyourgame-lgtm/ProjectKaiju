@@ -738,4 +738,106 @@ return function(t)
 			expect({ buildAt(world, player, "PressurePlate", newX, newZ) }).toEqual({ false, CODE.KeepOut })
 		end)
 	end)
+
+	-- 높이 지형(D-377 2단계): 건설물의 지면은 서버 Raycast 가 정하고(평지 가정 없음), 맵 건물·기지 구조물 상자는 자기 자리의 지면 높이에서 시작한다.
+	-- 가짜 지형: 집 A(FarmHouseA) 둘레(±30)는 지면 + 80 의 평탄지, 기지 A 일대(중심 (1000, 1000) ±400)는 지면 + 150, 나머지는 평지.
+	t.describe(
+		"높이 지형: 건설물은 자기 자리 지면에 서고 고지대 맵 건물·구조물과 겹치면 막힌다",
+		function()
+			local HOUSE_ELEVATION = 80
+			local BASE_ELEVATION = 150
+			local IGNORE_KEEP_OUT = {
+				Debug = function(section)
+					section.Build.IgnoreKeepOut = true
+				end,
+			}
+
+			local function newReliefWorld(config)
+				local opts = { services = SERVICES, build = true, config = config }
+				local world = ServiceWorld.new(opts)
+				local house = world.buildingRecord("FarmHouseA").Center
+				world.setBuildRelief(function(x, z)
+					if math.abs(x - house.x) <= 30 and math.abs(z - house.z) <= 30 then
+						return HOUSE_ELEVATION
+					elseif math.abs(x - 1000) <= 400 and math.abs(z - 1000) <= 400 then
+						return BASE_ELEVATION
+					end
+					return 0
+				end)
+				expect(world.init()).toBeNil()
+				world.start()
+				return world
+			end
+
+			t.test(
+				"고지대에 설치하면 모델·장부 상자·Placed 위치가 Raycast 지면 높이를 따른다(GroundY 평지가 아니다)",
+				function()
+					local world = newReliefWorld(IGNORE_KEEP_OUT)
+					local house = world.buildingRecord("FarmHouseA").Center
+					local player = world.addBuilder("A")
+					local ground = world.buildGroundAt(house.x, house.z + 20)
+					expect(ground).toBe(world.buildGroundY() + HOUSE_ELEVATION)
+					local placed = record(world.buildService().Placed)
+					world.standAt(player, house.x, house.z + 20)
+					local ok, code, id = world.buildPlace(player, "PressurePlate", house.x + 12, house.z + 20, 0)
+					expect({ ok, code, id }).toEqual({ true, "Ok", "B1" })
+					near(
+						world.buildModel("B1"):GetPivot().Position,
+						house.x + 12,
+						ground + BuildCfg.Structures.PressurePlate.PivotHeight,
+						house.z + 20
+					)
+					near(placed[1][4], house.x + 12, ground, house.z + 20)
+					local info = world.buildService().getStructure("B1")
+					expect(info.Box.MinY).toBeNear(ground, 1e-9)
+					expect(info.Box.MaxY).toBeNear(ground + BuildCfg.Structures.PressurePlate.Footprint.h, 1e-9)
+				end
+			)
+
+			t.test(
+				"고지대 맵 건물 위로 요청하면 Blocked, 비켜 놓으면 설치된다(상자 높이가 그 집의 지면에서 시작한다)",
+				function()
+					local world = newReliefWorld(IGNORE_KEEP_OUT)
+					local player = world.addBuilder("A")
+					local center = world.buildingCenter("FarmHouseA") -- 13 x 15 집(Yaw 0), 지면 + 80 평탄지 위
+					local function build(dx, dz)
+						world.standAt(player, center.X, center.Z + 20)
+						return world.buildPlace(player, "Wall", center.X + dx, center.Z + dz, 0)
+					end
+					expect({ build(0, 0) }).toEqual({ false, CODE.Blocked })
+					local reach = 13 / 2 + BuildCfg.Structures.Wall.Footprint.w / 2 + BuildCfg.Place.OverlapMargin * 2
+					expect({ build(reach - 0.2, 0) }).toEqual({ false, CODE.Blocked })
+					wait(world)
+					expect((build(reach + 0.2, 0))).toBe(true)
+				end
+			)
+
+			t.test(
+				"고지대 기지 구조물 위로 요청해도 Blocked(구조물 상자가 평지 높이에 있지 않다)",
+				function()
+					local world = newReliefWorld(IGNORE_KEEP_OUT)
+					local player = world.addBuilder("A")
+					local hq = world.structureCenter("BaseA/Hq")
+					expect(hq.Y).toBeNear(world.buildGroundY() + BASE_ELEVATION + 8, 1e-6) -- 구조물도 고지대(h 16)
+					world.standAt(player, hq.X + 20, hq.Z)
+					expect({ world.buildPlace(player, "PressurePlate", hq.X, hq.Z, 0) }).toEqual({ false, CODE.Blocked })
+				end
+			)
+
+			t.test(
+				"플레이어보다 훨씬 높은 절벽 위(지면 + 80)로는 설치되지 않는다 — 거절 코드는 NoGround 또는 TooFar",
+				function()
+					local world = newReliefWorld(IGNORE_KEEP_OUT)
+					local house = world.buildingRecord("FarmHouseA").Center
+					local player = world.addBuilder("A")
+					-- 플레이어는 집 평탄지 밖(±30)의 평지에 서고, 평탄지 안쪽(지면 + 80)에 설치를 요청한다: 높이 차 80 > MaxHeightGap(10)
+					world.standAt(player, house.x + 40, house.z + 20)
+					local ok, code = world.buildPlace(player, "PressurePlate", house.x + 22, house.z + 20, 0)
+					expect(ok).toBe(false)
+					expect(code == CODE.NoGround or code == CODE.TooFar).toBe(true)
+					expectUntouched(world)
+				end
+			)
+		end
+	)
 end

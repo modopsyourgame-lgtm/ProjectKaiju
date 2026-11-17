@@ -26,6 +26,8 @@
 --     world.addSoldier(이름, dx?, dz?)(군인) · world.standAt(player, x, z, y?)(루트를 옮긴다, 조용히. y 를 안 주면 지면 높이) · world.rootXZ(player) = (x, z) ·
 --     world.crossPath(player, x1, z1, x2, z2, o?) · world.addBuildMonster(x, z, o?) = (모델, Humanoid, 플레이어)(o = { rise, health, monsterId, name, flying = true → Attr MonsterFlying }, 지면 위 rise 높이).
 --   · 지면: world.setBuildGround(...) = world.setFarmGround(...)(nil = 기본 평면·false = 주입 끔·윗면 y·{ Y, Normal?, Material? }·function(x, z)) · world.buildGroundY() · FarmWorld.slopeNormal(도)는 그대로 쓴다.
+--     높이 지형(D-377 2단계): 가짜 MapService 에는 getGroundYAt(x, z)·getHeightGrid()(기본 평지 = GroundY·nil)가 있다(8단계 BaseWorld.ensureHeightQueries). world.setBuildRelief(함수(x, z) → GroundY 위 높이 | MapHeight 격자 | nil)이
+--     그 높이와 지면 Raycast 주입을 같은 지형으로 맞춘다(서비스를 Start 하기 전에). world.buildGroundAt(x, z) = 그 자리의 지면 월드 Y. buildSite·buildRoot·addBuilder·addBuildMonster 가 그 높이를 따른다(기본 평지에서는 전과 같다).
 --   · 계획 읽기: world.baseEdge(baseId, gap?, side?) = (x, z)(그 기지 Footprint 직사각형의 바깥 gap 만큼 떨어진 지면 점 — side "East"(로컬 +X, 기본)·"West"·"North"(로컬 -Z)·"South", Yaw 를 돈다) ·
 --     world.spawnXZ(faction, index?) = (x, z)(가짜 계획 plan.Spawn[faction][index]) · world.buildingCenter(집Id)(9a). 기지 목록은 world.installBases(BuildWorld.simpleBase(...) 목록) 로 바꾼다.
 --   · 가짜 클랜(opts.services 에 진짜 ClanService 가 없을 때만. opts.build.fakeClan = false 로 끈다): world.fakeClan(Name "ClanService", Priority 48, getActiveClanId·getClanId·getOnlineMembers(clanId, activeOnly)(Player 목록)·areSameClan) ·
@@ -271,13 +273,33 @@ function BuildWorld.installServer(world, buildOpts)
 		return world.farmGroundY()
 	end
 
+	-- 높이 지형(D-377 2단계): 가짜 MapService 의 높이(기본 평지)와 지면 Raycast 주입을 같은 지형으로 맞춘다.
+	-- relief = function(x, z) → GroundY 위 높이(studs) | MapHeight 격자 | nil(평지로 되돌림). 서비스를 Start 하기 전에 부른다.
+	-- 캐릭터 자리(buildSite·buildRoot·addBuilder)와 Raycast 지면이 모두 그 높이를 따른다. 법선은 위쪽(0, 1, 0)(기울기는 setBuildGround 로 따로 준다).
+	function world.setBuildRelief(relief)
+		world.setRelief(relief)
+		if relief == nil then
+			world.setFarmGround(nil)
+		else
+			world.setFarmGround(function(x, z)
+				return { Y = world.mapGroundYAt(x, z) }
+			end)
+		end
+	end
+
+	-- (x, z) 의 지면 윗면 월드 Y(= 가짜 MapService.getGroundYAt. 기본 평지라 GroundY)
+	function world.buildGroundAt(x, z)
+		return world.mapGroundYAt(x, z)
+	end
+
 	----- 자리·캐릭터 -----
 	function world.buildSite(dx, dz)
-		return Vector3.new(BuildWorld.SITE[1] + (dx or 0), world.farmGroundY(), BuildWorld.SITE[2] + (dz or 0))
+		local x, z = BuildWorld.SITE[1] + (dx or 0), BuildWorld.SITE[2] + (dz or 0)
+		return Vector3.new(x, world.mapGroundYAt(x, z), z)
 	end
 
 	function world.buildRoot(x, z)
-		return Vector3.new(x, world.farmGroundY() + config().Place.RootToFoot, z)
+		return Vector3.new(x, world.mapGroundYAt(x, z) + config().Place.RootToFoot, z)
 	end
 
 	function world.addBuilder(name, dx, dz)
@@ -314,7 +336,7 @@ function BuildWorld.installServer(world, buildOpts)
 
 	function world.addBuildMonster(x, z, o)
 		o = o or {}
-		local position = Vector3.new(x, world.farmGroundY() + (o.rise or BuildWorld.MONSTER_RISE), z)
+		local position = Vector3.new(x, world.mapGroundYAt(x, z) + (o.rise or BuildWorld.MONSTER_RISE), z)
 		local model, humanoid, player = world.addMonster({
 			Position = position,
 			Health = o.health,

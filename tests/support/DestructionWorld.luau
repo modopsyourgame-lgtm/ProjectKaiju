@@ -32,6 +32,8 @@
 --   · 프록시 파트(진짜 MapBuilder 와 같은 모양): Workspace.Map.Buildings.<Zone> 아래 Part(이름 = Id, Size = (w, Height, d), 중심 y = GroundY + Height/2, CFrame = 위치 × Angles(0, Yaw, 0),
 --       Anchored·CanCollide·CanQuery·CanTouch·CastShadow·Transparency 0, Attr BuildingId, Tag MapBuilding, 종류별 색). world.installBuildings(목록?) = (목록을 주면 계획을 바꾸고) 프록시를 다시 만든다.
 --       world.regenerateBuildings(목록?) = installBuildings + MapService.setReady(true)(맵 재생성 흉내: 새 프록시 인스턴스 + Ready 재발화).
+--       높이 지형(D-377 2단계): 프록시 중심 y = 가짜 MapService.getGroundYAt(건물 중심) + Height/2(기본은 평지 = GroundY). world.setRelief(함수(x, z) → GroundY 위 높이 | MapHeight 격자 | nil)(8단계 BaseWorld)가
+--       지형을 바꾸고 프록시를 다시 만든다(서비스를 Start 하기 전에). opts.destruction.base = { relief = ... } 로 처음부터 줄 수도 있다. DestructionWorld.payload 의 GroundY 는 시험이 정한다.
 --       world.proxy(id) · world.buildingCenter(id) = Vector3(프록시 중심) · world.buildingRecord(id) = 계획 레코드 · world.buildings = 현재 계획의 건물 목록.
 --   · 읽기: world.pieces(siteId) = { [조각 이름] = true }(Workspace.BuildingPieces/<siteId> 의 자식, 폴더가 없으면 빈 표) · world.pieceCount(siteId) · world.siteInfo(siteId) = DestructionService.getSite ·
 --       world.removedSignals() = DestructionService.PiecesRemoved 기록 { Index, Time, SiteId, Removed, Collapsed, Cause } · world.restoredSignals() = SiteRestored 기록 { Index, Time, SiteId } ·
@@ -329,12 +331,16 @@ function DestructionWorld.installServer(world, destructionOpts)
 			world.setBuildings(list)
 		end
 		local current = plan()
-		local groundY = current.GroundY
+		local mapFake = world.fakes ~= nil and world.fakes.MapService or nil
 		local map = ensureFolder(world.workspace, Names.Folder.Map)
 		local root = ensureFolder(map, Names.Folder.MapBuildings)
 		root:ClearAllChildren()
 		state.proxies = {}
 		for _, record in current.Buildings or {} do
+			-- 건물은 자기 자리의 지면 높이 위에 선다(진짜 MapBuildPlan: GroundY + 높이(중심) + Height/2). 기본은 평지라 GroundY.
+			local groundY = if mapFake ~= nil and mapFake.getGroundYAt ~= nil
+				then mapFake.getGroundYAt(record.Center.x, record.Center.z)
+				else current.GroundY
 			local part = makeProxy(record, groundY)
 			part.Parent = ensureFolder(root, record.Zone)
 			state.proxies[record.Id] = part

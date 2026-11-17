@@ -372,6 +372,24 @@ return function(t)
 			end
 		)
 
+		-- D-377 2단계 높이 지형: 높이는 육지 윗면만 올리고 수면은 어디서나 한 값(GroundY - WaterDrop)이라 함선 수면 대역은 지형 높이(getGroundYAt)의 영향을 받지 않는다.
+		t.test(
+			"높이 지형: 지형 높이(산·구릉 값)를 넣어도 수면 대역 점검은 WaterY 기준 그대로다",
+			function()
+				local world = newWorld()
+				world.fakes.MapService.setHeightField(function()
+					return 300
+				end)
+				local start = seaAt(world)
+				local ship = world.addShip({ Position = start })
+				tick(world, ship, Vector3.new(start.X, start.Y + band(world).Above, start.Z)) -- 대역 경계: 정상
+				expect(world.seatOf(ship.Player)).never.toBeNil()
+				expect(next(forced(world))).toBeNil()
+				tick(world, ship, Vector3.new(start.X, start.Y + band(world).Above + 1, start.Z)) -- 대역 밖: 지형이 300 이어도 위반
+				expect(forced(world).Water).toBe(1)
+			end
+		)
+
 		t.test("비유한 위치(NaN)는 Invalid 로 즉시 강제 정지한다", function()
 			local world = newWorld()
 			local start = seaAt(world)

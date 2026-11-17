@@ -182,8 +182,8 @@ return {
 			Peak = { Min = 260, Max = 400, Wavelength = 800, ConeWeight = 0.65 }, -- 북서 봉우리(가장 높음)
 		},
 		PeakMargin = 100, -- 임시값 (studs): Aircraft.Altitude.MaxHeight - 최고 높이(Ranges 의 Max 중 최대) >= 이 값이어야 한다
-		-- 평탄지 높이(복셀 4 의 배수). 도시는 큰 강·수로 다리(상판 = 수면 + 함선 높이 + 여유)에 도로가 닿도록 높은 단지다.
-		Cities = { Harbor = 48, Inner = 40, Lake = 88 }, -- 임시값: 도시(Cities.Zones 의 City)별 평탄지 높이
+		-- 평탄지 높이(복셀 4 의 배수). 큰 강·수로 다리의 상판(수면 + 함선 높이 + 여유 = 127)까지 도로가 경사 한도 안에서 올라가야 한다.
+		Cities = { Harbor = 8, Inner = 8, Lake = 64 }, -- 임시값: 도시(Cities.Zones 의 City)별 평탄지 높이. 항구·내해는 낮고(수면 위 몇 studs), 호수 도시만 높다: 큰 강 다리(상판 127)가 허브에서 약 300 studs 라 경사 15% 로 오르려면 64 이상이 필요하다(시드 20개로 확인)
 		CityPad = 60, -- 임시값: 도시 구역 사각형 바깥으로 평평하게 넓히는 거리
 		CityBlend = 240, -- 임시값: 평탄지 바깥에서 자연 지면으로 이어지는 거리
 		Bases = { BaseNorth = 64, BaseNorthwest = 176, BaseAir = 8, BaseSouthwest = 8, BaseNaval = 8 }, -- 임시값: 기지 평탄지 높이(북부 = 구릉 위, 서부 = 산지 고지, 나머지 = 평지·해안)
@@ -191,7 +191,8 @@ return {
 		BaseBlend = 240, -- 임시값
 		TownPad = 30, -- 임시값: 마을 반경 바깥으로 평평하게 넓히는 거리
 		TownBlend = 120, -- 임시값
-		TownMax = 120, -- 임시값: 마을 평탄지 높이 상한(마을 입구 도로 높이를 따르되 이보다 높게 짓지 않는다)
+		TownMax = 300, -- 임시값: 마을 평탄지 높이 상한(마을 입구 도로 높이를 따른다. 산지 범위 최대(270) 이상)
+		BuildTolerance = 1, -- 임시값 (studs): 도시 건물 부지 아래 지면 높이 차 허용치(9점). 넘는 부지에는 건물을 짓지 않는다
 		-- 도로 단면: 경사 제한·정점 간격·옆 비탈
 		Roads = {
 			MaxSlope = 0.15, -- 임시값: 도로 최대 경사(오름 / 수평 거리). 도로 단면은 어디서나 이 값 이하다
@@ -321,6 +322,9 @@ return {
 		RoadBuffer = 20, -- 임시값: 도로 가장자리와의 간격
 		WaterBuffer = 30, -- 임시값
 		MaxTrees = 8000, -- 임시값
+		MaxHeight = 230, -- 임시값 (studs, GroundY 기준): 이보다 높은 곳(산 정상부)에는 나무가 없다(수목한계선)
+		MaxSlope = 0.6, -- 임시값: 이보다 가파른 비탈에는 나무가 없다(오름 / 수평 거리)
+		SlopeProbe = 20, -- 임시값 (studs): 경사를 재는 중심 차분 거리
 	},
 
 	-- 도로망: 노드(도시 허브·마을 입구·기지 정문)를 잇는 연결 그래프. 격자 위 결정적 A*.
@@ -481,6 +485,20 @@ return {
 			BaseGround = { 200, 50, 50 }, -- 임시값
 			BaseAir = { 160, 60, 200 }, -- 임시값
 			BaseNaval = { 40, 170, 170 }, -- 임시값
+		},
+		-- 높이 표현(2단계, D-377): 미리보기 그림 전용(게임에는 쓰이지 않는다). 모두 임시값.
+		Relief = {
+			ContourInterval = 40, -- 임시값 (studs): 등고선 간격
+			IndexEvery = 5, -- 임시값: 이 번째 등고선(200 studs 마다)은 굵게(진하게)
+			ContourDarken = 0.18, -- 임시값: 등고선 픽셀을 어둡게 하는 비율
+			IndexDarken = 0.38, -- 임시값: 굵은 등고선
+			ShadeScale = 6, -- 임시값: 음영에서 기울기(rise/run)를 키우는 배수
+			ShadeStrength = 0.45, -- 임시값: 음영이 색을 밝게·어둡게 하는 최대 비율
+			HighColor = { 235, 232, 225 }, -- 임시값: 가장 높은 곳의 색조
+			TintStrength = 0.55, -- 임시값: 높이 색조 비율(꼭대기에서)
+			ForestBlend = 0.6, -- 임시값: 숲 색을 육지 음영과 섞는 비율
+			DepthScale = 60, -- 임시값 (studs): 이 깊이에서 바다·강 음영이 가장 어둡다
+			DepthDarken = 0.45, -- 임시값: 가장 깊은 곳을 어둡게 하는 비율
 		},
 	},
 }

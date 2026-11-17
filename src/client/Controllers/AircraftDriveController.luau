@@ -77,7 +77,7 @@ type State = {
 	aircraft: any, -- Config.Aircraft
 	client: any, -- Config.Aircraft.Client
 	vehicleClient: any, -- Config.Vehicle.Client (InputSource 를 6a 와 같이 쓴다)
-	groundY: number, -- Config.Map.GroundY
+	groundY: number, -- Config.Map.GroundY: 고도 기준면(datum). 높이 지형(D-377)에서도 지형 높이가 아니라 이 고정 값에서 잰다(고도 한계는 최고봉 위로 날 수 있게 정해져 있다). 지면 접촉·이착륙 판정은 이 값이 아니라 아래로 쏘는 지면 프로브(Clearance)가 한다
 	half: number, -- Config.Map.Size / 2
 	waitTimeout: number,
 	deadzone: number,
@@ -696,7 +696,7 @@ function onHeartbeat(s: State, dt: number)
 	end
 	local input = AircraftDrive.sanitizeInput(raw, s.deadzone)
 
-	-- 문맥: 지면 프로브·고도(지면 GroundY 대비 기체 바닥)·위치·맵 반변
+	-- 문맥: 지면 프로브(Raycast 라 높이 지형의 산·언덕·고지 기지 활주로도 그대로 잰다)·고도(GroundY 고정 기준면 대비 기체 바닥 — 지형 높이가 아니다)·위치·맵 반변
 	local position = root.Position
 	local halfHeight = root.Size.Y / 2
 	local altitude = position.Y - halfHeight - s.groundY

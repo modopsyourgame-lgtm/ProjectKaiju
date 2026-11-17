@@ -86,6 +86,28 @@ return function(t)
 			)
 		end
 
+		-- D-377 2단계 높이 지형: 공군기지는 GroundY 위 8 의 평탄지(활주로 높이 = 8)다. 항공기는 패드 윗면(= 자리의 지면 높이 + 패드 두께) 위에서 생겨야 한다(묻히지도 뜨지도 않는다).
+		for _, vehicleId in { FIGHTER, HELI } do
+			t.test(
+				vehicleId .. ": 높이 지형 — 평탄지 높이(8)만큼 패드 위 높이가 올라간다",
+				function()
+					local function summonedY(raise)
+						local world = newWorld()
+						if raise ~= nil then
+							world.fakes.MapService.setHeightField(function()
+								return raise
+							end)
+						end
+						local player = world.addAirPilot("P")
+						expect({ world.Vehicle.summon(player, vehicleId) }).toEqual({ true, "Ok" })
+						return world.vehicles()[1]:GetPivot().Position.Y
+					end
+					expect(summonedY(8) - summonedY(nil)).toBeNear(8, 1e-6)
+					expect(summonedY(176) - summonedY(nil)).toBeNear(176, 1e-6) -- 고지 기지여도 같은 식
+				end
+			)
+		end
+
 		t.test("Summoned 시그널이 항공기에도 발화한다(플레이어·차량·ID)", function()
 			local world = newWorld()
 			local player = world.addAirPilot("P")

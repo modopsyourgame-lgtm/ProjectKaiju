@@ -934,7 +934,10 @@ local function advanceRecord(
 					Vector3.new(0, -probe.CoordinateProbeDepth, 0),
 					params
 				)
-				local ground = if hit then hit.Position.Y else Config.Map.GroundY
+				-- 지형 밖(레이가 빗나감, 예: 물을 무시하는 바다 위)이면 맵 계획의 그 자리 지면(높이 지형, D-377). 맵 서비스가 없으면 평지 GroundY
+				local map = services.MapService
+				local planned = if map ~= nil then map.getGroundYAt(probeAt.X, probeAt.Z) else Config.Map.GroundY
+				local ground = if hit then hit.Position.Y else planned
 				toward = Vector3.new(probeAt.X, ground + cruise.Clearance, probeAt.Z)
 			end
 		end

@@ -102,6 +102,127 @@ return function(t)
 		end)
 	end)
 
+	-- D-377 2단계(높이 지형): 육지·도로 점의 높이는 평지(GroundY)가 아니라 "그 점의 지면 높이"(groundYAt) + SpawnHeightOffset 이다.
+	t.describe("높이 지형: 점마다 지면 높이(groundYAt)를 쓴다", function()
+		-- 서쪽으로 갈수록 높아지는 비탈(x = -1000 → +100, x = 0 → +0). 월드 Y = GroundY + 높이
+		local function slope(x, _z)
+			return PLAN_BASE.GroundY + math.max(0, -x) / 10
+		end
+
+		t.test("Land·Road 점은 그 점의 지면 높이 + SpawnHeightOffset 이다(점마다 다르다)", function()
+			local high = SpawnRules.poseFor(CFG, OFFSET, PLAN_BASE, point("K:1", -1000, 0, 0, "Land"), slope)
+			local low = SpawnRules.poseFor(CFG, OFFSET, PLAN_BASE, point("C:1", 0, 0, 0, "Road"), slope)
+			expect(high.y).toBe(PLAN_BASE.GroundY + 100 + OFFSET)
+			expect(low.y).toBe(PLAN_BASE.GroundY + OFFSET)
+			expect(high.y).never.toBe(low.y)
+			expect(high.Surface).toBe("Land")
+			expect(low.Surface).toBe("Road")
+		end)
+
+		t.test("groundYAt 은 점의 x, z 를 받는다", function()
+			local seen
+			SpawnRules.poseFor(CFG, OFFSET, PLAN_BASE, point("K:1", 12.5, -7.25, 0, "Land"), function(x, z)
+				seen = { x = x, z = z }
+				return 50
+			end)
+			expect(seen).toEqual({ x = 12.5, z = -7.25 })
+		end)
+
+		t.test("Sea 점은 지형과 무관하게 수면 높이이고 groundYAt 을 부르지 않는다", function()
+			local called = false
+			local pose = SpawnRules.poseFor(CFG, OFFSET, PLAN_BASE, point("K:2", -1000, 0, 0, "Sea"), function()
+				called = true
+				return 999
+			end)
+			expect(pose.y).toBe(PLAN_BASE.WaterY + CFG.SeaHeightOffset)
+			expect(called).toBe(false)
+		end)
+
+		t.test("groundYAt 이 NaN·무한대를 돌려주면 그 점은 쓰지 않는다(nil)", function()
+			for _, bad in { 0 / 0, math.huge, -math.huge } do
+				expect(SpawnRules.poseFor(CFG, OFFSET, PLAN_BASE, point("a", 0, 0, 0, "Land"), function()
+					return bad
+				end)).toBeNil()
+			end
+		end)
+
+		t.test("groundYAt 이 없으면 평지(GroundY)다(옛 계획·합성 입력)", function()
+			local pose = SpawnRules.poseFor(CFG, OFFSET, PLAN_BASE, point("a", -1000, 0, 0, "Land"))
+			expect(pose.y).toBe(PLAN_BASE.GroundY + OFFSET)
+		end)
+
+		t.test("마지막 수단(fallbackPose)도 FallbackPosition 의 지면 높이를 쓴다", function()
+			local pose = SpawnRules.fallbackPose(CFG, OFFSET, PLAN_BASE, function(x, z)
+				expect(x).toBe(CFG.FallbackPosition.X)
+				expect(z).toBe(CFG.FallbackPosition.Z)
+				return 140
+			end)
+			expect(pose.y).toBe(140 + OFFSET + CFG.FallbackExtraHeight)
+			expect(pose.y).never.toBe(PLAN_BASE.GroundY + OFFSET + CFG.FallbackExtraHeight)
+		end)
+
+		t.test(
+			"fallbackPose: groundYAt 이 유한하지 않으면 GroundY 로 대체해 항상 유한하다",
+			function()
+				local pose = SpawnRules.fallbackPose(CFG, OFFSET, PLAN_BASE, function()
+					return 0 / 0
+				end)
+				expect(isFinitePose(pose)).toBe(true)
+				expect(pose.y).toBe(PLAN_BASE.GroundY + OFFSET + CFG.FallbackExtraHeight)
+			end
+		)
+
+		t.test("pick: deps.GroundYAt 이 모든 출처(Plan·Alternate·Fallback)의 높이에 쓰인다", function()
+			local deps = { SpawnPlan = SpawnPlan, GroundYAt = slope }
+			local function pickWith(spawn, faction)
+				return SpawnRules.pick(deps, CFG, OFFSET, planWith(spawn), faction, SpawnPlan.newState(), Rng.new(1))
+			end
+			local planned, plannedSource = pickWith({
+				Military = {},
+				Civilian = { point("C:0001", -500, 20, 45, "Road") },
+				Monster = {},
+				Vehicles = {},
+			}, Names.Faction.Civilian)
+			expect(plannedSource).toBe("Plan")
+			expect(planned.y).toBe(PLAN_BASE.GroundY + 50 + OFFSET)
+
+			local alternate, alternateSource = pickWith({
+				Military = {},
+				Civilian = {},
+				Monster = { point("K:0001", -800, 0, 0, "Land") },
+				Vehicles = {},
+			}, Names.Faction.Military)
+			expect(alternateSource).toBe("Alternate")
+			expect(alternate.y).toBe(PLAN_BASE.GroundY + 80 + OFFSET)
+
+			local fallback, fallbackSource =
+				pickWith({ Military = {}, Civilian = {}, Monster = {}, Vehicles = {} }, Names.Faction.Monster)
+			expect(fallbackSource).toBe("Fallback")
+			expect(fallback.y).toBe(
+				slope(CFG.FallbackPosition.X, CFG.FallbackPosition.Z) + OFFSET + CFG.FallbackExtraHeight
+			)
+		end)
+
+		t.test("pick: 어떤 진영의 점이 높이 NaN 이면 다른 진영으로 넘어간다", function()
+			local spawn = {
+				Military = {},
+				Civilian = { point("C:0001", 1, 1, 0, "Road") },
+				Monster = { point("K:0001", 2, 2, 0, "Land") },
+			}
+			local deps = {
+				SpawnPlan = SpawnPlan,
+				GroundYAt = function(x)
+					return if x == 1 then 0 / 0 else 30
+				end,
+			}
+			local pose, source =
+				SpawnRules.pick(deps, CFG, OFFSET, planWith(spawn), "Civilian", SpawnPlan.newState(), Rng.new(1))
+			expect(source).toBe("Alternate")
+			expect(pose.PointId).toBe("K:0001")
+			expect(pose.y).toBe(30 + OFFSET)
+		end)
+	end)
+
 	t.describe("마지막 수단(fallbackPose)", function()
 		t.test(
 			"FallbackPosition 에 SpawnHeightOffset + FallbackExtraHeight 를 더한 Land Pose, PointId 없음",
@@ -298,22 +419,111 @@ return function(t)
 		end
 
 		t.test(
-			"모든 진영·여러 번 뽑아도 유한한 Pose 이고 지면/수면 높이 규칙을 지킨다",
+			"모든 진영·여러 번 뽑아도 유한한 Pose 이고 지면(높이 격자)/수면 높이 규칙을 지킨다",
 			function()
 				local plan = getPlan()
+				local MapHeight = t.load("shared/Logic/MapHeight")
+				local deps = {
+					SpawnPlan = SpawnPlan,
+					GroundYAt = function(x, z)
+						return plan.GroundY + MapHeight.at(plan.Terrain.Height, x, z)
+					end,
+				}
 				local state = SpawnPlan.newState()
 				local rng = Rng.new(11)
 				for _, faction in { "Military", "Civilian", "Monster" } do
 					for _ = 1, 60 do
-						local pose, source = SpawnRules.pick(DEPS, CFG, OFFSET, plan, faction, state, rng)
+						local pose, source = SpawnRules.pick(deps, CFG, OFFSET, plan, faction, state, rng)
 						expect(isFinitePose(pose)).toBe(true)
 						expect(source).toBe("Plan")
 						local want = if pose.Surface == "Sea"
 							then plan.WaterY + CFG.SeaHeightOffset
-							else plan.GroundY + OFFSET
+							else plan.GroundY + MapHeight.at(plan.Terrain.Height, pose.x, pose.z) + OFFSET
 						expect(pose.y).toBe(want)
 					end
 				end
+			end
+		)
+
+		t.test(
+			"군대 스폰 높이는 기지마다 다르다: 평탄지 높이(Config.Map.Heights.Bases) + SpawnHeightOffset 이고 평지 가정으로는 땅에 묻힌다",
+			function()
+				local plan = getPlan()
+				local MapHeight = t.load("shared/Logic/MapHeight")
+				local mapConfig = t.load("shared/Config/Map")
+				local deps = {
+					SpawnPlan = SpawnPlan,
+					GroundYAt = function(x, z)
+						return plan.GroundY + MapHeight.at(plan.Terrain.Height, x, z)
+					end,
+				}
+				local baseHeight = {}
+				for _, base in plan.Bases do
+					baseHeight[base.Id] = mapConfig.Heights.Bases[base.Id]
+					expect(baseHeight[base.Id]).never.toBeNil()
+				end
+				local state = SpawnPlan.newState()
+				local seenY, highest = {}, -math.huge
+				for _ = 1, #plan.Spawn.Military * 2 do
+					local pose = SpawnRules.pick(deps, CFG, OFFSET, plan, "Military", state, Rng.new(1))
+					local planned = nil
+					for _, candidate in plan.Spawn.Military do
+						if candidate.Id == pose.PointId then
+							planned = candidate
+						end
+					end
+					expect(planned).never.toBeNil()
+					-- 평탄지 안이라 패드 중심 높이 = 그 기지의 설정 높이(높이 격자는 Unit 단위로 반올림되므로 한 단위 이내)
+					expect(pose.y).toBeNear(plan.GroundY + baseHeight[planned.BaseId] + OFFSET, mapConfig.Heights.Unit)
+					seenY[pose.y] = true
+					highest = math.max(highest, pose.y)
+				end
+				local distinct = 0
+				for _ in seenY do
+					distinct += 1
+				end
+				expect(distinct).toBeGreaterThan(1)
+				-- 서쪽 산지 고지 기지(176)에서는 평지 가정 높이(GroundY + SpawnHeightOffset)보다 한참 위여야 한다
+				expect(highest).toBeGreaterThanOrEqual(plan.GroundY + 176 + OFFSET - mapConfig.Heights.Unit)
+				expect(highest > plan.GroundY + OFFSET + 100).toBe(true)
+			end
+		)
+
+		t.test(
+			"Config.MapBuild.Spawn.FallbackPosition 은 육지이고 기지 영역·건물·도로·물 밖이다(새 맵 (0, 0) 은 내해)",
+			function()
+				local plan = getPlan()
+				local MapHeight = t.load("shared/Logic/MapHeight")
+				local Geom = Kit.MapGeom
+				local x, z = CFG.FallbackPosition.X, CFG.FallbackPosition.Z
+				expect(Kit.NavMask.classAt(plan.Terrain.Water, x, z)).toBe(0) -- 육지
+				-- 물과도 충분히 떨어져 있다(스폰 뒤 걸어서 물에 빠지지 않게): 반경 200 안 모든 점이 육지
+				for dx = -200, 200, 20 do
+					for dz = -200, 200, 20 do
+						expect(Kit.NavMask.classAt(plan.Terrain.Water, x + dx, z + dz)).toBe(0)
+					end
+				end
+				for _, base in plan.Bases do
+					local rect =
+						Geom.rectFromCenter(base.Center.x, base.Center.z, base.Footprint.w, base.Footprint.d, base.Yaw)
+					expect(Geom.pointInRect(rect, x, z, 100)).toBe(false)
+				end
+				for _, building in plan.Buildings do
+					local rect = Geom.rectFromCenter(
+						building.Center.x,
+						building.Center.z,
+						building.Size.w,
+						building.Size.d,
+						building.Yaw
+					)
+					expect(Geom.pointInRect(rect, x, z, 100)).toBe(false)
+				end
+				for _, segment in plan.Roads.Segments do
+					local distance = Geom.distPointSegment(x, z, segment.A.x, segment.A.z, segment.B.x, segment.B.z)
+					expect(distance > segment.Width / 2 + 40).toBe(true)
+				end
+				-- 높이가 완만하다(가파른 비탈에 떨어지지 않는다)
+				expect(MapHeight.slopeAt(plan.Terrain.Height, x, z) < 0.2).toBe(true)
 			end
 		)
 

@@ -26,7 +26,7 @@ export type Host = {
 	Despawn: (vehicle: Model, reason: string) -> boolean,
 	Stop: (vehicle: Model) -> (), -- 모든 파트 속도 0
 	GetPlan: () -> any, -- 맵 계획(없으면 nil)
-	GetGroundY: () -> number,
+	GetGroundYAt: (x: number, z: number) -> number, -- (x, z) 의 지면 월드 높이(높이 지형: 도시·마을 평탄지 40~88 등. D-377)
 }
 
 type Entry = {
@@ -80,7 +80,7 @@ function DefaultVehicles.new(host: Host): Controller
 	end
 
 	local function newEntry(point: any, modelId: string): Entry
-		local groundY = host.GetGroundY()
+		local groundY = host.GetGroundYAt(point.x, point.z)
 		if point.Surface == ROAD_SURFACE then
 			groundY += Config.MapBuild.Parts.RoadTopOffset
 		end

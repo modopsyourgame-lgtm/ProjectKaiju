@@ -61,9 +61,10 @@ function PlacementProbe.ground(place: any, x: number, z: number, rootY: number, 
 	}
 end
 
--- 맵 계획 → 겹침 장애물 상자(건물 + 기지 구조물)·기지 금지 영역·스폰 점. 건물·구조물은 지면(groundY)에서 자기 높이까지 선다.
--- 모양이 어긋난 항목은 건너뛴다(계획은 깊게 얼어 있고 3a 가 검증하지만, 연결부는 닫는 쪽으로 실패한다).
-function PlacementProbe.collectStatic(plan: any, groundY: number): StaticData
+-- 맵 계획 → 겹침 장애물 상자(건물 + 기지 구조물)·기지 금지 영역·스폰 점. 건물·구조물은 **자기 중심 자리의 지면**(groundYAt(x, z) = MapService.getGroundYAt)에서 자기 높이까지 선다
+-- (D-377 2단계: 도시·기지·마을은 높이가 다른 평탄지라 모든 건물이 한 지면 높이에 서지 않는다. 상자 높이 구간이 틀리면 높은 평탄지의 건물과 겹치는 설치가 통과한다).
+-- 모양이 어긋난 항목은 건너뛴다(계획은 깊게 얼어 있고 3a 가 검증하지만, 연결부는 닫는 쪽으로 실패한다). groundYAt 가 유한한 수를 주지 않는 자리의 항목도 건너뛴다.
+function PlacementProbe.collectStatic(plan: any, groundYAt: (x: number, z: number) -> number): StaticData
 	local data: StaticData = { Obstacles = {}, Bases = {}, Points = {} }
 	if type(plan) ~= "table" then
 		return data
@@ -79,6 +80,10 @@ function PlacementProbe.collectStatic(plan: any, groundY: number): StaticData
 			or not isFinite(d)
 			or not isFinite(height)
 		then
+			return
+		end
+		local groundY = groundYAt(center.x, center.z)
+		if not isFinite(groundY) then
 			return
 		end
 		table.insert(data.Obstacles, {
@@ -123,6 +128,7 @@ function PlacementProbe.collectStatic(plan: any, groundY: number): StaticData
 			and isFinite(footprint.w)
 			and isFinite(footprint.d)
 		then
+			local groundY = groundYAt(center.x, center.z)
 			table.insert(data.Bases, {
 				Id = if type(base.Id) == "string" then base.Id else "",
 				X = center.x,

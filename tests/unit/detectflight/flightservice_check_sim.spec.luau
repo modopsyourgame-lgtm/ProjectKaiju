@@ -266,6 +266,31 @@ return function(t)
 			end
 		)
 
+		t.test(
+			"높이 지형(D-377): 최대 고도 한계는 이륙 자리의 지면 대비다(고지에서 이륙하면 평지 기준보다 높이까지 난다)",
+			function()
+				local world = altitudeWorld()
+				-- 이륙 자리(START = x 0, z 0)의 지면이 GroundY 위 100 인 고지
+				world.fakes.MapService.setTerrainRelief(function()
+					return 100
+				end)
+				local plan = world.fakes.MapService.getPlan()
+				local player, model = takeOff(world)
+				local baseY = model:GetAttribute("MonsterFlightBaseY")
+				expect(baseY).toBeNear(plan.GroundY + 100, 1e-6) -- 기준 = 그 자리 지면
+				local limitY = baseY + world.cfg.MaxAltitude + world.cfg.AltitudeMargin
+				local flatLimitY = plan.GroundY + world.cfg.MaxAltitude + world.cfg.AltitudeMargin
+				expect(limitY > flatLimitY + 50).toBe(true)
+				checkAt(world, model, Vector3.new(0, flatLimitY + 50, 0)) -- 평지 기준이면 강제 착륙이지만 고지 기준에서는 정상
+				expect(world.Flight.isFlying(player)).toBe(true)
+				checkAt(world, model, Vector3.new(0, limitY, 0)) -- 경계 = 허용
+				expect(world.Flight.isFlying(player)).toBe(true)
+				checkAt(world, model, Vector3.new(0, limitY + 1, 0))
+				expect(world.Flight.isFlying(player)).toBe(false)
+				expect(world.Flight.getCounters().Forced).toEqual({ Altitude = 1 })
+			end
+		)
+
 		t.test("되돌릴 때 몸의 회전은 유지한다(위치만 마지막 정상 위치로)", function()
 			local world = altitudeWorld()
 			local _, model = takeOff(world)

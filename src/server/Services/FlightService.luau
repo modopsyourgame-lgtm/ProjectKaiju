@@ -175,12 +175,19 @@ local function buildToggleInput(player: Player, character: Model?, humanoid: Hum
 	}
 end
 
--- 이륙 때 고도 기준 높이: 맵 계획이 있으면 GroundY, 없으면 이륙 순간 루트 높이
-local function baseYFor(root: BasePart): number
+-- 이륙 때 고도 기준 높이: 맵 계획이 있으면 "이륙 자리의 지면 월드 높이"(MapService.getGroundYAt, 높이 지형 D-377), 없으면 이륙 순간 루트 높이.
+-- 지면은 평평하지 않다: 서쪽 산지(150~270)·고지 기지(176)에서 이륙하는 괴수의 고도(= 루트 Y - 기준)·최대 고도 한계(MaxAltitude)는 그 자리 지면 대비여야 한다.
+-- 평지 기준(planeBase = true)은 가장 낮은 평지 GroundY 를 쓴다: 베일(Mech_Veil_T1)은 기준 높이가 비행 "바닥"(이보다 내려가지 못한다)이라서
+-- 산에서 이륙한 베일이 평야·도시로 내려오지 못하는 일이 없게 한다(이륙 자리 높이를 바닥으로 삼으면 갇힌다).
+local function baseYFor(root: BasePart, planeBase: boolean): number
 	if mapService ~= nil and mapService.isReady() == true then
 		local plan = mapService.getPlan()
 		if plan ~= nil then
-			return plan.GroundY
+			if planeBase then
+				return plan.GroundY
+			end
+			local position = root.Position
+			return mapService.getGroundYAt(position.X, position.Z)
 		end
 	end
 	return root.Position.Y
@@ -217,7 +224,7 @@ local function onToggle(player: Player, automatic: boolean?)
 			return
 		end
 		local limits = Flight.limits(cfg, stats.WalkSpeed)
-		local baseY = baseYFor(root)
+		local baseY = baseYFor(root, veil)
 		if veil then
 			local geometry = monsterService.getBodyGeometry(player)
 			baseY += (if geometry then geometry.SpawnLift else 0) + Config.KaijuAbilities.VeilClearance

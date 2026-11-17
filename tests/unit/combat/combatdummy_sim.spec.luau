@@ -175,6 +175,38 @@ return function(t)
 			end
 		)
 
+		-- D-377 2단계(높이 지형): 더미 높이는 서 있는 자리(x, z)의 지면 높이다. 평지 GroundY 로 재면 고지대 기지 앞 더미가 땅에 묻힌다.
+		t.test(
+			"높이 지형이면 더미마다 자기 자리의 지면 높이 위에 선다(점의 높이가 아니다)",
+			function()
+				-- 동쪽으로 갈수록 높아지는 비탈: 높이(GroundY 위) = 0.05 × x (x = -1000 → -50 은 0 으로 자른다) + 30
+				local function relief(x, _z)
+					return math.max(0, 0.05 * x) + 30
+				end
+				local world = newWorld({ map = { relief = relief } })
+				startAndRun(world)
+				local cfg = world.dummyConfig
+				local plan = world.Services.MapService.getPlan()
+				local children = dummies(world)
+				expect(#children).toBe(10)
+				local bodyHalf = 2 -- Assets/Combat 더미 몸통 높이 4 의 절반
+				local heights = {}
+				for _, child in children do
+					local position = child:GetPivot().Position
+					expect(position.Y).toBeNear(
+						plan.GroundY + relief(position.X, position.Z) + cfg.HeightOffset + bodyHalf,
+						EPS
+					)
+					heights[math.floor(position.Y * 1000)] = true
+				end
+				local distinct = 0
+				for _ in heights do
+					distinct += 1
+				end
+				expect(distinct).toBeGreaterThan(1) -- 더미마다 자리가 달라 높이도 다르다(평지 가정이면 전부 같다)
+			end
+		)
+
 		local fallbacks = {
 			{ "MapWaitTimeout 안에 준비되지 않으면", { ready = false }, true },
 			{ "맵 생성이 실패했으면", { ready = true, failed = true }, false },

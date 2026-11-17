@@ -278,7 +278,6 @@ local function build(force: boolean)
 		return
 	end
 	local newLedger: BaseLedger.Ledger = created
-	local groundY = mapService.getGroundY()
 	local now = serverNow()
 
 	-- 구조물 인스턴스 색인(Tag.BaseStructure + Attr.StructureId)
@@ -301,10 +300,11 @@ local function build(force: boolean)
 			if instance == nil then
 				missing += 1
 			end
+			-- 기지는 고지대 평탄지에 선다(D-377 2단계): 구조물은 그 자리의 지면 높이 위에 있다(MapBuildPlan 의 중심 y = 자리 지면 + h/2 와 같다)
 			local entry: StructureEntry = {
 				Id = structure.Id,
 				BaseId = base.Id,
-				Box = StructureMelee.boxOf(structure, groundY),
+				Box = StructureMelee.boxOf(structure, mapService.getGroundYAt(structure.Center.x, structure.Center.z)),
 				Instance = instance,
 			}
 			newEntries[structure.Id] = entry

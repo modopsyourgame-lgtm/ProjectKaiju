@@ -7,7 +7,9 @@
 -- checkStep(cfg, check, input) 규칙(이 순서):
 --   1) Position 이 유한하지 않다 → Stop(Invalid), ReturnTo = LastGood.
 --   2) dt = Now - LastGoodAt 가 0 이하이면 아무것도 하지 않는다(Stop = false, 상태 그대로).
---   3) Height = BaseY 가 유한하면 Position.y - BaseY. Height > cfg.MaxHeightAboveGround → Stop(Height), ReturnTo = LastGood. (BaseY 가 nil 이면 이 검사는 건너뛴다)
+--   3) Height = 지면 높이가 유한하면 Position.y - 지면 높이. Height > cfg.MaxHeightAboveGround → Stop(Height), ReturnTo = LastGood. (지면 높이를 모르면 이 검사는 건너뛴다)
+--      지면 높이 = input.GroundAt(Position.x, Position.z)(그 자리 받침의 월드 높이: 높이 지형의 언덕·산·고지 기지·다리 상판)가 유한하면 그 값, 아니면 input.BaseY(평지 기준 한 값).
+--      높이 지형(D-377)에서는 GroundAt 이 필수다: 산지·구릉·다리(GroundY 위로 최대 약 375·127)에서 평지 GroundY 로 재면 정상 주행 차량이 '공중에 뜸'으로 읽혀 강제 하차된다.
 --   4) 거리 예산(토큰 버킷, 수평 거리만). 한도 = MaxSpeed(= VehicleDrive.topSpeed 가 이미 SpeedScale 을 곱한 값, 호출자가 계산) × cfg.SpeedTolerance (studs/초), 상한 = 한도 × cfg.StallAllowanceSeconds.
 --      예산 = min(max(check.Budget, 0) + 한도 × dt, 상한), 거리 = 수평 거리(Position, LastGood). 거리 > 예산 → Violations + 1(LastGood·LastGoodAt·Budget 은 그대로 — 순간 이동이 사라지지 않게 마지막 정상 위치 기준으로 계속 잰다).
 --      Violations >= cfg.ViolationTicks → Stop(Speed), ReturnTo = LastGood. 그보다 적으면 Stop = false.
@@ -41,7 +43,7 @@ export type Verdict = {
 	Stop: boolean, -- true 면 호출자가 강제 정지(속도 0·ReturnTo 로 되돌림·운전석 해제·잠금)를 한다
 	Reason: string?, -- Stop 일 때 VehicleCheck.Reason 값
 	Speed: number, -- 이번에 잰 수평 속도(거리 ÷ dt, 로그용 — 판정에는 쓰지 않는다)
-	Height: number?, -- BaseY 가 있으면 위치 y - BaseY
+	Height: number?, -- 지면 높이(GroundAt, 없으면 BaseY)를 알면 위치 y - 지면 높이
 	Violations: number, -- 이번 점검 뒤 연속 위반 횟수
 	ReturnTo: Vec3?, -- Stop 일 때 되돌릴 위치 = LastGood
 }
@@ -65,11 +67,19 @@ function VehicleCheck.newCheck(position: Vec3, now: number): Check
 	}
 end
 
--- 점검 한 번. input = { Position = 지금 차량 PrimaryPart 위치, Now, MaxSpeed = VehicleDrive.topSpeed(drive, VehicleSpeedScale)(studs/초), BaseY = 지면 높이(MapService.getGroundY(), 모르면 nil) }.
+-- 점검 한 번. input = { Position = 지금 차량 PrimaryPart 위치, Now, MaxSpeed = VehicleDrive.topSpeed(drive, VehicleSpeedScale)(studs/초),
+--   GroundAt = (x, z) → 그 자리 받침의 월드 높이(nil 이나 유한하지 않은 값이면 모름. 서버는 높이 격자 지면과 다리 상판 중 높은 쪽),
+--   BaseY = GroundAt 이 없거나 모를 때 쓰는 평지 지면 높이(MapService.getGroundY(), 모르면 nil) }.
 function VehicleCheck.checkStep(
 	cfg: any,
 	check: Check,
-	input: { Position: Vec3, Now: number, MaxSpeed: number, BaseY: number? }
+	input: {
+		Position: Vec3,
+		Now: number,
+		MaxSpeed: number,
+		BaseY: number?,
+		GroundAt: ((x: number, z: number) -> number?)?,
+	}
 ): (Check, Verdict)
 	local maxHeight = numberOf(cfg, "MaxHeightAboveGround")
 	local tolerance = numberOf(cfg, "SpeedTolerance")
@@ -102,6 +112,13 @@ function VehicleCheck.checkStep(
 
 	-- 2) 경과 시간이 없으면(또는 시계가 거꾸로 가면) 아무것도 하지 않는다
 	local baseY = input.BaseY
+	local groundAt = input.GroundAt
+	if groundAt ~= nil then
+		local here = groundAt(position.x, position.z)
+		if isFinite(here) then
+			baseY = here
+		end
+	end
 	local height = if isFinite(baseY) then position.y - (baseY :: number) else nil
 	local elapsed = input.Now - check.LastGoodAt
 	if not (elapsed > 0) then

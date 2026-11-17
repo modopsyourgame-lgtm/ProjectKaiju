@@ -190,6 +190,39 @@ return function(t)
 		end
 	)
 
+	-- D-377 2단계 높이 지형: 높이를 안 준 좌표 사격은 서버가 그 자리 지면을 찾는다(지형 Raycast, 빗나가면 맵 계획의 지면). 평지 GroundY 로 겨누면 산·구릉 위 목표를 땅속(아래)으로 겨눈다.
+	t.test(
+		"자주포 좌표 사격(높이 없음)은 그 자리의 지면 높이(구릉 위 GroundY + 40)로 겨눈다",
+		function()
+			local world, _, _, driven = scene()
+			local artillery = driven("Mil_Artillery_T1", 0, 22, 0)
+			local projectile = world.Services.ProjectileService
+			world.fakes.MapService.setHeightField(function()
+				return 40 -- 조준 방향(시야) 허용 안에 드는 낮은 구릉. 계획 지면이 평지 GroundY 였다면 목표 높이는 20
+			end)
+			world.advance(1)
+			world.fireEvent(artillery.Player, "VehicleFire", 1, forward, world.serverTime, 1, "Coordinate", 500, 440)
+			for _ = 1, 240 do
+				world.stepFrames(1, 1 / 30)
+				if projectile.getLiveCount() > 0 then
+					break
+				end
+			end
+			expect(projectile.getLiveCount()).toBe(1)
+			world.stepFrames(60, 1 / 30)
+			local shot = world.firedTo(artillery.Player, "ProjectileSpawned")[1].args[1]
+			local x, z = Radar.cellCenter(world.Config.Map.Size, world.Config.Radar.GridScale, 500, 440)
+			local point = Projectile.positionAt({
+				Origin = { x = shot.Origin.X, y = shot.Origin.Y, z = shot.Origin.Z },
+				Velocity = { x = shot.Velocity.X, y = shot.Velocity.Y, z = shot.Velocity.Z },
+				Gravity = shot.Gravity,
+			}, shot.Lifetime)
+			expect(point.x).toBeNear(x, 1e-4)
+			expect(point.y).toBeNear(world.Config.Map.GroundY + 40, 1e-4)
+			expect(point.z).toBeNear(z, 1e-4)
+		end
+	)
+
 	t.test(
 		"자주포 좌표 사격은 높은 궤적으로 셀 중앙에 도착하고 레이더 방식은 거절한다",
 		function()

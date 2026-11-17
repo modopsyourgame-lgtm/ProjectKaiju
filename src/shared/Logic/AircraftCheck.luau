@@ -8,6 +8,8 @@
 --   1) Position 이 유한하지 않다 → Stop(Invalid), ReturnTo = LastGood.
 --   2) elapsed = Now - LastGoodAt 가 0 이하면 아무것도 하지 않는다(Stop = false, 상태 그대로).
 --   3) 고도: height = Position.y - BaseY(BaseY 가 유한할 때만). height > cfg.Altitude.MaxHeight + MaxMargin 또는 height < cfg.Altitude.MinHeight → Stop(Altitude)(즉시, 위반 횟수 무관), ReturnTo = LastGood.
+--      BaseY = GroundY 고정 기준면(datum)이다(높이 지형 D-377에서도 그대로): 지상 차량 점검(VehicleCheck)과 달리 위치별 지형 높이를 쓰지 않는다. 고도 한계는 최고봉·도시 건물 지붕 위로 날 수 있게 정해져 있고
+--      (Config.Aircraft.Altitude 주석·Config.Map.Heights.PeakMargin), 산 속(지형 아래)은 물리 충돌이 막으며, 하한은 기준면 아래로 빠지는 악용만 막는다.
 --   4) 맵 경계: input.Half(맵 반변)가 유한하면 |x| 또는 |z| > Half + cfg.Bounds.ServerMargin → Stop(Bounds)(즉시), ReturnTo = LastGood.
 --   5) 이동 예산(토큰 버킷 두 개). 이동 Δ = Position - LastGood, 수평 dxz, 위로 up = max(0, Δy), 아래로 down = max(0, -Δy).
 --      · 3차원 예산: 낙하 예외 — downCharged = max(0, down - cfg.Check.FallSpeed·elapsed)(중력 낙하·급강하로 아래로 이동한 거리 중 FallSpeed 까지는 예산에서 뺀다). d3 = sqrt(dxz² + up² + downCharged²).
@@ -34,7 +36,7 @@ export type Input = {
 	Position: Vec3, -- 지금 차량 PrimaryPart 위치
 	Now: number,
 	MaxSpeed: number, -- AircraftDrive.maxSpeed3D(model, stats, VehicleSpeedScale)(유한한 양수)
-	BaseY: number?, -- 지면 높이(MapService.getGroundY(), 모르면 nil → 고도 검사 건너뜀)
+	BaseY: number?, -- 고도 기준면 = GroundY(MapService.getGroundY(), 지형 높이가 아니다. 모르면 nil → 고도 검사 건너뜀)
 	Half: number?, -- 맵 반변(Config.Map.Size / 2, 모르면 nil → 경계 검사 건너뜀)
 }
 

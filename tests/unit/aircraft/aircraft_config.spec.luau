@@ -206,6 +206,30 @@ return function(t)
 			end
 		)
 
+		-- D-377 2단계 높이 지형: 고도 한계(MaxHeight·MinHeight)는 지형이 아니라 GroundY 고정 기준면(datum)에서 잰다. 그래서 한계가 지형 위로 날 수 있게 앞뒤가 맞아야 한다.
+		t.test(
+			"높이 지형: 최고 고도는 최고봉·가장 높은 도시 건물 지붕을 PeakMargin 이상 넘고, 하한은 수면 아래 해저 위로 날 수 있게 음수다",
+			function()
+				local heights = MapCfg.Heights
+				local top = 0
+				for _, range in heights.Ranges do
+					top = math.max(top, range.Max)
+				end
+				t.expect(top > 300).toBe(true) -- 최고봉은 평지 기준 서버 점검 한도(60)를 훨씬 넘는 규모다(지상 차량 점검이 GroundAt 을 써야 하는 이유)
+				t.expect(Aircraft.Altitude.MaxHeight - top >= heights.PeakMargin).toBe(true)
+				-- 도시 평탄지(Heights.Cities) 위의 가장 높은 건물: 평탄지 높이 + 최대 층수 × 층 높이
+				local cityTop = 0
+				for _, elevation in heights.Cities do
+					cityTop = math.max(cityTop, elevation)
+				end
+				local tallest = MapCfg.Cities.FloorHeight * MapCfg.Cities.Kinds.CityHigh.FloorsMax
+				t.expect(Aircraft.Altitude.MaxHeight - (cityTop + tallest) >= heights.PeakMargin).toBe(true)
+				-- 하한은 땅속 한계가 아니다: 육지 지면은 0 이상(GroundY 위)이고 산 속은 물리 충돌이 막는다. MinHeight 는 기준면 아래로 빠지는(월드 밑) 악용만 막는다
+				t.expect(Aircraft.Altitude.MinHeight < 0).toBe(true)
+				t.expect(Aircraft.Altitude.MinHeight <= -MapCfg.WaterDrop).toBe(true)
+			end
+		)
+
 		t.test(
 			"서버 점검: 허용 오차 > 1, 간격 × 위반 횟수 ≥ 1초, 낙하 속도는 전투기 최대 급강하보다 크다",
 			function()

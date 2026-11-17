@@ -294,6 +294,46 @@ return function(t)
 		)
 	end)
 
+	-- D-377 2단계 높이 지형: 항공 고도 한계는 지형 높이가 아니라 GroundY 고정 기준면에서 잰다(MapService.getGroundY). 산·고지 기지 위를 나는 것은 정상(최고봉 약 375 위 PeakMargin 여유가
+	-- MaxHeight 안에 있다)이고, 지형은 점검의 입력이 아니다 — 산 속은 물리 충돌이 막는다. 이 시험은 점검이 위치별 지형 높이를 쓰지 않는다는 연결부 계약을 고정한다.
+	t.describe("높이 지형: 고도는 GroundY 고정 기준면에서 잰다", function()
+		t.test(
+			"산(GroundY 위 375) 위를 나는 정상 비행(고도 475·고지 기지 이륙 고도 179)은 위반이 아니고, 한계를 넘는 고도는 산 위에서도 위반이다",
+			function()
+				local world = newWorld()
+				world.fakes.MapService.setHeightField(function()
+					return 375 -- 지형 전체가 최고봉 높이라고 해도 고도 점검의 입력이 아니다
+				end)
+				local jet = world.addAircraft({ Position = START })
+				tick(world, jet, Vector3.new(0, GROUND_Y + 179, 0)) -- 서북 고지 기지(176) 이륙 직후
+				tick(world, jet, Vector3.new(0, GROUND_Y + 375 + world.Config.Map.Heights.PeakMargin, 0)) -- 봉우리 위 여유만큼
+				expect(forced(world).Altitude).toBeNil()
+				expect(world.seatOf(jet.Player)).never.toBeNil()
+				tick(
+					world,
+					jet,
+					Vector3.new(0, GROUND_Y + world.cfg.Altitude.MaxHeight + world.cfg.Altitude.MaxMargin + 10, 0)
+				)
+				expect(forced(world).Altitude).toBe(1)
+			end
+		)
+
+		t.test(
+			"산 속(지형 아래, 기준면 위)은 점검이 보지 않는다 — 물리 충돌이 막는 영역이라 하한 점검은 기준면만 지킨다",
+			function()
+				local world = newWorld()
+				world.fakes.MapService.setHeightField(function()
+					return 375
+				end)
+				local jet = world.addAircraft({ Position = START })
+				tick(world, jet, Vector3.new(0, GROUND_Y + 10, 0)) -- 지형 높이가 375 인 곳의 산 속(기준면 위 10)
+				expect(forced(world).Altitude).toBeNil()
+				tick(world, jet, Vector3.new(0, GROUND_Y + world.cfg.Altitude.MinHeight - 1, 0)) -- 기준면 아래(월드 밑)는 위반
+				expect(forced(world).Altitude).toBe(1)
+			end
+		)
+	end)
+
 	t.describe("수명주기", function()
 		t.test(
 			"항공 점검은 Heartbeat 연결을 늘리지 않고 Init 을 다시 불러도 한 틱에 점검이 한 번이다",

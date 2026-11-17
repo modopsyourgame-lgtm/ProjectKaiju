@@ -37,6 +37,8 @@ return function(t)
 		"setMonsterStats",
 		"monsterAttack",
 		"baseOpts",
+		"setRelief",
+		"mapGroundYAt",
 	}
 	local Names = t.load("shared/Names")
 	local MonsterCfg = t.load("shared/Config/Monster")
@@ -196,6 +198,114 @@ return function(t)
 			expect(got[1][1]).toBe(true)
 		end)
 	end)
+
+	-- 높이 지형(D-377 2단계): 가짜 MapService 에도 진짜와 같은 getGroundYAt(x, z)·getHeightGrid() 가 있다(기본 평지).
+	t.describe(
+		"가짜 MapService 높이 지형: getGroundYAt·getHeightGrid(기본 평지) · world.setRelief",
+		function()
+			local MapHeight = t.load("shared/Logic/MapHeight")
+
+			-- 칸 20 의 작은 격자 4 x 4: 높이 값 = 열 번호 × 40(0, 40, 80, 120). 원점 (0, 0).
+			local function rampGrid()
+				local H, Water = {}, {}
+				for row = 0, 3 do
+					for col = 0, 3 do
+						H[row * 4 + col + 1] = col * 40
+						Water[row * 4 + col + 1] = false
+					end
+				end
+				return MapHeight.pack(
+					{ OriginX = 0, OriginZ = 0, CellSize = 20, Cols = 4, Rows = 4, H = H, Water = Water },
+					0.25
+				)
+			end
+
+			t.test("기본은 평지: getGroundYAt = GroundY 어디서나, getHeightGrid = nil", function()
+				local world = newWorld()
+				local map = world.fakes.MapService
+				for _, point in { { 0, 0 }, { 1000, 1000 }, { -3000, 1000 }, { 12345, -6789 } } do
+					expect(map.getGroundYAt(point[1], point[2])).toBe(map.getGroundY())
+					expect(world.mapGroundYAt(point[1], point[2])).toBe(map.getGroundY())
+				end
+				expect(map.getHeightGrid()).toBeNil()
+			end)
+
+			t.test(
+				"함수 지형: getGroundYAt = GroundY + 함수(x, z), 격자는 없다. nil 로 평지로 되돌린다",
+				function()
+					local world = newWorld()
+					local map = world.fakes.MapService
+					world.setRelief(function(x, z)
+						return x / 10 + z / 100
+					end)
+					expect(map.getGroundYAt(100, 200)).toBe(map.getGroundY() + 10 + 2)
+					expect(map.getHeightGrid()).toBeNil()
+					world.setRelief(nil)
+					expect(map.getGroundYAt(100, 200)).toBe(map.getGroundY())
+				end
+			)
+
+			t.test(
+				"격자 지형: 진짜 MapHeight.at 으로 질의하고 getHeightGrid 가 그 격자를 준다",
+				function()
+					local world = newWorld()
+					local map = world.fakes.MapService
+					local grid = rampGrid()
+					world.setRelief(grid)
+					expect(map.getHeightGrid()).toBe(grid)
+					-- 칸 중심 (10, 10) = 열 0 → 0, (30, 10) = 열 1 → 40, (70, 50) = 열 3 → 120, 칸 중심 사이는 쌍선형(20 → 20)
+					expect(map.getGroundYAt(10, 10)).toBe(map.getGroundY() + 0)
+					expect(map.getGroundYAt(30, 10)).toBe(map.getGroundY() + 40)
+					expect(map.getGroundYAt(70, 50)).toBe(map.getGroundY() + 120)
+					expect(map.getGroundYAt(20, 10)).toBeNear(map.getGroundY() + 20, 1e-6)
+					world.setRelief(nil)
+					expect(map.getHeightGrid()).toBeNil()
+				end
+			)
+
+			t.test("잘못된 지형 값(숫자·문자열)은 오류", function()
+				local world = newWorld()
+				expect(function()
+					world.setRelief(5)
+				end).toThrow()
+				expect(function()
+					world.setRelief("hill")
+				end).toThrow()
+			end)
+
+			t.test(
+				"setRelief 는 구조물·방공 패드 인스턴스를 자기 자리 지면 높이로 다시 만든다(중심 y = 지면 + h/2)",
+				function()
+					local world = newWorld()
+					local function highlands(x)
+						return if x > 0 then 100 else 0 -- 기지 A·C(x = 1000 일대)는 고지대, 기지 B(x = -3000)는 평지
+					end
+					world.setRelief(function(x)
+						return highlands(x)
+					end)
+					local ground = groundY(world)
+					near(world.structureCenter("BaseA/Hq"), 1000, ground + 100 + 8, 1000) -- Hq 40x40x16
+					near(world.structureCenter("BaseB/Hq"), -3520, ground + 8, 900)
+					local aa = world.padPart("BaseA/AA1").CFrame.Position
+					expect(aa.Y).toBeNear(ground + 100 + PAD[2] / 2, 1e-6)
+					world.setRelief(nil)
+					near(world.structureCenter("BaseA/Hq"), 1000, ground + 8, 1000)
+				end
+			)
+
+			t.test("opts.base.relief 로 처음부터 지형을 줄 수 있다", function()
+				local world = newWorld({
+					base = {
+						relief = function()
+							return 30
+						end,
+					},
+				})
+				near(world.structureCenter("BaseA/Hq"), 1000, groundY(world) + 30 + 8, 1000)
+				expect(world.mapGroundYAt(0, 0)).toBe(groundY(world) + 30)
+			end)
+		end
+	)
 
 	t.describe("가짜 기지 인스턴스: 진짜 MapBuilder 와 같은 모양", function()
 		t.test("Workspace.Map.Bases.<BaseId> 폴더 3개, 구조물 16개·방공 패드 14개", function()

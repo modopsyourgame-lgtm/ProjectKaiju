@@ -92,6 +92,38 @@ return function(t)
 			end
 		)
 
+		-- D-377 2단계 높이 지형: 도시·마을은 높이가 다른 평탄지다(도시 40~88, 마을 입구 도로 높이를 따른다). 기본 차량은 점 자리의 지면 높이에서 생겨야 한다(평지 GroundY 면 땅속에 묻힌다).
+		t.test("높이 지형: 차량 점의 지면 높이(점마다 다르다) 위에 만들어진다", function()
+			local world = newWorld(nil, { start = false })
+			local points = plan(world).Spawn.Vehicles
+			local function heightOf(x, z)
+				return 40 + (x % 7) * 6 + (z % 5) * 4 -- 점마다 다른 지면 높이
+			end
+			world.fakes.MapService.setHeightField(heightOf)
+			world.start()
+			expect(#world.vehicles()).toBe(#points)
+			local groundY = world.fakes.MapService.getGroundY()
+			local distinct = {}
+			for _, point in points do
+				local vehicle = findAt(world, point)
+				expect(vehicle).never.toBeNil()
+				local spec = world.load("Shared/Assets/Vehicles")[vehicle:GetAttribute("VehicleId")]
+				local surface = if point.Surface == "Road" then world.Config.MapBuild.Parts.RoadTopOffset else 0
+				local expectedY = groundY
+					+ heightOf(point.x, point.z)
+					+ surface
+					+ world.cfg.Default.HomeLift
+					+ spec.Size[2] / 2
+				expect(vehicle:GetPivot().Position.Y).toBeNear(expectedY, 1e-6)
+				distinct[heightOf(point.x, point.z)] = true
+			end
+			local kinds = 0
+			for _ in distinct do
+				kinds += 1
+			end
+			expect(kinds).toBeGreaterThan(1) -- 점마다 지면 높이가 달랐다(한 값이 아니다)
+		end)
+
 		t.test("MaxVehicles 가 점보다 적으면 점을 고르게 뽑는다(결정적)", function()
 			local world = newWorld(function(section)
 				section.Default.MaxVehicles = 3

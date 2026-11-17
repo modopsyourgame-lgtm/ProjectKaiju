@@ -203,7 +203,7 @@ return {
 		SpeedMultiplier = 2, -- 임시값: 비행 수평 속도 = 능력치 WalkSpeed × 이 값(Bio_Air_T1 36 × 서식지 1.4 × 2 ≈ 100 studs/초: 맵 한 변 10000 을 약 100초)
 		VerticalSpeed = 50, -- 임시값 (studs/초): 상승·하강 속도(수평 속도 배율과 무관)
 		MaxSpeed = 160, -- 임시값 (studs/초): 수평 속도 절대 상한(능력치가 커져도 이를 넘지 않는다. 서버 점검 한도의 기준이기도 하다)
-		MaxAltitude = 700, -- 임시값 (studs): 지면 대비 최대 고도(루트 중심 기준, 기준 높이 = Attr.MonsterFlightBaseY). 맵에서 가장 높은 건물 = CityHigh 30층 × 층 높이 12 = 360 을 넘어야 한다
+		MaxAltitude = 700, -- 임시값 (studs): 지면 대비 최대 고도(루트 중심 기준, 기준 높이 = Attr.MonsterFlightBaseY = 이륙 자리의 지면 월드 높이(D-377 높이 지형: 평지 GroundY 가 아니다. 베일만 평지 GroundY — 기준이 비행 바닥이라서)). 맵에서 가장 높은 건물 = CityHigh 30층 × 층 높이 12 = 360 을 넘어야 한다(도시 평탄지가 최대 88 높아도 건물 윗면은 GroundY 위 448 이라 700 안이다)
 		AltitudeMargin = 25, -- 임시값 (studs): 서버 점검은 MaxAltitude + 이 값을 넘을 때 강제 착륙(클라이언트는 MaxAltitude 에서 상승을 멈추므로 물리 오차 여유)
 		ToggleCooldown = 0.75, -- 임시값 (초): 이륙·착륙 전환 사이 최소 간격(서버가 판정, 클라이언트 버튼도 같은 값으로 잠시 비활성)
 		GroundSpeedMultiplier = 1, -- 임시값: 착륙해 걷는 동안의 지상 속도 = 능력치 WalkSpeed × 이 값(비행 가능 서식지만). 1 = 5a 와 같다. 줄이면 비행을 쓰게 만드는 손잡이

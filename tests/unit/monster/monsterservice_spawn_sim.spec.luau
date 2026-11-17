@@ -167,7 +167,7 @@ return function(t)
 		end)
 
 		t.test(
-			"플랜이 있으면 절대 nil/NaN 이 아니다: 값이 유한하지 않은 점은 건너뛰고, 점이 전혀 못 쓰이면 계획 원점",
+			"플랜이 있으면 절대 nil/NaN 이 아니다: 값이 유한하지 않은 점은 건너뛰고, 점이 전혀 못 쓰이면 폴백 위치(Config.MapBuild.Spawn.FallbackPosition — 새 맵의 (0, 0) 은 내해라 원점이 아니다)",
 			function()
 				local world = newWorld()
 				world.mapFake.setMonsterSpawns({
@@ -187,9 +187,93 @@ return function(t)
 				expect(MonsterWorld.isFinite(cframe.Position.X)).toBe(true)
 				expect(MonsterWorld.isFinite(cframe.Position.Y)).toBe(true)
 				expect(MonsterWorld.isFinite(cframe.Position.Z)).toBe(true)
-				expect(world.warned("원점")).toBe(true)
+				expect(world.warned("폴백 위치")).toBe(true)
+				local fallback = world.Config.MapBuild.Spawn.FallbackPosition
+				expect(cframe.Position.X).toBe(fallback.X)
+				expect(cframe.Position.Z).toBe(fallback.Z)
 			end
 		)
+
+		-- D-377 2단계(높이 지형): 육지·항공형 점의 높이 = 그 점의 지면 높이 + 몸이 서는 높이. 산 가장자리·고지대 점이 땅에 묻히지 않는다.
+		t.describe("높이 지형", function()
+			-- 서쪽으로 갈수록 높아지는 비탈(x = -1000 → GroundY 위 100). 바다 점은 지형과 무관하게 수면이다.
+			local function relief(x, _z)
+				return math.max(0, -x) / 10
+			end
+
+			t.test(
+				"육지 점은 그 점의 지면 높이 + 몸이 서는 높이에 스폰한다(평지 GroundY 가 아니다)",
+				function()
+					local world = newWorld({ spawnPoints = {} })
+					world.mapFake.setTerrainRelief(relief)
+					world.mapFake.setMonsterSpawns({ MonsterWorld.spawnPoint("K:1", -1000, 40, 90, "Land") })
+					local player = newMonsterPlayer(world, "A", "Bio_Land_T1")
+					local cframe = world.spawnFake.provider("Spawn", "Monster")(player)
+					local plan = world.mapFake.getPlan()
+					expect(cframe.Position.Y).toBeNear(plan.GroundY + 100 + spawnLift(world, "Bio_Land_T1"), 1e-6)
+					expect(cframe.Position.Y > plan.GroundY + spawnLift(world, "Bio_Land_T1") + 50).toBe(true)
+				end
+			)
+
+			t.test("항공형도 이륙 전 스폰은 그 점의 지면 높이를 쓴다", function()
+				local world = newWorld({ spawnPoints = {} })
+				world.mapFake.setTerrainRelief(relief)
+				world.mapFake.setMonsterSpawns({ MonsterWorld.spawnPoint("K:1", -2000, 40, 0, "Land") })
+				local player = newMonsterPlayer(world, "A", "Bio_Air_T1")
+				local cframe = world.spawnFake.provider("Spawn", "Monster")(player)
+				expect(cframe.Position.Y).toBeNear(
+					world.mapFake.getPlan().GroundY + 200 + spawnLift(world, "Bio_Air_T1"),
+					1e-6
+				)
+			end)
+
+			t.test("바다 점은 지형과 무관하게 수면 기준이다", function()
+				local world = newWorld({ spawnPoints = {} })
+				world.mapFake.setTerrainRelief(relief)
+				world.mapFake.setMonsterSpawns({ MonsterWorld.spawnPoint("K:1", -1000, 40, 0, "Sea") })
+				local player = newMonsterPlayer(world, "A", "Bio_Sea_T1")
+				local cframe = world.spawnFake.provider("Spawn", "Monster")(player)
+				expect(cframe.Position.Y).toBeNear(
+					world.mapFake.getPlan().WaterY + spawnLift(world, "Bio_Sea_T1"),
+					1e-6
+				)
+			end)
+
+			t.test(
+				"점이 없어 MapService.pickSpawn 의 위치를 쓸 때도 그 위치의 지면 높이를 쓴다",
+				function()
+					local world = newWorld({ spawnPoints = {} })
+					world.mapFake.setTerrainRelief(relief)
+					world.mapFake.setMonsterSpawns({})
+					world.mapFake.setPickSpawn(function()
+						return { x = -500, y = 99, z = 8, Yaw = 0, Surface = "Land" }
+					end)
+					local player = newMonsterPlayer(world, "A", "Bio_Land_T1")
+					local cframe = world.spawnFake.provider("Spawn", "Monster")(player)
+					expect(cframe.Position.Y).toBeNear(
+						world.mapFake.getPlan().GroundY + 50 + spawnLift(world, "Bio_Land_T1"),
+						1e-6
+					)
+				end
+			)
+
+			t.test("폴백 위치에서도 그 위치의 지면 높이를 쓴다", function()
+				local world = newWorld({ spawnPoints = {} })
+				world.mapFake.setTerrainRelief(function()
+					return 77
+				end)
+				world.mapFake.setMonsterSpawns({})
+				world.mapFake.setPickSpawn(function()
+					return nil
+				end)
+				local player = newMonsterPlayer(world, "A", "Bio_Land_T1")
+				local cframe = world.spawnFake.provider("Spawn", "Monster")(player)
+				expect(cframe.Position.Y).toBeNear(
+					world.mapFake.getPlan().GroundY + 77 + spawnLift(world, "Bio_Land_T1"),
+					1e-6
+				)
+			end)
+		end)
 
 		t.test("플랜이 없으면 nil(임시 패드가 남아 있다). 맵 서비스가 없어도 nil", function()
 			local world = newWorld()

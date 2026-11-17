@@ -109,6 +109,56 @@ return function(t)
 			expect(otherModel:GetAttribute(ATTR.BaseY)).toBe(START_Y)
 		end)
 
+		-- D-377 2단계(높이 지형): 고도 기준 = 이륙 자리의 지면 높이. 서쪽 산지·고지 기지에서 이륙하면 그 자리가 기준이다(평지 GroundY 가 아니다).
+		t.describe("높이 지형: 기준 높이 = 이륙 자리의 지면 월드 높이", function()
+			-- 동쪽으로 갈수록 높아지는 비탈(GroundY 위 높이 = 0.2 × x, x = 500 → 100). 서쪽(x <= 0)은 평지(0)
+			local function relief(x, _z)
+				return math.max(0, 0.2 * x)
+			end
+
+			t.test(
+				"이륙 자리마다 다르다: 산비탈에서 이륙하면 그 자리 지면, 평지에서 이륙하면 GroundY",
+				function()
+					local world = newWorld()
+					world.fakes.MapService.setTerrainRelief(relief)
+					local groundY = world.fakes.MapService.getPlan().GroundY
+					local high = world.addPlayer("High")
+					local highModel =
+						world.spawnMonster(high, { monsterId = "Bio_Air_T1", position = Vector3.new(500, 260, 40) })
+					local low = world.addPlayer("Low")
+					local lowModel =
+						world.spawnMonster(low, { monsterId = "Bio_Air_T1", position = Vector3.new(-200, 60, 0) })
+					world.toggleFlight(high)
+					world.toggleFlight(low)
+					expect(highModel:GetAttribute(ATTR.BaseY)).toBeNear(groundY + 100, 1e-6)
+					expect(lowModel:GetAttribute(ATTR.BaseY)).toBeNear(groundY, 1e-6)
+					expect(highModel:GetAttribute(ATTR.Flying)).toBe(true)
+				end
+			)
+
+			t.test(
+				"베일(Mech_Veil_T1)의 기준 높이는 비행 바닥이라 이륙 자리가 아니라 평지 GroundY 기준이다(산에서 이륙해도 내려올 수 있다)",
+				function()
+					local world = newWorld()
+					world.fakes.MapService.setTerrainRelief(relief)
+					local plan = world.fakes.MapService.getPlan()
+					local player = world.addPlayer("Veil")
+					local model =
+						world.spawnMonster(player, { monsterId = "Mech_Veil_T1", position = Vector3.new(500, 260, 40) })
+					world.toggleFlight(player)
+					world.flush()
+					expect(model:GetAttribute(ATTR.Flying)).toBe(true)
+					local body = world.Config.Monster.Body
+					local size = world.load("Shared/Assets/Monsters").Mech_Veil_T1.Size
+					local lift = size[2] / 2 + body.HipClearance + body.SpawnClearance
+					expect(model:GetAttribute(ATTR.BaseY)).toBeNear(
+						plan.GroundY + lift + world.Config.KaijuAbilities.VeilClearance,
+						1e-6
+					)
+				end
+			)
+		end)
+
 		t.test(
 			"이륙 → 착륙 → 다시 이륙(쿨다운마다). 착륙은 MonsterFlying = false 만 쓰고 점검을 멈춘다",
 			function()

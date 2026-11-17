@@ -32,6 +32,7 @@
 --   · 난수: world.setFarmRandom(nil | 숫자 | 숫자 목록 | 함수) = FarmService.setRandom 주입(nil = 기본으로 되돌림). 목록은 한 번에 하나씩 쓰고 다 쓴 뒤에 부르면 시험 오류, 숫자·함수 반환은 [0, 1) 이어야 한다.
 --       world.farmRandomCalls() = 지금까지 불린 횟수 · world.farmRandomFor(상품 ID, 제외 표?) = 그 상품이 뽑히는 난수(FarmLoot.entries 순서·누적 규칙, 칸의 한가운데. 제외 표 = { [ID] = true }).
 --   · 파밍 도우미: world.farmPrompt(siteId)(프롬프트 FarmPrompt, 없으면 오류) · world.triggerFarm(player, siteId, { strict }?)(= world.trigger) · world.nearHouse(id, offset?)(그 집 곁의 서 있는 위치 Vector3) ·
+--       (nearHouse 의 높이 = 서 있는 자리의 지면 높이(가짜 MapService.getGroundYAt: 높이 지형 D-377, 기본 평지) + RootToFoot) ·
 --       world.addCivilian(이름, 위치?) · world.addCivilianAt(이름, 집 Id, 오프셋?)(플레이어, 캐릭터) · world.stepFarm(초, 걸음?)(서버 시계, 걸음 기본 = Config.Farm.Refill.CheckInterval) ·
 --       world.farmService() · world.farmSites() · world.farmCounters() · world.farmInventory(player) · world.grantFarm(player, kind, itemId)(FarmService.grantForTest) ·
 --       world.farmGetState(player) · world.farmResultsTo(player)·world.farmStatesTo(player)(본인에게 간 페이로드 목록) · world.clearFarmSends() · world.farmGroundY() · world.farmOpts.
@@ -461,7 +462,11 @@ function FarmWorld.installServer(world, farmOpts)
 				dx, dz = offset[1], offset[2]
 			end
 		end
-		return Vector3.new(center.X + dx, world.farmGroundY() + world.Config.Farm.Summon.RootToFoot, center.Z + dz)
+		-- 서 있는 자리의 지면 높이(높이 지형 D-377: 가짜 MapService.getGroundYAt. 기본 평지라 farmGroundY 와 같다) + 루트에서 발밑까지
+		local x, z = center.X + dx, center.Z + dz
+		local map = world.fakes.MapService
+		local ground = if map.getGroundYAt ~= nil then map.getGroundYAt(x, z) else world.farmGroundY()
+		return Vector3.new(x, ground + world.Config.Farm.Summon.RootToFoot, z)
 	end
 
 	function world.addCivilian(name, position)

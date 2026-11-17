@@ -34,13 +34,14 @@ export type Plan = {
 		Coast: any, -- Coast.CoastData
 		Rivers: { any }, -- { River.RiverData }
 		Water: any, -- NavMask.WaterGrid (항행 마스크 + 바닥 깊이)
+		Height: any, -- MapHeight.Grid: 육지 윗면 높이 격자(GroundY 기준, D-377 2단계). 도시·기지·마을 평탄지와 도로 단면(깎기·쌓기)이 들어 있다
 	},
 	Nav: { MinWidth: number, Reaches: { any } }, -- Reaches = NavMask.reaches
 	Zones: { { Id: string, City: string, Rect: Rect } },
 	Bases: { any }, -- { BaseLayout.Base }
 	Towns: { any }, -- { TownLayout.Town }
 	Buildings: { any }, -- { CityLayout.Building } 도시 건물 + 집
-	Roads: { Nodes: { any }, Edges: { any }, Segments: { any }, Bridges: { any } },
+	Roads: { Nodes: { any }, Edges: { any }, Segments: { any }, Bridges: { any }, Profiles: { [string]: any } }, -- Profiles = 선분·다리 Id → 단면 { { x, z, y(GroundY 기준) } }(2단계)
 	Trees: { any }, -- { ForestLayout.Tree }
 	Spawn: any, -- SpawnPlan.Spawn
 	Stats: any, -- MapPlan.Stats(아래)
@@ -74,6 +75,7 @@ export type Ctx = {
 	Coast: any, -- CoastData
 	Rivers: { any }, -- { RiverData }
 	Water: any, -- WaterGrid
+	HeightAt: ((number, number) -> number)?, -- 지면 높이(GroundY 기준) 질의(D-377 2단계). 도시·기지 평탄지가 만들어진 뒤 MapPlan 이 넣는다(RoadNetwork·ForestLayout 이 읽는다)
 	Step: () -> (), -- 무거운 반복에서 호출
 }
 
@@ -86,6 +88,7 @@ local REQUIRED_KIT = {
 	"Coast",
 	"River",
 	"NavMask",
+	"MapHeight",
 	"CityLayout",
 	"TownLayout",
 	"ForestLayout",
@@ -297,6 +300,147 @@ function MapPlan.computeStats(plan: Plan, cfg: any, kit: any?): Stats
 	}
 end
 
+-- 높이(D-377 2단계) --------------------------------------------------------------------------------
+
+-- 도시 구역·기지 평탄지 목록. 높이는 Config.Map.Heights(Cities[도시 이름], Bases[기지 Id]).
+local function heightSitesFor(cfg: any, kit: any, zones: { any }, bases: { any }): { any }
+	local hc = cfg.Heights
+	local sites: { any } = {}
+	for _, zone in zones do
+		local elevation = hc.Cities[zone.City]
+		if elevation == nil then
+			error(
+				"MapPlan: Config.Map.Heights.Cities."
+					.. tostring(zone.City)
+					.. " 가 없다(도시 구역 "
+					.. zone.Id
+					.. ")"
+			)
+		end
+		table.insert(sites, {
+			Id = zone.Id,
+			Shape = "Rect",
+			X0 = zone.Rect.x0,
+			Z0 = zone.Rect.z0,
+			X1 = zone.Rect.x1,
+			Z1 = zone.Rect.z1,
+			Elevation = elevation,
+			Pad = hc.CityPad,
+			Blend = hc.CityBlend,
+		})
+	end
+	for _, base in bases do
+		local elevation = hc.Bases[base.Id]
+		if elevation == nil then
+			error("MapPlan: Config.Map.Heights.Bases." .. tostring(base.Id) .. " 가 없다")
+		end
+		local rect =
+			kit.MapGeom.rectFromCenter(base.Center.x, base.Center.z, base.Footprint.w, base.Footprint.d, base.Yaw)
+		table.insert(sites, {
+			Id = base.Id,
+			Shape = "Rect",
+			X0 = rect.x0,
+			Z0 = rect.z0,
+			X1 = rect.x1,
+			Z1 = rect.z1,
+			Elevation = elevation,
+			Pad = hc.BasePad,
+			Blend = hc.BaseBlend,
+		})
+	end
+	return sites
+end
+
+-- 도로 단면과 마을 평탄지까지 끝낸 최종 높이 격자. 두 번 돈다: ① 마을 없이 도로 단면을 구해 마을 입구의 도로 높이를 알아내고,
+-- ② 그 높이(4 의 배수, 0~TownMax)로 마을 평탄지를 깐 뒤 도로 단면을 다시 구한다(도로가 마을 평탄지에 정확히 닿는다).
+local function finalHeights(
+	cfg: any,
+	kit: any,
+	water: any,
+	baseRaw: any,
+	landmarkSites: { any },
+	roads: any,
+	towns: { any }
+): (any, any)
+	local MH = kit.MapHeight
+	local hc = cfg.Heights
+
+	local function pinsOf(raw: any): { any }
+		local pins: { any } = {}
+		for _, node in roads.Nodes do
+			if node.Kind == "Hub" or node.Kind == "Gate" then
+				table.insert(pins, { x = node.x, z = node.z, y = MH.rawAt(raw, node.x, node.z) })
+			end
+		end
+		return pins
+	end
+
+	-- 교량 상판 하한: 항행 가능한 물 위는 수면 + 가장 큰 함선 높이 + 여유, 개울은 수면 + SmallBridgeClearance (GroundY 기준)
+	local info: { [string]: { DeckMin: number } } = {}
+	local deckNavigable = -cfg.WaterDrop + cfg.Ships.MaxHeight + cfg.BridgeClearance
+	local deckSmall = -cfg.WaterDrop + hc.Roads.SmallBridgeClearance
+	for _, bridge in roads.Bridges do
+		local dx, dz = bridge.B.x - bridge.A.x, bridge.B.z - bridge.A.z
+		local samples = math.max(2, math.ceil(math.sqrt(dx * dx + dz * dz) / water.CellSize))
+		local navigable = false
+		for k = 0, samples do
+			local x, z = bridge.A.x + dx * k / samples, bridge.A.z + dz * k / samples
+			if kit.NavMask.classAt(water, x, z) == 2 then
+				navigable = true
+				break
+			end
+		end
+		info[bridge.Id] = { DeckMin = if navigable then deckNavigable else deckSmall }
+	end
+
+	-- 평탄지 코어(도형 + Pad) 안의 한 점이 든 평탄지의 높이(없으면 nil). 앞쪽 평탄지가 이긴다.
+	local function coreAt(sites: { any }): (number, number) -> number?
+		return function(x: number, z: number): number?
+			for _, site in sites do
+				if site.Shape == "Circle" then
+					local dx, dz = x - site.Cx, z - site.Cz
+					if math.sqrt(dx * dx + dz * dz) <= site.R + site.Pad then
+						return site.Elevation
+					end
+				elseif
+					x >= site.X0 - site.Pad
+					and x <= site.X1 + site.Pad
+					and z >= site.Z0 - site.Pad
+					and z <= site.Z1 + site.Pad
+				then
+					return site.Elevation
+				end
+			end
+			return nil
+		end
+	end
+
+	local raw1 = MH.copy(baseRaw)
+	local carve1 = MH.carveRoads(cfg, raw1, roads, pinsOf(raw1), info, coreAt(landmarkSites))
+	local townSites: { any } = {}
+	for _, town in towns do
+		local y = carve1.VertexHeight[MH.pointKey(town.Entry.x, town.Entry.z)]
+		if y == nil then
+			y = MH.rawAt(raw1, town.Center.x, town.Center.z)
+		end
+		table.insert(townSites, {
+			Id = town.Id,
+			Shape = "Circle",
+			Cx = town.Center.x,
+			Cz = town.Center.z,
+			R = town.Radius,
+			Elevation = math.clamp(math.floor(y / 4 + 0.5) * 4, 0, hc.TownMax),
+			Pad = hc.TownPad,
+			Blend = hc.TownBlend,
+		})
+	end
+	local raw2 = MH.copy(baseRaw)
+	MH.applySites(raw2, townSites)
+	-- 마을 평탄지의 도로 정점은 약하게 고정한다(도시·기지 고정과 경사 제한이 허락하는 정점만)
+	local carve2 = MH.carveRoads(cfg, raw2, roads, pinsOf(raw2), info, coreAt(landmarkSites), coreAt(townSites))
+	return raw2, carve2
+end
+
 -- 조립 -------------------------------------------------------------------------------------------
 
 function MapPlan.build(cfg: any, opts: BuildOptions): Plan
@@ -339,6 +483,13 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 	-- 마을 후보: 지역 몫(해안·강가/섬/산지·구릉)마다 몫 + QuotaSpare 곳, 나머지는 어디든 + SpareCandidates 곳(TownLayout.sites). 쓸 자리는 TownLayout.active 가 고른다.
 	local candidates = kit.TownLayout.sites(ctx, zones, bases)
 	local hubs = kit.CityLayout.hubs(cfg, water, zones)
+	-- ②b 높이 지형(D-377 2단계): 자연 높이 + 도시·기지 평탄지. 도로 경로 탐색이 경사를 보도록 도로보다 먼저 만든다.
+	progress("②b height: 자연 높이·도시·기지 평탄지")
+	local landmarkSites = heightSitesFor(cfg, kit, zones, bases)
+	local baseRaw = kit.MapHeight.build(cfg, water, landmarkSites)
+	ctx.HeightAt = function(x: number, z: number): number
+		return kit.MapHeight.rawAt(baseRaw, x, z)
+	end
 
 	-- ③ 도로(노드 = 허브·마을 입구·기지 정문, Id 순) + 마을 집 배치.
 	-- 도로를 먼저 깔고 집이 비키므로 집이 막혀 계획에서 빠지는 마을이 생긴다. 빠진 마을은 도로 노드에서도 빼고(막다른 길 방지)
@@ -388,6 +539,14 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 		-- 반복 상한에서 끝나면 남은 막다른 길은 아래 Warnings 가 알린다
 	end
 
+	-- ③b 도로 단면(경사 제한·교량 상판)과 마을 평탄지까지 반영한 최종 높이. 숲·스폰이 이 높이를 본다.
+	progress("③b height: 도로 단면·마을 평탄지")
+	local finalRaw, carve = finalHeights(cfg, kit, water, baseRaw, landmarkSites, roads, townResult.Towns)
+	local heightGrid = kit.MapHeight.pack(finalRaw, cfg.Heights.Unit)
+	ctx.HeightAt = function(x: number, z: number): number
+		return kit.MapHeight.at(heightGrid, x, z) -- 계획에 담기는 격자(Unit 반올림)와 같은 값(검증과 숲이 같은 높이를 본다)
+	end
+
 	-- ④ 도시 건물(도로를 비켜서)
 	progress("④ layout: 도시 건물·마을 집")
 	local city = kit.CityLayout.build(ctx, zones, arterial)
@@ -428,6 +587,7 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 			Coast = coast,
 			Rivers = rivers,
 			Water = water,
+			Height = heightGrid,
 		},
 		Nav = { MinWidth = cfg.NavMinWidth, Reaches = reaches },
 		Zones = zones,
@@ -439,6 +599,7 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 			Edges = sortedById(roads.Edges),
 			Segments = segments,
 			Bridges = sortedById(roads.Bridges),
+			Profiles = carve.Profiles,
 		},
 		Trees = forest.Trees,
 		Spawn = spawn,
@@ -448,6 +609,9 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 
 	-- 경고(결정적: 계획에서만 계산하고 정렬된 순서로 만든다)
 	local warnings: { string } = {}
+	for i = 1, math.min(#carve.Violations, 5) do
+		table.insert(warnings, "도로 높이: " .. carve.Violations[i])
+	end
 	if #towns < cfg.Towns.Count then
 		table.insert(
 			warnings,
@@ -1632,6 +1796,12 @@ local function checkForest(state: State)
 		fail(state, check, "나무 " .. #plan.Trees .. "그루가 MaxTrees " .. cfg.Forest.MaxTrees .. " 를 넘는다")
 	end
 	local ctx = makeCtx(cfg, kit, plan.Terrain.Coast, plan.Terrain.Rivers, plan.Terrain.Water, nil)
+	local heightGrid = plan.Terrain.Height
+	if heightGrid ~= nil then
+		ctx.HeightAt = function(x: number, z: number): number
+			return kit.MapHeight.at(heightGrid, x, z) -- 나무 규칙의 수목한계선·비탈 검사가 같은 높이를 본다
+		end
+	end
 	local ok = kit.ForestLayout.spotChecker(ctx, {
 		Zones = plan.Zones,
 		Towns = plan.Towns,
@@ -1652,6 +1822,122 @@ local function checkForest(state: State)
 					.. ptText(tree.x, tree.z)
 					.. " 가 숲 규칙(도시·마을·기지·도로·물 버퍼 밖)을 어긴다"
 			)
+		end
+	end
+end
+
+-- 높이 지형(D-377 2단계): 격자 모양, 물 칸 0, 최고 높이, 도로·다리 단면(경사 제한·교량 상판), 모든 선분·다리의 단면.
+local function checkHeights(state: State)
+	local plan, cfg, kit = state.Plan, state.Cfg, state.Kit
+	local check = "높이 지형(격자·최고 높이·도로 단면 경사·교량 상판)"
+	local grid = plan.Terrain.Height
+	local water = plan.Terrain.Water
+	local hc = cfg.Heights
+	if grid == nil then
+		fail(state, check, "Plan.Terrain.Height 가 없다")
+		return
+	end
+	if grid.Cols ~= water.Cols or grid.Rows ~= water.Rows or grid.CellSize ~= water.CellSize then
+		fail(state, check, "높이 격자 모양이 물 격자와 다르다")
+		return
+	end
+	if #grid.Data ~= grid.Cols * grid.Rows * 2 then
+		fail(state, check, "높이 격자 바이트 수 " .. #grid.Data .. " 가 칸 수 × 2 와 다르다")
+		return
+	end
+	-- 물 칸은 0
+	for row = 0, water.Rows - 1 do
+		for col = 0, water.Cols - 1 do
+			if
+				string.byte(water.Class, row * water.Cols + col + 1) ~= 0
+				and kit.MapHeight.cell(grid, col, row) ~= 0
+			then
+				fail(state, check, "물 칸 (" .. col .. ", " .. row .. ") 의 높이가 0 이 아니다")
+				break
+			end
+		end
+	end
+	-- 최고 높이 <= 설정이 허용하는 가장 높은 값(지역 범위 · 평탄지 높이 · 마을 상한)
+	local ceiling = 0
+	for _, range in hc.Ranges do
+		ceiling = math.max(ceiling, range.Max)
+	end
+	for _, value in hc.Cities do
+		ceiling = math.max(ceiling, value)
+	end
+	for _, value in hc.Bases do
+		ceiling = math.max(ceiling, value)
+	end
+	ceiling = math.max(ceiling, hc.TownMax)
+	if grid.Max > ceiling + 1e-6 then
+		fail(
+			state,
+			check,
+			"최고 높이 " .. grid.Max .. " 가 설정의 허용 최고 " .. ceiling .. " 를 넘는다"
+		)
+	end
+	-- 도로 단면: 모든 간선도로·다리에 있고 경사 제한을 지킨다
+	local profiles = plan.Roads.Profiles
+	local slope = hc.Roads.MaxSlope
+	local required = -cfg.WaterDrop + cfg.Ships.MaxHeight + cfg.BridgeClearance
+	for _, segment in plan.Roads.Segments do
+		if segment.Kind == "Arterial" and profiles[segment.Id] == nil then
+			fail(state, check, "간선도로 " .. segment.Id .. " 의 단면이 없다")
+		end
+	end
+	for _, bridge in plan.Roads.Bridges do
+		local profile = profiles[bridge.Id]
+		if profile == nil then
+			fail(state, check, "다리 " .. bridge.Id .. " 의 단면이 없다")
+		else
+			local navigable = false
+			local samples = math.max(2, math.ceil(bridge.Length / water.CellSize))
+			for k = 0, samples do
+				local x = bridge.A.x + (bridge.B.x - bridge.A.x) * k / samples
+				local z = bridge.A.z + (bridge.B.z - bridge.A.z) * k / samples
+				if kit.NavMask.classAt(water, x, z) == 2 then
+					navigable = true
+					break
+				end
+			end
+			if navigable then
+				for _, v in profile do
+					if v.y < required - 1e-6 then
+						fail(
+							state,
+							check,
+							"항행 물길 다리 "
+								.. bridge.Id
+								.. " 의 상판 높이 "
+								.. v.y
+								.. " 가 필요한 "
+								.. required
+								.. " 보다 낮다"
+						)
+						break
+					end
+				end
+			end
+		end
+	end
+	for id, profile in profiles do
+		for k = 2, #profile do
+			local a, b = profile[k - 1], profile[k]
+			local run = math.sqrt((a.x - b.x) ^ 2 + (a.z - b.z) ^ 2)
+			if run > 0 and math.abs(a.y - b.y) / run > slope + 1e-6 then
+				fail(
+					state,
+					check,
+					"도로 단면 "
+						.. id
+						.. " 의 경사 "
+						.. math.abs(a.y - b.y) / run
+						.. " 가 MaxSlope "
+						.. slope
+						.. " 를 넘는다"
+				)
+				break
+			end
 		end
 	end
 end
@@ -1842,6 +2128,7 @@ function MapPlan.validate(plan: Plan, cfg: any, kit: any): { string }
 	checkRoads(state)
 	checkBases(state)
 	checkForest(state)
+	checkHeights(state)
 	checkSpawn(state)
 	checkBudget(state)
 	checkStats(state)

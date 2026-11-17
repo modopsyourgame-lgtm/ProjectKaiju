@@ -160,19 +160,25 @@ return function(t)
 			expect(plan.Hash).toBe(build(fastCfg).Hash) -- YieldEvery 는 해시에 영향을 주지 않는다
 		end)
 
-		t.test("Progress 는 ① ~ ⑥ 단계 순서대로 한 번씩 불린다", function()
-			local phases = {}
-			build(fastCfg, {
-				Progress = function(phase)
-					table.insert(phases, phase)
-				end,
-			})
-			expect(#phases).toBe(6)
-			local circled = { "①", "②", "③", "④", "⑤", "⑥" }
-			for i, mark in circled do
-				expect(string.sub(phases[i], 1, #mark)).toBe(mark)
+		t.test(
+			"Progress 는 ① ② ②b ③ ③b ④ ⑤ ⑥ 단계 순서대로 한 번씩 불린다(높이 단계 ②b·③b 포함 8번)",
+			function()
+				local phases = {}
+				build(fastCfg, {
+					Progress = function(phase)
+						table.insert(phases, phase)
+					end,
+				})
+				expect(#phases).toBe(8)
+				-- 번호 뒤 공백까지 비교한다("② " 와 "②b " 를 구별: 높이 단계가 제자리에 있는지)
+				local marks = { "① ", "② ", "②b ", "③ ", "③b ", "④ ", "⑤ ", "⑥ " }
+				for i, mark in marks do
+					expect(string.sub(phases[i], 1, #mark)).toBe(mark)
+				end
+				expect(string.find(phases[3], "height", 1, true) ~= nil).toBe(true) -- ②b: 자연 높이·평탄지
+				expect(string.find(phases[5], "height", 1, true) ~= nil).toBe(true) -- ③b: 도로 단면
 			end
-		end)
+		)
 	end)
 
 	t.describe("오류 경로", function()

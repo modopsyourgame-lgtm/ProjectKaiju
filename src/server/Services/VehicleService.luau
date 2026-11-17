@@ -34,6 +34,7 @@ local Logic = Shared:WaitForChild("Logic")
 local AircraftCheck = require(Logic:WaitForChild("AircraftCheck"))
 local AircraftCrash = require(Logic:WaitForChild("AircraftCrash"))
 local AircraftDrive = require(Logic:WaitForChild("AircraftDrive"))
+local BridgeDeck = require(Logic:WaitForChild("BridgeDeck"))
 local CarrierDeck = require(Logic:WaitForChild("CarrierDeck"))
 local CarrierRepair = require(Logic:WaitForChild("CarrierRepair"))
 local NavPack = require(Logic:WaitForChild("NavPack"))
@@ -227,6 +228,8 @@ local nextSerial = 0 -- (7b) 차량 일련번호 발급기. 서버 수명 동안
 local snapshotSeq = 0
 local navMaskPlan: any = nil -- 항행 마스크 캐시를 만든 계획(참조가 바뀌면 다시 만든다)
 local navMaskPacked: NavPack.Packed? = nil
+local deckPlan: any = nil -- 다리 상판 색인을 만든 계획(참조가 바뀌면 다시 만든다)
+local deckIndex: BridgeDeck.Index? = nil
 local counters: Counters = {
 	Summons = 0,
 	SummonRejected = {},
@@ -1151,7 +1154,7 @@ function VehicleService.summon(player: Player, itemId: any, nearby: boolean?): (
 			and root ~= nil
 			and info ~= nil
 			and info.FlightModel == "FixedWing"
-		then FieldPlacement.runwayDirection(plan, root)
+		then FieldPlacement.runwayDirection(plan, root, mapService.getGroundYAt(root.Position.X, root.Position.Z))
 		else nil
 	local code, pad = VehicleRules.checkSummon(Config.Vehicle, VehiclesData, {
 		VehicleId = itemId,
@@ -1215,7 +1218,8 @@ function VehicleService.summon(player: Player, itemId: any, nearby: boolean?): (
 		-- 항모 갑판 패드(7b, D-190): 바닥 = 패드의 월드 높이(갑판 윗면 + 패드 두께), 방향 = 항모 방위 + 패드 Yaw(둘 다 패드 계산이 담았다). 지면 식은 쓰지 않는다
 		bottom = CFrame.new(pad.x, pad.Y :: number, pad.z) * CFrame.Angles(0, math.rad(pad.Yaw), 0)
 	else
-		bottom = CFrame.new(pad.x, mapService.getGroundY() + summon.PadTopThickness, pad.z)
+		-- 패드 윗면 = 패드 자리의 지면 높이(기지 평탄지 높이 8~176, MapBuildPlan 이 패드를 놓는 높이와 같은 식) + 패드 두께. 평지 GroundY 가 아니다(D-377)
+		bottom = CFrame.new(pad.x, mapService.getGroundYAt(pad.x, pad.z) + summon.PadTopThickness, pad.z)
 			* CFrame.Angles(0, math.rad(pad.Yaw), 0)
 	end
 	if shipStats ~= nil and pad ~= nil then
@@ -1501,9 +1505,39 @@ local function forceStop(
 	end
 end
 
+-- 다리 상판 색인을 계획에 맞춘다(계획 참조가 바뀌면 다시 만든다). 계획이 없으면 비운다.
+local function refreshDeckIndex()
+	local plan = if mapService ~= nil then mapService.getPlan() else nil
+	if plan == nil then
+		deckPlan = nil
+		deckIndex = nil
+	elseif deckPlan ~= plan or deckIndex == nil then
+		deckIndex = BridgeDeck.build(plan.Roads, plan.GroundY, Config.Vehicle.Check.DeckMargin)
+		deckPlan = plan
+	end
+end
+
+-- (x, z) 의 차량 받침 월드 높이 = 높이 격자 지면(언덕·산·고지 기지)과 다리 상판 중 높은 쪽(D-377 2단계). 격자는 물 칸을 0 으로 담아 다리 위를 모르므로 상판을 따로 본다.
+-- 지상 차량 높이 점검(VehicleCheck 의 GroundAt)이 쓴다. 평지 GroundY 로 재면 산·언덕·다리 위의 정상 주행이 '공중에 뜸' 위반으로 강제 하차된다.
+local function supportHeightAt(x: number, z: number): number?
+	if mapService == nil then
+		return nil
+	end
+	local ground: number = mapService.getGroundYAt(x, z)
+	local index = deckIndex
+	if index ~= nil then
+		local deck = BridgeDeck.heightAt(index, x, z)
+		if deck ~= nil and deck > ground then
+			return deck
+		end
+	end
+	return ground
+end
+
 local function runChecks(now: number)
 	local cfg = Config.Vehicle
 	local groundY: number? = if mapService ~= nil then mapService.getGroundY() else nil
+	refreshDeckIndex()
 	local targets: { VehicleRecord } = {}
 	for _, record in vehicles do
 		if record.Driver ~= nil and record.Check ~= nil and not record.Destroyed then
@@ -1522,6 +1556,7 @@ local function runChecks(now: number)
 				Now = now,
 				MaxSpeed = VehicleDrive.topSpeed(drive, speedScale),
 				BaseY = groundY,
+				GroundAt = supportHeightAt,
 			})
 			if verdict.Stop then
 				forceStop(record, driver, verdict, now, cfg.Check)
@@ -1802,8 +1837,8 @@ local function getDefaults(): DefaultVehicles.Controller
 			GetPlan = function(): any
 				return if mapService ~= nil then mapService.getPlan() else nil
 			end,
-			GetGroundY = function(): number
-				return mapService.getGroundY()
+			GetGroundYAt = function(x: number, z: number): number
+				return mapService.getGroundYAt(x, z)
 			end,
 		})
 		defaults = controller
@@ -2256,6 +2291,8 @@ function VehicleService.Init(ctx: Context)
 	repairElapsed = 0
 	navMaskPlan = nil
 	navMaskPacked = nil
+	deckPlan = nil
+	deckIndex = nil
 	getDefaults()
 
 	-- 클라이언트 요청은 이름마다 핸들러가 하나라 Init 을 다시 불러도 겹치지 않는다

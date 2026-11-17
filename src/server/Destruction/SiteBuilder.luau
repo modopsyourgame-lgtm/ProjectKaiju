@@ -6,7 +6,7 @@
 --   · 사이트 = 건물 하나(일반, Id = Building.Id, 프록시 = Tag.MapBuilding + Attr.BuildingId 파트) 또는 기지 구조물 하나(Id = Structure.Id, 프록시 = Tag.BaseStructure + Attr.StructureId 파트).
 --   · manifest 출처는 Data/BuildingModels 가 정한다. Generated 면 specOfBuilding/specOfStructure → generateBox(크기별로 BuildingManifest.signature 로 한 번만 만들어 index 와 함께 캐시),
 --     Model 이면 PieceFactory.loadManifest(실패하면 Generated 로 폴백, 모델당 한 번만 읽는다 — 실패도 캐시). 폴백한 사이트 수를 Fallbacks 로 돌려준다.
---   · 사이트 경계(SpatialGrid 등록) = worldBoundsXZ(pose, manifest.Size). Pose = { X = Center.x, Y = 지면 윗면, Z = Center.z, Yaw }.
+--   · 사이트 경계(SpatialGrid 등록) = worldBoundsXZ(pose, manifest.Size). Pose = { X = Center.x, Y = 그 건물 중심 자리의 지면 윗면(groundYAt(Center)), Z = Center.z, Yaw }.
 --   · 프록시가 없는 사이트가 있으면 경고를 한 번만 남긴다(사이트는 만든다 — 숨길 프록시가 없을 뿐이다).
 --   · 레코드가 이상해서 만들지 못한 사이트는 경고 후 건너뛴다(나머지는 계속).
 -- 캐시는 build 한 번 동안만 산다(모델·설정이 바뀐 뒤 다시 만들면 새로 읽는다).
@@ -87,7 +87,8 @@ local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
 end
 
-function SiteBuilder.build(plan: any, groundY: number, factory: any): Result
+-- groundYAt(x, z) = 그 자리의 지면 월드 Y(MapService.getGroundYAt). 건물·구조물마다 자기 중심의 지면에서 조각을 만든다(D-377 2단계: 지면은 평평하지 않다).
+function SiteBuilder.build(plan: any, groundYAt: (x: number, z: number) -> number, factory: any): Result
 	local result: Result = {
 		Sites = {},
 		Order = {},
@@ -158,6 +159,12 @@ function SiteBuilder.build(plan: any, groundY: number, factory: any): Result
 		end
 		if not (isFinite(center.x) and isFinite(center.z) and isFinite(yaw)) then
 			Log.warn(LOG_TAG, "사이트 '%s' 의 위치가 유한하지 않다: 건너뛴다", id)
+			result.Skipped += 1
+			return
+		end
+		local groundY = groundYAt(center.x, center.z)
+		if not isFinite(groundY) then
+			Log.warn(LOG_TAG, "사이트 '%s' 자리의 지면 높이가 유한하지 않다: 건너뛴다", id)
 			result.Skipped += 1
 			return
 		end

@@ -10,7 +10,7 @@
 -- ■ flush(queue, cfg, now) → { Event }: LastFlushAt 이 있고 now - LastFlushAt < cfg.FlushInterval 이면 빈 목록. 대기 항목을 조각 수 내림차순(같으면 SiteId)으로 최대 cfg.MaxEventsPerFlush 개 꺼내 이벤트로 만든다(나머지는 대기 유지, 보냈으면 LastFlushAt = now).
 --     Event = { SiteId, Yaw, Color, Dir, Total: number(원래 조각 수), Pieces: { { Pos, Size } }(cfg.MaxPiecesPerEvent 개 이하 — 넘으면 고르게 솎는다: 번호 floor((k - 1) × n / m) + 1, k = 1..m), Center: Vec3(원래 모든 조각 위치의 평균) }. now 가 비유한이면 빈 목록.
 -- ■ recipients(cfg, event, players: { { Key: any, Position: Vec3 } }) → { any }: Center 에서 거리 <= cfg.RecipientRadius(경계 포함)인 플레이어 Key, 가까운 순(같으면 입력 순), 최대 cfg.MaxRecipientsPerEvent 명. 비정상 위치는 건너뛴다.
--- ■ payload(event, groundY, seq) → table: 전송 형식(Names.Remote.DestructionDebris 주석과 같다): { Seq = seq, Yaw, GroundY = groundY, Color = { r, g, b }, Dir = { x, y, z }, Total, Pieces = { x, y, z, sx, sy, sz, … }(조각당 6개, 평평한 배열) }. 순수 숫자·표만(Vector3 없음).
+-- ■ payload(event, groundY, seq) → table(groundY = 그 건물이 선 자리의 지면 월드 Y — 서버가 사이트별로 정한다. 높이 지형에서는 지역마다 다르다. 클라이언트 잔해가 이 높이에 착지한다): 전송 형식(Names.Remote.DestructionDebris 주석과 같다): { Seq = seq, Yaw, GroundY = groundY, Color = { r, g, b }, Dir = { x, y, z }, Total, Pieces = { x, y, z, sx, sy, sz, … }(조각당 6개, 평평한 배열) }. 순수 숫자·표만(Vector3 없음).
 --
 -- ■ 클라이언트 ------------------------------------------------------------
 -- ■ parsePayload(cfg(= Config.Destruction.Debris), payload: any) → Parsed?: 형식 검증. nil 이면 이벤트 전체 무시. 규칙: 표 / Seq 유한한 정수 >= 0 / Yaw·GroundY 유한 / Color 세 값이 0~255 / Dir 세 값 유한 / Total 유한한 정수 >= 조각 수 /

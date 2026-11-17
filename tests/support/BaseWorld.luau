@@ -27,9 +27,11 @@
 --     기지 모양은 BaseWorld.structure/slot/base 로 직접 만든다(opts.base.bases 로 주입, 또는 world.installBases(기지 목록)).
 --   · 가짜 MapService(기존 가짜 확장): getPlan() = { Bases, GroundY, WaterY, Hash, Spawn, ... }(Hash 는 계획이 바뀔 때마다 달라진다 — setBases/setSummonPads/setVehicleSpawns/world.installBases 가 새 Hash 를 준다),
 --     getBase·getGroundY·isReady·hasFailed·Ready 신호·setReady(true) = Ready:Fire(true). 가짜 목록에 MapService 가 있어야 한다(없으면 오류).
+--     높이 지형(D-377 2단계): getGroundYAt(x, z)·getHeightGrid() 가 붙는다(BaseWorld.ensureHeightQueries. 기본 평지 = GroundY·nil). world.setRelief(함수(x, z) → GroundY 위 높이(studs) | MapHeight 격자 | nil(평지))가 지형을 바꾸고
+--     구조물·방공 패드(와 9a 프록시) 인스턴스를 그 높이로 다시 만든다 — 서비스를 Start 하기 전에 부른다. opts.base.relief 로 처음부터 줄 수도 있다. world.mapGroundYAt(x, z) = 가짜 getGroundYAt.
 --   · 가짜 인스턴스(world.installBases 가 만들고 world.new 끝에서 한 번 부른다): Workspace.Map.Bases.<BaseId> 폴더, 그 안에 구조물 파트(Tag.BaseStructure + Attr.BaseId·StructureId, 이름 = 구조물 로컬 이름,
---     앵커·CanCollide, 중심 y = GroundY + h/2, CFrame = 위치 × Angles(0, 기지 Yaw, 0), Size = (w, h, d))와 방공 패드 파트(Tag.BasePad + Attr.BaseId·PadId, 이름 = 자리 로컬 이름, Size = Assets/Map MapPad_AntiAir,
---     중심 y = GroundY + 패드 높이/2). 진짜 MapBuilder 와 같은 모양이다. opts.base.queryable = false 면 이 파트들은 CanQuery = false(선분·폭발 질의에 안 걸린다).
+--     앵커·CanCollide, 중심 y = 자리 지면(getGroundYAt) + h/2(기본 평지 = GroundY + h/2), CFrame = 위치 × Angles(0, 기지 Yaw, 0), Size = (w, h, d))와 방공 패드 파트(Tag.BasePad + Attr.BaseId·PadId, 이름 = 자리 로컬 이름, Size = Assets/Map MapPad_AntiAir,
+--     중심 y = 자리 지면 + 패드 높이/2). 진짜 MapBuilder 와 같은 모양이다. opts.base.queryable = false 면 이 파트들은 CanQuery = false(선분·폭발 질의에 안 걸린다).
 --     world.baseFolder(baseId)·world.structurePart(구조물Id)·world.padPart(패드Id)·world.structureCenter(구조물Id) = Vector3(상자 중심)·world.padTop(패드Id) = Vector3(패드 윗면 중심).
 --     world.installBases(기지 목록?) = (목록을 주면 가짜 계획의 Bases 를 바꾸고) 기지 폴더를 비우고 다시 만든다. world.regenerateMap(기지 목록?) = installBases + MapService.setReady(true)(맵 재생성 흉내).
 --   · 가짜 괴수: world.addMonster({ Position, Velocity, Health, MonsterId, Name, Player, AttackDamage }) → 모델, Humanoid, 플레이어. **첫 인자가 표(Instance 아님)일 때만** 이 동작이다(Instance 가 첫 인자면 5a 의
@@ -65,6 +67,7 @@
 
 local MapWorld = require("./MapWorld")
 local VehicleWorld = require("./VehicleWorld")
+local MapHeight = require("../../src/shared/Logic/MapHeight")
 
 local Vector3, CFrame = MapWorld.Vector3, MapWorld.CFrame
 
@@ -262,6 +265,57 @@ function BaseWorld.projectileOptions(baseOpts)
 end
 
 ----------------------------------------------------------------------
+-- 가짜 MapService 의 높이 지형 조회(D-377 2단계). 기지·건물·건설 시험 세계(8·9a·10a·10b)가 모두 이 부품을 거치므로 여기서 한 번 붙인다.
+----------------------------------------------------------------------
+
+-- 가짜 MapService 에 getGroundYAt(x, z)·getHeightGrid() 와 setRelief(값)을 붙인다. 이미 붙어 있으면(heightQueries) 그대로 둔다. 기본은 **평지**:
+--   getGroundYAt(x, z) = 계획 GroundY(계획이 없으면 Config.Map.GroundY) · getHeightGrid() = nil.
+-- setRelief(값): nil = 평지로 · function(x, z) → GroundY 위 높이(studs, 0 이상) · 표 = MapHeight.Grid(진짜 MapHeight.at 으로 질의, getHeightGrid 가 그 표를 준다).
+-- 이미 가짜에 getGroundYAt 가 있었다면(다른 부품이 붙였다면) 기복이 없을 때는 그것을 그대로 쓴다.
+function BaseWorld.ensureHeightQueries(world, mapFake)
+	if mapFake.heightQueries == true then
+		return
+	end
+	mapFake.heightQueries = true
+	local innerAt, innerGrid = mapFake.getGroundYAt, mapFake.getHeightGrid
+	local relief = nil
+
+	local function flatY()
+		if mapFake.plan ~= nil then
+			return mapFake.plan.GroundY
+		end
+		return world.Config.Map.GroundY
+	end
+
+	function mapFake.getGroundYAt(x, z)
+		if type(relief) == "function" then
+			return flatY() + relief(x, z)
+		elseif type(relief) == "table" then
+			return flatY() + MapHeight.at(relief, x, z)
+		elseif innerAt ~= nil then
+			return innerAt(x, z)
+		end
+		return flatY()
+	end
+
+	function mapFake.getHeightGrid()
+		if type(relief) == "table" then
+			return relief
+		elseif innerGrid ~= nil then
+			return innerGrid()
+		end
+		return nil
+	end
+
+	function mapFake.setRelief(value)
+		if value ~= nil and type(value) ~= "function" and type(value) ~= "table" then
+			error("setRelief: nil·함수(x, z)·MapHeight 격자 표 중 하나여야 한다", 2)
+		end
+		relief = value
+	end
+end
+
+----------------------------------------------------------------------
 -- 서버 가짜 서비스 확장(ServiceWorld 가 world.fakes 를 만든 직후, 서비스를 읽기 전에 부른다)
 ----------------------------------------------------------------------
 function BaseWorld.extendFakes(world, fakes, baseOpts)
@@ -277,6 +331,26 @@ function BaseWorld.extendFakes(world, fakes, baseOpts)
 			"opts.base: 가짜 MapService 에 계획이 없다(opts.base.vehicle.plan = false 와는 함께 못 쓴다)",
 			3
 		)
+	end
+
+	-- 높이 지형 조회(기본 평지). opts.base.relief(함수·격자)를 주면 처음부터 그 지형이다(구조물·패드 인스턴스가 그 높이에 만들어진다)
+	BaseWorld.ensureHeightQueries(world, mapFake)
+	if baseOpts.relief ~= nil then
+		mapFake.setRelief(baseOpts.relief)
+	end
+	-- world.setRelief(값) = 가짜 지형을 바꾸고 기지 구조물·방공 패드(와 9a 건물 프록시) 인스턴스를 그 높이로 다시 만든다. 서비스가 Start 하기 전에 부른다(서비스는 Start/Ready 때 인스턴스를 읽는다).
+	-- world.mapGroundYAt(x, z) = 가짜 MapService.getGroundYAt.
+	function world.setRelief(value)
+		mapFake.setRelief(value)
+		if world.installBases ~= nil then
+			world.installBases()
+		end
+		if world.installBuildings ~= nil then
+			world.installBuildings()
+		end
+	end
+	function world.mapGroundYAt(x, z)
+		return mapFake.getGroundYAt(x, z)
 	end
 
 	-- 계획이 바뀔 때마다 새 Hash(BaseService.build 가 같은 계획이면 건너뛸 수 있게 계획 단위로 구별된다)
@@ -401,7 +475,10 @@ function BaseWorld.installServer(world, baseOpts)
 			mapFake.setBases(bases)
 		end
 		local current = plan()
-		local groundY = current.GroundY
+		-- 구조물·패드는 자기 자리의 지면 높이 위에 선다(진짜 MapBuildPlan: GroundY + 높이(중심) + h/2). 기본은 평지라 GroundY.
+		local function groundAt(x, z)
+			return mapFake ~= nil and mapFake.getGroundYAt(x, z) or current.GroundY
+		end
 		local map = ensureFolder(world.workspace, Names.Folder.Map)
 		local basesFolder = ensureFolder(map, Names.Folder.MapBases)
 		basesFolder:ClearAllChildren()
@@ -410,7 +487,11 @@ function BaseWorld.installServer(world, baseOpts)
 			local folder = world.newInstance("Folder", base.Id)
 			for _, structure in base.Structures or {} do
 				local size = Vector3.new(structure.Size.w, structure.Size.h, structure.Size.d)
-				local center = Vector3.new(structure.Center.x, groundY + structure.Size.h / 2, structure.Center.z)
+				local center = Vector3.new(
+					structure.Center.x,
+					groundAt(structure.Center.x, structure.Center.z) + structure.Size.h / 2,
+					structure.Center.z
+				)
 				local part = newPart(BaseWorld.localName(base.Id, structure.Id), size, center, structure.Yaw, true)
 				part:SetAttribute(Names.Attr.BaseId, base.Id)
 				part:SetAttribute(Names.Attr.StructureId, structure.Id)
@@ -420,7 +501,8 @@ function BaseWorld.installServer(world, baseOpts)
 			end
 			for _, slot in base.AntiAirSlots or {} do
 				local size = Vector3.new(padSizeX, padHeight, padSizeZ)
-				local center = Vector3.new(slot.Center.x, groundY + padHeight / 2, slot.Center.z)
+				local center =
+					Vector3.new(slot.Center.x, groundAt(slot.Center.x, slot.Center.z) + padHeight / 2, slot.Center.z)
 				local part = newPart(BaseWorld.localName(base.Id, slot.Id), size, center, slot.Yaw, true)
 				part:SetAttribute(Names.Attr.BaseId, base.Id)
 				part:SetAttribute(Names.Attr.PadId, slot.Id)

@@ -211,6 +211,53 @@ return function(t)
 			end
 		end)
 
+		-- 높이 지형(D-377 2단계): 프록시는 건물마다 자기 자리의 지면(가짜 MapService.getGroundYAt) 위에 선다(진짜 MapBuildPlan 과 같다).
+		t.test(
+			"높이 지형: 중심 y = 자기 자리의 지면 + Height/2 (setRelief 가 프록시를 다시 만든다)",
+			function()
+				local world = newWorld()
+				local groundY = world.fakes.MapService.getGroundY()
+				local before = world.proxy(world.buildingId("Mid"))
+				world.setRelief(function(x, z)
+					return if x < 0 and z > 0 then 90 else 0 -- Mid(-300, 300)만 고지대
+				end)
+				expect(world.proxy(world.buildingId("Mid"))).never.toBe(before) -- 새 프록시
+				for _, record in world.buildings do
+					local rise = if record.Id == world.buildingId("Mid") then 90 else 0
+					near(
+						world.buildingCenter(record.Id),
+						record.Center.x,
+						groundY + rise + record.Height / 2,
+						record.Center.z
+					)
+				end
+				world.setRelief(nil)
+				near(
+					world.buildingCenter(world.buildingId("Mid")),
+					-300,
+					groundY + world.buildingRecord(world.buildingId("Mid")).Height / 2,
+					300
+				)
+			end
+		)
+
+		t.test("높이 지형: destruction.base.relief 로 처음부터 줄 수 있다", function()
+			local world = newWorld(nil, {
+				base = {
+					relief = function()
+						return 50
+					end,
+				},
+			})
+			local record = world.buildingRecord(world.buildingId("House"))
+			near(
+				world.buildingCenter(record.Id),
+				record.Center.x,
+				world.fakes.MapService.getGroundY() + 50 + record.Height / 2,
+				record.Center.z
+			)
+		end)
+
 		t.test("Yaw 는 CFrame.Angles(0, rad(Yaw), 0) 로 놓인다(Yaw 90 이면 로컬 +X 가 월드 -Z)", function()
 			local world = newWorld()
 			local mid = world.proxy(world.buildingId("Mid")) -- Yaw 90

@@ -269,6 +269,98 @@ return function(t)
 		end)
 	end)
 
+	-- 높이 지형(D-377 2단계): 잔해가 떨어져 닿는 지면 높이(페이로드 GroundY)는 건물이 선 자리의 지면이다.
+	-- 가짜 지형: Mid(중심 (-300, 300)) = 지면 + 90, 기본 House(중심 (300, 300))·기지 B·C 구조물은 평지, 기지 A(중심 (1000, 1000)) 일대는 지면 + 150.
+	t.describe("잔해 GroundY 는 건물이 선 자리의 지면이다(높이 지형)", function()
+		local function relief(x, z)
+			if x < 0 and z > 0 and x > -1000 then
+				return 90
+			elseif math.abs(x - 1000) <= 400 and math.abs(z - 1000) <= 400 then
+				return 150
+			end
+			return 0
+		end
+		local MID_GROUND = GROUND + 90
+		local BASE_GROUND = GROUND + 150
+
+		local function newReliefWorld()
+			local world = ServiceWorld.new({
+				services = SERVICES,
+				destruction = { base = { relief = relief } },
+			})
+			expect(world.init()).toBeNil()
+			expect(world.start()).toBeNil()
+			world.D = world.Services.DestructionService
+			return world
+		end
+
+		-- 건물 로컬 점에 폭발(자리 지면 ground 기준)
+		local function blastAtGround(world, id, localPoint, radius, ground)
+			local record = world.buildingRecord(id)
+			local pose = { X = record.Center.x, Y = ground, Z = record.Center.z, Yaw = record.Yaw }
+			local point = BuildingManifest.toWorld(pose, localPoint)
+			world.explode({ Position = Vector3.new(point.x, point.y, point.z), Radius = radius })
+		end
+
+		t.test(
+			"고지대 건물의 잔해 이벤트: GroundY = 그 자리 지면, 클라이언트 검증을 통과하고 조각이 그 높이 위에 있다",
+			function()
+				local world = newReliefWorld()
+				world.addPlayerAt("Viewer", Vector3.new(-300, MID_GROUND + 5, 200))
+				local id = world.buildingId("Mid")
+				blastAtGround(world, id, { x = 0, y = -50, z = 0 }, 56, MID_GROUND) -- 바닥 층 전체
+				flush(world)
+				local payload = world.debrisSent()[1].Payload
+				local parsed = DebrisPlan.parsePayload(DEBRIS, payload)
+				expect(parsed).never.toBeNil()
+				expect(payload.GroundY).toBe(MID_GROUND)
+				local height = world.buildingRecord(id).Height
+				for _, piece in parsed.Pieces do
+					expect(piece.Pos.y - piece.Size.y / 2 >= MID_GROUND - 1e-6).toBe(true) -- 조각이 땅속에 없다
+					expect(piece.Pos.y + piece.Size.y / 2 <= MID_GROUND + height + 1e-6).toBe(true)
+				end
+			end
+		)
+
+		t.test(
+			"높이가 다른 두 건물의 이벤트는 각자 자기 지면을 싣는다(한 맵의 대표 GroundY 하나가 아니다)",
+			function()
+				local world = newReliefWorld()
+				world.addPlayerAt("Viewer", Vector3.new(0, MID_GROUND, 300)) -- 두 건물 모두 반경 700 안(각각 약 300)
+				blastAtGround(world, world.buildingId("Mid"), { x = 0, y = -50, z = 0 }, 56, MID_GROUND)
+				blastAtGround(world, world.buildingId("House"), { x = 0, y = 6, z = 0 }, 4, GROUND)
+				flush(world)
+				local sent = world.debrisSent()
+				expect(#sent).toBe(2)
+				local byYaw = {}
+				for _, record in sent do
+					byYaw[record.Payload.Yaw] = record.Payload
+				end
+				expect(byYaw[90].GroundY).toBe(MID_GROUND) -- Mid(Yaw 90)
+				expect(byYaw[0].GroundY).toBe(GROUND) -- House(Yaw 0)
+			end
+		)
+
+		t.test("기지 구조물의 잔해 이벤트도 그 구조물이 선 평탄지의 지면이다", function()
+			local world = newReliefWorld()
+			world.addPlayerAt("Viewer", Vector3.new(1000, BASE_GROUND + 5, 950))
+			world.Services.BaseService.damageStructure("BaseA/Hq", 2000, { Kind = "Heavy" })
+			flush(world)
+			local sent = world.debrisSent()
+			expect(#sent).toBe(1)
+			expect(sent[1].Payload.GroundY).toBe(BASE_GROUND)
+			expect(DebrisPlan.parsePayload(DEBRIS, sent[1].Payload)).never.toBeNil()
+		end)
+
+		t.test("평지(기본 가짜 지형)면 전과 같다 — GroundY = 20", function()
+			local world = newWorld()
+			world.addPlayerAt("Viewer", Vector3.new(-300, 25, 200))
+			collapseMid(world)
+			flush(world)
+			expect(world.debrisSent()[1].Payload.GroundY).toBe(GROUND)
+		end)
+	end)
+
 	t.describe("서버는 물리 잔해를 만들지 않는다", function()
 		t.test(
 			"제거된 조각 파트는 즉시 삭제되고 서버 Workspace 에는 잔해 폴더·여분의 파트가 없다",

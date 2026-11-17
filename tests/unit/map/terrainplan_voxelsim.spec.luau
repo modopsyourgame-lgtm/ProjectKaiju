@@ -5,6 +5,8 @@
 --  · 20 studs 항행 격자(계획의 물 분류)와는 해상도가 달라서 불일치율 상한으로 비교한다(해안 램프·강둑 마른 바닥 띠와 격자 경계 띠는 제외).
 --  · 균일 타일(Block) 안의 무작위 열이 전부 균일하다(강 폭 테이퍼 포함 — 안전 여유 판정의 정확성 증명).
 --  · 연산 순서: 정방향·역방향 재생이 같고(겹치지 않는다), 가상으로 겹치게 하면 "뒤의 연산이 이긴다".
+-- 높이 지형(D-377 2단계): 육지 열 윗면 = GroundY + 높이 격자(쌍선형. 이 파일이 격자 바이트에서 직접 계산한다), 물 바닥 아래 BedThickness 만 Bed 이고 그 아래는 Land 고체.
+-- 그래서 재생 시뮬레이터의 층 범위 위쪽(Top)은 지형 최고 윗면까지 올리고(표본 간격도 넓힌다), 육지 윗면·평탄 타일·밴드 Voxels 를 해석식과 비교한다.
 local Kit = require("../../support/MapKit")
 local TestConfig = require("../../support/MapTestConfig")
 local VoxelSim = require("../../support/VoxelSim")
@@ -48,6 +50,39 @@ return function(t)
 		end)
 	end
 
+	local function ceilTo(value, unit)
+		return math.ceil(value / unit - 1e-9) * unit
+	end
+
+	-- 격자 쌍선형(GroundY 기준 높이): uint16 바이트를 직접 읽는다(모듈의 MapHeight.at 을 쓰지 않는다)
+	local function gridCell(grid, col, row)
+		col, row = math.clamp(col, 0, grid.Cols - 1), math.clamp(row, 0, grid.Rows - 1)
+		local at = (row * grid.Cols + col) * 2 + 1
+		return (string.byte(grid.Data, at) + string.byte(grid.Data, at + 1) * 256) * grid.Unit
+	end
+
+	local function gridHeight(grid, x, z)
+		local fx = (x - grid.OriginX) / grid.CellSize - 0.5
+		local fz = (z - grid.OriginZ) / grid.CellSize - 0.5
+		local c0, r0 = math.floor(fx), math.floor(fz)
+		local tx, tz = fx - c0, fz - r0
+		local top = gridCell(grid, c0, r0) * (1 - tx) + gridCell(grid, c0 + 1, r0) * tx
+		local bottom = gridCell(grid, c0, r0 + 1) * (1 - tx) + gridCell(grid, c0 + 1, r0 + 1) * tx
+		return top * (1 - tz) + bottom * tz
+	end
+
+	-- 열 (x, z) 의 육지 윗면 y(정답): GroundY + 높이 격자 쌍선형
+	local function oracleTop(x, z)
+		local plan = getPlan()
+		return plan.GroundY + gridHeight(plan.Terrain.Height, x, z)
+	end
+
+	-- 재생 시뮬레이터의 층 범위 위쪽: 지형 최고 윗면(GroundY + 최대 높이)을 복셀 배수로 올린 값
+	local function simTop()
+		local plan = getPlan()
+		return ceilTo(plan.GroundY + plan.Terrain.Height.Max, V)
+	end
+
 	-- chunkData 는 같은 연산 표(getResult().Ops 의 항목)에 대해 한 번만 계산한다(재생 시뮬레이터를 여러 개 만들므로)
 	local chunkMemo = {}
 	local function chunk(op)
@@ -65,25 +100,26 @@ return function(t)
 		local sim = VoxelSim.new({
 			Size = plan.Size,
 			Bottom = result.Bottom,
-			Top = plan.GroundY,
+			Top = simTop(),
 			Downsample = downsample,
 		})
 		sim:replay(ops or result.Ops, chunk)
 		return sim
 	end
 
+	-- 높이 지형은 층이 114 개(바닥 -60 ~ 최고 396)라 표본 간격을 8 에서 16 으로 넓혔다(메모리 약 90 MB). 정확한 열 단위 비교는 아래 D = 1 창 재생이 맡는다.
 	local function getSim()
-		return cached("terrainplan_sim8", function()
-			return fullSim(8)
+		return cached("terrainplan_sim16", function()
+			return fullSim(16)
 		end)
 	end
 
 	-- 점 (x, z) 가 속한 복셀 열 하나만 정확히(D = 1) 재생해서 읽는다(성긴 표본 시뮬레이터로는 좁은 강을 못 본다)
 	local function exactColumn(x, z)
-		local plan, result = getPlan(), getResult()
+		local result = getResult()
 		local gx, gz = math.floor(x / V) * V, math.floor(z / V) * V
 		local extent = { MinX = gx, MaxX = gx + V, MinZ = gz, MaxZ = gz + V }
-		local sim = VoxelSim.new({ Extent = extent, Bottom = result.Bottom, Top = plan.GroundY, Downsample = 1 })
+		local sim = VoxelSim.new({ Extent = extent, Bottom = result.Bottom, Top = simTop(), Downsample = 1 })
 		for _, op in result.Ops do
 			local box = if op.Kind == "Block"
 				then op
@@ -143,8 +179,9 @@ return function(t)
 					end
 					local bedTop = plan.GroundY - depth
 					if want == "Land" then
-						if info.SurfaceY ~= plan.GroundY then
-							table.insert(mismatches, "육지 윗면 ≠ GroundY: " .. cx .. "," .. cz)
+						-- 육지 윗면 = GroundY + 높이 격자 값(점유 1/255 오차 ±0.02)
+						if info.Class == "Land" and math.abs(info.SurfaceY - oracleTop(cx, cz)) > 0.02 then
+							table.insert(mismatches, "육지 윗면 ≠ GroundY + 높이: " .. cx .. "," .. cz)
 						end
 					elseif want == "Bed" then
 						-- 마른 바닥: 윗면 = 바닥 높이(점유 1/255 오차)
@@ -169,20 +206,30 @@ return function(t)
 			end
 		)
 
-		t.test("수면 = WaterY, 육지 윗면 = GroundY(전체에서 분류별 윗면 높이가 하나뿐)", function()
-			local plan, sim = getPlan(), getSim()
-			local waterTops, landTops = {}, {}
-			sim:forEachColumn(function(cx, cz)
-				local info = sim:column(cx, cz)
-				if info.Class == "Water" then
-					waterTops[info.SurfaceY] = true
-				elseif info.Class == "Land" then
-					landTops[info.SurfaceY] = true
-				end
-			end)
-			expect(waterTops).toEqual({ [plan.WaterY] = true })
-			expect(landTops).toEqual({ [plan.GroundY] = true })
-		end)
+		t.test(
+			"수면 = WaterY(전체에서 수면 높이가 하나뿐), 육지 윗면 = GroundY + 높이 격자 값(범위 [GroundY, GroundY + 최대 높이]이고 산에서는 GroundY 보다 훨씬 높다)",
+			function()
+				local plan, sim = getPlan(), getSim()
+				local waterTops = {}
+				local lowest, highest, lands = math.huge, -math.huge, 0
+				sim:forEachColumn(function(cx, cz)
+					local info = sim:column(cx, cz)
+					if info.Class == "Water" then
+						waterTops[info.SurfaceY] = true
+					elseif info.Class == "Land" then
+						lands += 1
+						lowest = math.min(lowest, info.SurfaceY)
+						highest = math.max(highest, info.SurfaceY)
+						expect(math.abs(info.SurfaceY - oracleTop(cx, cz)) <= 0.02).toBe(true)
+					end
+				end)
+				expect(waterTops).toEqual({ [plan.WaterY] = true })
+				expect(lands).toBeGreaterThan(1000)
+				expect(lowest >= plan.GroundY - 0.02).toBe(true) -- 육지는 GroundY 아래로 내려가지 않는다(높이 0 이상)
+				expect(highest <= plan.GroundY + plan.Terrain.Height.Max + 0.02).toBe(true)
+				expect(highest).toBeGreaterThan(plan.GroundY + 150) -- 산지·봉우리가 표본에 있다
+			end
+		)
 
 		t.test(
 			"바다는 물: 해안에서 30 studs 넘게 바다 쪽(동·남쪽 바다·내해)이면 전부 Water, 깊은 바다 바닥 = GroundY - SeaDepth",
@@ -253,8 +300,10 @@ return function(t)
 			expect(at(0.52, 0.65).Class).toBe("Water") -- 내해(만) 한가운데
 			expect(at(0.52, 0.86).Class).toBe("Water") -- 내해 남쪽(만 입구 쪽)
 			for _, island in cfg.Coast.Islands do
-				expect(at(island.X, island.Z).Class).toBe("Land")
-				expect(at(island.X, island.Z).SurfaceY).toBe(plan.GroundY)
+				local info = at(island.X, island.Z)
+				expect(info.Class).toBe("Land")
+				expect(math.abs(info.SurfaceY - oracleTop(info.X, info.Z)) <= 0.02).toBe(true) -- 섬 안 윗면 = GroundY + 그 자리의 높이
+				expect(info.SurfaceY >= plan.GroundY - 0.02).toBe(true)
 			end
 		end)
 
@@ -361,33 +410,81 @@ return function(t)
 				return points
 			end
 
+			-- 위에 같은 평면 범위의 Voxels 가 이어지는 Land 상자는 "밴드 타일 아래를 메우는 상자"(물 열이 섞여 있을 수 있다). 그것을 뺀 나머지가 평탄 육지 타일이다.
+			local function flatLandTiles(result)
+				local voxelKeys = {}
+				for _, op in result.Ops do
+					if op.Kind == "Voxels" then
+						voxelKeys[string.format(
+							"%d,%d,%d,%d,%d",
+							op.Min.x,
+							op.Min.z,
+							op.Min.x + op.Dims.nx * V,
+							op.Min.z + op.Dims.nz * V,
+							op.Min.y
+						)] =
+							true
+					end
+				end
+				local tiles = {}
+				for _, op in result.Ops do
+					if
+						op.Kind == "Block"
+						and op.Phase == "Surface"
+						and op.Role == ROLE.Land
+						and not voxelKeys[string.format(
+							"%d,%d,%d,%d,%d",
+							op.Min.x,
+							op.Min.z,
+							op.Max.x,
+							op.Max.z,
+							op.Max.y
+						)]
+					then
+						table.insert(tiles, op)
+					end
+				end
+				return tiles
+			end
+
 			t.test(
-				"전부 육지 타일 상자: 표본 열의 물 깊이가 전부 0(해안·강 폭 테이퍼 포함)",
+				"평탄 육지 타일 상자: 표본 열의 물 깊이가 전부 0(해안·강 폭 테이퍼 포함)이고 윗면이 전부 상자 윗면과 같다(평탄지 높이)",
 				function()
 					local result = getResult()
 					local rng = Rng.new(7)
 					local tiles, columns = 0, 0
-					for _, op in result.Ops do
-						if op.Kind == "Block" and op.Phase == "Surface" and op.Role == ROLE.Land then
-							tiles += 1
-							for _, point in sampleColumns(op, rng, 40) do
-								columns += 1
-								if oracleDepth(point[1], point[2]) ~= 0 then
-									error(
-										string.format(
-											"육지 타일 [%d,%d] 안의 열 (%.0f, %.0f) 에 물이 있다",
-											op.Min.x,
-											op.Min.z,
-											point[1],
-											point[2]
-										)
+					for _, op in flatLandTiles(result) do
+						tiles += 1
+						for _, point in sampleColumns(op, rng, 40) do
+							columns += 1
+							if oracleDepth(point[1], point[2]) ~= 0 then
+								error(
+									string.format(
+										"육지 타일 [%d,%d] 안의 열 (%.0f, %.0f) 에 물이 있다",
+										op.Min.x,
+										op.Min.z,
+										point[1],
+										point[2]
 									)
-								end
+								)
+							end
+							if math.abs(oracleTop(point[1], point[2]) - op.Max.y) > 1e-9 then
+								error(
+									string.format(
+										"평탄 타일 [%d,%d] 안의 열 (%.0f, %.0f) 윗면 %.3f 가 상자 윗면 %d 와 다르다",
+										op.Min.x,
+										op.Min.z,
+										point[1],
+										point[2],
+										oracleTop(point[1], point[2]),
+										op.Max.y
+									)
+								)
 							end
 						end
 					end
-					expect(tiles).toBeGreaterThan(100)
-					expect(columns).toBeGreaterThan(10000)
+					expect(tiles).toBeGreaterThan(50)
+					expect(columns).toBeGreaterThan(6000)
 				end
 			)
 
@@ -436,19 +533,27 @@ return function(t)
 						table.insert(ops, op)
 					end
 				end
-				local sim =
-					VoxelSim.new({ Extent = window, Bottom = result.Bottom, Top = plan.GroundY, Downsample = 1 })
+				local sim = VoxelSim.new({ Extent = window, Bottom = result.Bottom, Top = simTop(), Downsample = 1 })
 				sim:replay(ops, chunk)
 				local mismatches, water, land = 0, 0, 0
 				sim:forEachColumn(function(cx, cz)
 					local info = sim:column(cx, cz)
-					local want = expectedClass(oracleDepth(cx, cz))
+					local depth = oracleDepth(cx, cz)
+					local want = expectedClass(depth)
 					if want == "Water" then
 						water += 1
 					elseif want == "Land" then
 						land += 1
 					end
-					if info.Class ~= want then
+					local wrong = info.Class ~= want
+					if not wrong and want == "Land" then
+						wrong = math.abs(info.SurfaceY - oracleTop(cx, cz)) > 0.02 -- 육지 윗면 = GroundY + 높이(점유 소수 포함 ±0.02)
+					elseif not wrong and want == "Water" then
+						wrong = info.WaterY ~= plan.WaterY
+					elseif not wrong and want == "Bed" then
+						wrong = math.abs(info.SurfaceY - (plan.GroundY - depth)) > 0.02
+					end
+					if wrong then
 						mismatches += 1
 					end
 				end)
@@ -482,12 +587,102 @@ return function(t)
 					end
 				)
 			end
+
+			-- 산 정상: 높이 격자 최고점(약 375) 둘레 600 × 600. 육지 윗면이 높고 기복이 심해 밴드 Voxels 가 층층이 쓰인다
+			t.test(
+				"창(D=1 재생) · 산 정상(높이 격자 최고점 둘레): 모든 열의 윗면이 GroundY + 높이와 같다(밴드 Voxels·점유 소수 포함)",
+				function()
+					local plan = getPlan()
+					local grid = plan.Terrain.Height
+					local bestValue, bestX, bestZ = -1, 0, 0
+					for row = 0, grid.Rows - 1 do
+						for col = 0, grid.Cols - 1 do
+							local value = gridCell(grid, col, row)
+							if value > bestValue then
+								bestValue = value
+								bestX = grid.OriginX + (col + 0.5) * grid.CellSize
+								bestZ = grid.OriginZ + (row + 0.5) * grid.CellSize
+							end
+						end
+					end
+					expect(bestValue).toBe(grid.Max)
+					expect(bestValue).toBeGreaterThan(300)
+					local window = {
+						MinX = ceilTo(bestX - 300, V),
+						MaxX = ceilTo(bestX + 300, V),
+						MinZ = ceilTo(bestZ - 300, V),
+						MaxZ = ceilTo(bestZ + 300, V),
+					}
+					local mismatches, water, land = replayWindow(window)
+					expect(mismatches).toBe(0)
+					expect(land).toBeGreaterThan(20000)
+					expect(water).toBe(0)
+				end
+			)
+
+			-- 평탄지 단지: 윗면이 가장 높은 평탄 육지 타일(Block 1개) 하나의 자리. 모든 열이 정확히 그 높이다
+			t.test(
+				"창(D=1 재생) · 가장 높은 평탄 타일(Block 1개): 모든 열이 육지이고 윗면이 상자 윗면과 같다",
+				function()
+					local plan, result = getPlan(), getResult()
+					local best = nil
+					for _, op in flatLandTiles(result) do
+						if best == nil or op.Max.y > best.Max.y then
+							best = op
+						end
+					end
+					expect(best).never.toBeNil()
+					expect(best.Max.y).toBeGreaterThan(plan.GroundY + 100) -- 산지 고지의 기지 단지(높이 176 등)
+					local window = { MinX = best.Min.x, MaxX = best.Max.x, MinZ = best.Min.z, MaxZ = best.Max.z }
+					local mismatches, water, land = replayWindow(window)
+					expect(mismatches).toBe(0)
+					expect(water).toBe(0)
+					expect(land).toBe(((window.MaxX - window.MinX) / V) * ((window.MaxZ - window.MinZ) / V))
+					local sim =
+						VoxelSim.new({ Extent = window, Bottom = result.Bottom, Top = simTop(), Downsample = 1 })
+					for _, op in result.Ops do
+						if op.Kind == "Block" and op.Min.x == best.Min.x and op.Min.z == best.Min.z then
+							sim:apply(op, chunk)
+						end
+					end
+					expect(sim:column(window.MinX + 2, window.MinZ + 2).SurfaceY).toBe(best.Max.y) -- 상자 윗면 = 정확히 평탄지 높이(점유 1)
+				end
+			)
 		end
 	)
 
 	t.describe("연산 순서: 파낸 뒤 채움 — 뒤의 연산이 앞의 연산을 이긴다", function()
-		-- 구덩이 자리(160 × 160 의 서쪽·북쪽 모서리 월드 studs): 서쪽 육지 한가운데 정규화 (0.10, 0.70) 둘레. 강·해안·내해와 멀리 떨어진 육지다
+		-- 구덩이 자리(160 × 160 의 서쪽·북쪽 모서리 월드 studs): 서쪽 육지 한가운데 정규화 (0.10, 0.70) 둘레. 강·해안·내해와 멀리 떨어진 육지다(높이 약 5: 서쪽 저지대)
 		local PIT_X, PIT_Z = -4000, 2000
+		-- 구덩이 둘레 창(D = 1 재생): 전체 지도를 층 114 개로 재생하면 메모리가 커서, 구덩이와 구덩이 밖 한 점(PIT_X + 1000)을 담는 창만 쓴다
+		local WINDOW = { MinX = PIT_X - 80, MaxX = PIT_X + 1200, MinZ = PIT_Z - 80, MaxZ = PIT_Z + 240 }
+
+		-- 평면 창에 닿는 계획 연산
+		local function opsInWindow(window)
+			local list = {}
+			for _, op in getResult().Ops do
+				local box = if op.Kind == "Block"
+					then op
+					else { Min = op.Min, Max = { x = op.Min.x + op.Dims.nx * V, z = op.Min.z + op.Dims.nz * V } }
+				if
+					box.Min.x < window.MaxX
+					and box.Max.x > window.MinX
+					and box.Min.z < window.MaxZ
+					and box.Max.z > window.MinZ
+				then
+					table.insert(list, op)
+				end
+			end
+			return list
+		end
+
+		local function windowSim(window, ops, top)
+			local result = getResult()
+			local sim = VoxelSim.new({ Extent = window, Bottom = result.Bottom, Top = top or simTop(), Downsample = 1 })
+			sim:replay(ops, chunk)
+			return sim
+		end
+
 		t.test(
 			"연산은 서로 겹치지 않으므로 정방향 재생과 역방향 재생이 열마다 같다",
 			function()
@@ -496,8 +691,9 @@ return function(t)
 				for i = #result.Ops, 1, -1 do
 					table.insert(reversed, result.Ops[i])
 				end
-				local forward = fullSim(16)
-				local backward = fullSim(16, reversed)
+				-- 층이 114 개라 표본 간격 20(250 × 250 열)로 성기게 재생한다
+				local forward = fullSim(20)
+				local backward = fullSim(20, reversed)
 				local differing = 0
 				forward:forEachColumn(function(cx, cz)
 					local a, b = forward:column(cx, cz), backward:column(cx, cz)
@@ -511,32 +707,61 @@ return function(t)
 		)
 
 		t.test(
+			"창 안에서도(D = 1) 정방향·역방향 재생이 열마다 같다: 밴드 Voxels·Block 이 서로 겹치지 않는다",
+			function()
+				local ops = opsInWindow(WINDOW)
+				local reversed = {}
+				for i = #ops, 1, -1 do
+					table.insert(reversed, ops[i])
+				end
+				local forward, backward = windowSim(WINDOW, ops), windowSim(WINDOW, reversed)
+				local differing, columns = 0, 0
+				forward:forEachColumn(function(cx, cz)
+					columns += 1
+					local a, b = forward:column(cx, cz), backward:column(cx, cz)
+					if a.Class ~= b.Class or a.SurfaceY ~= b.SurfaceY or a.BedY ~= b.BedY then
+						differing += 1
+					end
+				end)
+				expect(columns).toBeGreaterThan(20000)
+				expect(differing).toBe(0)
+			end
+		)
+
+		t.test(
 			"가상 입력: 계획 연산 뒤에 Air 상자(파냄)를 붙이면 그 자리가 비고, 앞에 두면 계획이 이긴다",
 			function()
 				local plan, result = getPlan(), getResult()
-				-- 서쪽 육지 한가운데(강·해안과 멀리, 정규화 (0.10, 0.70) 둘레)의 160 × 160 구덩이
+				-- 서쪽 육지 한가운데의 160 × 160 구덩이: 바닥 슬래브 윗면(SurfaceBottom)부터 지형 최고 윗면 위까지 판다
 				local dig = {
 					Kind = "Block",
 					Phase = "Edge",
 					Role = ROLE.Air,
 					Min = { x = PIT_X, y = result.SurfaceBottom, z = PIT_Z },
-					Max = { x = PIT_X + 160, y = plan.GroundY, z = PIT_Z + 160 },
+					Max = { x = PIT_X + 160, y = simTop(), z = PIT_Z + 160 },
 				}
-				local digLast = table.clone(result.Ops)
+				local base = opsInWindow(WINDOW)
+				local digLast = table.clone(base)
 				table.insert(digLast, dig)
 				local digFirst = { dig }
-				for _, op in result.Ops do
+				for _, op in base do
 					table.insert(digFirst, op)
 				end
-				local last = fullSim(8, digLast)
-				local first = fullSim(8, digFirst)
-				local reference = fullSim(8)
-				-- 구덩이(SurfaceBottom ~ GroundY)를 뒤에 파면 바닥 슬래브 윗면만 남고, 앞에 파면 계획 연산이 다시 채워 윗면이 GroundY 다
-				expect(last:column(PIT_X + 100, PIT_Z + 100).SurfaceY).toBe(result.SurfaceBottom)
-				expect(first:column(PIT_X + 100, PIT_Z + 100).SurfaceY).toBe(plan.GroundY)
-				expect(reference:column(PIT_X + 100, PIT_Z + 100).SurfaceY).toBe(plan.GroundY)
+				local last = windowSim(WINDOW, digLast)
+				local first = windowSim(WINDOW, digFirst)
+				local reference = windowSim(WINDOW, base)
+				local inside = last:column(PIT_X + 100, PIT_Z + 100)
+				-- 구덩이를 뒤에 파면 바닥 슬래브 윗면만 남고, 앞에 파면 계획 연산이 다시 채워 윗면이 GroundY + 그 자리의 높이다(점유 소수 ±0.02)
+				expect(inside.SurfaceY).toBe(result.SurfaceBottom)
+				local restored = first:column(PIT_X + 100, PIT_Z + 100)
+				local untouched = reference:column(PIT_X + 100, PIT_Z + 100)
+				expect(math.abs(restored.SurfaceY - oracleTop(restored.X, restored.Z)) <= 0.02).toBe(true)
+				expect(restored.SurfaceY).toBe(untouched.SurfaceY)
+				expect(restored.SurfaceY).toBeGreaterThan(plan.GroundY)
 				-- 구덩이 밖은 그대로
-				expect(last:column(PIT_X + 1000, PIT_Z + 100).Class).toBe("Land")
+				local outside = last:column(PIT_X + 1000, PIT_Z + 100)
+				expect(outside.Class).toBe("Land")
+				expect(outside.SurfaceY).toBe(reference:column(PIT_X + 1000, PIT_Z + 100).SurfaceY)
 			end
 		)
 
@@ -560,9 +785,14 @@ return function(t)
 				}
 				local dig = table.clone(land)
 				dig.Role = ROLE.Air
+				local box = { MinX = PIT_X, MaxX = PIT_X + 160, MinZ = PIT_Z, MaxZ = PIT_Z + 160 }
 				-- 파냄(Air) → 채움(Water) 순서면 물이 남는다. 순서를 뒤집으면(채움 → 파냄) 비어 있다.
-				expect(fullSim(8, { dig, water }):column(PIT_X + 100, PIT_Z + 100).Class).toBe("Water")
-				expect(fullSim(8, { water, dig }):column(PIT_X + 100, PIT_Z + 100).Class).toBe("Empty")
+				expect(windowSim(box, { dig, water }, plan.GroundY):column(PIT_X + 100, PIT_Z + 100).Class).toBe(
+					"Water"
+				)
+				expect(windowSim(box, { water, dig }, plan.GroundY):column(PIT_X + 100, PIT_Z + 100).Class).toBe(
+					"Empty"
+				)
 			end
 		)
 	end)

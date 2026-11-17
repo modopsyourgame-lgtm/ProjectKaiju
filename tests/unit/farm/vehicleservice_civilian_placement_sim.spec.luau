@@ -171,6 +171,67 @@ return function(t)
 		)
 	end)
 
+	-- D-377 2단계(높이 지형): 배치는 소환자 발밑·후보 지면 Raycast 의 "상대 높이"로만 판정한다. 평지 GroundY 를 가정하면 산지·고지 기지(지면 GroundY + 150~375)에서는 전부 거절된다.
+	t.describe("높이 지형: 고지·비탈에서도 소환자 발밑 기준으로 판정한다", function()
+		local HIGH = 320 -- 산 중턱 높이(GroundY 20 보다 300 높다)
+
+		t.test(
+			"평평한 고지(지면 y = 320): 평지 GroundY 와 무관하게 그 지면 위에 놓는다",
+			function()
+				local world = newWorld()
+				world.setFarmGround(HIGH)
+				local player, model = world.addCivilian("A", Vector3.new(0, HIGH + SUMMON.RootToFoot, 0))
+				world.unlock(player, CAR1)
+				local root = model.PrimaryPart.Position
+				expect({ summon(world, player) }).toEqual({ true, "Ok" })
+				near(
+					pivotOf(world, player),
+					root.X,
+					HIGH + 1.5 + world.Config.Vehicle.Summon.SpawnClearance,
+					root.Z - SUMMON.Candidates[1].Forward
+				)
+				-- Raycast 시작점도 소환자 발밑(루트 높이) 기준이라 고지에서 지면 아래에서 쏘지 않는다
+				expect(world.raycastCalls[1].Origin.Y).toBeNear(HIGH + SUMMON.RootToFoot + SUMMON.RayStartHeight, 1e-9)
+			end
+		)
+
+		t.test(
+			"오르막 비탈: 앞 후보 자리의 지면 높이(발밑보다 StepUp 이내로 높다)에 놓는다",
+			function()
+				local world = newWorld()
+				local slopeRise = 0.2 -- 앞(-Z)으로 1 studs 가면 0.2 오른다(Forward 12 면 2.4: StepUp 안)
+				world.setFarmGround(function(_, z)
+					return HIGH + slopeRise * math.max(0, -z)
+				end)
+				local player, model = world.addCivilian("A", Vector3.new(0, HIGH + SUMMON.RootToFoot, 0))
+				world.unlock(player, CAR1)
+				local root = model.PrimaryPart.Position
+				expect({ summon(world, player) }).toEqual({ true, "Ok" })
+				local forward = SUMMON.Candidates[1].Forward
+				expect(slopeRise * forward <= SUMMON.MaxStepUp).toBe(true)
+				near(
+					pivotOf(world, player),
+					root.X,
+					HIGH + slopeRise * forward + 1.5 + world.Config.Vehicle.Summon.SpawnClearance,
+					root.Z - forward
+				)
+			end
+		)
+
+		t.test(
+			"가파른 절벽(앞 지면이 MaxStepUp 보다 높다)은 고지에서도 StepUp 으로 거절한다",
+			function()
+				local world = newWorld()
+				world.setFarmGround(function(_, z)
+					return HIGH + (if z < -1 then SUMMON.MaxStepUp + 3 else 0)
+				end)
+				local player = world.addCivilian("A", Vector3.new(0, HIGH + SUMMON.RootToFoot, 0))
+				world.unlock(player, CAR1)
+				expect({ summon(world, player) }).toEqual({ false, "NoSpace" })
+			end
+		)
+	end)
+
 	t.describe("앞이 막히면 다음 후보·모두 막히면 NoSpace", function()
 		t.test("첫 후보가 충돌 파트로 막히면 두 번째 후보(앞 + 오른쪽)에 놓는다", function()
 			local world = newWorld()

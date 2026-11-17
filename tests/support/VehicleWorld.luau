@@ -52,6 +52,8 @@
 --     world.newVehicleModel(차량ID, { position, yaw, parent }) = Assets/Vehicles 명세대로 Body·좌석·Muzzle(Attachment)을 조립한 Model(Attribute·태그 없음, AssetId·IsPlaceholder 만).
 --   · 가짜 MapService(opts.vehicle.plan = false 가 아니면): 계획에 차량 시험용 Bases(SummonPads)·Spawn.Vehicles 가 더해진다 — VehicleWorld.defaultBases()/defaultVehiclePoints() 가 그 값이고,
 --     world.fakes.MapService.setBases(기지 목록)·setSummonPads(기지ID, 패드 목록)·setVehicleSpawns(점 목록) 로 바꾼다. setReady(true) 는 Ready:Fire(true)(진짜와 같은 인자)를 쏜다.
+--     높이 지형(D-377): getHeightGrid()(계획에 Terrain.Height 가 없으면 nil)·getGroundYAt(x, z)(기본 평지 = getGroundY(). setHeightField(함수 (x, z) → GroundY 위 높이 | nil)로 언덕·산·고지 기지를 흉내 낸다)·
+--     setRoads(Roads 표)(다리 상판 시험: Bridges·Profiles). 진짜 MapService 와 같은 이름이라 서비스가 그대로 부른다.
 --     가짜 ShopService: world.unlock(player, itemId) / world.lock(player, itemId). 가짜 SpawnService 는 5b 의 world.setPhase·setSpawnHeld 를 그대로 쓴다.
 --   · 리모트 도우미: world.summonVehicle(player, itemId) · world.exitVehicle(player, ...)(Vehicle.Exit 이벤트) · world.vehicleState(player)(Vehicle.GetState).
 --
@@ -429,6 +431,40 @@ function VehicleWorld.extendFakes(world, fakes, vehicleOpts, mockData)
 			if mapFake.ready then
 				mapFake.Ready:Fire(true)
 			end
+		end
+
+		-- 높이 지형(D-377 2단계) 조회: 진짜 MapService.getHeightGrid / getGroundYAt 와 같은 이름. 기본은 평지(높이 0)라 getGroundYAt(x, z) = getGroundY() 이다.
+		--   mapFake.setHeightField(함수 또는 nil): 함수(x, z) → "GroundY 위 높이"로 언덕·산·고지 기지를 흉내 낸다(순수 시험 입력. 계획의 격자 대신). nil 이면 평지로 되돌린다.
+		--   mapFake.setRoads(roads): 계획의 Roads(Bridges·Profiles)를 바꾼다(다리 상판 시험).
+		if mapFake.getHeightGrid == nil then
+			function mapFake.getHeightGrid()
+				local plan = mapFake.plan
+				if plan ~= nil and plan.Terrain ~= nil then
+					return plan.Terrain.Height
+				end
+				return nil
+			end
+		end
+		local inheritedGroundYAt = mapFake.getGroundYAt
+		mapFake.heightField = nil
+		function mapFake.getGroundYAt(x, z)
+			local field = mapFake.heightField
+			if field ~= nil then
+				return mapFake.getGroundY() + field(x, z)
+			end
+			if inheritedGroundYAt ~= nil then
+				return inheritedGroundYAt(x, z)
+			end
+			return mapFake.getGroundY()
+		end
+		function mapFake.setHeightField(field)
+			mapFake.heightField = field
+		end
+		function mapFake.setRoads(roads)
+			needPlan()
+			local out = table.clone(mapFake.plan)
+			out.Roads = table.freeze(roads)
+			mapFake.plan = table.freeze(out)
 		end
 	end
 

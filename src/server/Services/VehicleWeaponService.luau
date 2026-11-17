@@ -481,14 +481,26 @@ end
 -- Vehicle.Fire (한 동기 구간, 순서가 계약 — D-146)
 ----------------------------------------------------------------------
 
+-- 맵 계획의 (x, z) 지면 월드 높이(높이 지형, D-377: 평야 0~13·구릉 40~96·산지 150~270·봉우리 최대 약 375, GroundY 기준). 맵 서비스가 없으면 평지 GroundY.
+local function plannedGroundY(x: number, z: number): number
+	local map = services.MapService
+	if map ~= nil then
+		return map.getGroundYAt(x, z)
+	end
+	return Config.Map.GroundY
+end
+
+-- 좌표 조준의 목표 지면: 지형 위에서 아래로 레이를 쏜다. 시작 높이 = 그 자리 계획 지면 + CoordinateProbeHeight 라서 봉우리 위에서도 항상 지형 밖(위)에서 시작한다(평지 GroundY 기준이면 산 속에서 시작할 수 있다).
+-- 레이가 빗나가면(지형이 없거나 맵 밖) 계획 지면 높이를 쓴다.
 local function coordinateGround(x: number, z: number): Vector3
 	local cfg = Config.Radar
-	local origin = Vector3.new(x, Config.Map.GroundY + cfg.CoordinateProbeHeight, z)
+	local planned = plannedGroundY(x, z)
+	local origin = Vector3.new(x, planned + cfg.CoordinateProbeHeight, z)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local hit = workspace:Raycast(origin, Vector3.new(0, -cfg.CoordinateProbeDepth, 0), params)
-	return if hit then hit.Position else Vector3.new(x, Config.Map.GroundY, z)
+	return if hit then hit.Position else Vector3.new(x, planned, z)
 end
 
 local function targetOf(mode: string, first: number?, second: number?, height: number?): (Vector3?, Model?)

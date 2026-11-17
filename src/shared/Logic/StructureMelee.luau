@@ -5,7 +5,7 @@
 --
 -- ■ Box(구조물 상자) = { Id, X, Z (중심 수평), Yaw (도, 3a 규약 = CFrame.Angles(0, rad(Yaw), 0)), W (로컬 X 길이), D (로컬 Z 길이), MinY, MaxY (월드 높이 구간), Alive: boolean? (false 면 후보 아님, nil 은 true) }.
 --   Yaw 규약: 로컬 X 축의 월드 방향 = (cos θ, -sin θ)(x, z), 로컬 Z 축 = (sin θ, cos θ), θ = rad(Yaw). 월드 벡터 (dx, dz) 의 로컬 좌표 = (dx·cos θ - dz·sin θ, dx·sin θ + dz·cos θ). (3a BaseLayout·Roblox 와 같다: Yaw 0 = 북(-Z) 을 본다.)
--- ■ boxOf(structure, groundY) → Box: 3a BaseLayout.Structure({ Id, Center = {x, z}, Yaw, Size = { w, d, h } })와 지면 높이로 만든다. X = Center.x, Z = Center.z, W = Size.w, D = Size.d, MinY = groundY, MaxY = groundY + Size.h(3b MapBuildPlan 의 중심 y = GroundY + h/2 와 같다). Alive = nil.
+-- ■ boxOf(structure, groundY) → Box: 3a BaseLayout.Structure({ Id, Center = {x, z}, Yaw, Size = { w, d, h } })와 지면 높이로 만든다. X = Center.x, Z = Center.z, W = Size.w, D = Size.d, MinY = groundY, MaxY = groundY + Size.h(3b MapBuildPlan 의 중심 y = 자리 지면 + h/2 와 같다). groundY = 구조물이 선 **자리의 지면 월드 Y**(D-377 2단계: 기지는 고지대 평탄지라 GroundY 가 아니라 MapService.getGroundYAt(Center) 다). Alive = nil.
 -- ■ Attack = { Origin: Vec3, Direction: Vec3 (수평 단위벡터 — MonsterService.Attacked 의 direction), Range: number, AngleDegrees: number (부채꼴 전체 각도), VerticalReach: number }.
 -- ■ select(cfg, attack, boxes) → { Hit }, Hit = { Id, Distance }. 규칙(모두 만족해야 맞는다):
 --     ① Alive ~= false 이고 상자 값이 모두 유한. ② 수직: Origin.y 가 [MinY, MaxY] 안이면 0, 밖이면 가까운 면까지의 높이 차 — 이 값이 VerticalReach 이하(경계 포함).

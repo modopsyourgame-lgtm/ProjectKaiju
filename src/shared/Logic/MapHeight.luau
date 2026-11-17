@@ -471,6 +471,7 @@ end
 local function pointKey(x: number, z: number): string
 	return string.format("%.2f,%.2f", x, z)
 end
+MapHeight.pointKey = pointKey -- 도로 정점 키(VertexHeight 의 키)
 
 -- 점 (px, pz) 에서 선분 a → b 까지: 거리, 선분 위 위치(0~1)
 local function nearestOnSegment(
@@ -498,6 +499,7 @@ export type CarveResult = {
 	Violations: { string }, -- 경사·하한 위반(비어 있어야 한다)
 	MaxSlope: number, -- 도로 단면의 실제 최대 경사
 	Vertices: number,
+	VertexHeight: { [string]: number }, -- 도로 정점 높이(키 = MapHeight.pointKey(x, z))
 }
 
 -- 도로 단면을 정하고 지면을 눌러 맞춘다(raw 를 직접 고친다).
@@ -508,7 +510,9 @@ function MapHeight.carveRoads(
 	raw: Raw,
 	roads: { Segments: { any }, Bridges: { any } },
 	pins: { { x: number, z: number, y: number } },
-	bridgeInfo: { [string]: { DeckMin: number } }
+	bridgeInfo: { [string]: { DeckMin: number } },
+	pinAt: ((number, number) -> number?)?,
+	softPinAt: ((number, number) -> number?)?
 ): CarveResult
 	local rc = cfg.Heights.Roads
 	local slope: number = rc.MaxSlope
@@ -574,6 +578,28 @@ function MapHeight.carveRoads(
 	local count = #verts
 	local violations: { string } = {}
 
+	-- 평탄지 안의 도로 정점은 평탄지 높이로 고정한다(pinAt(x, z) = 그 점이 든 평탄지 코어의 높이, 없으면 nil). 교량 상판 하한에서 오는 포락선이
+	-- 그 높이보다 높은 곳(= 교량 진입 경사 구간)은 고정하지 않는다(경사 제한 안에서 상판까지 올라가야 하므로).
+	if pinAt ~= nil then
+		local deckLabels: { number? } = table.create(count)
+		for i = 1, count do
+			local deck = verts[i].DeckMin
+			if deck ~= nil then
+				deckLabels[i] = -deck
+			end
+		end
+		local deckLoNeg = envelope(adj, deckLabels, slope) -- -(상판 하한 포락선)
+		for i = 1, count do
+			local v = verts[i]
+			if v.DeckMin == nil then
+				local e = pinAt(v.X, v.Z)
+				if e ~= nil and e >= -deckLoNeg[i] - 1e-6 then
+					v.Pin = e
+				end
+			end
+		end
+	end
+
 	-- 고정 정점
 	for _, pin in pins do
 		local index = keyIndex[pointKey(pin.x, pin.z)]
@@ -607,6 +633,44 @@ function MapHeight.carveRoads(
 	local highEnvNeg = envelope(adj, upperLabels, slope) -- -U
 	local loNeg = envelope(adj, pinLo, slope) -- -lo
 	local hiEnv = envelope(adj, pinHi, slope) -- hi
+
+	-- 약한 고정(softPinAt, 마을 평탄지): 앞의 고정·교량 상판과 경사 제한이 허락하는 정점만 평탄지 높이로 고정한다(허락하지 않으면 그대로 둔다)
+	if softPinAt ~= nil then
+		local softIndices: { number } = {}
+		for i = 1, count do
+			local v = verts[i]
+			if v.Pin == nil and v.DeckMin == nil then
+				local e = softPinAt(v.X, v.Z)
+				if e ~= nil and e >= -loNeg[i] - 1e-6 and e <= hiEnv[i] + 1e-6 then
+					v.Pin = e
+					pinLo[i] = -e
+					pinHi[i] = e
+					table.insert(softIndices, i)
+				end
+			end
+		end
+		if #softIndices > 0 then
+			local newLoNeg = envelope(adj, pinLo, slope)
+			local newHiEnv = envelope(adj, pinHi, slope)
+			local conflict = false
+			for i = 1, count do
+				if -newLoNeg[i] > newHiEnv[i] + 1e-6 then
+					conflict = true
+					break
+				end
+			end
+			if conflict then
+				-- 마을 평탄지 고정끼리 부딪쳤다(가까운 두 마을의 높이 차가 경사 제한보다 크다): 약한 고정을 모두 거둔다
+				for _, i in softIndices do
+					verts[i].Pin = nil
+					pinLo[i] = nil
+					pinHi[i] = nil
+				end
+			else
+				loNeg, hiEnv = newLoNeg, newHiEnv
+			end
+		end
+	end
 
 	local height: { number } = table.create(count, 0)
 	for i = 1, count do
@@ -709,7 +773,11 @@ function MapHeight.carveRoads(
 		raw.H[i] = math.max(0, h)
 	end
 
-	return { Profiles = profiles, Violations = violations, MaxSlope = maxSlope, Vertices = count }
+	local byKey: { [string]: number } = {}
+	for key, index in keyIndex do
+		byKey[key] = height[index]
+	end
+	return { Profiles = profiles, Violations = violations, MaxSlope = maxSlope, Vertices = count, VertexHeight = byKey }
 end
 
 ----------------------------------------------------------------------

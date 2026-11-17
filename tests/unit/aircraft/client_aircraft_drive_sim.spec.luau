@@ -479,6 +479,47 @@ return function(t)
 			expect(controller(world).getFlightInfo().Grounded).toBe(true)
 		end)
 
+		-- D-377 2단계 높이 지형: 지면 접촉·이착륙 판정은 아래로 쏘는 지면 프로브(Raycast)가 정하고, 고도는 GroundY 고정 기준면에서 잰다.
+		-- 공군기지 활주로는 GroundY 위 8, 서북 고지 기지는 176이라 평지 GroundY 를 가정하면 안 된다.
+		for _, elevation in { 8, 176 } do
+			t.test(
+				"높이 지형: 활주로 윗면이 GroundY 위 "
+					.. elevation
+					.. " 이어도 지면 프로브로 지상 판정하고(하강 키로 박지 않는다) 고도는 GroundY 기준면 대비다",
+				function()
+					local top = GROUND + elevation
+					local world, model, seats =
+						buildWorld({ vehicleId = HELI, model = { position = Vector3.new(0, top + 3, 0) } })
+					world.setGround(top)
+					sit(world, seats)
+					world.keyDown("LeftControl")
+					run(world, model, 1)
+					expect(linearOf(world).VectorVelocity.Y >= 0).toBe(true)
+					local info = controller(world).getFlightInfo()
+					expect(info.Grounded).toBe(true)
+					local halfHeight = model.PrimaryPart.Size.Y / 2
+					expect(info.Altitude).toBeNear(elevation + 3 - halfHeight, 1e-6) -- 기체 바닥 - GroundY(지형 위 높이가 아니다)
+				end
+			)
+		end
+
+		t.test(
+			"높이 지형: 고지(지면 GroundY 위 176) 위에서도 최고 고도는 GroundY 기준면이라 거기서 멈춘다(지면 위 높이가 아니다)",
+			function()
+				local halfHeight = 2
+				local world, model, seats = buildWorld({
+					vehicleId = HELI,
+					model = { position = Vector3.new(0, GROUND + AircraftConfig.Altitude.MaxHeight + halfHeight, 0) },
+				})
+				world.setGround(GROUND + 176)
+				sit(world, seats)
+				world.keyDown("LeftShift")
+				run(world, model, 1)
+				expect(linearOf(world).VectorVelocity.Y <= 0).toBe(true)
+				expect(controller(world).getFlightInfo().Altitude).toBeNear(AircraftConfig.Altitude.MaxHeight, 1e-6)
+			end
+		)
+
 		t.test(
 			"맵 가장자리(EdgeMargin 안)에서는 바깥으로 향하는 수평 속도가 가장자리에서 0 으로 줄어든다. 안쪽·평행 성분은 그대로",
 			function()

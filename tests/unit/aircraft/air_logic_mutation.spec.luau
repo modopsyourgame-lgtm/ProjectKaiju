@@ -310,8 +310,8 @@ return function(t)
 			},
 			{
 				"선회 부호 반전: 오른쪽 입력(Steer +1)이 왼쪽으로 돈다",
-				"yaw = yaw - input.Steer * turnRate * dt",
-				"yaw = yaw + input.Steer * turnRate * dt",
+				"yaw = yaw - flatSteer * turnRate * dt",
+				"yaw = yaw + flatSteer * turnRate * dt",
 				function(Drive)
 					local state, output = run(
 						Drive,

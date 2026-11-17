@@ -6,13 +6,15 @@
 -- ■ 좌표·부호. 월드 {x,y,z}, 앞 = LookVector. yaw(라디안): CFrame.Angles(0, yaw, 0) 와 같다(양수 = 왼쪽으로 돈다). forwardOf(yaw, pitch) = (-sin(yaw)·cos(pitch), sin(pitch), -cos(yaw)·cos(pitch)).
 --   pitch(라디안): 양수 = 기수 위. roll(라디안): 양수 = 오른쪽 날개 아래(오른쪽 선회 방향 기울임). 클라이언트는 CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * CFrame.Angles(0, 0, -roll) 로 조립한다.
 --   입력 Input = { Throttle, Steer, Lift } 모두 -1~1: Throttle +1 = 추력 올림(전투기 W)·전진(헬기 ↑/패드8), Steer +1 = 오른쪽 요(D), Lift +1 = 기수 올림(전투기 Space)·상승(헬기 W), Strafe +1 = 오른쪽 이동(헬기 →/패드6). 오른쪽 선회는 yaw 를 줄인다(yaw -= Steer·TurnRate·dt).
+--   StickBank = true 는 터치 스틱 표시다(아래 폭격기 규칙에서 Steer 를 기울임 명령으로 쓴다. sanitizeInput 은 정확히 true 일 때만 남긴다).
 --   설정은 cfg = Config.Aircraft(섹션 전체), model = Data/Vehicles.Info[ID].FlightModel, stats = cfg.Stats[ID]. 각도 설정은 도 → 이 모듈이 라디안으로 바꾼다. scale = Attr VehicleSpeedScale(nil = 1): 속도 종류 값
 --   (MaxSpeed·MinFlightSpeed·TakeoffSpeed·ClimbSpeed·DescendSpeed)에만 곱하고 가속·각속도에는 곱하지 않는다. 설정 오류(키 없음·비유한)는 error, 외부 값(입력·문맥)은 안전한 값으로 처리한다.
 --
 -- ■ step(cfg, model, stats, scale, state, input, ctx, dt) → (State, Output). dt <= 0 이거나 비유한이면 상태 그대로(복사본)와 그 상태로 만든 Output. 입력은 sanitizeInput 으로 먼저 정리한다.
 --   ctx = { Clearance: number?(기체 바닥에서 아래 지면·구조물까지 거리, nil = 프로브 안에 없음), Altitude: number?(지면 GroundY 대비 기체 바닥 높이, nil = 모름 → 고도 제한 없음),
 --           X: number, Z: number(월드 수평 위치), Half: number?(맵 반변 = Config.Map.Size / 2, nil = 경계 없음), IdleSinkSpeed: number?(헬기),
---           Bomber: boolean?(true = 폭격기 기체. 컨트롤러가 Config.Aircraft.Bomber.Bases[EquipmentBase 또는 ID] 로 정한다. 아래 폭격기 규칙은 키보드 입력(Input.Bank ~= nil)일 때만 쓴다) }.
+--           Bomber: boolean?(true = 폭격기 기체. 컨트롤러가 Config.Aircraft.Bomber.Bases[EquipmentBase 또는 ID] 로 정한다. 아래 폭격기 규칙은 PC 키 입력(Input.Bank ~= nil)이나
+--                   터치 스틱 입력(Input.StickBank == true)일 때 쓴다) }.
 --   EngineSpoolSeconds 가 있으면 추력은 시동 입력을 받는 동안 선형으로 오르고, 지상에서 입력을 놓으면 내려간다.
 --   고정익은 프레임 평균 추력으로 가속한다. 회전익은 준비가 끝난 뒤에 상승할 수 있다.
 --   ■ FixedWing(전투기, 아케이드 고정익):
@@ -23,9 +25,11 @@
 --     · 공중: 속도 = Throttle > 0 이면 + Acceleration·Throttle·추력·dt(상한 MaxSpeed·scale), < 0 이면 - Deceleration·|Throttle|·dt, 0 이면 유지. 하한 MinFlightSpeed·scale(공중에서는 이 아래로 안 내려간다 — 실속 없음).
 --       pitch: Lift ≠ 0 이면 pitch += Lift·PitchRate·dt(범위 -PitchDownLimit ~ +PitchUpLimit), Lift == 0 이면 0 쪽으로 AutoLevelRate·dt. 고도 한계: ctx.Altitude >= cfg.Altitude.MaxHeight 이면 pitch 는 0 을 넘어 오르지 못한다(상한 0).
 --       yaw -= Steer·TurnRate·dt. roll 은 목표 = Steer·BankAngle 로 RollRate 만큼씩. Velocity = forwardOf(yaw, pitch) × Speed. Grounded = false.
---     · 공중 폭격기 키보드 규칙(D-371, ctx.Bomber == true ∧ Input.Bank ~= nil): 자세만 cfg.Bomber 를 따른다(속도·최저 비행 속도·지상 활주·좌석/마우스 입력 경로는 위 그대로).
---       roll: 시작 roll 을 한 바퀴 안(-π~π)으로 접고 ±MaxBank 로 자른 뒤, Level 이 아니고 Bank ≠ 0 이면 목표 Bank·MaxBank 로 RollRate, 아니면 0 으로 LevelRate(놓으면 수평 복귀). |roll| ≤ MaxBank.
---       방위: yaw -= BankTurnRate·(roll / MaxBank)·dt(오른쪽으로 기울면 오른쪽 선회 = yaw 감소)에 전투기 키보드와 같은 Q/E 수평 회전(Steer·TurnRate·Fighter.YawRateMultiplier)을 더한다.
+--     · 공중 폭격기 규칙(D-371, 터치 D-372, ctx.Bomber == true ∧ (Input.Bank ~= nil ∨ Input.StickBank == true)): 자세만 cfg.Bomber 를 따른다(속도·최저 비행 속도·지상 활주·마우스 비행·
+--       PC 좌석 대체 경로(Bank·StickBank 없음)는 위 그대로). 기울임 명령 B = Input.Bank(PC A/D). Bank 가 없고 StickBank 이면 B = Steer(터치 스틱 좌우)이고 Q/E 수평 회전·Level 은 없다.
+--       roll: 시작 roll 을 한 바퀴 안(-π~π)으로 접고 ±MaxBank 로 자른 뒤, Level 이 아니고 B ≠ 0 이면 목표 B·MaxBank 로 RollRate, 아니면 0 으로 LevelRate(놓으면 수평 복귀). |roll| ≤ MaxBank.
+--       방위: yaw -= BankTurnRate·(roll / MaxBank)·dt(오른쪽으로 기울면 오른쪽 선회 = yaw 감소)에 PC 키는 전투기 키보드와 같은 Q/E 수평 회전(Steer·TurnRate·Fighter.YawRateMultiplier)을 더한다(터치 스틱은 더하지 않는다).
+--       지상 활주에서 StickBank 는 아무 일도 하지 않는다(스틱 좌우 Steer 가 그대로 GroundTurnRate 활주 방향, 전투기 키 배율 없음 = 예전 터치와 같다).
 --       pitch: Level 이 아니고 Lift ≠ 0 이면 pitch += Lift·PitchRate·dt(범위 -PitchDownLimit ~ +PitchUpLimit, 기울임으로 나누지 않는다), 아니면 0 으로 PitchLevelRate. TargetPitch 는 쓰지 않는다.
 --       고도 한계(하드·부드러운 천장)는 같은 식에 cfg.Bomber 의 PitchRate·PitchUpLimit 를 쓴다. Velocity = forwardOf(yaw, pitch) × Speed(기울여도 수직 성분 0·옆 성분 없음 = 고도를 잃지 않는다).
 --   ■ Rotary(헬리콥터, 아케이드 수직이착륙): Speed = 앞 방향 속도(후진 음수), Side = 우측 이동 속도, Vy = 수직 속도. 정지·호버 가능.
@@ -73,6 +77,7 @@ export type Input = {
 	Bank: number?,
 	Level: boolean?,
 	TargetPitch: number?,
+	StickBank: boolean?,
 }
 export type Context = {
 	Clearance: number?,
@@ -173,6 +178,9 @@ function AircraftDrive.sanitizeInput(input: any, deadzone: number): Input
 	end
 	if type(input) == "table" and isFinite(input.TargetPitch) then
 		result.TargetPitch = math.clamp(input.TargetPitch, -math.pi / 2, math.pi / 2)
+	end
+	if type(input) == "table" and input.StickBank == true then
+		result.StickBank = true
 	end
 	return result
 end
@@ -495,8 +503,13 @@ local function stepFixedWing(
 		end
 		speed = math.min(math.max(speed, minFlight), maxSpeed)
 		local bankInput = input.Bank
+		-- 마지막에 더하는 수평 회전(요) 입력: PC 키는 Q/E, 좌석·마우스는 선회 입력 그대로. 터치 폭격기는 스틱 좌우가 기울임 명령이라 0 이다.
+		local flatSteer = input.Steer
+		if ctx.Bomber == true and bankInput == nil and input.StickBank == true then
+			bankInput, flatSteer = input.Steer, 0 -- 터치 폭격기(D-372): 스틱 좌우를 PC 의 A/D 처럼 쓴다
+		end
 		if bankInput ~= nil and ctx.Bomber == true then
-			-- 폭격기 키보드(cfg.Bomber, D-371): ±MaxBank 안에서 목표 기울임으로 가고 A/D 를 놓거나 Level 이면 수평으로 돌아온다.
+			-- 폭격기(cfg.Bomber, D-371·D-372, PC A/D·터치 스틱): ±MaxBank 안에서 목표 기울임으로 가고 입력을 놓거나 Level 이면 수평으로 돌아온다.
 			local profile = cfg.Bomber
 			local maxBank = math.rad(numberOf(profile, "MaxBank", "cfg.Bomber"))
 			if maxBank <= 0 then
@@ -559,7 +572,7 @@ local function stepFixedWing(
 				pitch = math.min(pitch, math.max(cap, state.Pitch - CEILING_DESCENT_FACTOR * pitchRate * dt))
 			end
 		end
-		yaw = yaw - input.Steer * turnRate * dt
+		yaw = yaw - flatSteer * turnRate * dt
 		local forward = AircraftDrive.forwardOf(yaw, pitch)
 		velocity = { x = forward.x * speed, y = forward.y * speed, z = forward.z * speed }
 	end

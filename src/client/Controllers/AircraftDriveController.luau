@@ -7,8 +7,9 @@
 --          목표 속도 벡터·목표 자세를 제약에 쓴다. 고정익은 Space·LeftControl, 헬기는 이동 키·Space를 ContextActionService로 받아 점프 하차를 막고 Space를 발사에 연결한다(Config.Aircraft.Client.SinkJumpKeys).
 --          내리거나(SeatPart 변경)·사망·진영/스폰 단계 변경·차량 파괴(VehicleHealth <= 0)·차량이 사라지면 제약과 키 바인딩을 전부 정리한다.
 --          (D-371) 제약 한도는 기체 질량·관성에 비례한다(AssemblyMass·GetConnectedParts(true) → AircraftDrive.massProperties·constraintLimits), Attachment 는 어셈블리 질량 중심에 둔다.
---          폭격기(Config.Aircraft.Bomber.Bases[EquipmentBase 또는 ID])는 문맥 ctx.Bomber = true 로 AircraftDrive 의 폭격기 키보드 규칙을 쓴다(키는 전투기와 같다).
---          폭격기 AlignOrientation.Responsiveness 는 Config.Aircraft.Bomber.AlignResponsiveness(전투기·헬기는 Client.AlignResponsiveness).
+--          폭격기(Config.Aircraft.Bomber.Bases[EquipmentBase 또는 ID])는 문맥 ctx.Bomber = true 로 AircraftDrive 의 폭격기 규칙을 쓴다: PC 는 전투기와 같은 키(A/D = Bank),
+--          터치 기기는 스틱 좌우(좌석 Steer)를 기울임 명령으로 넘긴다(D-372, Input.StickBank, 기수 버튼은 그대로 Lift). 폭격기 규칙이 도는 동안 AlignOrientation.Responsiveness 는
+--          Config.Aircraft.Bomber.AlignResponsiveness(전투기·헬기·PC 대체 경로는 Client.AlignResponsiveness).
 --          스트리밍: 운전석이 차량 PrimaryPart 보다 먼저 들어오거나 운전 중 차체가 빠지면(Parent = nil) 제약을 놓고, PrimaryPart 신호와 기다리는 동안만의 Heartbeat 로
 --          다시 확인해 돌아오는 즉시 다시 맞춘다(같은 파트가 속성 변화 없이 돌아오는 경우 포함, 좌석이 바뀌면 연결을 정리한다).
 -- 하지 않는 일: 속도·고도·충돌의 최종 판정(서버 VehicleService 가 클라이언트 값을 믿지 않고 AircraftCheck·AircraftCrash 로 다시 판정한다), 승객석·괴수·지상 차량·함선의 구동, 표시(AircraftController), 하차 요청.
@@ -50,7 +51,7 @@ type Rig = {
 	Root: BasePart, -- 차량 PrimaryPart
 	Humanoid: Humanoid,
 	Fighter: boolean,
-	Bomber: boolean, -- Config.Aircraft.Bomber.Bases(폭격기 키보드 자세 규칙, AircraftDrive 문맥 Bomber)
+	Bomber: boolean, -- Config.Aircraft.Bomber.Bases(폭격기 자세 규칙: PC 키·터치 스틱, AircraftDrive 문맥 Bomber)
 	FlightModel: string, -- Data/Vehicles.Info[ID].FlightModel
 	Stats: any, -- Config.Aircraft.Stats[ID]
 	Seats: { BasePart }, -- 이 차량의 모든 좌석(탑승자 캐릭터를 지면 프로브에서 빼려고)
@@ -388,9 +389,9 @@ local function createDrive(
 	local base = info.EquipmentBase or id
 	local fighter = s.desktop and s.desktop.Enabled and s.desktop.FighterKeys and s.aircraft.Fighter.Bases[base] == true
 	local bomber = s.aircraft.Bomber.Bases[base] == true
-	-- 폭격기 키보드 규칙이 도는 경우(PC 전투기 키·터치 아님 — onHeartbeat 의 Bank 입력과 같은 조건)만 폭격기 반응 속도를 쓴다.
-	-- 터치(좌석 입력)의 폭격기는 예전 규칙(Stats 의 RollRate·BankAngle)이라 반응 속도도 예전 값이다(D-371).
-	local bomberKeys = bomber and fighter == true and not UserInputService.TouchEnabled
+	-- 폭격기 규칙이 도는 경우(PC 전투기 키 = Bank 입력, 터치 = StickBank 입력 — onHeartbeat 와 같은 조건)만 폭격기 반응 속도를 쓴다.
+	-- PC 에서 전투기 키를 끈 대체 경로(좌석·마우스 비행)의 폭격기는 예전 규칙(Stats 의 RollRate·BankAngle)이라 반응 속도도 예전 값이다(D-371·D-372).
+	local bomberRule = bomber and (fighter == true or UserInputService.TouchEnabled)
 
 	-- 목표 자세를 따라간다(처음에는 지금 자세 — 앉는 순간 뒤틀리지 않는다)
 	local yaw, pitch, roll = attitudeOf(root.CFrame)
@@ -400,8 +401,8 @@ local function createDrive(
 	align.Attachment0 = attachment
 	align.RigidityEnabled = false
 	align.MaxTorque = maxTorque
-	-- 폭격기 키보드 규칙은 느린 자세 목표를 5도 안에서 따라가도록 반응을 따로 둔다(Studio 실측: 18 이면 45도 선회 중 방위가 약 5도 늦었다)
-	align.Responsiveness = if bomberKeys then s.aircraft.Bomber.AlignResponsiveness else client.AlignResponsiveness
+	-- 폭격기 규칙(PC 키·터치 스틱)은 느린 자세 목표를 5도 안에서 따라가도록 반응을 따로 둔다(Studio 실측: 18 이면 45도 선회 중 방위가 약 5도 늦었다)
+	align.Responsiveness = if bomberRule then s.aircraft.Bomber.AlignResponsiveness else client.AlignResponsiveness
 	align.CFrame = attitudeFrame(yaw, pitch, roll)
 	align.Parent = root
 
@@ -689,6 +690,10 @@ function onHeartbeat(s: State, dt: number)
 			Level = held(keys.Level) > 0,
 		}
 	end
+	if rig.Bomber and UserInputService.TouchEnabled then
+		-- 터치 폭격기(D-372): 스틱 좌우(좌석 Steer)가 PC 의 A/D 처럼 기울임 명령이다(공중만. 지상 활주는 그대로 방향 전환). 기수 버튼은 Lift 그대로.
+		raw.StickBank = true
+	end
 	local input = AircraftDrive.sanitizeInput(raw, s.deadzone)
 
 	-- 문맥: 지면 프로브·고도(지면 GroundY 대비 기체 바닥)·위치·맵 반변
@@ -702,7 +707,7 @@ function onHeartbeat(s: State, dt: number)
 		Z = position.Z,
 		Half = s.half,
 		IdleSinkSpeed = if rig.FlightModel == AircraftDrive.Model.Rotary then s.helicopter.IdleSinkSpeed else nil,
-		Bomber = rig.Bomber, -- 폭격기 자세 규칙(키보드 입력일 때만 AircraftDrive 가 쓴다)
+		Bomber = rig.Bomber, -- 폭격기 자세 규칙(PC 키 Bank·터치 StickBank 입력일 때 AircraftDrive 가 쓴다)
 	}
 
 	-- 실제 속도로 상태를 다시 맞춘다(벽·지면에 막혀 멈추면 가속이 이어지지 않는다).

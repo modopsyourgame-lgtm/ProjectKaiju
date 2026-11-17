@@ -213,6 +213,8 @@ return function(t)
 				local pitch = math.max(BOMBER.PitchRate, BOMBER.PitchLevelRate)
 				local omega = math.sqrt(roll ^ 2 + heading ^ 2 + pitch ^ 2)
 				expect(K * omega / BOMBER.AlignResponsiveness).toBeLessThanOrEqual(5)
+				-- 터치 폭격기(D-372)는 Q/E 수평 회전이 없어(aircraftdrive_bomber 의 '스틱 좌우 = A/D' 시험) 이 최악 조합 안에 들고,
+				-- 같은 반응 속도를 쓰는지는 client_aircraft_bomber_sim 의 터치 반응 속도 시험이 고정한다.
 			end
 		)
 

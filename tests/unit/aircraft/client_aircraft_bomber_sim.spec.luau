@@ -1,5 +1,5 @@
 --!nonstrict
--- D-371 항공기 조종 컨트롤러(Controllers/AircraftDriveController) 시뮬레이션: 폭격기 키보드 규칙 연결 · 좌석 기본 입력 무시 · 질량·관성 비례 제약 한도와 질량 중심 Attachment ·
+-- D-371 항공기 조종 컨트롤러(Controllers/AircraftDriveController) 시뮬레이션: 폭격기 키보드 규칙 연결 · 터치 폭격기 스틱 연결(D-372, StickBank) · 좌석 기본 입력 무시 · 질량·관성 비례 제약 한도와 질량 중심 Attachment ·
 -- 스트리밍(운전석이 PrimaryPart 보다 먼저 들어올 때) 재시도. 진짜 컨트롤러·순수 규칙을 ClientWorld(opts.aircraft)의 가짜 세계에서 실행하고 물리는 world.integrateAircraft(단순 적분)로 흉내 낸다.
 -- 확인하지 못하는 것: 실제 엔진의 AssemblyMass·관성 값, AlignOrientation 이 실제로 따라가는 빠르기, 실제 스트리밍 순서 → Studio 확인 항목.
 local ClientWorld = require("../../support/ClientWorld")
@@ -191,15 +191,93 @@ return function(t)
 		end
 
 		t.test(
-			"터치(좌석 입력) 경로는 그대로 좌석 Steer 를 따른다: 폭격기도 Stats.BankAngle 까지 기운다(폭격기 규칙 없음)",
+			"PC 에서 전투기 키를 끈 대체 경로(좌석 입력)의 폭격기는 예전 규칙(Stats.BankAngle)이고 반응 속도도 Client 값이다",
+			function()
+				local world, model, seats = buildWorld({
+					config = function(config)
+						config.DesktopControls.FighterKeys = false
+						config.DesktopControls.MouseFlight = false
+					end,
+				})
+				world.setAssemblyVelocity(model, Vector3.new(0, 0, -120))
+				world.seatLocal(seats.SeatDriver)
+				expect(alignOf(world).Responsiveness).toBe(CLIENT.AlignResponsiveness)
+				world.setSteer(seats.SeatDriver, 1)
+				run(world, model, 1)
+				expect(rollOf(world)).toBeNear(AircraftConfig.Stats[BOMBER].BankAngle, 1e-6)
+				expect(rollOf(world) > PROFILE.MaxBank).toBe(true)
+				noProblems(world)
+			end
+		)
+	end)
+
+	t.describe("터치 폭격기(스틱 좌우 = 기울임, 기수 버튼 = 기수)", function()
+		-- 목표 자세의 방위(도, + = 왼쪽 = 컨트롤러 yaw 와 같은 부호)
+		local function headingOf(world)
+			local look = alignOf(world).CFrame.LookVector
+			return math.deg(math.atan2(-look.X, -look.Z))
+		end
+
+		t.test(
+			"스틱 오른쪽을 3초 밀어도 MaxBank 까지만 기울어 오른쪽으로 돌고 높이를 잃지 않으며, 놓으면 3초 안에 수평이다(왼쪽은 반대)",
+			function()
+				local world, model, seats = buildWorld({ touchOnly = true })
+				world.setAssemblyVelocity(model, Vector3.new(0, 0, -120))
+				world.seatLocal(seats.SeatDriver)
+				local startY = model.PrimaryPart.Position.Y
+				for _, steer in { 1, -1 } do
+					local before = headingOf(world)
+					world.setSteer(seats.SeatDriver, steer)
+					run(world, model, 3, function()
+						expect(math.abs(rollOf(world))).toBeLessThanOrEqual(PROFILE.MaxBank + 1e-6)
+						expect(linearOf(world).VectorVelocity.Y).toBeNear(0, 1e-9)
+					end)
+					expect(rollOf(world)).toBeNear(steer * PROFILE.MaxBank, 1e-6)
+					expect(math.sign(headingOf(world) - before)).toBe(-steer) -- 오른쪽(+1) = 방위 감소 = 오른쪽 선회
+					world.setSteer(seats.SeatDriver, 0)
+					run(world, model, 3)
+					expect(math.abs(rollOf(world))).toBeLessThan(1)
+				end
+				expect(model.PrimaryPart.Position.Y).toBeNear(startY, 1e-6)
+				noProblems(world)
+			end
+		)
+
+		t.test(
+			"기수 올림 버튼은 기울인 채로도 기수만 올리고(Bomber.PitchRate) 떼면 날개·기수가 수평으로 돌아온다",
 			function()
 				local world, model, seats = buildWorld({ touchOnly = true })
 				world.setAssemblyVelocity(model, Vector3.new(0, 0, -120))
 				world.seatLocal(seats.SeatDriver)
 				world.setSteer(seats.SeatDriver, 1)
+				run(world, model, 2)
+				controller(world).setTouchLift(1)
 				run(world, model, 1)
-				expect(rollOf(world)).toBeNear(AircraftConfig.Stats[BOMBER].BankAngle, 1e-6)
-				expect(rollOf(world) > PROFILE.MaxBank).toBe(true)
+				expect(pitchOf(world)).toBeNear(PROFILE.PitchRate, 1e-6) -- 기울임으로 나누지 않는다
+				expect(linearOf(world).VectorVelocity.Y > 0).toBe(true)
+				controller(world).setTouchLift(0)
+				world.setSteer(seats.SeatDriver, 0)
+				run(world, model, 3)
+				expect(math.abs(pitchOf(world))).toBeLessThan(1)
+				expect(math.abs(rollOf(world))).toBeLessThan(1)
+				noProblems(world)
+			end
+		)
+
+		t.test(
+			"터치 전투기는 예전 규칙 그대로다: 스틱이 Stats.BankAngle 까지 기울이고 TurnRate 로 돌며 반응 속도도 Client 값이다",
+			function()
+				local world, model, seats = buildWorld({ touchOnly = true, vehicleId = FIGHTER })
+				world.setAssemblyVelocity(model, Vector3.new(0, 0, -120))
+				world.seatLocal(seats.SeatDriver)
+				expect(controller(world).getState().Bomber).toBe(false)
+				expect(alignOf(world).Responsiveness).toBe(CLIENT.AlignResponsiveness)
+				local before = headingOf(world)
+				world.setSteer(seats.SeatDriver, 1)
+				run(world, model, 1)
+				local stats = AircraftConfig.Stats[FIGHTER]
+				expect(rollOf(world)).toBeNear(stats.BankAngle, 1e-6)
+				expect(headingOf(world) - before).toBeNear(-stats.TurnRate, 1e-6)
 				noProblems(world)
 			end
 		)
@@ -482,12 +560,12 @@ return function(t)
 		)
 
 		t.test(
-			"터치(좌석 입력)의 폭격기는 예전 규칙이라 반응 속도도 Client 값 그대로다(폭격기 반응은 PC 키보드 규칙에만)",
+			"터치 폭격기도 폭격기 규칙이라 반응 속도가 Bomber.AlignResponsiveness 다(2026-11-18 Studio 실측: 예전 터치 규칙은 자세가 약 31도 늦었다)",
 			function()
 				local world, _, seats = buildWorld({ touchOnly = true })
 				world.seatLocal(seats.SeatDriver)
 				expect(controller(world).getState().Bomber).toBe(true)
-				expect(alignOf(world).Responsiveness).toBe(CLIENT.AlignResponsiveness)
+				expect(alignOf(world).Responsiveness).toBe(PROFILE.AlignResponsiveness)
 				noProblems(world)
 			end
 		)

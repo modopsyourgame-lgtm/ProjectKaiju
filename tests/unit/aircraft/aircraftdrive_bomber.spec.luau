@@ -1,8 +1,9 @@
 --!nonstrict
--- D-371 폭격기 키보드 조종 규칙(Logic/AircraftDrive: 문맥 Bomber = true + 키보드 입력 Bank). 설정은 Config.Aircraft.Bomber, 키는 전투기와 같다(Fighter.Keys).
+-- D-371·D-372 폭격기 조종 규칙(Logic/AircraftDrive: 문맥 Bomber = true + PC 키 입력 Bank 또는 터치 스틱 입력 StickBank). 설정은 Config.Aircraft.Bomber, PC 키는 전투기와 같다(Fighter.Keys).
 -- Studio 측정(D 3초 → 놓기 → A 3초 → 놓기 → S 3초)에서 드러난 문제를 순수 규칙으로 고정한다: 폭격기는 계속 구르거나(롤 유지) 기운 채 S 로 기수가 내려가지 않는다.
 -- 사양 문장 → 시험: A/D 를 오래 눌러도 45도 이하 · 놓으면 3초 안에 1도 미만 · 기운 채 W/S 가 없으면 목표 수직 속도 0·옆 성분 0 · D = 오른쪽 선회, A = 왼쪽 ·
---   W/S 를 놓으면 기수가 0 으로 · 시작 롤이 범위 밖이면 자른다 · 지상·좌석 입력·전투기 키보드 경로는 그대로.
+--   W/S 를 놓으면 기수가 0 으로 · 시작 롤이 범위 밖이면 자른다 · 터치 스틱(StickBank)은 같은 규칙(스틱 좌우 = A/D, 수평 회전 없음) ·
+--   지상·PC 좌석 대체 경로·전투기 키보드·터치 전투기 경로는 그대로.
 return function(t)
 	local expect = t.expect
 	local AircraftDrive = t.load("shared/Logic/AircraftDrive")
@@ -247,6 +248,133 @@ return function(t)
 		end
 	)
 
+	t.describe("터치 스틱(StickBank)", function()
+		-- 터치 입력(컨트롤러가 좌석 Steer/Throttle·기수 버튼으로 만드는 축): Steer = 스틱 좌우, Lift = 기수 올림/내림 버튼, StickBank = 터치 폭격기 표시
+		local function stick(o)
+			o = o or {}
+			return { Throttle = o.Throttle or 0, Steer = o.Steer or 0, Lift = o.Lift or 0, StickBank = true }
+		end
+
+		local function same(a, b)
+			expect(a.Speed).toBe(b.Speed)
+			expect(a.Yaw).toBe(b.Yaw)
+			expect(a.Pitch).toBe(b.Pitch)
+			expect(a.Roll).toBe(b.Roll)
+		end
+
+		t.test(
+			"공중에서 스틱 좌우는 같은 값의 A/D 와 자세·속도가 똑같다(밀기 정도만큼 기울고 Q/E 수평 회전은 없다)",
+			function()
+				for _, steer in { 1, -1, 0.5, -0.3, 0 } do
+					for _, lift in { 1, 0, -1 } do
+						for _, throttle in { 1, 0, -1 } do
+							local touch, touchOut =
+								run(flying(), stick({ Steer = steer, Lift = lift, Throttle = throttle }), air(), 2)
+							local key, keyOut =
+								run(flying(), keys({ Bank = steer, Lift = lift, Throttle = throttle }), air(), 2)
+							same(touch, key)
+							expect(touchOut.Velocity).toEqual(keyOut.Velocity)
+						end
+					end
+				end
+				-- 절반만 밀면 절반 기울어 절반 빠르기로 돈다
+				local half = run(flying(), stick({ Steer = 0.5 }), air(), 3)
+				expect(half.Roll).toBeNear(MAX_BANK / 2, 1e-9)
+			end
+		)
+
+		t.test(
+			"Studio 측정 순서를 스틱으로(수평 5초 → 오른쪽 3초 → 놓기 5초 → 왼쪽 3초 → 놓기 5초 → 기수 올림 3초): 기울임 ≤ 45도, 놓은 뒤 3초 안에 수평, 고도 그대로, 오른쪽·왼쪽 선회",
+			function()
+				local state = flying()
+				local height = 0
+				local phases = {
+					{ 5, stick() },
+					{ 3, stick({ Steer = 1 }) },
+					{ 5, stick() },
+					{ 3, stick({ Steer = -1 }) },
+					{ 5, stick() },
+					{ 3, stick({ Lift = 1 }) },
+				}
+				for index, phase in phases do
+					local elapsed = 0
+					local before, startYaw = height, state.Yaw
+					state = run(state, phase[2], air(), phase[1], function(next, output)
+						elapsed += DT
+						height += output.Velocity.y * DT
+						expect(math.abs(next.Roll)).toBeLessThanOrEqual(MAX_BANK + 1e-12)
+						if phase[2].Steer == 0 and phase[2].Lift == 0 and elapsed >= 3 - 1e-9 then
+							expect(math.abs(next.Roll)).toBeLessThan(math.rad(1))
+						end
+					end)
+					if phase[2].Steer ~= 0 then
+						expect(math.sign(state.Yaw - startYaw)).toBe(-phase[2].Steer) -- 오른쪽(+1) = yaw 감소 = 오른쪽 선회
+					end
+					if index < #phases then
+						expect(height).toBe(before) -- 기수 버튼이 없는 구간은 고도가 그대로
+					end
+				end
+				expect(height).toBeGreaterThan(0) -- 마지막 기수 올림 구간은 오른다
+			end
+		)
+
+		t.test(
+			"지상 활주에서는 아무 일도 하지 않는다: 스틱 좌우가 그대로 활주 방향이다(전투기 키 배율 없음 = 예전 터치와 같다)",
+			function()
+				local function taxi(input)
+					-- 1.5초 가속해도 이륙 속도 아래(계속 지상)
+					return run(
+						AircraftDrive.newState(MODEL, 0, 0, 0, 0),
+						input,
+						air({ Clearance = 0, Altitude = 0 }),
+						1.5
+					)
+				end
+				local touch, touchOut = taxi(stick({ Throttle = 1, Steer = 1, Lift = 1 }))
+				local seat, seatOut = taxi({ Throttle = 1, Steer = 1, Lift = 1 })
+				same(touch, seat)
+				expect(touchOut.Grounded).toBe(true)
+				expect(touchOut.Velocity).toEqual(seatOut.Velocity)
+				expect(touch.Yaw < 0).toBe(true) -- 오른쪽으로 방향을 바꿨다
+				local keyTaxi = taxi(keys({ Throttle = 1, Steer = 1 })) -- PC Q/E 활주는 배율(YawRateMultiplier)로 느리다
+				expect(math.abs(touch.Yaw)).toBeGreaterThan(math.abs(keyTaxi.Yaw))
+			end
+		)
+
+		t.test(
+			"Bomber 문맥이 없으면(터치 전투기) StickBank 는 무시되고 예전 규칙이다(Steer → BankAngle·TurnRate)",
+			function()
+				local fighterCtx = air({ Bomber = "<nil>" })
+				local touch = run(flying(), stick({ Steer = 1, Lift = 1 }), fighterCtx, 2)
+				same(touch, run(flying(), { Throttle = 0, Steer = 1, Lift = 1 }, fighterCtx, 2))
+				expect(touch.Roll).toBeNear(math.rad(STATS.BankAngle), 1e-9)
+				expect(touch.Yaw).toBeNear(-math.rad(STATS.TurnRate) * 2, 1e-9)
+			end
+		)
+
+		t.test("PC 키(Bank)가 있으면 StickBank 는 무시된다", function()
+			local both = keys({ Bank = 1, Steer = 1, Lift = 1 })
+			both.StickBank = true
+			same(run(flying(), both, air(), 2), run(flying(), keys({ Bank = 1, Steer = 1, Lift = 1 }), air(), 2))
+		end)
+
+		t.test(
+			"sanitizeInput 은 StickBank 를 정확히 true 일 때만 남기고, 데드존 안의 스틱은 0(수평 복귀)이다",
+			function()
+				expect(AircraftDrive.sanitizeInput({ Steer = 0.5, StickBank = true }, 0).StickBank).toBe(true)
+				for _, value in { false, 1, "true", {} } do
+					expect(AircraftDrive.sanitizeInput({ Steer = 0.5, StickBank = value }, 0).StickBank).toBeNil()
+				end
+				expect(AircraftDrive.sanitizeInput({ Steer = 0.5 }, 0).StickBank).toBeNil()
+				local cleaned = AircraftDrive.sanitizeInput(stick({ Steer = 0.04 }), 0.05)
+				expect(cleaned.Steer).toBe(0)
+				local banked = flying({ Roll = math.rad(10) })
+				local next = AircraftDrive.step(CFG, MODEL, STATS, nil, banked, cleaned, air(), 0.1)
+				expect(next.Roll).toBeNear(math.rad(10 - BOMBER.LevelRate * 0.1), 1e-12)
+			end
+		)
+	end)
+
 	t.describe("다른 경로는 그대로", function()
 		local function same(a, b)
 			expect(a.Speed).toBe(b.Speed)
@@ -275,7 +403,7 @@ return function(t)
 		end)
 
 		t.test(
-			"좌석·터치 입력(Bank 없음)은 Bomber 문맥이 있어도 기존 규칙(Steer → BankAngle)이다",
+			"PC 좌석 대체 경로(Bank·StickBank 없음)는 Bomber 문맥이 있어도 기존 규칙(Steer → BankAngle)이다",
 			function()
 				local seatInput = { Throttle = 0, Steer = 1, Lift = 1 }
 				local plain = run(flying(), seatInput, air({ Bomber = "<nil>" }), 2)

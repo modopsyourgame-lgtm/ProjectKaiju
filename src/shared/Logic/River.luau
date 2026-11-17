@@ -1,7 +1,7 @@
 --!strict
 -- [순수] 강 기하 모델(3a단계 geo). 계약: docs/stages/stage-3a.md §3.3, 결정 D-056.
 --
--- 강 = 중심선 꺾은선 + 점마다 폭. 폭은 점 사이를 호 길이로 선형 보간한다(하류 넓고 상류 좁음). 지류는 별개의 강(Kind = "Tributary").
+-- 강 = 중심선 꺾은선 + 점마다 폭. 폭은 점 사이를 호 길이로 선형 보간한다(하류 넓고 상류 좁음). 물길마다 별개의 강이다(Kind = "Main" 큰 강 · "Canal" 수로 · "Lake" 호수(폭 큰 2점 강) · "Stream" 개울, D-377).
 -- 한 점이 강 안인가 = 어떤 강의 중심선까지 거리 <= 그 지점 폭 / 2. 여러 강이 겹치면 폭이 가장 넓은 쪽을 쓴다(동률이면 Id 앞쪽).
 -- 깊이 = clamp(폭 * DepthPerWidth, MinDepth, MaxDepth) × (1 - (거리 / 반폭)^2) 의 포물선(둑 쪽으로 얕아짐). 단 강 안이면 최소 BedStep(Config.Map.Raster) 이상.
 -- 계획에 담기는 RiverData 는 순수 테이블이다(직렬화 가능). 질의는 이 테이블만 쓴다.
@@ -14,8 +14,8 @@ local River = {}
 
 export type RiverPoint = { x: number, z: number, w: number, depth: number } -- 월드 좌표(round2), 폭(studs), 중심선 최대 깊이(studs)
 export type RiverData = {
-	Id: string, -- Config.Map.Rivers 의 키("Main", "Tributary")
-	Kind: string, -- "Main" | "Tributary"
+	Id: string, -- Config.Map.Rivers 의 키("Main", "Canal", "Lake", "StreamWest", "StreamNorth")
+	Kind: string, -- "Main" | "Canal" | "Lake" | "Stream"
 	Points: { RiverPoint },
 	Length: number, -- 중심선 길이(studs, round2)
 }
@@ -181,17 +181,27 @@ function River.widthAt(river: RiverData, t: number): number
 end
 
 -- 강 바닥 깊이(studs). 강 밖이면 0, 안이면 minDepth(주어졌다면) 이상.
+-- 물길이 겹치는 곳(호수로 들어가는 큰 강·수로 입구)은 겹친 물길의 깊이 중 가장 깊은 값이다(폭이 가장 넓은 물길의 얕은 가장자리가 입구를 막아 마른 띠가 생기지 않게, D-377).
 function River.depthAt(rivers: { RiverData }, x: number, z: number, minDepth: number?): number
-	local hit, centerDepth = search(rivers, x, z)
-	if hit == nil or not hit.Inside then
+	local best: number? = nil
+	for _, river in rivers do
+		local dist, width, centerDepth = nearest(river.Points, x, z)
+		local half = width / 2
+		if dist <= half then
+			local ratio = dist / half
+			local depth = centerDepth * (1 - ratio * ratio)
+			if best == nil or depth > best then
+				best = depth
+			end
+		end
+	end
+	if best == nil then
 		return 0
 	end
-	local ratio = hit.Distance / (hit.Width / 2)
-	local depth = centerDepth * (1 - ratio * ratio)
 	if minDepth ~= nil then
-		depth = math.max(depth, minDepth)
+		best = math.max(best, minDepth)
 	end
-	return depth
+	return best
 end
 
 return River

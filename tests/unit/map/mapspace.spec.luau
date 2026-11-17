@@ -43,21 +43,28 @@ return function(t)
 			end
 		)
 
-		t.test("해안선 x≈0.77 은 월드 x 2700, 사양 좌표 (0.55, 0.07) 는 (500, -4300)", function()
-			local x, z = MapSpace.toWorld(Map.Size, 0.77, 0.5)
-			expect(x).toBe(2700)
-			expect(z).toBe(0)
-			x, z = MapSpace.toWorld(Map.Size, 0.55, 0.07)
-			expect(x).toBe(500)
-			expect(z).toBe(-4300)
-		end)
+		t.test(
+			"동쪽 바다 x ≥ 0.80 은 월드 x 3000, 사양 좌표 북부 기지 (0.50, 0.07) 는 (0, -4300)",
+			function()
+				local x, z = MapSpace.toWorld(Map.Size, 0.8, 0.5)
+				expect(x).toBe(3000)
+				expect(z).toBe(0)
+				x, z = MapSpace.toWorld(Map.Size, 0.5, 0.07)
+				expect(x).toBe(0)
+				expect(z).toBe(-4300)
+				-- 남쪽 바다 z ≥ 0.88 은 월드 z 3800
+				x, z = MapSpace.toWorld(Map.Size, 0.42, 0.88)
+				expect(x).toBe(-800)
+				expect(z).toBe(3800)
+			end
+		)
 
 		t.test("toWorld 는 소수 2자리로 반올림하고 toNorm 은 반올림하지 않는 역함수", function()
 			local x, z = MapSpace.toWorld(10000, 0.123456, 0.987654)
 			expect(x).toBe(-3765.44)
 			expect(z).toBe(4876.54)
-			local nx, nz = MapSpace.toNorm(10000, 2700, -4300)
-			expect(nx).toBeNear(0.77, 1e-12)
+			local nx, nz = MapSpace.toNorm(10000, 3000, -4300)
+			expect(nx).toBeNear(0.8, 1e-12)
 			expect(nz).toBeNear(0.07, 1e-12)
 			for _, nxz in { { 0.02, 0.08 }, { 0.37, 0.39 }, { 0.98, 1 } } do
 				local wx, wz = MapSpace.toWorld(10000, nxz[1], nxz[2])
@@ -68,16 +75,29 @@ return function(t)
 		end)
 
 		t.test(
-			"normRectToWorld 는 Config 사각형(정규화)을 월드 사각형으로 바꾼다 — 대도시2",
+			"normRectToWorld 는 Config 사각형(정규화)을 월드 사각형으로 바꾼다 — 항구 대도시 북쪽 둑, 내해 대도시 서쪽 둑",
 			function()
-				local zone
-				for _, candidate in Map.Cities.Zones do
-					if candidate.Id == "City2" then
-						zone = candidate
+				local function zoneOf(id)
+					for _, candidate in Map.Cities.Zones do
+						if candidate.Id == id then
+							return candidate
+						end
 					end
+					error("구역이 없다: " .. id)
 				end
-				local rect = MapSpace.normRectToWorld(Map.Size, zone)
-				expect(rect).toEqual({ x0 = -4600, z0 = 2300, x1 = -1800, z1 = 4700 })
+				-- HarborNorth = (0.62, 0.16) ~ (0.80, 0.275), InnerWest = (0.38, 0.59) ~ (0.45, 0.66)
+				expect(MapSpace.normRectToWorld(Map.Size, zoneOf("HarborNorth"))).toEqual({
+					x0 = 1200,
+					z0 = -3400,
+					x1 = 3000,
+					z1 = -2250,
+				})
+				expect(MapSpace.normRectToWorld(Map.Size, zoneOf("InnerWest"))).toEqual({
+					x0 = -1200,
+					z0 = 900,
+					x1 = -500,
+					z1 = 1600,
+				})
 			end
 		)
 	end)

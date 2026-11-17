@@ -2,6 +2,8 @@
 -- 3a단계 layout: TownLayout(마을 위치 sites → 집·거리 build). 계약: docs/stages/stage-3a.md §3.4, 결정 D-059.
 -- 사양: "나머지는 숲이고, 작은 마을(집 5~15채) 15곳 안팎을 흩어 둔다." 마을 13~17곳·집 5~15채·간격(도시·기지·물·마을).
 -- 도로는 작은 고정 입력(roads)으로 시험한다. 지형은 기본 래스터(20 studs) geo 를 쓴다.
+-- D-377: sites 는 "후보 목록"이다(지역 몫마다 몫 + QuotaSpare 곳, 나머지는 몫을 뺀 수 + SpareCandidates 곳). 실제로 쓸 Count 곳은 TownLayout.active 가 고른다.
+-- 사이트에 Region("Waterside"|"Island"|"Highland"|"Free")·Island·Spare 필드가 있고, 섬 마을은 섬 위(islandAt 이 섬 Id)에 선다.
 return function(t)
 	local Kit = require("../../support/MapKit")
 	local Map = t.load("shared/Config/Map")
@@ -22,7 +24,7 @@ return function(t)
 
 	local coast = Kit.Coast.build(Map)
 	local rivers = Kit.River.build(Map)
-	local water = Kit.NavMask.build(Map, coast, rivers)
+	local water = Kit.NavMask.build(Map, coast, rivers, nil, Kit.Coast)
 
 	local function ctxFor(cfg)
 		return {
@@ -45,6 +47,7 @@ return function(t)
 	local zones = Kit.CityLayout.zones(Map)
 	local bases = Kit.BaseLayout.build(ctx)
 	local sites = TownLayout.sites(ctx, zones, bases)
+	local active = TownLayout.active(Map, sites, {})
 	local noRoads = { Segments = {}, Bridges = {} }
 	local sitesBefore = deepCopy(sites)
 	local built = TownLayout.build(ctx, sites, noRoads)
@@ -66,14 +69,124 @@ return function(t)
 	end
 
 	t.describe("sites: 포아송 원판 위치", function()
-		t.test("마을 13~17곳(기본 15곳)이고 Id 는 T01… 채택 순서다", function()
-			expect(#sites).toBeGreaterThanOrEqual(towns.CountMin)
-			expect(#sites).toBeLessThanOrEqual(towns.CountMax)
-			expect(#sites).toBe(towns.Count)
-			for i, s in sites do
-				expect(s.Id).toBe(string.format("T%02d", i))
+		t.test(
+			"쓸 마을(active)은 13~17곳(기본 15곳)이고 후보(sites)는 예비를 더해 Count 보다 많다, Id 는 T01… 채택 순서다",
+			function()
+				expect(#active).toBeGreaterThanOrEqual(towns.CountMin)
+				expect(#active).toBeLessThanOrEqual(towns.CountMax)
+				expect(#active).toBe(towns.Count)
+				expect(#sites).toBeGreaterThan(towns.Count) -- 예비 후보 포함
+				for i, s in sites do
+					expect(s.Id).toBe(string.format("T%02d", i))
+				end
+				-- 후보 수 = 몫 합 + 몫마다 예비(QuotaSpare, 자리가 모자라면 그보다 적게) + 몫 밖 마을 + 예비(SpareCandidates)
+				local quotaSum, spareQuotaMax = 0, 0
+				for _, quota in towns.Quotas do
+					quotaSum += quota.Count
+					spareQuotaMax += towns.QuotaSpare
+				end
+				expect(#sites).toBeLessThanOrEqual(
+					quotaSum + spareQuotaMax + (towns.Count - quotaSum) + towns.SpareCandidates
+				)
+				-- active 는 후보의 부분집합이고 Id 순서다
+				local byId = {}
+				for _, s in sites do
+					byId[s.Id] = s
+				end
+				for i, s in active do
+					expect(byId[s.Id]).toBe(s)
+					if i > 1 then
+						expect(active[i - 1].Id < s.Id).toBe(true)
+					end
+				end
 			end
-		end)
+		)
+
+		t.test(
+			"지역 이름표: Region 은 Waterside|Island|Highland|Free, Island 는 Region == Island, 예비(Spare)는 앞선 몫 뒤에 온다",
+			function()
+				local valid = { Waterside = true, Island = true, Highland = true, Free = true }
+				local seenSpare = {}
+				for _, s in sites do
+					expect(valid[s.Region]).toBe(true)
+					expect(s.Island).toBe(s.Region == "Island")
+					expect(type(s.Spare)).toBe("boolean")
+					-- 같은 지역에서 예비는 몫 뒤에만 나온다(몫이 먼저 채워진다)
+					if s.Spare then
+						seenSpare[s.Region] = true
+					else
+						expect(seenSpare[s.Region]).toBeNil()
+					end
+				end
+				-- 지역마다 몫만큼(자리가 있으면) 예비 아닌 후보가 있다
+				for _, quota in towns.Quotas do
+					local count = 0
+					for _, s in sites do
+						if s.Region == quota.Kind and not s.Spare then
+							count += 1
+						end
+					end
+					expect(count).toBe(quota.Count)
+				end
+			end
+		)
+
+		t.test(
+			"지역별 몫: 쓸 마을에 해안·강가 4 / 섬 2 / 산지·구릉 3 이상(MinByRegion)이고 예비는 쓰이지 않는다",
+			function()
+				local byRegion = {}
+				for _, s in active do
+					byRegion[s.Region] = (byRegion[s.Region] or 0) + 1
+					expect(s.Spare).toBe(false) -- 빠진 마을이 없으면 예비는 쓰이지 않는다
+				end
+				for region, minimum in towns.MinByRegion do
+					expect(byRegion[region] or 0).toBeGreaterThanOrEqual(minimum)
+				end
+				-- 몫(Quotas)은 몫 수만큼, 나머지(Count - 몫 합)는 Free
+				local quotaSum = 0
+				for _, quota in towns.Quotas do
+					quotaSum += quota.Count
+					expect(byRegion[quota.Kind]).toBe(quota.Count)
+				end
+				expect(byRegion.Free).toBe(towns.Count - quotaSum)
+			end
+		)
+
+		t.test(
+			"active: 집이 막혀 빠진 마을(failed)은 같은 지역 예비 후보가 대신하고 Count 와 지역 몫이 유지된다",
+			function()
+				local failed = {}
+				local dropped = {}
+				-- 지역마다 첫 후보(예비가 아닌)를 하나씩 뺀다
+				for _, region in { "Waterside", "Island", "Highland", "Free" } do
+					for _, s in sites do
+						if s.Region == region and not s.Spare then
+							failed[s.Id] = true
+							table.insert(dropped, s.Id)
+							break
+						end
+					end
+				end
+				local replaced = TownLayout.active(Map, sites, failed)
+				expect(#replaced).toBe(towns.Count)
+				local ids = {}
+				local byRegion = {}
+				local usedSpare = 0
+				for _, s in replaced do
+					ids[s.Id] = true
+					expect(failed[s.Id]).toBeNil()
+					byRegion[s.Region] = (byRegion[s.Region] or 0) + 1
+					usedSpare += if s.Spare then 1 else 0
+				end
+				for _, id in dropped do
+					expect(ids[id]).toBeNil()
+				end
+				expect(usedSpare).toBe(#dropped) -- 빠진 만큼 예비가 들어왔다
+				for region, minimum in towns.MinByRegion do
+					expect(byRegion[region] or 0).toBeGreaterThanOrEqual(minimum)
+				end
+			end
+		)
 
 		t.test(
 			"집 5~15채, 방향 0|90, 거리 길이·반경이 공식과 같고 마을 전체를 덮는다",
@@ -120,12 +233,13 @@ return function(t)
 		)
 
 		t.test(
-			"바다·강과 WaterBuffer 이상 떨어진다: 반경+버퍼 원 둘레·안쪽 표본이 모두 육지",
+			"바다·강과 물 간격 이상 떨어진다(섬 마을은 IslandWaterBuffer, 나머지는 WaterBuffer): 반경+버퍼 원 둘레·안쪽 표본이 모두 육지",
 			function()
 				for _, s in sites do
-					local reach = s.Radius + towns.WaterBuffer
+					local buffer = if s.Island then towns.IslandWaterBuffer else towns.WaterBuffer
+					local reach = s.Radius + buffer
 					expect(Kit.Coast.distanceToShore(coast, s.Center.x, s.Center.z) - s.Radius).toBeGreaterThanOrEqual(
-						towns.WaterBuffer
+						buffer
 					)
 					for ring = 1, 4 do
 						for k = 0, 15 do
@@ -137,6 +251,81 @@ return function(t)
 						end
 					end
 				end
+			end
+		)
+
+		t.test(
+			"섬 마을: islandAt 이 섬 Id 이고 섬마다 몫 한 곳씩이다(섬 밖 마을은 섬 위가 아니다)",
+			function()
+				local islandIds = {}
+				for _, island in Map.Coast.Islands do
+					islandIds[island.Id] = 0
+				end
+				for _, s in sites do
+					local islandId = Kit.Coast.islandAt(coast, s.Center.x, s.Center.z)
+					if s.Island then
+						expect(islandId ~= nil).toBe(true)
+						expect(islandIds[islandId]).never.toBeNil() -- Config 에 있는 섬 이름
+						if not s.Spare then
+							islandIds[islandId] += 1
+						end
+					else
+						expect(islandId).toBeNil() -- 섬 밖 마을은 섬 위가 아니다
+					end
+				end
+				for _, count in islandIds do
+					expect(count).toBe(1) -- 몫(Island Count 3)이 섬 3개에 한 곳씩
+				end
+			end
+		)
+
+		t.test(
+			"해안·강가 마을(Waterside)은 바다·강이 Band 안에 있다(WaterBuffer 이상 떨어지되 가깝다)",
+			function()
+				local band
+				for _, quota in towns.Quotas do
+					if quota.Kind == "Waterside" then
+						band = quota.Band
+					end
+				end
+				local cell = water.CellSize
+				local count = 0
+				for _, s in sites do
+					if s.Region == "Waterside" then
+						count += 1
+						local reach = s.Radius + band + cell
+						local nearWater = false
+						for z = s.Center.z - reach, s.Center.z + reach, cell do
+							for x = s.Center.x - reach, s.Center.x + reach, cell do
+								if Kit.NavMask.classAt(water, x, z) ~= 0 then
+									nearWater = true
+								end
+							end
+						end
+						expect(nearWater).toBe(true)
+					end
+				end
+				expect(count).toBeGreaterThanOrEqual(towns.MinByRegion.Waterside)
+			end
+		)
+
+		t.test(
+			"산지·구릉 마을(Highland)은 Regions 원 안쪽(반지름 × HighlandFraction 이내)에 있다",
+			function()
+				local count = 0
+				for _, s in sites do
+					if s.Region == "Highland" then
+						count += 1
+						local inside = false
+						for _, region in Map.Regions do
+							local cx, cz = (region.X - 0.5) * Map.Size, (region.Z - 0.5) * Map.Size
+							local d = math.sqrt((s.Center.x - cx) ^ 2 + (s.Center.z - cz) ^ 2)
+							inside = inside or d <= region.Radius * towns.HighlandFraction
+						end
+						expect(inside).toBe(true)
+					end
+				end
+				expect(count).toBeGreaterThanOrEqual(towns.MinByRegion.Highland)
 			end
 		)
 
@@ -182,11 +371,30 @@ return function(t)
 			expect(#TownLayout.sites(ctxFor(cfg), zones, bases)).toBe(1)
 		end)
 
-		t.test("Count 0 이면 마을이 없다(경계값)", function()
+		t.test("Count 0 이면 마을이 없다(경계값: 지역 몫·예비도 0)", function()
+			-- D-377: 지역 몫(Quotas)은 Count 와 따로 채워진다(몫 합 10 ≤ Count 15 가 정상 설정). 그래서 경계값은 몫·예비도 비운다.
 			local cfg = variant(function(c)
 				c.Towns.Count = 0
+				c.Towns.Quotas = {}
+				c.Towns.SpareCandidates = 0
 			end)
-			expect(TownLayout.sites(ctxFor(cfg), zones, bases)).toEqual({})
+			local none = TownLayout.sites(ctxFor(cfg), zones, bases)
+			expect(none).toEqual({})
+			expect(TownLayout.active(cfg, none, {})).toEqual({})
+		end)
+
+		t.test("몫이 없으면 모든 마을이 Free 이고 Count 곳 + SpareCandidates 곳이다", function()
+			local cfg = variant(function(c)
+				c.Towns.Quotas = {}
+			end)
+			local free = TownLayout.sites(ctxFor(cfg), zones, bases)
+			expect(#free).toBe(towns.Count + towns.SpareCandidates)
+			for i, s in free do
+				expect(s.Region).toBe("Free")
+				expect(s.Island).toBe(false)
+				expect(s.Spare).toBe(i > towns.Count)
+			end
+			expect(#TownLayout.active(cfg, free, {})).toBe(towns.Count)
 		end)
 	end)
 

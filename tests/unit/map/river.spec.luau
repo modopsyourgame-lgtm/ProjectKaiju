@@ -1,7 +1,9 @@
 --!nonstrict
 -- 3a단계 geo: River(중심선·폭 보간·질의·깊이). 계약: docs/stages/stage-3a.md §3.3, 결정 D-056.
--- 사양: "큰 강: 북서 (0.02,0.08)에서 남동쪽 (0.37,0.39)까지, 거기서 동쪽으로 바다(0.77, z 0.39~0.50)로 흐른다.
---        하류(동쪽)가 가장 넓고 상류로 갈수록 좁아진다. (0.35,0.45) 근처에서 남쪽 지류가 (0.38,0.70)까지 이어지고, 지류는 좁다."
+-- 사양(D-377): 물길 5개(Config.Map.Rivers.Order = Main, Canal, Lake, StreamWest, StreamNorth).
+--   큰 강 Main: 북서 호수에서 (0.45, 0.30) 을 지나 동쪽 바다 하구(0.80, z 0.28~0.34, 폭 600)까지. 하류(동쪽)가 가장 넓고 상류로 갈수록 좁아진다.
+--   호수 Lake: 중심 (0.22, 0.25), 지름 1600 인 거의 점 두 개짜리 강(원). 수로 Canal: 호수 → (0.30, 0.55) → 내해 머리 (0.52, 0.50), 폭 260.
+--   개울 StreamWest(서쪽 산지 → 호수)·StreamNorth(북쪽 구릉 → 큰 강): 폭 40~50 의 좁은 지류.
 return function(t)
 	local River = t.load("shared/Logic/River")
 	local Map = t.load("shared/Config/Map")
@@ -10,7 +12,7 @@ return function(t)
 
 	local SIZE = Map.Size
 	local rivers = River.build(Map)
-	local main, tributary = rivers[1], rivers[2]
+	local main, canal, lake, streamWest, streamNorth = rivers[1], rivers[2], rivers[3], rivers[4], rivers[5]
 
 	local function world(nx, nz)
 		return (nx - 0.5) * SIZE, (nz - 0.5) * SIZE
@@ -32,12 +34,12 @@ return function(t)
 				A = { Kind = "Main", Points = { { X = 0.1, Z = 0.5, Width = 10 }, { X = 0.9, Z = 0.5, Width = 50 } } },
 				-- B: 세로(x=0)로 z -400 → 400, 폭 20 고정. A 와 (0,0) 에서 교차하고 그 지점 폭은 A 가 30 이라 A 가 넓다
 				B = {
-					Kind = "Tributary",
+					Kind = "Stream",
 					Points = { { X = 0.5, Z = 0.1, Width = 20 }, { X = 0.5, Z = 0.9, Width = 20 } },
 				},
 				-- C: A 와 같은 폭을 가진 세로 강(폭 30 고정) — 교차점에서 폭이 같아 동률이 된다
 				C = {
-					Kind = "Tributary",
+					Kind = "Stream",
 					Points = { { X = 0.5, Z = 0.1, Width = 30 }, { X = 0.5, Z = 0.9, Width = 30 } },
 				},
 			},
@@ -45,30 +47,45 @@ return function(t)
 	end
 
 	t.describe("River.build: 설정 → RiverData 목록(Order 순서)", function()
-		t.test("본류·지류가 Order 순서로 만들어지고 Id·Kind 가 설정과 같다", function()
-			expect(#rivers).toBe(2)
-			expect(main.Id).toBe("Main")
-			expect(main.Kind).toBe("Main")
-			expect(tributary.Id).toBe("Tributary")
-			expect(tributary.Kind).toBe("Tributary")
-		end)
+		t.test(
+			"물길 5개가 Order 순서(Main, Canal, Lake, StreamWest, StreamNorth)로 만들어지고 Id·Kind 가 설정과 같다",
+			function()
+				expect(#rivers).toBe(5)
+				local ids = {}
+				for i, river in rivers do
+					ids[i] = river.Id
+					expect(river.Id).toBe(Map.Rivers.Order[i])
+					expect(river.Kind).toBe(Map.Rivers[river.Id].Kind)
+				end
+				expect(ids).toEqual({ "Main", "Canal", "Lake", "StreamWest", "StreamNorth" })
+				expect(main.Kind).toBe("Main")
+				expect(canal.Kind).toBe("Canal")
+				expect(lake.Kind).toBe("Lake")
+				expect(streamWest.Kind).toBe("Stream")
+				expect(streamNorth.Kind).toBe("Stream")
+			end
+		)
 
 		t.test("Order 를 바꾸면 출력 순서도 따라간다(키 이름순이 아니다)", function()
 			local cfg = copyConfig()
-			cfg.Rivers.Order = { "Tributary", "Main" }
+			cfg.Rivers.Order = { "StreamNorth", "Main", "Lake" }
 			local built = River.build(cfg)
-			expect(built[1].Id).toBe("Tributary")
+			expect(#built).toBe(3)
+			expect(built[1].Id).toBe("StreamNorth")
 			expect(built[2].Id).toBe("Main")
+			expect(built[3].Id).toBe("Lake")
 		end)
 
 		t.test(
-			"큰 강은 북서 (0.02,0.08) 에서 시작해 남동쪽 (0.37,0.39) 를 지나 동쪽으로 흐른다",
+			"큰 강은 북서 호수 안 (0.27,0.26) 에서 시작해 (0.45,0.30) 을 지나 동쪽으로 흐른다",
 			function()
-				local sx, sz = world(0.02, 0.08)
+				local sx, sz = world(0.27, 0.26)
 				expect(main.Points[1].x).toBeNear(sx, 0.005)
 				expect(main.Points[1].z).toBeNear(sz, 0.005)
+				-- 시작점은 호수 안이다(호수 중심 (0.22,0.25), 반지름 800)
+				expect(River.query({ lake }, main.Points[1].x, main.Points[1].z).Inside).toBe(true)
 				local found = false
-				local tx, tz = world(0.37, 0.39)
+				local tx, tz = world(0.45, 0.3)
 				for _, p in main.Points do
 					if math.abs(p.x - tx) < 0.01 and math.abs(p.z - tz) < 0.01 then
 						found = true
@@ -82,15 +99,27 @@ return function(t)
 			end
 		)
 
-		t.test("하구는 바다(x 0.77)에 닿고, 하구 폭이 z 0.39~0.50 을 덮는다", function()
+		t.test("하구는 동쪽 바다(x 0.80)에 닿고, 하구 폭이 z 0.28~0.34(폭 600)를 덮는다", function()
+			local mouthX = world(0.8, 0)
+			-- 끝점은 바다 안(x 0.84)이고 (0.78, 0.31) 점에서 폭 600 이다: 하구선 x = 0.80 을 가로지른다
 			local last = main.Points[#main.Points]
-			local mouthX = world(0.77, 0)
-			expect(last.x).toBeNear(mouthX, 0.005)
-			local _, z039 = world(0, 0.39)
-			local _, z050 = world(0, 0.5)
-			expect(last.z - last.w / 2).toBeNear(z039, 0.5)
-			expect(last.z + last.w / 2).toBeNear(z050, 0.5)
-			expect(last.w).toBeNear(0.11 * SIZE, 1e-9)
+			expect(last.x).toBeGreaterThan(mouthX)
+			expect(last.w).toBeNear(0.06 * SIZE, 1e-6)
+			-- x = 0.80 에서 중심선 z 와 폭을 직접 구한다(마지막 두 점 사이 보간)
+			local before = main.Points[#main.Points - 1]
+			expect(before.x).toBeLessThan(mouthX)
+			local u = (mouthX - before.x) / (last.x - before.x)
+			local mouthZ = before.z + (last.z - before.z) * u
+			local mouthW = before.w + (last.w - before.w) * u
+			local _, z028 = world(0, 0.28)
+			local _, z034 = world(0, 0.34)
+			expect(mouthZ - mouthW / 2).toBeNear(z028, 0.5)
+			expect(mouthZ + mouthW / 2).toBeNear(z034, 0.5)
+			expect(mouthW).toBeNear(600, 1e-6)
+			-- 하구 중심은 물길 질의(River.query)로도 강 안이다
+			local hit = River.query({ main }, mouthX, mouthZ)
+			expect(hit.Inside).toBe(true)
+			expect(hit.Width).toBeNear(600, 1e-6)
 		end)
 
 		t.test(
@@ -100,10 +129,13 @@ return function(t)
 					expect(main.Points[i].w).toBeGreaterThanOrEqual(main.Points[i - 1].w)
 				end
 				expect(main.Points[1].w).toBeLessThan(main.Points[#main.Points].w)
+				-- 호수(원)를 빼면 큰 강 하구가 모든 물길 중 가장 넓다
 				local widest = 0
 				for _, river in rivers do
-					for _, p in river.Points do
-						widest = math.max(widest, p.w)
+					if river.Kind ~= "Lake" then
+						for _, p in river.Points do
+							widest = math.max(widest, p.w)
+						end
 					end
 				end
 				expect(main.Points[#main.Points].w).toBe(widest)
@@ -111,32 +143,101 @@ return function(t)
 		)
 
 		t.test(
-			"남쪽 지류는 (0.35,0.45) 근처를 지나 (0.38,0.70) 에서 끝나고, 본류에서 시작한다",
+			"호수는 중심 (0.22,0.25) 에 폭(지름) 0.16 × Size = 1600 짜리 거의 점 두 개로 된 강이다(원)",
 			function()
-				local nearX, nearZ = world(0.35, 0.45)
-				local closest = math.huge
-				for _, p in tributary.Points do
-					closest = math.min(closest, math.sqrt((p.x - nearX) ^ 2 + (p.z - nearZ) ^ 2))
+				expect(#lake.Points).toBe(2)
+				local cx, cz = world(0.22, 0.25)
+				expect(lake.Points[1].x).toBeNear(cx, 0.005)
+				expect(lake.Points[1].z).toBeNear(cz, 0.005)
+				expect(lake.Points[1].w).toBeNear(0.16 * SIZE, 1e-6)
+				expect(lake.Points[2].w).toBeNear(0.16 * SIZE, 1e-6)
+				-- 두 점이 1 stud 이내라 중심선 길이는 사실상 0 이고 모양은 원이다: 반지름 800 둘레에서 안·밖이 갈린다
+				expect(lake.Length).toBeLessThanOrEqual(2)
+				for deg = 0, 315, 45 do
+					local dx, dz = math.cos(math.rad(deg)), math.sin(math.rad(deg))
+					expect(River.query({ lake }, cx + dx * 798, cz + dz * 798).Inside).toBe(true)
+					expect(River.query({ lake }, cx + dx * 802, cz + dz * 802).Inside).toBe(false)
 				end
-				expect(closest).toBeLessThan(0.02 * SIZE) -- "근처"
-				local ex, ez = world(0.38, 0.7)
-				local last = tributary.Points[#tributary.Points]
-				expect(last.x).toBeNear(ex, 0.005)
-				expect(last.z).toBeNear(ez, 0.005)
-				local first = tributary.Points[1]
-				local hit = River.query({ main }, first.x, first.z)
-				expect(hit.Inside).toBe(true) -- 합류점은 본류 안
-				expect(last.z).toBeGreaterThan(first.z) -- 남쪽으로
 			end
 		)
 
 		t.test(
-			"지류는 좁다: 모든 점의 폭이 항행 기준 폭 미만이고 본류 하류보다 훨씬 좁다",
+			"수로는 호수 안에서 시작해 (0.30,0.55) 를 지나 내해 머리 (0.52,0.50) 에서 끝난다(폭 260)",
 			function()
-				for _, p in tributary.Points do
-					expect(p.w).toBeLessThan(Map.NavMinWidth)
-					expect(p.w).toBeLessThan(main.Points[#main.Points].w / 10)
+				-- 시작점은 호수 안, 끝점은 (0.52, 0.50) = Config 의 내해(Coast.Bay) 머리(가장 북쪽 점)와 같다
+				expect(River.query({ lake }, canal.Points[1].x, canal.Points[1].z).Inside).toBe(true)
+				local headX, headZ = world(0.52, 0.5)
+				local last = canal.Points[#canal.Points]
+				expect(last.x).toBeNear(headX, 0.005)
+				expect(last.z).toBeNear(headZ, 0.005)
+				local head
+				for _, p in Map.Coast.Bay.Points do
+					if head == nil or p.Z < head.Z then
+						head = p
+					end
 				end
+				local bayX, bayZ = world(head.X, head.Z)
+				expect(last.x).toBeNear(bayX, 0.005)
+				expect(last.z).toBeNear(bayZ, 0.005)
+				-- (0.30, 0.55) 를 지난다
+				local found = false
+				local tx, tz = world(0.3, 0.55)
+				for _, p in canal.Points do
+					if math.abs(p.x - tx) < 0.01 and math.abs(p.z - tz) < 0.01 then
+						found = true
+					end
+				end
+				expect(found).toBe(true)
+				for _, p in canal.Points do
+					expect(p.w).toBe(260)
+				end
+				-- 호수 남쪽 끝(0.22,0.33) 다음부터는 동쪽으로 이어진다(x 가 늘어난다)
+				for i = 3, #canal.Points do
+					expect(canal.Points[i].x).toBeGreaterThan(canal.Points[i - 1].x)
+				end
+			end
+		)
+
+		t.test(
+			"개울 둘은 좁다: 모든 점의 폭이 항행 기준 폭 미만이고 큰 강 하구보다 훨씬 좁다. 호수·큰 강 안에서 끝난다",
+			function()
+				for _, stream in { streamWest, streamNorth } do
+					expect(stream.Kind).toBe("Stream")
+					for _, p in stream.Points do
+						expect(p.w).toBeLessThan(Map.NavMinWidth)
+						expect(p.w).toBeLessThanOrEqual(main.Points[#main.Points].w / 10)
+					end
+				end
+				-- StreamWest: 서쪽 산지 (0.03,0.40) 에서 시작해 호수 안(0.16,0.26)에서 끝난다
+				local wx, wz = world(0.03, 0.4)
+				expect(streamWest.Points[1].x).toBeNear(wx, 0.005)
+				expect(streamWest.Points[1].z).toBeNear(wz, 0.005)
+				local westLast = streamWest.Points[#streamWest.Points]
+				expect(River.query({ lake }, westLast.x, westLast.z).Inside).toBe(true)
+				-- StreamNorth: 북쪽 구릉 (0.60,0.10) 에서 시작해 남쪽으로 흘러 큰 강 안(0.57,0.30)에서 끝난다
+				local nx, nz = world(0.6, 0.1)
+				expect(streamNorth.Points[1].x).toBeNear(nx, 0.005)
+				expect(streamNorth.Points[1].z).toBeNear(nz, 0.005)
+				local northLast = streamNorth.Points[#streamNorth.Points]
+				expect(northLast.z).toBeGreaterThan(streamNorth.Points[1].z)
+				expect(River.query({ main }, northLast.x, northLast.z).Inside).toBe(true)
+			end
+		)
+
+		t.test(
+			"항행 가능한 물길(큰 강·수로·호수)은 모든 점의 폭이 NavMinWidth 이상이고, 개울은 모두 미만이다",
+			function()
+				for _, river in rivers do
+					for _, p in river.Points do
+						if river.Kind == "Stream" then
+							expect(p.w).toBeLessThan(Map.NavMinWidth)
+						else
+							expect(p.w).toBeGreaterThanOrEqual(Map.NavMinWidth)
+						end
+					end
+				end
+				-- 항행 기준은 가장 큰 함선의 폭 × 여유 이상이다
+				expect(Map.NavMinWidth).toBeGreaterThanOrEqual(Map.Ships.MaxWidth * Map.Ships.ClearanceFactor)
 			end
 		)
 
@@ -169,7 +270,7 @@ return function(t)
 				River.build(cfg)
 			end).toThrow("Ghost")
 			cfg = copyConfig()
-			cfg.Rivers.Tributary.Points = { cfg.Rivers.Tributary.Points[1] }
+			cfg.Rivers.StreamWest.Points = { cfg.Rivers.StreamWest.Points[1] }
 			expect(function()
 				River.build(cfg)
 			end).toThrow("2개 이상")
@@ -179,7 +280,7 @@ return function(t)
 				River.build(cfg)
 			end).toThrow("Width")
 			cfg = copyConfig()
-			cfg.Rivers.Tributary.Points = { { X = 0.3, Z = 0.3, Width = 10 }, { X = 0.3, Z = 0.3, Width = 10 } }
+			cfg.Rivers.StreamWest.Points = { { X = 0.3, Z = 0.3, Width = 10 }, { X = 0.3, Z = 0.3, Width = 10 } }
 			expect(function()
 				River.build(cfg)
 			end).toThrow("길이가 0")
@@ -203,7 +304,7 @@ return function(t)
 		end)
 
 		t.test(
-			"꺾인 강: 각 꼭짓점의 호 길이 비율에서 그 점의 폭이 나오고 본류는 단조 증가, 지류는 단조 감소",
+			"꺾인 강: 각 꼭짓점의 호 길이 비율에서 그 점의 폭이 나오고 큰 강은 단조 증가, 개울·수로는 폭이 일정",
 			function()
 				local cum = 0
 				local points = main.Points
@@ -218,14 +319,13 @@ return function(t)
 					cum += lengths[i] or 0
 				end
 				local previous = -math.huge
-				local previousTrib = math.huge
 				for i = 0, 200 do
 					local w = River.widthAt(main, i / 200)
 					expect(w).toBeGreaterThanOrEqual(previous - 1e-9)
 					previous = w
-					local wt = River.widthAt(tributary, i / 200)
-					expect(wt).toBeLessThanOrEqual(previousTrib + 1e-9)
-					previousTrib = wt
+					expect(River.widthAt(canal, i / 200)).toBeNear(260, 1e-9)
+					expect(River.widthAt(streamWest, i / 200)).toBeNear(40, 1e-9)
+					expect(River.widthAt(streamNorth, i / 200)).toBeNear(50, 1e-9)
 				end
 			end
 		)
@@ -243,17 +343,16 @@ return function(t)
 		end)
 
 		t.test("강 폭의 절반(반폭)까지는 안, 그 밖은 밖 — 경계는 안에 포함", function()
-			-- 선분 2 (-3800,-3200)→(-2800,-2200) 의 한가운데: 폭 (70+110)/2 = 90, 반폭 45. 진행 방향 (1,1)/√2 에 수직인 쪽으로 이동
-			local mx, mz = -3300, -2700
-			local s = math.sqrt(0.5)
-			local inside = River.query(rivers, mx + 44.9 * s, mz - 44.9 * s)
+			-- 큰 강 선분 (0.55, 0.31, 폭 390)→(0.60, 0.31, 폭 430) 의 한가운데 (750, -1900): 폭 410, 반폭 205. 진행 방향(동)에 수직인 남쪽으로 이동
+			local mx, mz = 750, -1900
+			local inside = River.query({ main }, mx, mz + 204.9)
 			expect(inside.Inside).toBe(true)
-			expect(inside.Width).toBeNear(90, 1e-6)
-			expect(inside.Distance).toBeNear(44.9, 1e-6)
-			local outside = River.query(rivers, mx + 45.1 * s, mz - 45.1 * s)
+			expect(inside.Width).toBeNear(410, 1e-6)
+			expect(inside.Distance).toBeNear(204.9, 1e-6)
+			local outside = River.query({ main }, mx, mz + 205.1)
 			expect(outside.Inside).toBe(false)
-			expect(outside.Distance).toBeNear(45.1, 1e-6)
-			expect(River.isRiver(rivers, mx + 45.1 * s, mz - 45.1 * s)).toBe(false)
+			expect(outside.Distance).toBeNear(205.1, 1e-6)
+			expect(River.isRiver({ main }, mx, mz + 205.1)).toBe(false)
 			-- 정확히 반폭(직선 시험 강: 폭 30, 거리 15)
 			local mini = River.build(miniConfig())
 			expect(River.query(mini, 0, 15).Inside).toBe(true)
@@ -286,15 +385,24 @@ return function(t)
 		end)
 
 		t.test(
-			"강이 겹치면 폭이 가장 넓은 쪽: 합류점 부근은 본류, 지류 한가운데는 지류",
+			"강이 겹치면 폭이 가장 넓은 쪽: 호수 안의 큰 강·수로·개울 끝은 호수, 큰 강 안의 개울 끝은 큰 강, 개울 한가운데는 개울",
 			function()
-				local first = tributary.Points[1] -- 합류점: 본류 안이기도 하고 지류 안이기도 하다
-				expect(River.query(rivers, first.x, first.z).RiverId).toBe("Main")
-				expect(River.query({ tributary, main }, first.x, first.z).RiverId).toBe("Main") -- 목록 순서와 무관
-				local mid = tributary.Points[3]
-				local hit = River.query(rivers, mid.x, mid.z)
-				expect(hit.RiverId).toBe("Tributary")
-				expect(hit.Inside).toBe(true)
+				-- 큰 강 시작점·수로 시작점·서쪽 개울 끝점은 모두 호수(폭 1600) 안이다: 폭이 가장 넓은 호수가 이긴다
+				for _, p in { main.Points[1], canal.Points[1], streamWest.Points[#streamWest.Points] } do
+					expect(River.query(rivers, p.x, p.z).RiverId).toBe("Lake")
+					expect(River.query({ main, canal, streamWest, lake }, p.x, p.z).RiverId).toBe("Lake") -- 목록 순서와 무관
+				end
+				-- 북쪽 개울 끝점(합류점): 큰 강 안이기도 하고 개울 안이기도 하다 → 큰 강(폭 약 410 > 50)
+				local confluence = streamNorth.Points[#streamNorth.Points]
+				expect(River.query(rivers, confluence.x, confluence.z).RiverId).toBe("Main")
+				expect(River.query({ streamNorth, main }, confluence.x, confluence.z).RiverId).toBe("Main")
+				-- 개울 한가운데는 개울
+				for _, stream in { streamWest, streamNorth } do
+					local mid = stream.Points[2]
+					local hit = River.query(rivers, mid.x, mid.z)
+					expect(hit.RiverId).toBe(stream.Id)
+					expect(hit.Inside).toBe(true)
+				end
 			end
 		)
 
@@ -331,28 +439,39 @@ return function(t)
 		end)
 
 		t.test(
-			"실제 강: 하류 중심이 상류 중심보다 깊고 모두 Min~Max 안, 강 안 모든 표본이 minDepth 이상",
+			"실제 큰 강: 하류 중심이 상류 중심보다 깊고 모두 Min~Max 안. 호수는 가운데가 MaxDepth, 반지름의 절반에서 75%",
 			function()
 				local upstream = main.Points[1]
 				local downstream = main.Points[#main.Points]
-				local dUp = River.depthAt(rivers, upstream.x, upstream.z)
-				local dDown = River.depthAt(rivers, downstream.x - 1, downstream.z)
+				local dUp = River.depthAt({ main }, upstream.x, upstream.z)
+				local dDown = River.depthAt({ main }, downstream.x - 1, downstream.z)
 				expect(dUp).toBeGreaterThanOrEqual(Map.Rivers.MinDepth - 0.01)
 				expect(dDown).toBeGreaterThan(dUp)
 				expect(dDown).toBeLessThanOrEqual(Map.Rivers.MaxDepth)
-				local bed = Map.Raster.BedStep
-				for x = -4800, 2700, 150 do
-					for z = -4200, 2000, 150 do
-						local depth = River.depthAt(rivers, x, z, bed)
-						if River.isRiver(rivers, x, z) then
-							expect(depth).toBeGreaterThanOrEqual(bed)
-							expect(depth).toBeLessThanOrEqual(Map.Rivers.MaxDepth)
-						else
-							expect(depth).toBe(0)
-						end
+				-- 호수(폭 1600 → 폭 × DepthPerWidth 가 MaxDepth 를 넘어 MaxDepth 로 제한)
+				local cx, cz = world(0.22, 0.25)
+				expect(River.depthAt({ lake }, cx, cz)).toBeNear(Map.Rivers.MaxDepth, 0.01)
+				expect(River.depthAt({ lake }, cx - 400, cz)).toBeNear(Map.Rivers.MaxDepth * 0.75, 0.01)
+				expect(River.depthAt({ lake }, cx - 800, cz)).toBeNear(0, 0.01)
+			end
+		)
+
+		t.test("모든 물길 위의 표본: 강 안이면 minDepth 이상 MaxDepth 이하, 강 밖이면 0", function()
+			local bed = Map.Raster.BedStep
+			local insideCount = 0
+			for x = -5000, 5000, 150 do
+				for z = -5000, 5000, 150 do
+					local depth = River.depthAt(rivers, x, z, bed)
+					if River.isRiver(rivers, x, z) then
+						insideCount += 1
+						expect(depth).toBeGreaterThanOrEqual(bed)
+						expect(depth).toBeLessThanOrEqual(Map.Rivers.MaxDepth)
+					else
+						expect(depth).toBe(0)
 					end
 				end
 			end
-		)
+			expect(insideCount).toBeGreaterThan(100) -- 표본이 물길을 실제로 지났다
+		end)
 	end)
 end

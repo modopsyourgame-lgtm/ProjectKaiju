@@ -23,6 +23,9 @@ export type Site = {
 	Length: number, -- 거리 길이 = ceil(HouseCount / 2) * HouseSpacing + 2 * StreetPad
 	Radius: number, -- 마을을 덮는 원 반경(집·거리 전체)
 	Entry: Point, -- 도로 노드가 되는 거리 한쪽 끝(맵 중심에 가까운 쪽, 동률이면 x 가 작은 쪽)
+	Region: string, -- "Waterside" | "Island" | "Highland" | "Free" (D-377 지역별 몫)
+	Island: boolean, -- 섬 마을(도로로 잇지 않는다)
+	Spare: boolean, -- 예비 후보(몫 밖). 앞선 마을이 빠졌을 때만 쓴다(TownLayout.active)
 }
 export type Town = {
 	Id: string,
@@ -32,6 +35,8 @@ export type Town = {
 	HouseIds: { string },
 	StreetId: string, -- "TS:<마을ID>"
 	Entry: Point,
+	Region: string,
+	Island: boolean,
 }
 
 local LAND = 0 -- Data/MapKinds.WaterClass.Land 와 같은 값
@@ -85,12 +90,38 @@ local function distToRect(rect: Rect, x: number, z: number): number
 	return math.sqrt(dx * dx + dz * dz)
 end
 
+-- 점이 지역 원(Config.Map.Regions, 정규화 중심·studs 반지름) 안쪽(반지름 × fraction 이내)인가. 있으면 그 지역 이름.
+local function highlandAt(cfg: any, x: number, z: number): string?
+	local regions = cfg.Regions
+	if type(regions) ~= "table" then
+		return nil
+	end
+	local names: { string } = {}
+	for name in regions do
+		table.insert(names, name)
+	end
+	table.sort(names)
+	for _, name in names do
+		local region = regions[name]
+		local rx, rz = (region.X - 0.5) * cfg.Size, (region.Z - 0.5) * cfg.Size
+		if math.sqrt((x - rx) * (x - rx) + (z - rz) * (z - rz)) <= region.Radius * cfg.Towns.HighlandFraction then
+			return name
+		end
+	end
+	return nil
+end
+
 -- zones = CityLayout.zones 결과, bases = BaseLayout.build 결과(Footprint 사용). Count 에 못 미치면 가능한 만큼만(스펙이 CountMin 이상을 요구하므로 Config 로 조정).
+-- 마을 위치(D-377): Config.Map.Towns.Quotas 의 지역별 몫(해안·강가 / 섬 / 산지·구릉)을 순서대로 먼저 채우고, 나머지는 어디든(포아송 원판, 기존 방식)이다.
+--   몫마다 그 지역 안에서 뽑은 후보(섬 = 섬의 경계 상자, 산지·구릉 = 지역 원의 경계 상자, 해안·강가 = 맵 전체)가 기존 조건(맵 가장자리·도시·기지·물·다른 마을 간격)과
+--   지역 조건을 모두 만족할 때 채택한다. 후보마다 난수를 같은 개수·같은 순서로 뽑는다(집 수 → 방향 → x → z).
+--   Site.Region = 채운 몫의 Kind("Waterside" | "Island" | "Highland") 또는 "Free". 섬 마을은 섬 밖과 길로 이어지지 않으므로(섬은 다리로 잇지 않는다) 도로 노드를 만들지 않는다(MapPlan).
 function TownLayout.sites(ctx: any, zones: { any }, bases: { any }): { Site }
 	local cfg = ctx.Cfg
 	local towns = cfg.Towns
 	local Geom = ctx.Kit.MapGeom
 	local Streams = ctx.Kit.MapStreams
+	local CoastModule = ctx.Kit.Coast
 	local water = ctx.Water
 	local rng = Streams.get(ctx.Streams, Streams.Names.TownSites)
 	local half = cfg.Size / 2
@@ -104,81 +135,201 @@ function TownLayout.sites(ctx: any, zones: { any }, bases: { any }): { Site }
 	end
 
 	local sites: { Site } = {}
-	local attempts = towns.Count * towns.PoissonTries
-	for _ = 1, attempts do
-		if #sites >= towns.Count then
-			break
-		end
-		ctx.Step()
+
+	-- 후보 하나를 만든다(난수 4개). bounds 가 있으면 x·z 를 그 상자 안에서 뽑는다.
+	local function candidate(bounds: Rect?): (number, number, number, number, number)
 		local houseCount = rng:int(towns.HousesMin, towns.HousesMax)
 		local yaw = rng:int(0, 1) * 90
 		local xRoll, zRoll = rng:float(), rng:float()
-
 		local length = math.ceil(houseCount / 2) * towns.HouseSpacing + 2 * towns.StreetPad
 		local across = towns.HouseOffset + towns.HouseSideMax / 2
 		local radius = math.ceil(math.sqrt((length / 2) * (length / 2) + across * across) * 100) / 100
-		local lo = -half + towns.EdgeMargin + radius
-		local hi = half - towns.EdgeMargin - radius
-		if hi > lo then
-			local cx = round2(lo + (hi - lo) * xRoll)
-			local cz = round2(lo + (hi - lo) * zRoll)
+		local x0, x1 = -half + towns.EdgeMargin + radius, half - towns.EdgeMargin - radius
+		local z0, z1 = x0, x1
+		if bounds ~= nil then
+			x0, x1 = math.max(x0, bounds.x0), math.min(x1, bounds.x1)
+			z0, z1 = math.max(z0, bounds.z0), math.min(z1, bounds.z1)
+		end
+		if not (x1 > x0 and z1 > z0) then
+			return houseCount, yaw, math.huge, math.huge, radius
+		end
+		return houseCount, yaw, round2(x0 + (x1 - x0) * xRoll), round2(z0 + (z1 - z0) * zRoll), radius
+	end
 
-			local ok = true
-			for _, other in sites do
-				local dx, dz = other.Center.x - cx, other.Center.z - cz
-				if math.sqrt(dx * dx + dz * dz) < towns.MinSpacing then
-					ok = false
-					break
-				end
+	-- 기존 조건(가장자리·도시·기지·다른 마을). 물 조건은 지역마다 달라서 호출하는 쪽이 본다.
+	local function baseOk(cx: number, cz: number, radius: number): boolean
+		for _, other in sites do
+			local dx, dz = other.Center.x - cx, other.Center.z - cz
+			if math.sqrt(dx * dx + dz * dz) < towns.MinSpacing then
+				return false
 			end
-			if ok then
-				for _, zone in zones do
-					if distToRect(zone.Rect, cx, cz) - radius < towns.CityBuffer then
-						ok = false
+		end
+		for _, zone in zones do
+			if distToRect(zone.Rect, cx, cz) - radius < towns.CityBuffer then
+				return false
+			end
+		end
+		for _, rect in baseRects do
+			if distToRect(rect, cx, cz) - radius < towns.BaseBuffer then
+				return false
+			end
+		end
+		return true
+	end
+
+	local function addSite(
+		cx: number,
+		cz: number,
+		yaw: number,
+		houseCount: number,
+		radius: number,
+		region: string,
+		spare: boolean
+	)
+		local length = math.ceil(houseCount / 2) * towns.HouseSpacing + 2 * towns.StreetPad
+		local a: Point = { x = cx - length / 2, z = cz }
+		local b: Point = { x = cx + length / 2, z = cz }
+		if yaw == 90 then
+			a = { x = cx, z = cz - length / 2 }
+			b = { x = cx, z = cz + length / 2 }
+		end
+		a = { x = round2(a.x), z = round2(a.z) }
+		b = { x = round2(b.x), z = round2(b.z) }
+		local distA = math.sqrt(a.x * a.x + a.z * a.z)
+		local distB = math.sqrt(b.x * b.x + b.z * b.z)
+		local entry = b
+		if distA < distB or (distA == distB and (a.x < b.x or (a.x == b.x and a.z <= b.z))) then
+			entry = a
+		end
+		table.insert(sites, {
+			Id = string.format("T%02d", #sites + 1),
+			Center = { x = cx, z = cz },
+			Yaw = yaw,
+			HouseCount = houseCount,
+			Length = length,
+			Radius = radius,
+			Entry = entry,
+			Region = region,
+			Island = region == "Island",
+			Spare = spare,
+		})
+	end
+
+	-- ① 지역별 몫
+	local islands = (ctx.Coast :: any).Islands or {}
+	local regionNames: { string } = {}
+	if type(cfg.Regions) == "table" then
+		for name in cfg.Regions do
+			table.insert(regionNames, name)
+		end
+		table.sort(regionNames)
+	end
+	local quotaRound = 0
+	local quotaSum = 0
+	for _, quota in towns.Quotas or {} do
+		quotaSum += quota.Count
+		-- 몫 + 예비(QuotaSpare): 집이 막혀 빠지는 마을을 같은 지역 예비로 채운다(TownLayout.active)
+		for n = 1, quota.Count + towns.QuotaSpare do
+			ctx.Step()
+			quotaRound += 1
+			local placed = false
+			for _ = 1, towns.QuotaTries do
+				local bounds: Rect? = nil
+				if quota.Kind == "Island" and #islands > 0 then
+					local island = islands[(quotaRound - 1) % #islands + 1]
+					bounds = { x0 = island.MinX, z0 = island.MinZ, x1 = island.MaxX, z1 = island.MaxZ }
+				elseif quota.Kind == "Highland" and #regionNames > 0 then
+					local region = cfg.Regions[regionNames[(quotaRound - 1) % #regionNames + 1]]
+					local rx, rz = (region.X - 0.5) * cfg.Size, (region.Z - 0.5) * cfg.Size
+					local reach = region.Radius * towns.HighlandFraction
+					bounds = { x0 = rx - reach, z0 = rz - reach, x1 = rx + reach, z1 = rz + reach }
+				end
+				local houseCount, yaw, cx, cz, radius = candidate(bounds)
+				if cx ~= math.huge and baseOk(cx, cz, radius) then
+					local ok = false
+					if quota.Kind == "Island" then
+						ok = CoastModule.islandAt(ctx.Coast, cx, cz) ~= nil
+							and squareOnLand(water, cx, cz, radius + towns.IslandWaterBuffer + water.CellSize)
+					elseif quota.Kind == "Highland" then
+						ok = highlandAt(cfg, cx, cz) ~= nil
+							and squareOnLand(water, cx, cz, radius + towns.WaterBuffer + water.CellSize)
+					elseif quota.Kind == "Waterside" then
+						local near = radius + towns.WaterBuffer + water.CellSize
+						ok = squareOnLand(water, cx, cz, near)
+							and not squareOnLand(water, cx, cz, radius + quota.Band + water.CellSize)
+							and CoastModule.islandAt(ctx.Coast, cx, cz) == nil
+					end
+					if ok then
+						addSite(cx, cz, yaw, houseCount, radius, quota.Kind, n > quota.Count)
+						placed = true
 						break
 					end
 				end
 			end
-			if ok then
-				for _, rect in baseRects do
-					if distToRect(rect, cx, cz) - radius < towns.BaseBuffer then
-						ok = false
-						break
-					end
-				end
+			if not placed then
+				-- 몫을 못 채워도 계속한다: 모자란 만큼은 스펙(마을 지역 몫 검사)이 알려 준다
+				ctx.Step()
 			end
-			if ok and not squareOnLand(water, cx, cz, radius + towns.WaterBuffer + water.CellSize) then
-				ok = false
-			end
+		end
+	end
 
-			if ok then
-				local a: Point = { x = cx - length / 2, z = cz }
-				local b: Point = { x = cx + length / 2, z = cz }
-				if yaw == 90 then
-					a = { x = cx, z = cz - length / 2 }
-					b = { x = cx, z = cz + length / 2 }
-				end
-				a = { x = round2(a.x), z = round2(a.z) }
-				b = { x = round2(b.x), z = round2(b.z) }
-				local distA = math.sqrt(a.x * a.x + a.z * a.z)
-				local distB = math.sqrt(b.x * b.x + b.z * b.z)
-				local entry = b
-				if distA < distB or (distA == distB and (a.x < b.x or (a.x == b.x and a.z <= b.z))) then
-					entry = a
-				end
-				table.insert(sites, {
-					Id = string.format("T%02d", #sites + 1),
-					Center = { x = cx, z = cz },
-					Yaw = yaw,
-					HouseCount = houseCount,
-					Length = length,
-					Radius = radius,
-					Entry = entry,
-				})
+	-- ② 나머지: 어디든(기존 포아송 방식). 몫을 뺀 마을 수 + 예비(SpareCandidates)
+	local freeNeeded = math.max(0, towns.Count - quotaSum)
+	local freeTarget = freeNeeded + towns.SpareCandidates
+	local freeCount = 0
+	local attempts = freeTarget * towns.PoissonTries
+	for _ = 1, attempts do
+		if freeCount >= freeTarget then
+			break
+		end
+		ctx.Step()
+		local houseCount, yaw, cx, cz, radius = candidate(nil)
+		if cx ~= math.huge and baseOk(cx, cz, radius) then
+			if
+				squareOnLand(water, cx, cz, radius + towns.WaterBuffer + water.CellSize)
+				and CoastModule.islandAt(ctx.Coast, cx, cz) == nil
+			then
+				addSite(cx, cz, yaw, houseCount, radius, "Free", freeCount >= freeNeeded)
+				freeCount += 1
 			end
 		end
 	end
 	return sites
+end
+
+-- 실제로 쓸 마을 자리(Count 곳): 지역 몫마다 그 지역 후보를 앞에서부터(빠진 것 failed 를 건너뛰고) 몫만큼, 나머지는 Free 후보를 앞에서부터 채운다.
+-- 예비 후보는 같은 지역 후보 목록의 뒤쪽이라 앞이 빠질 때만 쓰인다. failed = { [사이트 Id]: true }.
+function TownLayout.active(cfg: any, candidates: { Site }, failed: { [string]: boolean }): { Site }
+	local towns = cfg.Towns
+	local result: { Site } = {}
+	local used = 0
+	for _, quota in towns.Quotas or {} do
+		local taken = 0
+		for _, site in candidates do
+			if taken >= quota.Count then
+				break
+			end
+			if site.Region == quota.Kind and not failed[site.Id] then
+				table.insert(result, site)
+				taken += 1
+			end
+		end
+		used += quota.Count
+	end
+	local freeTaken = 0
+	for _, site in candidates do
+		if freeTaken >= math.max(0, towns.Count - used) then
+			break
+		end
+		if site.Region == "Free" and not failed[site.Id] then
+			table.insert(result, site)
+			freeTaken += 1
+		end
+	end
+	table.sort(result, function(a: Site, b: Site): boolean
+		return a.Id < b.Id
+	end)
+	return result
 end
 
 -- roads = { Segments, Bridges }(간선도로, 집이 비켜야 할 것). 집이 물·도로·다른 건물에 걸리면 그 집만 건너뛴다(집 수 < HousesMin 이 되면 그 마을은 계획에서 뺀다).
@@ -310,6 +461,8 @@ function TownLayout.build(
 				HouseIds = ids,
 				StreetId = streetId,
 				Entry = site.Entry,
+				Region = site.Region,
+				Island = site.Island,
 			})
 		end
 	end

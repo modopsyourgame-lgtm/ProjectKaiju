@@ -5,6 +5,11 @@
 
 ## 현재 상태
 
+### 2026-11-18 맵 개편 1단계: 새 맵 계획 (진행 중, D-377)
+- 맵 계획(`Config.Map`·`Coast`·`NavMask`·`CityLayout`·`BaseLayout`·`TownLayout`·`RoadNetwork`·`SpawnPlan`·`MapPlan`)을 새 설계로 바꿨다: 동쪽·남쪽 바다(불규칙 해안), 내해, 섬 3개, 큰 강 → 호수 → 수로 → 내해로 이어지는 항행 가능 고리, 항행 불가 개울 2개, 대도시 3곳(구역 6개), 기지 5곳, 마을 15곳(해안·섬·산지 몫), 괴수 스폰 지역(바깥 바다·서쪽 산지·북쪽 구릉·서북 가장자리). 자세한 결정과 사양 빈틈은 `docs/DECISIONS.md` D-377.
+- 맵 스펙 약 45개를 새 맵에 맞춰 고쳤고 새 검사를 더했다(해안·섬·만, 마을 지역 몫, 괴수 지역, 항행 다리 비용, 변이 시험). 고친 소스 문제: 겹친 물길의 얕은 가장자리가 호수 입구를 막던 `River.depthAt`.
+- 함께 바꾼 것: 서버 괴수 스폰 지역 선택(`Habitat.pickSpawnPoint` 의 `regions`), 기지 표시 이름, 개발 도구 이동 지점·테스트 스폰 위치, `MapBuild.Terrain.MaxVoxelCells` 2400만. 높이 지형(2단계)을 위한 `Logic/MapHeight` 와 `Config.Map.Heights` 를 미리 넣었다(아직 계획에 연결하지 않음).
+
 ### 2026-11-18 좌석·충돌 상자 전수 검사, 헬기 키보드 전용, 기본 음성 채팅
 - `a4d9d39`(D-374): 탈것 103대의 좌석-충돌 표면 거리와 충돌 상자의 외형 덮임을 자동 검사하는 `Logic/VehicleSeatAudit`·`vehicle_seat_audit.spec`(check 의 tests 단계)·표 도구 `tools/vehicle/auditSeats`·`fitSeats` 를 추가했다. 26대가 어긋났고 모델 좌석인 13대(탱크 3·자주포 4·전투기 6)는 좌석 상자를 더해 고쳤다(차량 파트 예산 3000/3000 그대로, 외형·좌석 위치 불변). 나머지 13대(B-52·Tu-95·B-1 좌석이 표면 위 15~18 studs, APC 3종은 예산, 환산 좌석 7종은 조종석 위치 불명)는 `Audit.Pending` 에 이유와 올리고 보고만 했다. 표는 `docs/VEHICLE_SEATS.md`.
 - `0572a39`(D-375, D-376): 헬기는 키보드만 쓴다(D-358 대체). 코드에는 마우스 조종이 이미 없어 제거할 것이 없었고, 마우스 시선이 헬기를 움직이지 않는 회귀 시험을 넣었다. 음성은 Roblox 기본 근거리 음성만 켠다: `default.project.json` 에 `EnableDefaultVoice = true`(Rojo 빌드에서 값 확인), 무전 서비스는 꺼짐. SPEC.md 의 미정 두 곳을 확정으로 바꿨다.

@@ -298,28 +298,48 @@ return function(t)
 		end
 
 		t.test(
-			"1000x1000, 바다는 오른쪽(동쪽 x≈0.77 오른쪽), 해안 남쪽에서 동쪽으로 휜다",
+			"1000x1000, 바다는 동쪽(x ≥ 0.80)과 남쪽(z ≥ 0.88), 내해(만)는 가운데 아래, 섬 3개는 육지로 남는다",
 			function()
 				local plan = getPlan()
 				local image = Preview.render(plan, cfg)
 				expect(image.Width).toBe(1000)
 				expect(image.Height).toBe(1000)
-				expect(worldPixel(image, plan, 4000, 0)).toEqual(colors.Sea)
-				expect(worldPixel(image, plan, 4000, -4000)).toEqual(colors.Sea)
+				-- 동쪽 바다: 해안선은 x 0.80(3000)에서 육지 쪽으로만 흔들리므로 x=3050 은 어느 z 에서도 바다, 해안 안쪽 x=2800 은 육지
+				expect(worldPixel(image, plan, 3050, 0)).toEqual(colors.Sea)
+				expect(worldPixel(image, plan, 3050, -4500)).toEqual(colors.Sea)
+				expect(worldPixel(image, plan, 4600, -4000)).toEqual(colors.Sea)
 				expect(pixel(image, 999, 0)).toEqual(colors.Sea)
-				-- 남쪽(z>0.85)에서는 x=0.8(3000) 이 육지로 남는다(해안이 동쪽으로 휜다)
-				expect(worldPixel(image, plan, 3000, 4500)).never.toEqual(colors.Sea)
-				expect(worldPixel(image, plan, 3000, 0)).toEqual(colors.Sea)
+				expect(worldPixel(image, plan, 2800, 0)).never.toEqual(colors.Sea)
+				-- 남쪽 바다: z ≥ 0.88(3800)은 어느 x 에서도 바다, 해안 안쪽 z=3500 은 육지(만 밖)
+				expect(worldPixel(image, plan, -3000, 3850)).toEqual(colors.Sea)
+				expect(worldPixel(image, plan, -4800, 4900)).toEqual(colors.Sea)
+				expect(worldPixel(image, plan, -3000, 3500)).never.toEqual(colors.Sea)
+				-- 내해: 만 안쪽은 바다, 머리 북쪽·만 양옆은 육지
+				expect(worldPixel(image, plan, 200, 2500)).toEqual(colors.Sea)
+				expect(worldPixel(image, plan, 200, 300)).toEqual(colors.Sea)
+				expect(worldPixel(image, plan, 200, -100)).never.toEqual(colors.Sea)
+				expect(worldPixel(image, plan, -2000, 2500)).never.toEqual(colors.Sea)
+				-- 섬 3개: 바다 한가운데의 육지
+				expect(worldPixel(image, plan, 4000, -3000)).never.toEqual(colors.Sea) -- IslandNE (0.90, 0.20)
+				expect(worldPixel(image, plan, 4200, 1200)).never.toEqual(colors.Sea) -- IslandE (0.92, 0.62)
+				expect(worldPixel(image, plan, 3500, 4500)).never.toEqual(colors.Sea) -- IslandSE (0.85, 0.95)
+				expect(worldPixel(image, plan, 4000, -2500)).toEqual(colors.Sea) -- 섬 바로 밖은 바다
 			end
 		)
 
-		t.test("강: 하류는 항행 가능(진한 파랑), 상류·지류는 항행 불가(연한 파랑)", function()
-			local plan = getPlan()
-			local image = Preview.render(plan, cfg)
-			expect(worldPixel(image, plan, 2000, -550)).toEqual(colors.RiverNavigable)
-			expect(worldPixel(image, plan, -4300, -3700)).toEqual(colors.RiverNarrow) -- 상류(폭 40~70) 한가운데
-			expect(worldPixel(image, plan, -1500, -500)).toEqual(colors.RiverNarrow) -- 지류
-		end)
+		t.test(
+			"물길: 큰 강 하류·호수·운하는 항행 가능(진한 파랑), 두 지류는 항행 불가(연한 파랑)",
+			function()
+				local plan = getPlan()
+				local image = Preview.render(plan, cfg)
+				expect(worldPixel(image, plan, 2500, -1900)).toEqual(colors.RiverNavigable) -- 큰 강 하류(폭 ≈ 570)
+				expect(worldPixel(image, plan, -500, -2000)).toEqual(colors.RiverNavigable) -- 큰 강 (0.45, 0.30)
+				expect(worldPixel(image, plan, -2800, -2500)).toEqual(colors.RiverNavigable) -- 북서 호수 중심
+				expect(worldPixel(image, plan, -2000, 500)).toEqual(colors.RiverNavigable) -- 운하 (0.30, 0.55)
+				expect(worldPixel(image, plan, -4200, -1600)).toEqual(colors.RiverNarrow) -- 서쪽 지류 (0.08, 0.34), 폭 40
+				expect(worldPixel(image, plan, 800, -3000)).toEqual(colors.RiverNarrow) -- 북쪽 지류 (0.58, 0.20), 폭 50
+			end
+		)
 
 		t.test("기지 5곳: 구조물 중심 픽셀이 종류별 기지 색이다", function()
 			local plan = getPlan()
@@ -333,7 +353,7 @@ return function(t)
 		end)
 
 		t.test(
-			"도시 구역 4곳의 가운데 근처에 건물·도로 색이 있고(점이 찍힘) 같은 계획은 같은 그림이다",
+			"도시 구역 6곳의 가운데 근처에 건물·도로 색이 있고(점이 찍힘) 같은 계획은 같은 그림이다",
 			function()
 				local plan = getPlan()
 				local image = Preview.render(plan, cfg)

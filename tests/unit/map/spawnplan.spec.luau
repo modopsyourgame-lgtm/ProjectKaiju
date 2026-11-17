@@ -23,7 +23,7 @@ return function(t)
 
 	local coast = Kit.Coast.build(Map)
 	local rivers = Kit.River.build(Map)
-	local water = Kit.NavMask.build(Map, coast, rivers)
+	local water = Kit.NavMask.build(Map, coast, rivers, nil, Kit.Coast)
 
 	local function ctxFor(cfg)
 		return {
@@ -137,7 +137,8 @@ return function(t)
 			for _ = 1, 5 do
 				table.insert(order, SpawnPlan.pick(spawn, "Military", state, nil).BaseId)
 			end
-			expect(order).toEqual({ "BaseNorth", "BaseNorthwest", "BaseSouthwest", "BaseAir", "BaseNaval" })
+			-- Config 의 기지 순서(D-377): 북부, 북서, 공군, 내해 해군(BaseSouthwest), 동해안 해군
+			expect(order).toEqual({ "BaseNorth", "BaseNorthwest", "BaseAir", "BaseSouthwest", "BaseNaval" })
 			-- 두 번째 바퀴: 같은 순서, 각 기지의 다음 패드
 			for i = 1, 5 do
 				local p = SpawnPlan.pick(spawn, "Military", state, nil)
@@ -260,69 +261,152 @@ return function(t)
 		end)
 	end)
 
-	t.describe("괴수(임시): 육지·바다 점", function()
-		local land, sea = {}, {}
-		for _, p in spawn.Monster do
-			table.insert(if p.Surface == "Land" then land else sea, p)
-		end
-
-		t.test('육지 MonsterLandPoints 개 + 바다 MonsterSeaPoints 개(Id "K:<일련>")', function()
-			expect(#land).toBe(sp.MonsterLandPoints)
-			expect(#sea).toBe(sp.MonsterSeaPoints)
-			for i, p in spawn.Monster do
-				expect(p.Id).toBe(string.format("K:%04d", i))
+	t.describe(
+		"괴수(D-377): 육지형(산지·구릉 가장자리)·항공형(맵 가장자리)·바다형(바깥 바다)",
+		function()
+			-- 육지형 = Surface Land 이고 Region 이 산지·구릉 이름, 항공형 = Surface Land 이고 Region "Edge", 바다형 = Surface Sea
+			local land, air, sea = {}, {}, {}
+			for _, p in spawn.Monster do
+				if p.Surface == "Sea" then
+					table.insert(sea, p)
+				elseif p.Region == "Edge" then
+					table.insert(air, p)
+				else
+					table.insert(land, p)
+				end
 			end
-		end)
+			local landish = {} -- 육지 위 점 전체(육지형 + 항공형)
+			for _, p in land do
+				table.insert(landish, p)
+			end
+			for _, p in air do
+				table.insert(landish, p)
+			end
+			local HALF = Map.Size / 2
 
-		t.test(
-			"육지 점은 숲: 육지이고 도시·마을·기지에서 MonsterMinHumanDistance 이상, 도로에서 떨어졌다",
-			function()
-				for _, p in land do
+			t.test(
+				'육지형 MonsterLandPoints + 항공형 MonsterAirPoints + 바다형 MonsterSeaPoints 개(Id "K:<일련>", 그 순서)',
+				function()
+					expect(#land).toBe(sp.MonsterLandPoints)
+					expect(#air).toBe(sp.MonsterAirPoints)
+					expect(#sea).toBe(sp.MonsterSeaPoints)
+					expect(#spawn.Monster).toBe(sp.MonsterLandPoints + sp.MonsterAirPoints + sp.MonsterSeaPoints)
+					for i, p in spawn.Monster do
+						expect(p.Id).toBe(string.format("K:%04d", i))
+						expect(p.Region ~= nil).toBe(true) -- 모든 괴수 점에 지역 이름표가 있다
+					end
+					-- 만든 순서: 육지형 → 항공형 → 바다형
+					for i, p in spawn.Monster do
+						local kind = if p.Surface == "Sea" then "Sea" elseif p.Region == "Edge" then "Air" else "Land"
+						local want = if i <= #land then "Land" elseif i <= #land + #air then "Air" else "Sea"
+						expect(kind).toBe(want)
+					end
+				end
+			)
+
+			t.test(
+				"육지형은 서쪽 산지·북쪽 구릉 원의 가장자리 띠에 있고 두 지역을 번갈아 쓴다",
+				function()
+					local byRegion = {}
+					for _, p in land do
+						expect(p.Surface).toBe("Land")
+						local region = Map.Regions[p.Region]
+						expect(region ~= nil).toBe(true)
+						expect(region.Kind == "Mountain" or region.Kind == "Hills").toBe(true) -- 봉우리(북서)는 쓰지 않는다
+						byRegion[p.Region] = (byRegion[p.Region] or 0) + 1
+						local cx, cz = (region.X - 0.5) * Map.Size, (region.Z - 0.5) * Map.Size
+						local d = math.sqrt((p.x - cx) ^ 2 + (p.z - cz) ^ 2)
+						expect(d).toBeGreaterThanOrEqual(sp.MonsterRegionInner * region.Radius - 0.1) -- 띠 안쪽 경계
+						expect(d).toBeLessThanOrEqual(region.Radius + 0.1) -- 원 바깥으로 나가지 않는다
+					end
+					expect(byRegion).toEqual({
+						WestMountains = sp.MonsterLandPoints / 2,
+						NorthHills = sp.MonsterLandPoints / 2,
+					})
+				end
+			)
+
+			t.test("항공형은 서·북쪽 맵 가장자리(MonsterEdgeBand 안)의 육지다", function()
+				local west, north = 0, 0
+				for _, p in air do
+					expect(p.Surface).toBe("Land")
+					expect(p.Region).toBe("Edge")
+					local onWest = p.x <= -HALF + sp.MonsterEdgeBand + 0.1
+					local onNorth = p.z <= -HALF + sp.MonsterEdgeBand + 0.1
+					expect(onWest or onNorth).toBe(true) -- 동쪽·남쪽 가장자리는 바다라 쓰지 않는다
+					west += if onWest then 1 else 0
+					north += if onNorth then 1 else 0
 					expect(Kit.NavMask.classAt(water, p.x, p.z)).toBe(0)
-					for _, z in zones do
-						expect(distToRect(z.Rect, p.x, p.z)).toBeGreaterThanOrEqual(sp.MonsterMinHumanDistance)
+				end
+				expect(west).toBeGreaterThan(0)
+				expect(north).toBeGreaterThan(0)
+			end)
+
+			t.test(
+				"모든 괴수 점(육지·항공·바다)은 군사기지 영역에서 MonsterBaseDistance 이상이다",
+				function()
+					for _, p in spawn.Monster do
+						for _, b in bases do
+							local r = Geom.rectFromCenter(b.Center.x, b.Center.z, b.Footprint.w, b.Footprint.d, b.Yaw)
+							expect(distToRect(r, p.x, p.z)).toBeGreaterThanOrEqual(sp.MonsterBaseDistance)
+						end
 					end
-					for _, town in townResult.Towns do
-						local dx, dz = town.Center.x - p.x, town.Center.z - p.z
-						expect(math.sqrt(dx * dx + dz * dz) - town.Radius).toBeGreaterThanOrEqual(
-							sp.MonsterMinHumanDistance
-						)
+				end
+			)
+
+			t.test(
+				"육지·항공 점은 숲: 육지이고 도시·마을·기지에서 MonsterMinHumanDistance 이상, 도로에서 떨어졌다",
+				function()
+					for _, p in landish do
+						expect(Kit.NavMask.classAt(water, p.x, p.z)).toBe(0)
+						for _, z in zones do
+							expect(distToRect(z.Rect, p.x, p.z)).toBeGreaterThanOrEqual(sp.MonsterMinHumanDistance)
+						end
+						for _, town in townResult.Towns do
+							local dx, dz = town.Center.x - p.x, town.Center.z - p.z
+							expect(math.sqrt(dx * dx + dz * dz) - town.Radius).toBeGreaterThanOrEqual(
+								sp.MonsterMinHumanDistance
+							)
+						end
+						for _, b in bases do
+							local r = Geom.rectFromCenter(b.Center.x, b.Center.z, b.Footprint.w, b.Footprint.d, b.Yaw)
+							expect(distToRect(r, p.x, p.z)).toBeGreaterThanOrEqual(sp.MonsterMinHumanDistance)
+						end
+						for _, s in segments do
+							expect(Geom.distPointSegment(p.x, p.z, s.A.x, s.A.z, s.B.x, s.B.z)).toBeGreaterThan(
+								s.Width / 2 + Map.Forest.RoadBuffer
+							)
+						end
 					end
-					for _, b in bases do
-						local r = Geom.rectFromCenter(b.Center.x, b.Center.z, b.Footprint.w, b.Footprint.d, b.Yaw)
-						expect(distToRect(r, p.x, p.z)).toBeGreaterThanOrEqual(sp.MonsterMinHumanDistance)
-					end
-					for _, s in segments do
-						expect(Geom.distPointSegment(p.x, p.z, s.A.x, s.A.z, s.B.x, s.B.z)).toBeGreaterThan(
-							s.Width / 2 + Map.Forest.RoadBuffer
+				end
+			)
+
+			t.test(
+				"바다 점은 바깥 바다(내해·섬 둘레 아님)의 항행 가능한 바다이고 해안에서 MonsterSeaShoreDistance 이상이다",
+				function()
+					for _, p in sea do
+						expect(p.Region).toBe("OuterSea")
+						expect(Kit.Coast.seaRegion(coast, p.x, p.z)).toBe("Outer") -- 내해("Bay")가 아니다
+						expect(Kit.Coast.islandAt(coast, p.x, p.z)).toBeNil()
+						expect(Kit.NavMask.isNavigableIn(water, p.x, p.z)).toBe(true)
+						expect(Kit.Coast.isSea(coast, p.x, p.z)).toBe(true)
+						expect(Kit.Coast.distanceToShore(coast, p.x, p.z)).toBeGreaterThanOrEqual(
+							sp.MonsterSeaShoreDistance
 						)
 					end
 				end
-			end
-		)
+			)
 
-		t.test(
-			"바다 점은 항행 가능한 바다이고 해안에서 MonsterSeaShoreDistance 이상이다",
-			function()
-				for _, p in sea do
-					expect(Kit.NavMask.isNavigableIn(water, p.x, p.z)).toBe(true)
-					expect(Kit.Coast.isSea(coast, p.x, p.z)).toBe(true)
-					expect(Kit.Coast.distanceToShore(coast, p.x, p.z)).toBeGreaterThanOrEqual(
-						sp.MonsterSeaShoreDistance
-					)
-				end
-			end
-		)
-
-		t.test("pick(Monster) 도 균등 선택이다", function()
-			local fake = {
-				int = function(_, _, b)
-					return b
-				end,
-			}
-			expect(SpawnPlan.pick(spawn, "Monster", SpawnPlan.newState(), fake)).toBe(spawn.Monster[#spawn.Monster])
-		end)
-	end)
+			t.test("pick(Monster) 도 균등 선택이다", function()
+				local fake = {
+					int = function(_, _, b)
+						return b
+					end,
+				}
+				expect(SpawnPlan.pick(spawn, "Monster", SpawnPlan.newState(), fake)).toBe(spawn.Monster[#spawn.Monster])
+			end)
+		end
+	)
 
 	t.describe("차량 기본 스폰 지점", function()
 		t.test('총수 ≤ MaxVehicleSpawns 이고 Id "V:<일련>"·진영 없음·Road 표면', function()

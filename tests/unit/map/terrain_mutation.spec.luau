@@ -277,14 +277,56 @@ return function(t)
 			local plan = getPlan()
 			local rng = Rng.new(99)
 			local half = plan.Size / 2 - V
-			local layers = { result.SurfaceBottom, plan.WaterY - V, plan.GroundY - V }
+			-- 층: 지표층 맨 아래, 깊은 바다 바닥 높이(얕은 바다 열은 아직 Bed 인 층), 수면 바로 아래, 육지 윗층
+			local layers =
+				{ result.SurfaceBottom, plan.GroundY - cfg.Coast.SeaDepth, plan.WaterY - V, plan.GroundY - V }
+			-- 새 맵(D-377)의 특징 지점(정규화): 남쪽 바다·내해·세 섬 한가운데·호수 중심·수로·큰 강 하구·서쪽 육지
+			local fixed = {
+				{ 0.3, 0.95 },
+				{ 0.52, 0.65 },
+				{ 0.9, 0.2 },
+				{ 0.92, 0.62 },
+				{ 0.85, 0.95 },
+				{ 0.22, 0.25 },
+				{ 0.3, 0.55 },
+				{ 0.79, 0.31 },
+				{ 0.1, 0.7 },
+			}
+			for _, point in fixed do
+				local x, z = centerOf((point[1] - 0.5) * plan.Size), centerOf((point[2] - 0.5) * plan.Size)
+				local depth = oracleDepth(x, z)
+				for _, y0 in layers do
+					if roleAt(mod, result.Ops, x, y0, z) ~= expectedRole(depth, y0) then
+						return false
+					end
+				end
+			end
+			-- 해안 램프(해안에서 바다 쪽 20 ~ 200 studs, 얕은 바다)의 열: 동쪽 해안(z 무작위)과 남쪽 해안(x 무작위). 램프를 깊은 바다로 잘못 칠한 타일을 잡는다
+			local rampRng = Rng.new(77)
+			for sample = 1, 80 do
+				local x, z
+				if sample % 2 == 0 then
+					z = centerOf(rampRng:range(-half, half))
+					x = centerOf(Kit.Coast.shoreX(plan.Terrain.Coast, z) + rampRng:range(20, 200))
+				else
+					x = centerOf(rampRng:range(-half, half))
+					z = centerOf(Kit.Coast.shoreZ(plan.Terrain.Coast, x) + rampRng:range(20, 200))
+				end
+				local depth = oracleDepth(x, z)
+				for _, y0 in layers do
+					if roleAt(mod, result.Ops, x, y0, z) ~= expectedRole(depth, y0) then
+						return false
+					end
+				end
+			end
 			for sample = 1, 500 do
 				local x, z
 				if sample % 2 == 0 then
 					x, z = centerOf(rng:range(-half, half)), centerOf(rng:range(-half, half))
 				else
-					-- 강 중심선 가까이(폭의 절반 이내) 무작위 점
-					local river = plan.Terrain.Rivers[1 + sample % 4 % 2]
+					-- 강 중심선 가까이(폭의 60% 이내) 무작위 점. D-377: 물길이 다섯(Main·Canal·Lake·StreamWest·StreamNorth)이라 모든 물길을 번갈아 고른다
+					-- (옛 맵은 Main·Tributary 둘만 번갈아 골랐다). 이 갈래는 홀수 표본에서만 쓰이므로 sample // 2 로 센다.
+					local river = plan.Terrain.Rivers[1 + (sample // 2) % #plan.Terrain.Rivers]
 					local seg = rng:int(1, #river.Points - 1)
 					local a, b = river.Points[seg], river.Points[seg + 1]
 					local u = rng:float()
@@ -337,6 +379,7 @@ return function(t)
 	local RANK_LINE = "local PHASE_RANK: { [string]: number } = { Base = 1, Surface = 2, Edge = 3 }"
 	local BASE_LINE = "emitBlock(PHASE.Base, ROLE.Land, s.MinX, s.Bottom, s.MinZ, s.MaxX, s.SurfaceBottom, s.MaxZ)"
 	local TAPER_LINE = "local radius = nearest + 2 * slack"
+	local RAMP_LINE = "elseif signed > 0 and signed - slack >= s.RampWidth then"
 
 	t.describe(
 		"기준선: 원본 TerrainPlan 은 모든 검사를 통과한다(검사가 헛돌지 않는다)",
@@ -349,7 +392,7 @@ return function(t)
 			t.test(
 				"변이를 걸 줄이 소스에 정확히 한 번씩 있다(소스가 바뀌면 이 스펙이 알려 준다)",
 				function()
-					for _, line in { SLACK_LINE, RIVER_LINE, RANK_LINE, BASE_LINE, TAPER_LINE } do
+					for _, line in { SLACK_LINE, RIVER_LINE, RANK_LINE, BASE_LINE, TAPER_LINE, RAMP_LINE } do
 						expect(function()
 							Mutate.source(fs.readFile(PATH), line, line)
 						end).never.toThrow()
@@ -436,6 +479,21 @@ return function(t)
 			end
 		)
 	end)
+
+	t.describe(
+		"변이: 깊은 바다 판정의 해안 램프 폭 제거(램프 안도 깊은 바다로 친다)",
+		function()
+			t.test(
+				"동·남쪽 해안·내해·섬 둘레의 램프(얕은 바다)가 최대 깊이 균일 타일로 나와 깊은 바다 표본 검사와 해석식 정답 검사가 잡는다",
+				function()
+					local failed =
+						failedChecks(loadMutant({ { RAMP_LINE, "elseif signed > 0 and signed - slack >= 0 then" } }))
+					expect(contains(failed, UNIFORM_SEA)).toBe(true)
+					expect(contains(failed, CLASSIFY)).toBe(true)
+				end
+			)
+		end
+	)
 
 	t.describe("변이: 강 폭 테이퍼 보정 제거(최근점 폭만 사용)", function()
 		t.test(

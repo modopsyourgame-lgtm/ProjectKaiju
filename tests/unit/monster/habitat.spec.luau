@@ -321,6 +321,46 @@ return function(t)
 		end)
 
 		t.test(
+			"서식지 → 선호 스폰 지역(D-377): 육지 산지·구릉, 항공 가장자리, 바다 바깥 바다",
+			function()
+				expect(Habitat.spawnRegions(Registry, "Land")).toEqual({ "WestMountains", "NorthHills" })
+				expect(Habitat.spawnRegions(Registry, "Air")).toEqual({ "Edge" })
+				expect(Habitat.spawnRegions(Registry, "Sea")).toEqual({ "OuterSea" })
+				expect(function()
+					Habitat.spawnRegions(Registry, "Space")
+				end).toThrow("Space")
+			end
+		)
+
+		t.test(
+			"regions 가 있으면 같은 표면 점 중 그 지역 점만 고른다, 없으면 같은 표면의 아무 점(Plan)",
+			function()
+				local function regional(id, surface, region)
+					return { Id = id, x = 0, z = 0, Yaw = 0, Surface = surface, Region = region }
+				end
+				local points = {
+					regional("edge", "Land", "Edge"),
+					regional("mount", "Land", "WestMountains"),
+					regional("sea", "Sea", "OuterSea"),
+					regional("hill", "Land", "NorthHills"),
+				}
+				local land = { "WestMountains", "NorthHills" }
+				-- 선호 지역 점 둘(mount, hill) 중에서만 뽑는다
+				expect(Habitat.pickSpawnPoint(points, "Land", pickIndex(1), land).Id).toBe("mount")
+				expect(Habitat.pickSpawnPoint(points, "Land", pickIndex(2), land).Id).toBe("hill")
+				expect(Habitat.pickSpawnPoint(points, "Land", pickIndex(99), land).Id).toBe("hill")
+				-- 선호 지역 점이 없으면 같은 표면의 다른 점으로 물러난다(출처는 여전히 Plan)
+				local chosen, source = Habitat.pickSpawnPoint(points, "Land", pickIndex(1), { "Nowhere" })
+				expect(chosen.Id).toBe("edge")
+				expect(source).toBe("Plan")
+				-- regions 를 안 주면 예전처럼 표면만 본다
+				expect(Habitat.pickSpawnPoint(points, "Land", pickIndex(1)).Id).toBe("edge")
+				-- 바다형은 바깥 바다 점만
+				expect(Habitat.pickSpawnPoint(points, "Sea", pickIndex(1), { "OuterSea" }).Id).toBe("sea")
+			end
+		)
+
+		t.test(
 			"rand 가 범위 밖·NaN 을 줘도 1..n 안으로 맞춘다, 입력 순서대로(결정적)",
 			function()
 				local points = { point("a", "Land"), point("b", "Land") }

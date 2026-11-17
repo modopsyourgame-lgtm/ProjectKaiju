@@ -5,6 +5,7 @@
 --     lune run tools/map/preview -- --out 경로.png      출력 경로 지정
 --     lune run tools/map/preview -- --seed 123          시드 바꿔서(Config 는 건드리지 않는다)
 --     lune run tools/map/preview -- --fast              시험용 축소 설정(빠름, 불변식 검사는 생략)
+--     lune run tools/map/preview -- --no-validate       불변식 검사를 건너뛰고 그림만 만든다(개발 중 확인용)
 --
 -- 하는 일: tests/support/MapKit + MapPlan.build(cfg, { Kit }) → tools/map/lib/Preview.render → Png.encode(serde.compress("zlib")) → 파일 쓰기.
 -- 끝에 계획 해시와 통계 요약(건물·마을·나무·도로·기지 HP)을 출력한다. 게이트(scripts/check)에는 넣지 않는다(느릴 수 있음).
@@ -31,6 +32,7 @@ end
 local outPath = DEFAULT_OUT
 local seed: number? = nil
 local fast = false
+local skipValidate = false -- --no-validate: 불변식 위반이 있어도 그림은 만든다(개발 중 확인용)
 do
 	local args = process.args
 	local i = 1
@@ -50,6 +52,8 @@ do
 			i += 1
 		elseif arg == "--fast" then
 			fast = true
+		elseif arg == "--no-validate" then
+			skipValidate = true
 		elseif arg ~= "--" then -- `lune run 도구 -- 인자` 형태의 구분자 "--" 는 건너뛴다
 			fatal(
 				"알 수 없는 인자: "
@@ -70,7 +74,7 @@ print(`맵 계획 생성 중... (시드 {cfg.Seed}{if fast then ", 축소 설정
 local startedAt = os.clock()
 local plan = MapPlan.build(cfg, {
 	Kit = Kit,
-	Validate = not fast, -- 축소 설정은 굵은 격자라 불변식(좁은 지류·도로 물 판정)이 어긋날 수 있어 검사하지 않는다
+	Validate = not fast and not skipValidate, -- 축소 설정은 굵은 격자라 불변식(좁은 지류·도로 물 판정)이 어긋날 수 있어 검사하지 않는다
 	Progress = function(phase)
 		print("  - " .. phase)
 	end,

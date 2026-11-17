@@ -2,7 +2,7 @@
 -- [순수] 항행 마스크와 물 격자(3a단계 geo). 계약: docs/stages/stage-3a.md §3.3, 결정 D-057.
 --
 -- 항행 마스크는 계획 생성 때 미리 계산한 래스터다(Terrain.Water). 셀 중심 표본 하나로 분류한다:
---   바다(Coast.isSea) → Sea(1). 아니면 강 안(River.query.Inside) → 폭 >= Config.Map.NavMinWidth 면 RiverNavigable(2), 아니면 RiverNarrow(3). 그 밖은 Land(0).
+--   바다(Coast.isSea: 동·남쪽 바다·내해·섬 제외, D-377) → Sea(1). 아니면 강 안(River.query.Inside) → 폭 >= Config.Map.NavMinWidth 면 RiverNavigable(2), 아니면 RiverNarrow(3). 그 밖은 Land(0).
 --   지류는 폭이 좁아 기본 불가. 하류(동쪽)가 상류보다 넓으므로 항행 가능 구간은 하류 쪽에 이어진다.
 -- Bed = 셀의 물 바닥 깊이(바이트, 단위 BedStep studs). 물이면 >= 1, 육지면 0 (Coast.depthAt / River.depthAt 로 계산, 255 로 제한).
 -- 문자열 = 셀 하나당 1바이트(string.byte). 인덱스 규칙은 MapSpace 머리말. O(1) 질의.
@@ -99,7 +99,7 @@ local function rasterRivers(
 ): ({ [number]: number }, { [number]: number }, { [number]: number })
 	local chosenWidth: { [number]: number } = {}
 	local chosenDist: { [number]: number } = {}
-	local chosenDepth: { [number]: number } = {}
+	local chosenDepth: { [number]: number } = {} -- 겹친 물길 중 가장 깊은 바닥 깊이(studs, D-377: River.depthAt 와 같은 규칙). 폭·거리와 달리 "가장 넓은 쪽"을 따르지 않는다
 	for _, river in rivers do
 		local points = river.Points
 		local maxWidth = 0
@@ -140,7 +140,12 @@ local function rasterRivers(
 				if current == nil or width > current then
 					chosenWidth[index] = width
 					chosenDist[index] = dist
-					chosenDepth[index] = bestDepth[index]
+				end
+				local ratio = dist / (width / 2)
+				local depth = bestDepth[index] * (1 - ratio * ratio)
+				local deepest = chosenDepth[index]
+				if deepest == nil or depth > deepest then
+					chosenDepth[index] = depth
 				end
 			end
 		end
@@ -149,7 +154,9 @@ local function rasterRivers(
 end
 
 -- coast: Coast.CoastData, rivers: { River.RiverData }. step: 셀 행마다 호출하는 선택 콜백(시간 분할용, 아무 일도 안 해도 된다).
-function NavMask.build(cfg: any, coast: any, rivers: any, step: (() -> ())?): WaterGrid
+-- coastApi: 바다 판정·깊이를 계산하는 Coast 모듈(isSea·depthAt). 순수 모듈은 require 금지라 호출하는 쪽이 넘긴다(MapPlan 은 kit.Coast, D-377: 동·남쪽 바다·내해·섬).
+--   nil 이면 동쪽 해안선(coast.Points)만으로 판정한다(옛 호출·단순 시험용 — 남쪽 바다·만·섬이 없는 해안).
+function NavMask.build(cfg: any, coast: any, rivers: any, step: (() -> ())?, coastApi: any?): WaterGrid
 	local size = cfg.Size
 	local cellSize = cfg.Raster.CellSize
 	local bedStep = cfg.Raster.BedStep
@@ -166,7 +173,7 @@ function NavMask.build(cfg: any, coast: any, rivers: any, step: (() -> ())?): Wa
 	local shore = coast.Points
 	local seaDepth, rampWidth = coast.SeaDepth, coast.ShoreRampWidth
 
-	local chosenWidth, chosenDist, chosenDepth = rasterRivers(rivers, originX, originZ, cellSize, cols, rows)
+	local chosenWidth, _chosenDist, chosenDepth = rasterRivers(rivers, originX, originZ, cellSize, cols, rows)
 
 	local classRows: { string } = {}
 	local bedRows: { string } = {}
@@ -174,31 +181,35 @@ function NavMask.build(cfg: any, coast: any, rivers: any, step: (() -> ())?): Wa
 	local bedBytes: { number } = table.create(cols, 0)
 	for row = 0, rows - 1 do
 		local cz = originZ + (row + 0.5) * cellSize
-		-- 이 행의 첫 바다 열: 중심 x > shoreX 인 가장 왼쪽 열(비교는 Coast.isSea 와 같은 식으로 확정)
-		local sx = shoreXAt(shore, cz)
-		local firstSea = math.clamp(math.floor((sx - originX) / cellSize - 0.5) + 1, 0, cols)
-		while firstSea > 0 and originX + (firstSea - 0.5) * cellSize > sx do
-			firstSea -= 1
-		end
-		while firstSea < cols and not (originX + (firstSea + 0.5) * cellSize > sx) do
-			firstSea += 1
+		-- 이 행의 첫 바다 열: 중심 x > shoreX 인 가장 왼쪽 열(비교는 Coast.isSea 와 같은 식으로 확정). coastApi 가 있으면 셀마다 isSea 로 정한다.
+		local firstSea = cols
+		if coastApi == nil then
+			local sx = shoreXAt(shore, cz)
+			firstSea = math.clamp(math.floor((sx - originX) / cellSize - 0.5) + 1, 0, cols)
+			while firstSea > 0 and originX + (firstSea - 0.5) * cellSize > sx do
+				firstSea -= 1
+			end
+			while firstSea < cols and not (originX + (firstSea + 0.5) * cellSize > sx) do
+				firstSea += 1
+			end
 		end
 		for col = 0, cols - 1 do
 			local index = row * cols + col + 1
 			local class, bed = CLASS_LAND, 0
-			if col >= firstSea then
-				local cx = originX + (col + 0.5) * cellSize
+			local cx = originX + (col + 0.5) * cellSize
+			local sea = if coastApi ~= nil then coastApi.isSea(coast, cx, cz) else col >= firstSea
+			if sea then
 				class = CLASS_SEA
-				local depth = math.min(seaDepth, shoreDistance(shore, cx, cz) / rampWidth * seaDepth)
+				local depth = if coastApi ~= nil
+					then coastApi.depthAt(coast, cx, cz)
+					else math.min(seaDepth, shoreDistance(shore, cx, cz) / rampWidth * seaDepth)
 				bed = bedByte(depth, bedStep)
 			else
 				local width = chosenWidth[index]
 				if width ~= nil then
-					local halfWidth = width / 2
-					local ratio = chosenDist[index] / halfWidth
 					local navigable = width >= navMin
 					class = if navigable then CLASS_NAVIGABLE else CLASS_NARROW
-					bed = bedByte(chosenDepth[index] * (1 - ratio * ratio), bedStep)
+					bed = bedByte(chosenDepth[index], bedStep)
 				end
 			end
 			classBytes[col + 1] = class

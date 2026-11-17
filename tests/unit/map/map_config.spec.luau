@@ -35,41 +35,108 @@ return function(t)
 			t.expect(math.floor(Map.Seed)).toBe(Map.Seed)
 		end)
 
-		t.test("동쪽 바다: 해안선 x≈0.77, 남쪽(z>0.85)에서 동쪽 x≈0.98 까지 휜다", function()
-			local points = Map.Coast.Points
-			t.expect(points[1].X).toBe(0.77)
-			t.expect(points[#points].X).toBe(0.98)
-			local zOfBend = nil
-			for _, p in points do
-				if p.X == 0.77 then
-					zOfBend = p.Z
+		t.test(
+			"바다: 동쪽 x ≥ 0.80, 남쪽 z ≥ 0.88 이고 두 해안선은 모서리 (0.80, 0.88) 에서 만난다",
+			function()
+				local east = Map.Coast.Points
+				t.expect(east[1].X).toBe(0.8)
+				t.expect(east[#east].X).toBe(0.8) -- 동쪽 해안은 곧게 내려가는 x 0.80 (불규칙은 Jitter 가 육지 쪽으로만 흔든다)
+				t.expect(east[1].Z).toBe(0)
+				t.expect(east[#east].Z).toBe(0.88) -- 남쪽 바다 시작 z 0.88 에서 끝난다
+				for i = 2, #east do
+					t.expect(east[i].Z).toBeGreaterThan(east[i - 1].Z) -- z 오름차순(북 → 남)
 				end
+				local south = Map.Coast.South.Points
+				t.expect(south[1].X).toBe(0)
+				t.expect(south[#south].X).toBe(0.8)
+				for i, p in south do
+					t.expect(p.Z).toBe(0.88)
+					if i > 1 then
+						t.expect(p.X).toBeGreaterThan(south[i - 1].X) -- x 오름차순(서 → 동)
+					end
+				end
+				t.expect({ east[#east].X, east[#east].Z }).toEqual({ south[#south].X, south[#south].Z }) -- 모서리가 같다
+				t.expect(Map.Coast.Jitter.Amplitude).toBeGreaterThan(0)
+				t.expect(Map.Coast.Jitter.Amplitude).toBeLessThan(0.05 * Map.Size) -- 흔들림은 해안 위치(±)가 아니라 굴곡일 뿐이다
+				t.expect(Map.Coast.SeaDepth).toBeGreaterThan(0)
+				t.expect(Map.Coast.ShoreRampWidth).toBeGreaterThan(0)
 			end
-			t.expect(zOfBend).toBe(0.85)
-			for i = 2, #points do
-				t.expect(points[i].Z).toBeGreaterThan(points[i - 1].Z - 1e-12)
-				t.expect(points[i].X).toBeGreaterThanOrEqual(points[i - 1].X) -- 동쪽으로만 휜다(해안이 서쪽으로 되돌지 않는다)
+		)
+
+		t.test(
+			"내해(만): 남쪽 바다에서 x 0.42~0.62 로 들어와 머리 (0.52, 0.50) 까지 뻗는다",
+			function()
+				local bay = Map.Coast.Bay.Points
+				t.expect({ bay[1].X, bay[1].Z }).toEqual({ 0.42, 0.88 }) -- 서쪽 입구(남쪽 해안선 위)
+				t.expect({ bay[#bay].X, bay[#bay].Z }).toEqual({ 0.62, 0.88 }) -- 동쪽 입구
+				local head = nil
+				for _, p in bay do
+					t.expect(p.X).toBeGreaterThanOrEqual(0.42)
+					t.expect(p.X).toBeLessThanOrEqual(0.62)
+					t.expect(p.Z).toBeGreaterThanOrEqual(0.5) -- 머리가 가장 북쪽이다
+					if p.X == 0.52 and p.Z == 0.5 then
+						head = p
+					end
+				end
+				t.expect(head ~= nil).toBe(true)
 			end
-			t.expect(points[1].Z).toBe(0)
-			t.expect(points[#points].Z).toBe(1)
+		)
+
+		t.test("섬 3개: 소형 (0.90, 0.20)·중형 (0.92, 0.62)·소형 (0.85, 0.95), 모두 바다 안", function()
+			local expected = {
+				IslandNE = { 0.9, 0.2 },
+				IslandE = { 0.92, 0.62 },
+				IslandSE = { 0.85, 0.95 },
+			}
+			t.expect(#Map.Coast.Islands).toBe(3)
+			for _, island in Map.Coast.Islands do
+				local want = expected[island.Id]
+				t.expect(want ~= nil).toBe(true)
+				t.expect({ island.X, island.Z }).toEqual(want)
+				t.expect(island.Radius).toBeGreaterThan(0)
+				-- 섬 전체(반지름 흔들림 포함)가 동쪽 x ≥ 0.80 또는 남쪽 z ≥ 0.88 바다 안에 있고 맵 안에 있다
+				local reach = island.Radius * (1 + island.Irregular) / Map.Size
+				local inEast = island.X - reach > 0.8
+				local inSouth = island.Z - reach > 0.88
+				t.expect(inEast or inSouth).toBe(true)
+				t.expect(island.X + reach).toBeLessThanOrEqual(1)
+				t.expect(island.Z + reach).toBeLessThanOrEqual(1)
+			end
+			-- 소형 < 중형
+			local radius = {}
+			for _, island in Map.Coast.Islands do
+				radius[island.Id] = island.Radius
+			end
+			t.expect(radius.IslandNE).toBeLessThan(radius.IslandE)
+			t.expect(radius.IslandSE).toBeLessThan(radius.IslandE)
 		end)
 
 		t.test(
-			"큰 강: 북서 (0.02,0.08) 에서 남동 (0.37,0.39) 를 지나 동쪽 바다(0.77, z 0.39~0.50)로 흐른다",
+			"큰 강: 북서 호수 쪽에서 (0.45, 0.30) 을 지나 동쪽 바다 하구(0.80, z 0.28~0.34)로 흐른다",
 			function()
 				local points = Map.Rivers.Main.Points
-				t.expect(points[1].X).toBe(0.02)
-				t.expect(points[1].Z).toBe(0.08)
+				t.expect(Map.Rivers.Main.Kind).toBe("Main")
 				local passes = false
+				local estuary = nil
 				for _, p in points do
-					passes = passes or (p.X == 0.37 and p.Z == 0.39)
+					passes = passes or (p.X == 0.45 and p.Z == 0.3)
+					if p.X == 0.78 then
+						estuary = p
+					end
 				end
 				t.expect(passes).toBe(true)
-				local mouth = points[#points]
-				t.expect(mouth.X).toBe(Map.Coast.Points[1].X) -- 하구는 해안선 x 에 닿는다
-				t.expect(near(mouth.Z - mouth.Width / 2 / Map.Size, 0.39, 1e-9)).toBe(true)
-				t.expect(near(mouth.Z + mouth.Width / 2 / Map.Size, 0.5, 1e-9)).toBe(true)
-				t.expect(near(mouth.Width, 0.11 * Map.Size, 1e-6)).toBe(true) -- 하구 폭 = z 0.39~0.50 전체
+				-- 하구: 중심 z 0.31, 폭 = 0.06 × Size 로 z 0.28 ~ 0.34 전체(해안 x 0.80 바로 안쪽 제어점)
+				t.expect(estuary ~= nil).toBe(true)
+				t.expect(near(estuary.Z - estuary.Width / 2 / Map.Size, 0.28, 1e-9)).toBe(true)
+				t.expect(near(estuary.Z + estuary.Width / 2 / Map.Size, 0.34, 1e-9)).toBe(true)
+				t.expect(near(estuary.Width, 0.06 * Map.Size, 1e-6)).toBe(true)
+				-- 끝 제어점은 바다 안(해안 x 0.80 너머)이라 하구가 바다와 끊김 없이 이어진다
+				t.expect(points[#points].X).toBeGreaterThan(Map.Coast.Points[1].X)
+				-- 시작은 북서 호수 안(호수 중심 (0.22,0.25) 에서 반지름 0.08 이내)
+				local lake = Map.Rivers.Lake.Points[1]
+				local first = points[1]
+				t.expect(math.sqrt((first.X - lake.X) ^ 2 + (first.Z - lake.Z) ^ 2))
+					.toBeLessThan(lake.Width / 2 / Map.Size)
 			end
 		)
 
@@ -81,76 +148,191 @@ return function(t)
 					t.expect(points[i].Width).toBeGreaterThanOrEqual(points[i - 1].Width)
 					t.expect(points[i].X).toBeGreaterThanOrEqual(points[i - 1].X)
 				end
-				t.expect(points[#points].Width).toBeGreaterThan(points[1].Width * 10)
+				t.expect(points[#points].Width).toBeGreaterThanOrEqual(points[1].Width * 2) -- 하구는 상류의 2배 이상
+			end
+		)
+
+		t.test("호수: 북서 중심 (0.22, 0.25), 지름 0.16 × Size 의 거의 점인 두 제어점", function()
+			local lake = Map.Rivers.Lake
+			t.expect(lake.Kind).toBe("Lake")
+			t.expect(#lake.Points).toBe(2)
+			for _, p in lake.Points do
+				t.expect(near(p.X, 0.22, 1e-3)).toBe(true)
+				t.expect(p.Z).toBe(0.25)
+				t.expect(near(p.Width, 0.16 * Map.Size, 1e-6)).toBe(true)
+			end
+		end)
+
+		t.test(
+			"운하: 호수 남쪽 끝 (0.22, 0.33) 에서 (0.30, 0.55) 를 지나 내해 만 머리 (0.52, 0.50) 에 합류, 전 구간 항행 가능",
+			function()
+				local canal = Map.Rivers.Canal
+				t.expect(canal.Kind).toBe("Canal")
+				local points = canal.Points
+				local south, passes = false, false
+				for _, p in points do
+					south = south or (p.X == 0.22 and p.Z == 0.33)
+					passes = passes or (p.X == 0.3 and p.Z == 0.55)
+					t.expect(p.Width).toBeGreaterThanOrEqual(Map.NavMinWidth) -- 큰 배가 지나다닌다
+				end
+				t.expect(south).toBe(true)
+				t.expect(passes).toBe(true)
+				local last = points[#points]
+				t.expect({ last.X, last.Z }).toEqual({ 0.52, 0.5 }) -- 만 머리
+				t.expect(near(last.Width, 260, 1e-9)).toBe(true)
 			end
 		)
 
 		t.test(
-			"(0.35,0.45) 근처에서 남쪽 지류가 (0.38,0.70)까지 이어지고, 지류는 좁다(항행 기준 미만)",
+			"좁은 지류 둘(StreamWest 서쪽 산지 → 호수, StreamNorth 북쪽 구릉 → 큰 강)은 항행 기준 미만이다",
 			function()
-				local points = Map.Rivers.Tributary.Points
-				local passes = false
-				for _, p in points do
-					passes = passes or (p.X == 0.35 and p.Z == 0.45)
-					t.expect(p.Width).toBeLessThan(Map.NavMinWidth)
+				local west, north = Map.Rivers.StreamWest, Map.Rivers.StreamNorth
+				t.expect(west.Kind).toBe("Stream")
+				t.expect(north.Kind).toBe("Stream")
+				for _, stream in { west, north } do
+					for _, p in stream.Points do
+						t.expect(p.Width).toBeLessThan(Map.NavMinWidth)
+					end
 				end
-				t.expect(passes).toBe(true)
-				t.expect(points[#points].X).toBe(0.38)
-				t.expect(points[#points].Z).toBe(0.7)
-				-- 합류점은 본류 중심선 근처(지류 첫 점이 본류 점 중 하나에서 0.05 이내)
-				local first = points[1]
+				-- 서쪽 지류는 호수 안에서 끝난다(끝점이 호수 원 안)
+				local lake = Map.Rivers.Lake.Points[1]
+				local westEnd = west.Points[#west.Points]
+				t.expect(math.sqrt((westEnd.X - lake.X) ^ 2 + (westEnd.Z - lake.Z) ^ 2))
+					.toBeLessThan(lake.Width / 2 / Map.Size)
+				-- 북쪽 지류는 큰 강 안에서 끝난다(끝점이 본류 중심선에서 본류 반폭 이내)
+				local northEnd = north.Points[#north.Points]
 				local closest = math.huge
-				for _, p in Map.Rivers.Main.Points do
-					closest = math.min(closest, math.sqrt((p.X - first.X) ^ 2 + (p.Z - first.Z) ^ 2))
+				local halfWidth = 0
+				for i = 1, #Map.Rivers.Main.Points - 1 do
+					local a, b = Map.Rivers.Main.Points[i], Map.Rivers.Main.Points[i + 1]
+					if northEnd.X >= a.X and northEnd.X <= b.X then
+						local u = (northEnd.X - a.X) / (b.X - a.X)
+						closest = math.abs(northEnd.Z - (a.Z + (b.Z - a.Z) * u))
+						halfWidth = (a.Width + (b.Width - a.Width) * u) / 2 / Map.Size
+					end
 				end
-				t.expect(closest).toBeLessThan(0.05)
+				t.expect(closest).toBeLessThan(halfWidth)
 			end
 		)
 
-		t.test("항행 기준 폭: 본류 상류는 기준 미만, 하구는 기준 이상", function()
-			local points = Map.Rivers.Main.Points
-			t.expect(points[1].Width).toBeLessThan(Map.NavMinWidth)
-			t.expect(points[#points].Width).toBeGreaterThan(Map.NavMinWidth)
-			t.expect(Map.MaxBridgeLength).toBeGreaterThan(0)
-		end)
+		t.test(
+			"물길 순서(Order)가 Main·Canal·Lake·StreamWest·StreamNorth 이고 모두 정의돼 있다",
+			function()
+				t.expect(Map.Rivers.Order).toEqual({ "Main", "Canal", "Lake", "StreamWest", "StreamNorth" })
+				for _, id in Map.Rivers.Order do
+					t.expect(Map.Rivers[id]).never.toBeNil()
+					t.expect(#Map.Rivers[id].Points).toBeGreaterThanOrEqual(2)
+				end
+			end
+		)
 
-		t.test("대도시1 세 구역과 대도시2 사각형이 사양 좌표 그대로다", function()
-			local north, south, west, city2 =
-				zoneById("City1North"), zoneById("City1South"), zoneById("City1West"), zoneById("City2")
-			t.expect({ north.X0, north.X1, north.Z0, north.Z1 }).toEqual({ 0.23, 0.77, 0.21, 0.39 })
-			t.expect({ south.X0, south.X1, south.Z0, south.Z1 }).toEqual({ 0.37, 0.77, 0.5, 0.63 })
-			t.expect({ west.X0, west.X1, west.Z0, west.Z1 }).toEqual({ 0.18, 0.27, 0.33, 0.6 })
-			t.expect({ city2.X0, city2.X1, city2.Z0, city2.Z1 }).toEqual({ 0.04, 0.32, 0.73, 0.97 })
-			t.expect(north.City).toBe("City1")
-			t.expect(city2.City).toBe("City2")
-			t.expect(#Map.Cities.Zones).toBe(4)
-		end)
+		t.test(
+			"항행 기준 폭: 큰 강·운하·호수는 기준 이상, 지류는 기준 미만, 가장 큰 함선이 지난다",
+			function()
+				for _, id in { "Main", "Canal", "Lake" } do
+					for _, p in Map.Rivers[id].Points do
+						t.expect(p.Width).toBeGreaterThanOrEqual(Map.NavMinWidth)
+					end
+				end
+				for _, id in { "StreamWest", "StreamNorth" } do
+					for _, p in Map.Rivers[id].Points do
+						t.expect(p.Width).toBeLessThan(Map.NavMinWidth)
+					end
+				end
+				-- 가장 큰 함선(폭)이 양옆 여유를 두고 지난다 + 회항 구역(원)이 들어가는 넓은 물(호수·하구·내해)
+				t.expect(Map.NavMinWidth).toBeGreaterThanOrEqual(Map.Ships.MaxWidth * Map.Ships.ClearanceFactor)
+				t.expect(Map.Rivers.Lake.Points[1].Width).toBeGreaterThanOrEqual(Map.Ships.TurnBasinDiameter)
+				t.expect(Map.Ships.MaxLength).toBeGreaterThan(Map.Ships.MaxWidth)
+				t.expect(Map.BridgeClearance).toBeGreaterThan(0)
+				t.expect(Map.Roads.NavBridgeCost).toBeGreaterThan(Map.Roads.RiverCost) -- 항행 물길 다리는 일반 다리보다 비싸다
+				t.expect(Map.MaxBridgeLength).toBeGreaterThan(0)
+			end
+		)
 
-		t.test("군사기지 5곳이 사양 좌표 그대로다(북부/북서/남서/남부 공군/해군)", function()
-			t.expect(#Map.Bases).toBe(5)
+		t.test("세 지역(북서 봉우리·서쪽 산지·북쪽 구릉)이 사양 위치에 있다", function()
 			local expected = {
-				BaseNorth = { 0.55, 0.07, "Ground" },
-				BaseNorthwest = { 0.08, 0.45, "Ground" },
-				BaseSouthwest = { 0.42, 0.8, "Ground" },
-				BaseAir = { 0.6, 0.93, "Air" },
-				BaseNaval = { 0.74, 0.72, "Naval" },
+				NorthwestPeak = { 0.05, 0.1, "Peak" },
+				WestMountains = { 0.07, 0.45, "Mountain" },
+				NorthHills = { 0.55, 0.09, "Hills" },
 			}
 			for id, want in expected do
-				local base = baseById(id)
-				t.expect(base.X).toBe(want[1])
-				t.expect(base.Z).toBe(want[2])
-				t.expect(base.Kind).toBe(want[3])
+				local region = Map.Regions[id]
+				t.expect(region).never.toBeNil()
+				t.expect({ region.X, region.Z, region.Kind }).toEqual(want)
+				t.expect(region.Radius).toBeGreaterThan(0)
 			end
 		end)
 
-		t.test("마을: 15곳 안팎(13~17 허용), 집 5~15채", function()
-			local towns = Map.Towns
-			t.expect(towns.Count).toBe(15)
-			t.expect(towns.CountMin).toBe(13)
-			t.expect(towns.CountMax).toBe(17)
-			t.expect(towns.HousesMin).toBe(5)
-			t.expect(towns.HousesMax).toBe(15)
-		end)
+		t.test(
+			"대도시 3곳(항구 2구역·내해 3구역·호수 1구역) 구역 6개가 사양 좌표 그대로다",
+			function()
+				-- 사각형 = X0, X1, Z0, Z1 (정규화)
+				local expected = {
+					HarborNorth = { "Harbor", 0.62, 0.8, 0.16, 0.275 },
+					HarborSouth = { "Harbor", 0.62, 0.8, 0.345, 0.4 },
+					InnerNorth = { "Inner", 0.38, 0.66, 0.44, 0.495 },
+					InnerEast = { "Inner", 0.605, 0.66, 0.505, 0.66 },
+					InnerWest = { "Inner", 0.38, 0.45, 0.59, 0.66 },
+					LakeCity = { "Lake", 0.28, 0.4, 0.15, 0.32 },
+				}
+				t.expect(#Map.Cities.Zones).toBe(6)
+				for id, want in expected do
+					local zone = zoneById(id)
+					t.expect(zone.City).toBe(want[1])
+					t.expect({ zone.X0, zone.X1, zone.Z0, zone.Z1 }).toEqual({ want[2], want[3], want[4], want[5] })
+				end
+				-- 항구 대도시는 하구 양안(바다 x 0.80 에 닿고 강 z 0.28~0.34 를 사이에 둔다)
+				t.expect(zoneById("HarborNorth").Z1).toBeLessThanOrEqual(0.28)
+				t.expect(zoneById("HarborSouth").Z0).toBeGreaterThanOrEqual(0.34)
+				t.expect(zoneById("HarborNorth").X1).toBe(Map.Coast.Points[1].X)
+			end
+		)
+
+		t.test(
+			"군사기지 5곳이 사양 좌표 그대로다(북부/북서/공군/내해 해군/동해안 해군)",
+			function()
+				t.expect(#Map.Bases).toBe(5)
+				local expected = {
+					BaseNorth = { 0.5, 0.07, "Ground" },
+					BaseNorthwest = { 0.1, 0.5, "Ground" },
+					BaseAir = { 0.2, 0.78, "Air" },
+					BaseSouthwest = { 0.36, 0.78, "Naval" },
+					BaseNaval = { 0.76, 0.62, "Naval" },
+				}
+				for id, want in expected do
+					local base = baseById(id)
+					t.expect(base.X).toBe(want[1])
+					t.expect(base.Z).toBe(want[2])
+					t.expect(base.Kind).toBe(want[3])
+				end
+				-- 계획이 기지를 Config 순서대로 담는다(스폰 라운드로빈도 이 순서)
+				local order = {}
+				for _, base in Map.Bases do
+					table.insert(order, base.Id)
+				end
+				t.expect(order).toEqual({ "BaseNorth", "BaseNorthwest", "BaseAir", "BaseSouthwest", "BaseNaval" })
+			end
+		)
+
+		t.test(
+			"마을: 15곳 안팎(13~17 허용), 집 5~15채, 지역 몫(해안·강가 4 / 섬 2 / 산지·구릉 3)",
+			function()
+				local towns = Map.Towns
+				t.expect(towns.Count).toBe(15)
+				t.expect(towns.CountMin).toBe(13)
+				t.expect(towns.CountMax).toBe(17)
+				t.expect(towns.HousesMin).toBe(5)
+				t.expect(towns.HousesMax).toBe(15)
+				t.expect(towns.MinByRegion).toEqual({ Waterside = 4, Island = 2, Highland = 3 })
+				-- 몫(Quotas)이 최소 몫(MinByRegion)을 채우고 합이 Count 를 넘지 않는다(나머지는 어디든)
+				local sum = 0
+				for _, quota in towns.Quotas do
+					t.expect(quota.Count).toBeGreaterThanOrEqual(towns.MinByRegion[quota.Id])
+					sum += quota.Count
+				end
+				t.expect(sum).toBeLessThanOrEqual(towns.Count)
+			end
+		)
 	end)
 
 	t.describe("Config.Map 내부 정합", function()
@@ -215,7 +397,13 @@ return function(t)
 			t.expect(Map.Forest.MaxTrees).toBeLessThanOrEqual(Map.Budget.MaxEstimatedParts)
 			t.expect(Map.Spawn.MaxVehicleSpawns).toBeGreaterThan(0)
 			t.expect(Map.Roads.WideRiverWidth).toBeGreaterThan(Map.NavMinWidth)
-			t.expect(Map.Raster.CellSize).toBeLessThan(Map.Rivers.Tributary.Points[1].Width) -- 가장 좁은 강보다 셀이 작아야 지류가 격자에서 끊기지 않는다
+			local narrowest = math.huge
+			for _, id in Map.Rivers.Order do
+				for _, p in Map.Rivers[id].Points do
+					narrowest = math.min(narrowest, p.Width)
+				end
+			end
+			t.expect(Map.Raster.CellSize).toBeLessThan(narrowest) -- 가장 좁은 강(개울)보다 셀이 작아야 지류가 격자에서 끊기지 않는다
 			t.expect(Map.Raster.BedStep * 255).toBeGreaterThan(math.max(Map.Coast.SeaDepth, Map.Rivers.MaxDepth)) -- 바닥 깊이 바이트 범위
 		end)
 

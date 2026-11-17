@@ -1,7 +1,7 @@
 --!nonstrict
 -- 3a단계 roads 변이 시험(계약 §9): 핵심 줄을 일부러 망가뜨린 사본(tests/support/Mutate)이 "잡히는지" 확인한다.
 -- 각 변이체마다 같은 검사 묶음을 원본과 변이체에 적용해, 원본은 전부 통과하고 변이체는 지정한 검사 이름에서 실패해야 한다.
--- 변이: ① 연결 검사 삭제(isConnected, 고립 노드 오류) ② 다리 길이 상한 무시 ③ 바다 셀 허용 ④(덤) 폭 넓은 강 건너기 허용.
+-- 변이: ① 연결 검사 삭제(isConnected, 고립 노드 오류) ② 다리 길이 상한 무시 ③ 바다 셀 허용 ④(덤) 폭 넓은 강 건너기 허용 ⑤ 장애물 무시 ⑥ 항행 물길 다리 비용(D-377 NavBridgeCost) 무시.
 -- 검사 묶음은 roadnetwork.spec 의 핵심 규칙을 모듈 인자로 다시 쓴 것이다(작은 고정 입력).
 return function(t)
 	local Mutate = require("../../support/Mutate")
@@ -39,6 +39,7 @@ return function(t)
 				LandCost = 1,
 				RiverCost = 8,
 				WideRiverWidth = opts.Wide or 400,
+				NavBridgeCost = opts.NavBridgeCost,
 				MaxRetries = 4,
 			},
 		}
@@ -300,6 +301,35 @@ return function(t)
 					checks,
 					NAME_ANCHOR
 				)
+			end
+		)
+	end)
+
+	-- ===== ⑥ 항행 물길 다리 비용 무시(D-377) =====
+	t.describe("변이: 항행 물길 위 다리 비용 무시", function()
+		local NAME_NAV =
+			"항행 물길(폭 >= NavMinWidth) 위 다리는 비싸서 폭이 좁은 상류(항행 불가)로 돌아 건넌다"
+		-- 폭 100(북) → 300(남)으로 벌어지는 세로 강(폭 250 = z 500). 두 노드는 z = 775(폭 277.5, 항행 가능)의 서·동쪽
+		local FUNNEL = { { X = 0.5, Z = 0, Width = 100 }, { X = 0.5, Z = 1, Width = 300 } }
+		local checks = {
+			{
+				NAME_NAV,
+				function(M)
+					local w = world({ River = FUNNEL, MaxBridge = 400, NavBridgeCost = 40 })
+					local ok, roads = try(M, w, { node("Hub:West", -575, 775), node("Town:East", 625, 775) })
+					if not ok or #roads.Bridges ~= 1 then
+						return false
+					end
+					local bridge = roads.Bridges[1]
+					return bridge.A.z < 500 and bridge.B.z < 500 -- 폭 250 이 되는 z = 500 보다 북쪽에서 건넌다
+				end,
+			},
+		}
+
+		t.test(
+			"비용 항을 지운 변이체는 '항행 물길 위 다리는 비싸서 돌아 건넌다' 검사에서 잡힌다",
+			function()
+				expectCaught("cost += cell * landCost * navBridgeCost", "cost += 0", checks, NAME_NAV)
 			end
 		)
 	end)

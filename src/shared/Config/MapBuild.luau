@@ -39,7 +39,7 @@ return {
 		LandMaterial = "Grass", -- 임시값: 육지 재질(Enum.Material 항목 이름). 색은 바꾸지 않는다(SetMaterialColor 쓰지 않음)
 		BedMaterial = "Sand", -- 임시값: 바다·강 바닥 재질(Enum.Material 항목 이름)
 		MaxOps = 4000, -- 임시값: 연산(Block + Voxels) 개수 상한. 넘으면 계획 생성이 error
-		MaxVoxelCells = 16000000, -- 임시값: WriteVoxels 로 쓰는 복셀 칸 수 합계 상한. 넘으면 error
+		MaxVoxelCells = 24000000, -- 임시값(D-377: 새 맵은 물길·해안이 길어 1600만 → 2400만. 2단계 높이 지형에서 다시 잰다): WriteVoxels 로 쓰는 복셀 칸 수 합계 상한. 넘으면 error
 		VoxelChunkTimeWarnSeconds = 2, -- 임시값: WriteVoxels 한 번이 이보다 오래 걸리면 경고 로그(측정용)
 		VoxelCostCells = 4096, -- 임시값: 진행률·시간 분할에서 Voxels 연산 하나의 비용 = 칸 수 / 이 값(Block 한 개 = 비용 1)
 	},

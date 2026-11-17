@@ -1,7 +1,8 @@
 --!nonstrict
 -- 3a단계 roads: 실제 지형(Config.Map 의 해안·강, 기본 래스터 20 studs)에서 RoadNetwork 시나리오. 계약: docs/stages/stage-3a.md §3.7, §9.
--- 사양: "도로가 도시·마을·기지를 잇는다." + 큰 강(하류 넓음·지류 좁음)·동쪽 바다 → 다리 위치와 길이, 바다 위 도로 없음, 결정성.
--- 노드는 사양 좌표를 바탕으로 고정한 목록이다(실제 허브·마을 위치는 layout 패키지가 정한다. 여기서는 도로망만 시험한다).
+-- 사양: "도로가 도시·마을·기지를 잇는다." + 물길(Main 큰 강·Lake 호수·Canal 수로·StreamWest/StreamNorth 지류)·동쪽·남쪽 바다·내해 → 다리 위치와 길이, 바다 위 도로 없음, 결정성.
+-- D-377 새 규칙: 다리는 항행 가능한 물길(폭 ≥ NavMinWidth) 위를 지나면 Roads.NavBridgeCost 만큼 비싸서 되도록 피하고, MaxBridgeLength(420) 보다 긴 다리·폭 WideRiverWidth 이상인 물길(호수·큰 강 하류)을 건너는 다리는 없다.
+-- 노드는 새 맵의 육지 위 고정 목록이다(실제 허브·마을 위치는 layout 패키지가 정한다. 여기서는 도로망만 시험한다). 도시 허브 6(구역마다), 기지 정문 5, 마을 13.
 return function(t)
 	local RoadNetwork = t.load("shared/Logic/RoadNetwork")
 	local Coast = t.load("shared/Logic/Coast")
@@ -14,30 +15,35 @@ return function(t)
 	local Kit = { Coast = Coast, River = River, NavMask = NavMask }
 	local SIZE = Map.Size
 
-	-- 노드 목록(정규화 좌표): 도시 허브 4(구역 중심), 기지 정문 5(기지 가까이), 마을 13
+	-- 노드 목록(정규화 좌표). 새 맵(D-377)의 육지 위에서 정한다:
+	--   허브 = Config.Map.Cities.Zones 여섯 구역의 중심 근처(구역마다 하나. 항구 도시 둑 둘은 큰 강 하구 양안, 내해 도시는 만 머리 북쪽·동쪽·서쪽 둑, 호수 도시는 호수 동쪽)
+	--   정문 = Config.Map.Bases 다섯 기지의 정문 쪽(GateSide, 기지 사각형 바깥)
+	--   마을 13곳 = 서쪽 산지·북쪽 구릉·큰 강 남북·수로 양쪽·내해 서쪽·동쪽 둑·남해안 등 아무 육지 점. 섬 마을(Island)은 도로 노드가 없다(섬은 다리로 잇지 않는다)
 	local NODE_DEFS = {
-		{ "Hub:City1North", 0.5, 0.3 },
-		{ "Hub:City1South", 0.57, 0.565 },
-		{ "Hub:City1West", 0.225, 0.465 },
-		{ "Hub:City2", 0.18, 0.85 },
-		{ "Gate:BaseNorth", 0.55, 0.12 },
-		{ "Gate:BaseNorthwest", 0.13, 0.45 },
-		{ "Gate:BaseSouthwest", 0.42, 0.76 },
-		{ "Gate:BaseAir", 0.6, 0.87 },
-		{ "Gate:BaseNaval", 0.74, 0.68 },
-		{ "Town:T01", 0.1, 0.15 },
-		{ "Town:T02", 0.3, 0.1 },
-		{ "Town:T03", 0.7, 0.12 },
-		{ "Town:T04", 0.05, 0.3 },
-		{ "Town:T05", 0.15, 0.62 },
-		{ "Town:T06", 0.5, 0.7 },
-		{ "Town:T07", 0.6, 0.78 },
-		{ "Town:T08", 0.3, 0.9 },
-		{ "Town:T09", 0.45, 0.95 },
-		{ "Town:T10", 0.9, 0.97 },
-		{ "Town:T11", 0.2, 0.2 },
-		{ "Town:T12", 0.1, 0.55 },
-		{ "Town:T13", 0.7, 0.58 },
+		{ "Hub:HarborNorth", 0.7, 0.22 },
+		{ "Hub:HarborSouth", 0.7, 0.37 },
+		{ "Hub:InnerEast", 0.63, 0.585 },
+		{ "Hub:InnerNorth", 0.52, 0.46 },
+		{ "Hub:InnerWest", 0.42, 0.63 },
+		{ "Hub:LakeCity", 0.34, 0.23 },
+		{ "Gate:BaseNorth", 0.5, 0.09 },
+		{ "Gate:BaseNorthwest", 0.123, 0.5 },
+		{ "Gate:BaseAir", 0.2, 0.757 },
+		{ "Gate:BaseSouthwest", 0.36, 0.76 },
+		{ "Gate:BaseNaval", 0.76, 0.6 },
+		{ "Town:T01", 0.1, 0.12 },
+		{ "Town:T02", 0.3, 0.08 },
+		{ "Town:T03", 0.7, 0.08 },
+		{ "Town:T04", 0.05, 0.28 },
+		{ "Town:T05", 0.16, 0.62 },
+		{ "Town:T06", 0.5, 0.38 },
+		{ "Town:T07", 0.34, 0.42 },
+		{ "Town:T08", 0.28, 0.65 },
+		{ "Town:T09", 0.3, 0.84 },
+		{ "Town:T10", 0.7, 0.78 },
+		{ "Town:T11", 0.72, 0.5 },
+		{ "Town:T12", 0.05, 0.55 },
+		{ "Town:T13", 0.1, 0.82 },
 	}
 
 	local function makeNodes()
@@ -59,7 +65,8 @@ return function(t)
 	-- 지형 + 도로를 만든다(configuration 마다 한 번)
 	local function setup(cfg)
 		local coast, rivers = Coast.build(cfg), River.build(cfg)
-		local water = NavMask.build(cfg, coast, rivers)
+		-- 5번째 인자 = Coast 모듈: 새 래스터 규칙(동·남쪽 바다·내해, 섬 제외)
+		local water = NavMask.build(cfg, coast, rivers, nil, Coast)
 		local ctx = { Cfg = cfg, Kit = Kit, Coast = coast, Rivers = rivers, Water = water, Step = function() end }
 		local nodes = makeNodes()
 		local startedAt = os.clock()
@@ -82,6 +89,43 @@ return function(t)
 		for k = 0, m do
 			fn(a.x + dx * k / m, a.z + dz * k / m)
 		end
+	end
+
+	-- 다리 선분 위 표본(4 studs 간격)에서 만나는 가장 넓은 물길의 폭과 그 물길 Id
+	local function widestUnder(w, bridge)
+		local widest, riverId = 0, nil
+		samplesOf(bridge.A, bridge.B, 4, function(x, z)
+			local hit = River.query(w.Rivers, x, z)
+			if hit ~= nil and hit.Inside and hit.Width > widest then
+				widest, riverId = hit.Width, hit.RiverId
+			end
+		end)
+		return widest, riverId
+	end
+
+	-- 항행 가능한 물길(폭 >= NavMinWidth)을 건너는 다리 수와 그 다리 길이 합
+	local function navigableBridges(w)
+		local count, length = 0, 0
+		for _, b in w.Roads.Bridges do
+			if widestUnder(w, b) >= w.Cfg.NavMinWidth then
+				count += 1
+				length += b.Length
+			end
+		end
+		return count, length
+	end
+
+	-- 큰 강(Main)의 폭이 WideRiverWidth 에 처음 이르는 월드 x(제어점 사이 선형 보간). 이 동쪽(하구 쪽)은 다리를 놓을 수 없다.
+	local function mainWideX(cfg)
+		local points = cfg.Rivers.Main.Points
+		for i = 1, #points - 1 do
+			local a, b = points[i], points[i + 1]
+			if a.Width < cfg.Roads.WideRiverWidth and b.Width >= cfg.Roads.WideRiverWidth then
+				local u = (cfg.Roads.WideRiverWidth - a.Width) / (b.Width - a.Width)
+				return ((a.X + (b.X - a.X) * u) - 0.5) * cfg.Size
+			end
+		end
+		error("Main 의 폭이 WideRiverWidth 에 이르는 구간이 없다")
 	end
 
 	local function isWet(w, x, z)
@@ -164,8 +208,8 @@ return function(t)
 					local bad = 0
 					for _, s in roads.Segments do
 						samplesOf(s.A, s.B, 3, function(x, z)
-							if isWet(w, x, z) then
-								bad += 1
+							if isWet(w, x, z) or Coast.islandAt(w.Coast, x, z) ~= nil then
+								bad += 1 -- 물 위이거나 섬 위(섬은 다리로 잇지 않는다: 노드가 모두 본토에 있으니 도로도 본토에만 있다)
 							end
 						end)
 						expect(math.abs(s.A.x)).toBeLessThanOrEqual(SIZE / 2)
@@ -177,20 +221,25 @@ return function(t)
 						expect(Coast.isSea(w.Coast, b.B.x, b.B.z)).toBe(false)
 						samplesOf(b.A, b.B, 3, function(x, z)
 							expect(Coast.isSea(w.Coast, x, z)).toBe(false)
+							expect(Coast.islandAt(w.Coast, x, z)).toBeNil()
 						end)
 					end
 				end
 			)
 
 			t.test(
-				"다리는 강 위에서만: 양 끝은 육지, 가운데는 강 위, 길이 ≤ MaxBridgeLength, 폭이 넓은 하류는 건너지 않는다",
+				"다리는 물길 위에서만: 양 끝은 육지, 가운데는 물길 위, 길이 <= MaxBridgeLength, 폭이 넓은 호수·하류는 건너지 않는다",
 				function()
-					expect(#roads.Bridges).toBeGreaterThan(0) -- 북쪽·남쪽을 잇는 도로는 강을 건넌다
+					expect(#roads.Bridges).toBeGreaterThan(0) -- 큰 강·수로 양쪽을 잇는 도로는 물길을 건넌다
 					expect(#roads.Bridges).toBeLessThanOrEqual(cfg.Budget.MaxBridges)
+					local known = {}
+					for _, id in cfg.Rivers.Order do
+						known[id] = true
+					end
 					for _, b in roads.Bridges do
 						expect(isWet(w, b.A.x, b.A.z)).toBe(false)
 						expect(isWet(w, b.B.x, b.B.z)).toBe(false)
-						expect(b.Length).toBeLessThanOrEqual(cfg.MaxBridgeLength)
+						expect(b.Length).toBeLessThanOrEqual(cfg.MaxBridgeLength) -- 420
 						expect(b.Width).toBe(cfg.Roads.BridgeWidth)
 						expect(b.A.x == b.B.x or b.A.z == b.B.z).toBe(true)
 						expect(math.abs(b.Length - (math.abs(b.B.x - b.A.x) + math.abs(b.B.z - b.A.z)))).toBeLessThan(
@@ -198,16 +247,59 @@ return function(t)
 						)
 						local middle = { x = (b.A.x + b.B.x) / 2, z = (b.A.z + b.B.z) / 2 }
 						expect(River.isRiver(w.Rivers, middle.x, middle.z)).toBe(true)
-						local widest = 0
-						samplesOf(b.A, b.B, 4, function(x, z)
-							local hit = River.query(w.Rivers, x, z)
-							if hit ~= nil and hit.Inside and hit.Width > widest then
-								widest = hit.Width
-							end
-						end)
+						local widest, widestId = widestUnder(w, b)
 						expect(widest).toBeLessThan(cfg.Roads.WideRiverWidth)
-						expect(b.RiverId == "Main" or b.RiverId == "Tributary").toBe(true)
+						-- 다리가 건너는 물길 Id 는 실제 물길 이름이고 호수(폭 1600)는 아니다
+						expect(known[b.RiverId]).toBe(true)
+						expect(b.RiverId ~= "Lake").toBe(true)
+						expect(b.RiverId).toBe(widestId)
 					end
+				end
+			)
+
+			t.test(
+				"큰 강 하구(폭 >= WideRiverWidth)는 건너지 않는다: Main 다리는 전부 그보다 상류이고, 그래도 하구 양안 허브는 도로로 이어진다",
+				function()
+					local wideX = mainWideX(cfg)
+					local mainBridges = 0
+					for _, b in roads.Bridges do
+						if b.RiverId == "Main" then
+							mainBridges += 1
+							expect(math.max(b.A.x, b.B.x)).toBeLessThan(wideX)
+						end
+					end
+					expect(mainBridges).toBeGreaterThan(0)
+					-- 항구 도시 북쪽·남쪽 둑 허브는 하구(폭 500 쯤)를 사이에 둔 노드이고, 둘 다 연결 그래프 안에 있다
+					local north, south
+					for _, n in roads.Nodes do
+						if n.Id == "Hub:HarborNorth" then
+							north = n
+						elseif n.Id == "Hub:HarborSouth" then
+							south = n
+						end
+					end
+					expect(north).never.toBeNil()
+					expect(south).never.toBeNil()
+					expect(north.x).toBeGreaterThan(wideX)
+					expect(south.x).toBeGreaterThan(wideX)
+					local between = River.query(w.Rivers, (north.x + south.x) / 2, (north.z + south.z) / 2)
+					expect(between).never.toBeNil()
+					expect(between.Inside).toBe(true)
+					expect(between.Width).toBeGreaterThanOrEqual(cfg.Roads.WideRiverWidth)
+					expect(RoadNetwork.isConnected(roads)).toBe(true)
+				end
+			)
+
+			t.test(
+				"항행 물길 위 다리는 비싸서 되도록 적다: 항행 다리 >= 1(큰 강·수로가 땅을 가른다)이고, NavBridgeCost 를 0 으로 하면 더 많고 더 길다",
+				function()
+					local count, length = navigableBridges(w)
+					expect(count).toBeGreaterThanOrEqual(1)
+					local free = TestConfig.withSeed(cfg, cfg.Seed) -- 깊은 복사본
+					free.Roads.NavBridgeCost = 0
+					local freeCount, freeLength = navigableBridges(setup(free))
+					expect(count).toBeLessThan(freeCount)
+					expect(length).toBeLessThan(freeLength)
 				end
 			)
 

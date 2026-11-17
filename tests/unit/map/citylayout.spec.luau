@@ -24,7 +24,7 @@ return function(t)
 
 	local coast = Kit.Coast.build(Map)
 	local rivers = Kit.River.build(Map)
-	local water = Kit.NavMask.build(Map, coast, rivers)
+	local water = Kit.NavMask.build(Map, coast, rivers, nil, Kit.Coast)
 	local stepCalls = 0
 
 	-- 같은 지형(geo)을 쓰고 설정·시드만 다른 ctx
@@ -49,16 +49,16 @@ return function(t)
 		stepCalls += 1
 	end)
 	local zones = CityLayout.zones(Map)
-	-- 작은 고정 간선: 도시1 남쪽 구역을 가로지르는 도로와, 북쪽 구역에서 강을 건너는 다리
+	-- 작은 고정 간선: 항구 북쪽 구역을 가로지르는 도로와, 호수 도시를 가로지르는 다리
 	local roads = {
 		Segments = {
-			{ Id = "RA00001", Kind = "Arterial", A = { x = -600, z = 650 }, B = { x = 2400, z = 650 }, Width = 20 },
+			{ Id = "RA00001", Kind = "Arterial", A = { x = 1300, z = -3000 }, B = { x = 2800, z = -3000 }, Width = 20 },
 		},
 		Bridges = {
 			{
 				Id = "BR001",
-				A = { x = -1000, z = -1500 },
-				B = { x = -1000, z = -500 },
+				A = { x = -1500, z = -3000 },
+				B = { x = -1500, z = -2000 },
 				Width = 20,
 				Length = 1000,
 				RiverId = "Main",
@@ -71,6 +71,7 @@ return function(t)
 	local built = CityLayout.build(ctx, zones, roads)
 	local buildings = built.Buildings
 	local clearance = Map.Cities.RoadClearance
+	local MIN_BUILDINGS_PER_ZONE = 15 -- 가장 작은 구역(내해 서쪽 둑 700x700 에서 물을 뺀 곳)도 이 정도는 짓는다
 
 	local function rectOf(b)
 		return Geom.rectFromCenter(b.Center.x, b.Center.z, b.Size.w, b.Size.d, b.Yaw)
@@ -80,24 +81,23 @@ return function(t)
 		return Kit.Coast.isSea(coast, x, z) or Kit.River.isRiver(rivers, x, z) or Kit.NavMask.classAt(water, x, z) ~= 0
 	end
 
-	t.describe("도시 구역: 사양 사각형 4개", function()
+	t.describe("도시 구역: 대도시 3곳(D-377, 물길이 가르는 도시는 둑마다 구역)", function()
 		local expected = {
-			{ "City1North", "City1", -2700, -2900, 2700, -1100 },
-			{ "City1South", "City1", -1300, 0, 2700, 1300 },
-			{ "City1West", "City1", -3200, -1700, -2300, 1000 },
-			{ "City2", "City2", -4600, 2300, -1800, 4700 },
+			{ "HarborNorth", "Harbor", 1200, -3400, 3000, -2250 },
+			{ "HarborSouth", "Harbor", 1200, -1550, 3000, -1000 },
+			{ "InnerNorth", "Inner", -1200, -600, 1600, -50 },
+			{ "InnerEast", "Inner", 1050, 50, 1600, 1600 },
+			{ "InnerWest", "Inner", -1200, 900, -500, 1600 },
+			{ "LakeCity", "Lake", -2200, -3500, -1000, -1800 },
 		}
-		t.test(
-			"대도시1(강 북쪽·강 남쪽·지류 서쪽)과 대도시2 의 월드 사각형이 사양 좌표 × Size 와 같다",
-			function()
-				expect(#zones).toBe(4)
-				for i, e in expected do
-					expect(zones[i].Id).toBe(e[1])
-					expect(zones[i].City).toBe(e[2])
-					expect(zones[i].Rect).toEqual({ x0 = e[3], z0 = e[4], x1 = e[5], z1 = e[6] })
-				end
+		t.test("항구·내해·호수 도시의 월드 사각형이 사양 좌표 × Size 와 같다", function()
+			expect(#zones).toBe(6)
+			for i, e in expected do
+				expect(zones[i].Id).toBe(e[1])
+				expect(zones[i].City).toBe(e[2])
+				expect(zones[i].Rect).toEqual({ x0 = e[3], z0 = e[4], x1 = e[5], z1 = e[6] })
 			end
-		)
+		end)
 
 		t.test("입력(roads·zones)을 고치지 않는다", function()
 			expect(roads).toEqual(roadsBefore)
@@ -144,11 +144,35 @@ return function(t)
 		)
 
 		t.test(
-			"허브는 구역 중심에서 가장 가까운 교차점이다(구역 중심이 교차점이면 그 점)",
+			"허브는 구역 중심에서 가장 가까운 교차점이다(그 구역의 가로·세로 거리가 모두 지나는 점 중에서 다시 찾아 비교)",
 			function()
-				expect({ hubs[1].x, hubs[1].z }).toEqual({ -100, -2100 })
-				expect({ hubs[2].x, hubs[2].z }).toEqual({ 700, 600 })
-				expect({ hubs[4].x, hubs[4].z }).toEqual({ -3200, 3500 })
+				for i, hub in hubs do
+					local rect = zones[i].Rect
+					local cx, cz = (rect.x0 + rect.x1) / 2, (rect.z0 + rect.z1) / 2
+					local mine = {}
+					for _, s in streets do
+						if string.find(s.Id, "CS:" .. zones[i].Id .. "-", 1, true) == 1 then
+							table.insert(mine, s)
+						end
+					end
+					local best = math.huge
+					for _, v in mine do
+						if v.A.x == v.B.x then
+							for _, h in mine do
+								if
+									h.A.z == h.B.z
+									and v.A.x >= h.A.x
+									and v.A.x <= h.B.x
+									and h.A.z >= v.A.z
+									and h.A.z <= v.B.z
+								then
+									best = math.min(best, math.sqrt((v.A.x - cx) ^ 2 + (h.A.z - cz) ^ 2))
+								end
+							end
+						end
+					end
+					expect(math.sqrt((hub.x - cx) ^ 2 + (hub.z - cz) ^ 2)).toBeNear(best, 1e-6)
+				end
 			end
 		)
 
@@ -207,7 +231,7 @@ return function(t)
 
 	t.describe("건물", function()
 		t.test(
-			'구역마다 건물이 있고(강을 둘러싼 도시1 의 북·남·서쪽, 도시2) Id 는 "<구역ID>-<4자리>" 이며 유일하다',
+			'구역마다 건물이 있고(항구 북·남, 내해 북·동·서, 호수 도시) Id 는 "<구역ID>-<4자리>" 이며 유일하다',
 			function()
 				local seen, perZone = {}, {}
 				for _, b in buildings do
@@ -218,7 +242,7 @@ return function(t)
 					expect(string.sub(b.Id, 1, #b.Zone + 1)).toBe(b.Zone .. "-")
 				end
 				for _, z in zones do
-					expect(perZone[z.Id] or 0).toBeGreaterThan(100)
+					expect(perZone[z.Id] or 0).toBeGreaterThan(MIN_BUILDINGS_PER_ZONE)
 				end
 			end
 		)

@@ -22,7 +22,7 @@ return function(t)
 
 	local coast = Kit.Coast.build(Map)
 	local rivers = Kit.River.build(Map)
-	local water = Kit.NavMask.build(Map, coast, rivers)
+	local water = Kit.NavMask.build(Map, coast, rivers, nil, Kit.Coast)
 
 	local function ctxFor(cfg)
 		return {
@@ -196,7 +196,7 @@ return function(t)
 
 	t.describe("spotChecker: 규칙별 경계", function()
 		local empty = ForestLayout.spotChecker(ctx, {})
-		local FREE_X, FREE_Z = -4500, 4800 -- 도시 2 보다 남서쪽 구석의 육지
+		local FREE_X, FREE_Z = -4500, 2300 -- 서쪽 가장자리의 육지(남쪽 해안 z 0.88 위, 서쪽 산지 남쪽)
 
 		t.test("장애물이 없으면 육지 점은 통과하고 맵 밖은 거부한다", function()
 			expect(Kit.NavMask.classAt(water, FREE_X, FREE_Z)).toBe(0)
@@ -206,19 +206,20 @@ return function(t)
 		end)
 
 		t.test("바다 위·해안 WaterBuffer 안은 거부, 충분히 안쪽 육지는 통과", function()
-			expect(empty(3000, 2000)).toBe(false)
-			expect(empty(2700 - forest.WaterBuffer + 5, 2000)).toBe(false)
-			expect(empty(2700 - forest.WaterBuffer - water.CellSize - 5, 2000)).toBe(true)
+			local shore = Kit.Coast.shoreX(coast, 2000) -- 해안선은 불규칙해서 그 z 의 값을 읽는다
+			expect(empty(3050, 2000)).toBe(false)
+			expect(empty(shore - forest.WaterBuffer + 5, 2000)).toBe(false)
+			expect(empty(shore - forest.WaterBuffer - water.CellSize - 5, 2000)).toBe(true)
 		end)
 
 		t.test("도시 구역: 안은 거부, CityBuffer 직전은 거부, 직후는 통과", function()
 			local check = ForestLayout.spotChecker(
 				ctx,
-				{ Zones = { { Id = "Z", City = "C", Rect = { x0 = -4000, z0 = 3000, x1 = -3000, z1 = 3500 } } } }
+				{ Zones = { { Id = "Z", City = "C", Rect = { x0 = -4000, z0 = 500, x1 = -3000, z1 = 1000 } } } }
 			)
-			expect(check(-3500, 3200)).toBe(false)
-			expect(check(-3000 + forest.CityBuffer - 1, 3200)).toBe(false)
-			expect(check(-3000 + forest.CityBuffer + 1, 3200)).toBe(true)
+			expect(check(-3500, 700)).toBe(false)
+			expect(check(-3000 + forest.CityBuffer - 1, 700)).toBe(false)
+			expect(check(-3000 + forest.CityBuffer + 1, 700)).toBe(true)
 		end)
 
 		t.test("마을: 반경 + TownBuffer 직전은 거부, 직후는 통과", function()
@@ -232,31 +233,31 @@ return function(t)
 		end)
 
 		t.test("기지: 사각형 안은 거부, BaseBuffer 직전은 거부, 직후는 통과", function()
-			local base = { Center = { x = -3500, z = 4000 }, Yaw = 0, Footprint = { w = 200, d = 200 } }
+			local base = { Center = { x = -3500, z = 1500 }, Yaw = 0, Footprint = { w = 200, d = 200 } }
 			local check = ForestLayout.spotChecker(ctx, { Bases = { base } })
-			expect(check(-3500, 4000)).toBe(false)
-			expect(check(-3400 + forest.BaseBuffer - 1, 4000)).toBe(false)
-			expect(check(-3400 + forest.BaseBuffer + 1, 4000)).toBe(true)
+			expect(check(-3500, 1500)).toBe(false)
+			expect(check(-3400 + forest.BaseBuffer - 1, 1500)).toBe(false)
+			expect(check(-3400 + forest.BaseBuffer + 1, 1500)).toBe(true)
 		end)
 
 		t.test("건물: CityBuffer 직전은 거부, 직후는 통과", function()
-			local building = { Center = { x = -3500, z = 4000 }, Yaw = 90, Size = { w = 40, d = 20 } } -- 90도 → 월드 20 × 40
+			local building = { Center = { x = -3500, z = 1500 }, Yaw = 90, Size = { w = 40, d = 20 } } -- 90도 → 월드 20 × 40
 			local check = ForestLayout.spotChecker(ctx, { Buildings = { building } })
-			expect(check(-3500 + 10 + forest.CityBuffer - 1, 4000)).toBe(false)
-			expect(check(-3500 + 10 + forest.CityBuffer + 1, 4000)).toBe(true)
-			expect(check(-3500, 4000 + 20 + forest.CityBuffer - 1)).toBe(false)
-			expect(check(-3500, 4000 + 20 + forest.CityBuffer + 1)).toBe(true)
+			expect(check(-3500 + 10 + forest.CityBuffer - 1, 1500)).toBe(false)
+			expect(check(-3500 + 10 + forest.CityBuffer + 1, 1500)).toBe(true)
+			expect(check(-3500, 1500 + 20 + forest.CityBuffer - 1)).toBe(false)
+			expect(check(-3500, 1500 + 20 + forest.CityBuffer + 1)).toBe(true)
 		end)
 
 		t.test("도로·다리: 반폭 + RoadBuffer 직전은 거부, 직후는 통과", function()
-			local road = { A = { x = -4000, z = 4000 }, B = { x = -3000, z = 4000 }, Width = 20 }
-			local bridge = { A = { x = -4000, z = 3000 }, B = { x = -3000, z = 3000 }, Width = 30 }
+			local road = { A = { x = -4000, z = 1500 }, B = { x = -3000, z = 1500 }, Width = 20 }
+			local bridge = { A = { x = -4000, z = 1000 }, B = { x = -3000, z = 1000 }, Width = 30 }
 			local check = ForestLayout.spotChecker(ctx, { Roads = { Segments = { road }, Bridges = { bridge } } })
-			expect(check(-3500, 4000 + 10 + forest.RoadBuffer - 1)).toBe(false)
-			expect(check(-3500, 4000 + 10 + forest.RoadBuffer + 1)).toBe(true)
-			expect(check(-3500, 3000 + 15 + forest.RoadBuffer - 1)).toBe(false)
-			expect(check(-3500, 3000 + 15 + forest.RoadBuffer + 1)).toBe(true)
-			expect(check(-3500, 3000)).toBe(false)
+			expect(check(-3500, 1500 + 10 + forest.RoadBuffer - 1)).toBe(false)
+			expect(check(-3500, 1500 + 10 + forest.RoadBuffer + 1)).toBe(true)
+			expect(check(-3500, 1000 + 15 + forest.RoadBuffer - 1)).toBe(false)
+			expect(check(-3500, 1000 + 15 + forest.RoadBuffer + 1)).toBe(true)
+			expect(check(-3500, 1000)).toBe(false)
 		end)
 	end)
 

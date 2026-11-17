@@ -109,13 +109,35 @@ return function(t)
 		)
 
 		t.test(
-			"시드와 무관한 것(해안·강·도시 구역·기지 위치)은 시드가 달라도 같다(사양 좌표)",
+			"시드와 무관한 것(해안 제어점·강·도시 구역·기지 위치)은 시드가 달라도 같고, 해안·섬의 흔들림만 시드를 따른다",
 			function()
 				local a = build(fastCfg)
 				local b = build(TestConfig.withSeed(fastCfg, fastCfg.Seed + 1))
-				expect(a.Terrain.Coast).toEqual(b.Terrain.Coast)
+				-- D-377: 해안선·섬 모양의 불규칙한 흔들림(Jitter/Irregular)은 시드에서 뽑는다. 그래서 흔들린 꺾은선·섬 다각형·물 격자는 시드마다 다르지만
+				-- 사양 좌표인 제어점은 같고, 흔들림은 육지 쪽으로 0 ~ Amplitude 뿐이라 두 시드의 해안은 서로 Amplitude 안쪽에 있다
+				expect(a.Terrain.Coast.Control.East).toEqual(b.Terrain.Coast.Control.East)
+				expect(a.Terrain.Coast.Control.South).toEqual(b.Terrain.Coast.Control.South)
+				-- 만 제어점: 입구 두 점(처음·마지막)의 z 는 남쪽 해안선 위로 맞추므로 시드를 따르고, x 와 나머지 점은 사양 그대로다
+				local bayA, bayB = a.Terrain.Coast.Control.Bay, b.Terrain.Coast.Control.Bay
+				expect(#bayA).toBe(#bayB)
+				for i = 1, #bayA do
+					expect(bayA[i].x).toBe(bayB[i].x)
+					if i > 1 and i < #bayA then
+						expect(bayA[i].z).toBe(bayB[i].z)
+					end
+				end
+				expect(a.Terrain.Coast.Points).never.toEqual(b.Terrain.Coast.Points)
+				for z = -5000, 3800, 100 do
+					local ax, bx = Kit.Coast.shoreX(a.Terrain.Coast, z), Kit.Coast.shoreX(b.Terrain.Coast, z)
+					expect(math.abs(ax - bx)).toBeLessThanOrEqual(fastCfg.Coast.Jitter.Amplitude + 1e-6)
+				end
+				-- 물 격자가 시드마다 다른 것은 해안 흔들림 때문이다. 해안과 무관한 강 한가운데·육지 표본은 같은 분류다
+				for _, probe in { { -500, -2000 }, { -4700, -1000 }, { 0, -4000 }, { -2800, -2500 } } do
+					expect(Kit.NavMask.classAt(a.Terrain.Water, probe[1], probe[2])).toBe(
+						Kit.NavMask.classAt(b.Terrain.Water, probe[1], probe[2])
+					)
+				end
 				expect(a.Terrain.Rivers).toEqual(b.Terrain.Rivers)
-				expect(a.Terrain.Water).toEqual(b.Terrain.Water)
 				expect(a.Zones).toEqual(b.Zones)
 				for i, base in a.Bases do
 					expect(base.Center).toEqual(b.Bases[i].Center)

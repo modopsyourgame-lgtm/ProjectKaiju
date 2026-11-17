@@ -22,7 +22,7 @@ return function(t)
 			if cellSize ~= nil then
 				cfg.Raster.CellSize = cellSize
 			end
-			local grid = Kit.NavMask.build(cfg, Kit.Coast.build(cfg), Kit.River.build(cfg))
+			local grid = Kit.NavMask.build(cfg, Kit.Coast.build(cfg), Kit.River.build(cfg), nil, Kit.Coast)
 			local mask = NavPack.decode(NavPack.encode(grid, NAV_CLASSES), Ship.NavMaskNet.MaxPayloadChars)
 			cache[name] = { Grid = grid, Mask = mask }
 		end
@@ -106,6 +106,28 @@ return function(t)
 				expect(navigableCells).toBeGreaterThan(0) -- 바다가 있다
 				expect(navigableCells).toBeLessThan(totalCells) -- 육지도 있다(시험이 한쪽만 보지 않게)
 			end)
+
+			t.test(
+				"새 맵(D-377): 남쪽 바다·내해·호수·수로는 항행 가능, 세 섬 안·서쪽 육지는 불가 — 클라이언트 탐침(NavPack)이 서버 판정과 같다",
+				function()
+					local grid, mask = gridFor("coarse")
+					-- 월드 좌표 = (정규화 - 0.5) × 10000. 셀 100 래스터의 셀 중심에 놓이는 점을 고른다
+					local cases = {
+						{ "남쪽 바다 (0.30, 0.95)", -2000, 4500, true },
+						{ "내해(만) 한가운데 (0.52, 0.65)", 200, 1500, true },
+						{ "북서 호수 중심 (0.22, 0.25)", -2800, -2500, true },
+						{ "수로 중심선 (0.30, 0.55)", -2000, 500, true },
+						{ "동쪽 바다 (0.90, 0.40)", 4000, -1000, true },
+						{ "소형 섬 IslandNE 안 (0.90, 0.20)", 4000, -3000, false },
+						{ "중형 섬 IslandE 안 (0.92, 0.62)", 4200, 1200, false },
+						{ "소형 섬 IslandSE 안 (0.85, 0.95)", 3500, 4500, false },
+						{ "서쪽 육지 (0.10, 0.70)", -4000, 2000, false },
+					}
+					for _, case in cases do
+						expect({ case[1], agree(grid, mask, case[2], case[3]) }).toEqual({ case[1], case[4] })
+					end
+				end
+			)
 
 			t.test(
 				"항행 가능 비트 수 = 격자에서 Sea·RiverNavigable 인 셀 수, 격자 크기·원점·셀 크기도 그대로",
@@ -194,7 +216,7 @@ return function(t)
 						},
 					},
 				}
-				return Kit.NavMask.build(cfg, Kit.Coast.build(cfg), Kit.River.build(cfg))
+				return Kit.NavMask.build(cfg, Kit.Coast.build(cfg), Kit.River.build(cfg), nil, Kit.Coast)
 			end
 
 			t.test(
@@ -215,7 +237,7 @@ return function(t)
 	t.describe("기본 설정 전체 래스터(셀 20 studs, 500 × 500)", function()
 		t.test("압축 크기는 전송 상한 안이고 모든 셀 중심에서 서버 판정과 일치", function()
 			local cfg = TestConfig.default()
-			local grid = Kit.NavMask.build(cfg, Kit.Coast.build(cfg), Kit.River.build(cfg))
+			local grid = Kit.NavMask.build(cfg, Kit.Coast.build(cfg), Kit.River.build(cfg), nil, Kit.Coast)
 			local packed = NavPack.encode(grid, NAV_CLASSES)
 			expect(#packed.Data).toBe(math.ceil(NavPack.byteCount(grid.Cols, grid.Rows) / 3) * 4)
 			expect(#packed.Data).toBeLessThan(Ship.NavMaskNet.MaxPayloadChars)

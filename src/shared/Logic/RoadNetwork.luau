@@ -287,6 +287,8 @@ function RoadNetwork.build(ctx: any, nodes: { NodeInput }, obstacles: { Obstacle
 	local rows = cols
 	local origin = -half
 	local landCost, riverCost = rc.LandCost, rc.RiverCost
+	local navMinWidth = cfg.NavMinWidth or math.huge
+	local navBridgeCost = rc.NavBridgeCost or 0
 	local wideWidth = rc.WideRiverWidth
 	local maxBridge = cfg.MaxBridgeLength
 	-- 표본 간격: 셀 길이를 정수 n 으로 나눈다(셀 중심이 표본 격자 위에 놓이게). 간격 <= min(Raster.CellSize, 셀/4)/2
@@ -459,7 +461,7 @@ function RoadNetwork.build(ctx: any, nodes: { NodeInput }, obstacles: { Obstacle
 		error("RoadNetwork.build: 내부 오류: 이웃이 아닌 셀 " .. a .. " → " .. b)
 	end
 
-	type MoveInfo = { Blocked: boolean, Wet: number }
+	type MoveInfo = { Blocked: boolean, Wet: number, Navigable: boolean }
 	local moveCache: { [number]: MoveInfo } = {}
 	local function moveInfo(key: number): MoveInfo
 		local cached = moveCache[key]
@@ -473,11 +475,14 @@ function RoadNetwork.build(ctx: any, nodes: { NodeInput }, obstacles: { Obstacle
 		if vertical then
 			di, dj = 0, 1
 		end
-		local blocked, wetCount = false, 0
+		local blocked, wetCount, navigable = false, 0, false
 		for k = 0, n do
 			local wet = wetAtLattice(i0 + di * k, j0 + dj * k)
 			if wet ~= nil then
 				wetCount += 1
+				if wet.Kind == "River" and wet.Width >= navMinWidth then
+					navigable = true
+				end
 				if impassable(wet) then
 					blocked = true
 				end
@@ -497,7 +502,7 @@ function RoadNetwork.build(ctx: any, nodes: { NodeInput }, obstacles: { Obstacle
 				end
 			end
 		end
-		local info: MoveInfo = { Blocked = blocked, Wet = wetCount }
+		local info: MoveInfo = { Blocked = blocked, Wet = wetCount, Navigable = navigable }
 		moveCache[key] = info
 		return info
 	end
@@ -661,6 +666,9 @@ function RoadNetwork.build(ctx: any, nodes: { NodeInput }, obstacles: { Obstacle
 						continue
 					end
 					local cost = cell * landCost * (1 + (riverCost - 1) * info.Wet / (n + 1))
+					if info.Navigable then
+						cost += cell * landCost * navBridgeCost -- 항행 물길 위 다리는 상판이 높아(D-377) 되도록 적게 놓는다
+					end
 					if inUnion[key] then
 						cost *= discount
 					end

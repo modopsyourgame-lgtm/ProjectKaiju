@@ -449,10 +449,10 @@ return {
 		-- 기지 표시 이름. 키 = Config.Map.Bases 의 Id 전부(스펙이 검사). 임시 문구(디자인이 정해지면 교체).
 		Names = {
 			BaseNorth = "북부 기지",
-			BaseNorthwest = "북서 기지",
-			BaseSouthwest = "남서 기지",
+			BaseNorthwest = "서부 산악 기지",
+			BaseSouthwest = "내해 해군기지",
 			BaseAir = "공군기지",
-			BaseNaval = "해군기지",
+			BaseNaval = "동해안 해군기지",
 		},
 	},
 

@@ -328,7 +328,7 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 	progress("① geo: 해안·강·항행 마스크")
 	local coast = kit.Coast.build(cfg)
 	local rivers = kit.River.build(cfg)
-	local water = kit.NavMask.build(cfg, coast, rivers, step)
+	local water = kit.NavMask.build(cfg, coast, rivers, step, kit.Coast)
 	local reaches = kit.NavMask.reaches(cfg, rivers)
 	local ctx = makeCtx(cfg, kit, coast, rivers, water, step)
 
@@ -336,13 +336,8 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 	progress("② layout: 도시 구역·기지·마을 위치·허브")
 	local zones = kit.CityLayout.zones(cfg)
 	local bases = kit.BaseLayout.build(ctx)
-	-- 마을 후보는 Count + SpareCandidates 곳을 뽑는다(앞 Count 곳은 예비 없이 뽑은 것과 같다: 같은 스트림을 같은 순서로 쓴다).
-	local sitesCfg = table.clone(cfg)
-	sitesCfg.Towns = table.clone(cfg.Towns)
-	sitesCfg.Towns.Count = cfg.Towns.Count + cfg.Towns.SpareCandidates
-	local sitesCtx = table.clone(ctx)
-	sitesCtx.Cfg = sitesCfg
-	local candidates = kit.TownLayout.sites(sitesCtx, zones, bases)
+	-- 마을 후보: 지역 몫(해안·강가/섬/산지·구릉)마다 몫 + QuotaSpare 곳, 나머지는 어디든 + SpareCandidates 곳(TownLayout.sites). 쓸 자리는 TownLayout.active 가 고른다.
+	local candidates = kit.TownLayout.sites(ctx, zones, bases)
 	local hubs = kit.CityLayout.hubs(cfg, water, zones)
 
 	-- ③ 도로(노드 = 허브·마을 입구·기지 정문, Id 순) + 마을 집 배치.
@@ -356,22 +351,17 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 	local arterial: any
 	local townResult: any
 	for _ = 1, MAX_TOWN_ROAD_ROUNDS do
-		activeSites = {}
-		for _, site in candidates do
-			if #activeSites >= cfg.Towns.Count then
-				break
-			end
-			if not failedSites[site.Id] then
-				table.insert(activeSites, site)
-			end
-		end
+		activeSites = kit.TownLayout.active(cfg, candidates, failedSites)
 
 		local nodes: { any } = {}
 		for _, hub in hubs do
 			table.insert(nodes, { Id = "Hub:" .. hub.ZoneId, Kind = "Hub", x = hub.x, z = hub.z })
 		end
 		for _, site in activeSites do
-			table.insert(nodes, { Id = "Town:" .. site.Id, Kind = "Town", x = site.Entry.x, z = site.Entry.z })
+			-- 섬 마을은 도로로 잇지 않는다(섬은 다리로 잇지 않는다, D-377): 도로 노드가 없다
+			if not site.Island then
+				table.insert(nodes, { Id = "Town:" .. site.Id, Kind = "Town", x = site.Entry.x, z = site.Entry.z })
+			end
 		end
 		for _, base in bases do
 			table.insert(nodes, { Id = "Gate:" .. base.Id, Kind = "Gate", x = base.Gate.x, z = base.Gate.z })
@@ -694,26 +684,41 @@ local function checkSpecCoordinates(state: State)
 	local check = "사양 좌표(해안·강·도시 구역·기지)"
 	local size = cfg.Size
 
-	local coastPoints = plan.Terrain.Coast.Points
-	if #coastPoints ~= #cfg.Coast.Points then
-		fail(state, check, "해안선 점 수 " .. #coastPoints .. " ≠ Config " .. #cfg.Coast.Points)
-	else
-		for i, point in cfg.Coast.Points do
+	-- 해안선: 제어점(지터 전)이 Config 의 월드 변환과 같다. 동쪽·남쪽 해안선의 끝점(모서리)은 같다.
+	local coast = plan.Terrain.Coast
+	local function matchControl(name: string, control: { any }, def: { any })
+		if #control ~= #def then
+			fail(state, check, name .. " 제어점 수 " .. #control .. " ≠ Config " .. #def)
+			return
+		end
+		for i, point in def do
 			local x, z = space.toWorld(size, point.X, point.Z)
-			if not near(coastPoints[i].x, x) or not near(coastPoints[i].z, z) then
+			-- 만 입구 두 점의 z 는 남쪽 해안선 위로 맞춘 값이라 x 만 비교한다
+			if not near(control[i].x, x) or (name ~= "만" and not near(control[i].z, z)) then
 				fail(
 					state,
 					check,
-					"해안선 점 "
+					name
+						.. " 제어점 "
 						.. i
 						.. " 이 "
-						.. ptText(coastPoints[i].x, coastPoints[i].z)
+						.. ptText(control[i].x, control[i].z)
 						.. " (기대 "
 						.. ptText(x, z)
 						.. ")"
 				)
 			end
 		end
+	end
+	matchControl("동쪽 해안선", coast.Control.East, cfg.Coast.Points)
+	if cfg.Coast.South ~= nil then
+		matchControl("남쪽 해안선", coast.Control.South, cfg.Coast.South.Points)
+	end
+	if cfg.Coast.Bay ~= nil then
+		matchControl("만", coast.Control.Bay, cfg.Coast.Bay.Points)
+	end
+	if #coast.Islands ~= #(cfg.Coast.Islands or {}) then
+		fail(state, check, "섬 수 " .. #coast.Islands .. " ≠ Config " .. #(cfg.Coast.Islands or {}))
 	end
 
 	if #plan.Terrain.Rivers ~= #cfg.Rivers.Order then
@@ -1026,7 +1031,7 @@ local function checkTowns(state: State)
 			end
 		end
 		-- 물: 마을 중심 둘레(반경 + WaterBuffer) 정사각 범위에 물 셀이 없다
-		local reach = town.Radius + towns.WaterBuffer
+		local reach = town.Radius + (if town.Island then towns.IslandWaterBuffer else towns.WaterBuffer)
 		local x, z, class = firstWaterCell(state, {
 			x0 = town.Center.x - reach,
 			z0 = town.Center.z - reach,
@@ -1044,6 +1049,23 @@ local function checkTowns(state: State)
 					.. ") "
 					.. ptText(x, z)
 					.. " 와 WaterBuffer 이내다"
+			)
+		end
+	end
+	-- 지역별 최소 마을 수(사양: 해안·강가 4곳 이상, 섬 2곳 이상, 산지·구릉 3곳 이상)
+	local byRegion: { [string]: number } = {}
+	for _, town in plan.Towns do
+		byRegion[town.Region] = (byRegion[town.Region] or 0) + 1
+		if town.Island and state.Kit.Coast.islandAt(plan.Terrain.Coast, town.Center.x, town.Center.z) == nil then
+			fail(state, check, "섬 마을 " .. town.Id .. " 이 섬 위에 있지 않다")
+		end
+	end
+	for region, minimum in towns.MinByRegion do
+		if (byRegion[region] or 0) < minimum then
+			fail(
+				state,
+				check,
+				"지역 " .. region .. " 마을 " .. (byRegion[region] or 0) .. "곳(최소 " .. minimum .. ")"
 			)
 		end
 	end
@@ -1107,7 +1129,15 @@ local function checkRoads(state: State)
 	end
 	for _, town in plan.Towns do
 		local node = nodeById["Town:" .. town.Id]
-		if node == nil then
+		if town.Island then
+			if node ~= nil then
+				fail(
+					state,
+					check,
+					"섬 마을 " .. town.Id .. " 에 도로 노드가 있다(섬은 도로로 잇지 않는다)"
+				)
+			end
+		elseif node == nil then
 			fail(state, check, "마을 " .. town.Id .. " 의 입구 노드가 없다")
 		elseif not near(node.x, town.Entry.x) or not near(node.z, town.Entry.z) then
 			fail(state, check, "마을 노드 " .. node.Id .. " 가 Town.Entry 와 다르다")
@@ -1416,16 +1446,43 @@ local function checkNavMask(state: State)
 			end
 		end
 	end
-	-- 해안: 해안선 동쪽은 바다(항행 가능), 서쪽은 바다가 아니다(행 표본)
+	-- 해안: 동쪽 x ≥ 0.80 과 남쪽 z ≥ 0.88 은 (섬을 빼고) 바다다.
+	local coast = plan.Terrain.Coast
 	local shoreMargin = grid.CellSize * 2
+	local half = plan.Size / 2
 	for row = 0, grid.Rows - 1, GRID_CHECK_ROW_STRIDE do
 		local z = grid.OriginZ + (row + 0.5) * grid.CellSize
-		local shore = kit.Coast.shoreX(plan.Terrain.Coast, z)
-		if shore + shoreMargin < plan.Size / 2 and not kit.NavMask.isNavigableIn(grid, shore + shoreMargin, z) then
-			fail(state, check, "해안선 동쪽 " .. ptText(shore + shoreMargin, z) .. " 이 바다가 아니다")
+		local eastEdge = cfg.Coast.Points[1].X * plan.Size - half -- 동쪽 바다의 사양 경계 x(0.80)
+		local x = eastEdge + shoreMargin
+		if x < half and kit.Coast.islandAt(coast, x, z) == nil and not kit.NavMask.isNavigableIn(grid, x, z) then
+			fail(state, check, "사양상 바다(x ≥ 0.80) " .. ptText(x, z) .. " 이 바다가 아니다")
 		end
-		if shore - shoreMargin > -plan.Size / 2 and classAt(state, shore - shoreMargin, z) == 1 then
-			fail(state, check, "해안선 서쪽 " .. ptText(shore - shoreMargin, z) .. " 이 바다다")
+	end
+	for col = 0, grid.Cols - 1, GRID_CHECK_COL_STRIDE do
+		local x = grid.OriginX + (col + 0.5) * grid.CellSize
+		local southEdge = cfg.Coast.South.Points[1].Z * plan.Size - half
+		local z = southEdge + shoreMargin
+		if z < half and kit.Coast.islandAt(coast, x, z) == nil and not kit.NavMask.isNavigableIn(grid, x, z) then
+			fail(state, check, "사양상 바다(z ≥ 0.88) " .. ptText(x, z) .. " 이 바다가 아니다")
+		end
+	end
+	-- 섬 안은 육지(바다 클래스가 아니다), 만 머리 바로 안쪽은 바다다
+	for _, island in coast.Islands do
+		local cx, cz = (island.MinX + island.MaxX) / 2, (island.MinZ + island.MaxZ) / 2
+		if classAt(state, cx, cz) == 1 then
+			fail(state, check, "섬 " .. island.Id .. " 중심 " .. ptText(cx, cz) .. " 이 바다다")
+		end
+	end
+	local bay = coast.Bay
+	if #bay >= 3 then
+		local head = bay[1]
+		for _, p in bay do
+			if p.z < head.z then
+				head = p
+			end
+		end
+		if classAt(state, head.x, head.z + grid.CellSize * 3) ~= 1 then
+			fail(state, check, "만 머리 " .. ptText(head.x, head.z) .. " 안쪽이 바다가 아니다")
 		end
 	end
 end

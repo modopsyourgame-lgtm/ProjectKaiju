@@ -1,6 +1,6 @@
 --!nonstrict
 -- 3a단계 layout: BaseLayout(군사기지 5곳). 계약: docs/stages/stage-3a.md §3.5, 결정 D-062.
--- 사양: "군사기지 5곳(임시 배치, Config): 북부 (0.55,0.07) / 북서 (0.08,0.45) / 남서 (0.42,0.80) / 남부 공군기지·활주로 (0.60,0.93) / 해군기지 (0.74,0.72, 해안 부두)."
+-- 사양(D-377): "군사기지 5곳: 1 북부 육군 (0.50,0.07) / 2 서부 산악 육군 (0.10,0.50) / 3 공군 (0.20,0.78) / 4 내해 해군 (0.36,0.78) / 5 동해안 해군·육군 (0.76,0.62)"(Id 는 옛 이름 유지). 옛 사양: (0.74,0.72, 해안 부두)."
 --       "군대는 기지에서 스폰한다. 기지마다 기본 방공시설(자동 포탑)", "구조물 HP 합계가 50% 이하가 되면 반파".
 return function(t)
 	local Kit = require("../../support/MapKit")
@@ -23,7 +23,7 @@ return function(t)
 
 	local coast = Kit.Coast.build(Map)
 	local rivers = Kit.River.build(Map)
-	local water = Kit.NavMask.build(Map, coast, rivers)
+	local water = Kit.NavMask.build(Map, coast, rivers, nil, Kit.Coast)
 
 	local function ctxFor(cfg)
 		return {
@@ -81,14 +81,14 @@ return function(t)
 
 	t.describe("기지 5곳: 사양 좌표", function()
 		local expected = {
-			{ "BaseNorth", "Ground", 500, -4300 },
-			{ "BaseNorthwest", "Ground", -4200, -500 },
-			{ "BaseSouthwest", "Ground", -800, 3000 },
-			{ "BaseAir", "Air", 1000, 4300 },
-			{ "BaseNaval", "Naval", 2400, 2200 },
+			{ "BaseNorth", "Ground", 0, -4300 },
+			{ "BaseNorthwest", "Ground", -4000, 0 },
+			{ "BaseAir", "Air", -3000, 2800 },
+			{ "BaseSouthwest", "Naval", -1400, 2800 },
+			{ "BaseNaval", "Naval", 2600, 1200 },
 		}
 		t.test(
-			"북부 (0.55,0.07) / 북서 (0.08,0.45) / 남서 (0.42,0.80) / 남부 공군기지 (0.60,0.93) / 해군기지 (0.74,0.72) 가 Config 순서로 나온다",
+			"북부 육군 (0.50,0.07) / 서부 산악 육군 (0.10,0.50) / 공군 (0.20,0.78) / 내해 해군 (0.36,0.78) / 동해안 해군 (0.76,0.62) 가 Config 순서로 나온다",
 			function()
 				expect(#bases).toBe(5)
 				for i, e in expected do
@@ -210,17 +210,19 @@ return function(t)
 			end
 			-- 해군기지 합계에는 부두 HP 가 들어간다
 			expect(byId.BaseNaval.TotalMaxHp).toBe(12800)
+			expect(byId.BaseSouthwest.TotalMaxHp).toBe(12800)
 		end)
 
 		t.test("정문 점: GateSide 변 중점에서 GateOutset 만큼 바깥, Yaw 는 바깥 방향", function()
 			-- BaseNorth(S 변), BaseNorthwest(E 변), BaseSouthwest/Air/Naval(N 변)
 			local gate = byId.BaseNorth.Gate
-			expect(gate).toEqual({ x = 500, z = -4300 + 180 + 20, Yaw = 180 })
+			expect(gate).toEqual({ x = 0, z = -4300 + 180 + 20, Yaw = 180 })
 			gate = byId.BaseNorthwest.Gate
-			expect(gate).toEqual({ x = -4200 + 210 + 20, z = -500, Yaw = 270 })
+			expect(gate).toEqual({ x = -4000 + 210 + 20, z = 0, Yaw = 270 })
 			gate = byId.BaseAir.Gate
-			expect(gate).toEqual({ x = 1000, z = 4300 - 210 - 20, Yaw = 0 })
-			expect(byId.BaseNaval.Gate).toEqual({ x = 2400, z = 2200 - 180 - 20, Yaw = 0 })
+			expect(gate).toEqual({ x = -3000, z = 2800 - 210 - 20, Yaw = 0 })
+			expect(byId.BaseSouthwest.Gate).toEqual({ x = -1400, z = 2800 - 180 - 20, Yaw = 0 })
+			expect(byId.BaseNaval.Gate).toEqual({ x = 2600, z = 1200 - 180 - 20, Yaw = 0 })
 		end)
 
 		t.test(
@@ -236,7 +238,7 @@ return function(t)
 						barracks = s
 					end
 				end
-				expect(barracks.Center).toEqual({ x = 500 - 80, z = -4300 - 110 })
+				expect(barracks.Center).toEqual({ x = 0 - 80, z = -4300 - 110 })
 				expect(barracks.Yaw).toBe(90)
 				expect(rotated.Gate.Yaw).toBe((180 + 90) % 360)
 			end
@@ -354,6 +356,9 @@ return function(t)
 			"부두 방향에 해안이 없으면(기지 Yaw 가 서쪽을 향함) 설정 오류로 중단한다",
 			function()
 				local cfg = variant(function(c)
+					-- 서쪽으로 광선을 쏘면 만(내해)·바다가 없는 곳: 육지 한가운데 (0.30, 0.70)
+					c.Bases[5].X = 0.3
+					c.Bases[5].Z = 0.7
 					c.Bases[5].Yaw = 180
 				end)
 				expect(function()
@@ -364,7 +369,8 @@ return function(t)
 
 		t.test("기지 중심이 바다면 중단한다(자동으로 옮기지 않는다)", function()
 			local cfg = variant(function(c)
-				c.Bases[5].X = 0.9
+				c.Bases[5].X = 0.9 -- 동쪽 바다(섬 둘레 밖)
+				c.Bases[5].Z = 0.8
 			end)
 			expect(function()
 				BaseLayout.build(ctxFor(cfg))

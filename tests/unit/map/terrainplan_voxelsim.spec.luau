@@ -1,6 +1,6 @@
 --!nonstrict
 -- 3b단계 terrain-logic: 지형 연산을 VoxelSim 에 재생해서 계획(Plan)의 바다·강·육지와 맞는지 확인한다. 계약: docs/stages/stage-3b.md §3.1, §9.
--- 사양: "동쪽 바다, 큰 강, 지류 … 지형과 물은 Terrain API 로 만든다". 정답 = 이 파일이 직접 계산하는 해석식(Coast.depthAt·River.depthAt, 모듈과 따로).
+-- 사양: "동쪽 바다, 큰 강, 지류 … 지형과 물은 Terrain API 로 만든다"(D-377 새 맵: 동·남쪽 바다, 내해(만), 섬, 큰 강·호수·수로·지류). 정답 = 이 파일이 직접 계산하는 해석식(Coast.depthAt·River.depthAt, 모듈과 따로).
 --  · 재생 결과가 열 중심의 해석식과 정확히 같다(열 분류·수면·육지 윗면·바닥 높이).
 --  · 20 studs 항행 격자(계획의 물 분류)와는 해상도가 달라서 불일치율 상한으로 비교한다(해안 램프·강둑 마른 바닥 띠와 격자 경계 띠는 제외).
 --  · 균일 타일(Block) 안의 무작위 열이 전부 균일하다(강 폭 테이퍼 포함 — 안전 여유 판정의 정확성 증명).
@@ -185,7 +185,7 @@ return function(t)
 		end)
 
 		t.test(
-			"바다 동쪽은 물: 해안에서 30 studs 넘게 동쪽(바다)이면 전부 Water, 깊은 바다 바닥 = GroundY - SeaDepth",
+			"바다는 물: 해안에서 30 studs 넘게 바다 쪽(동·남쪽 바다·내해)이면 전부 Water, 깊은 바다 바닥 = GroundY - SeaDepth",
 			function()
 				local plan, sim = getPlan(), getSim()
 				local coast = plan.Terrain.Coast
@@ -207,24 +207,55 @@ return function(t)
 			end
 		)
 
-		t.test("강 중심선 위 열은 물이다(큰 강·지류의 모든 중심선 점)", function()
-			local plan = getPlan()
-			local checked = 0
-			for _, river in plan.Terrain.Rivers do
-				for i = 1, #river.Points - 1 do
-					local a, b = river.Points[i], river.Points[i + 1]
-					for step = 0, 10 do
-						local u = step / 10
-						local x, z = a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u
-						local info = exactColumn(x, z)
-						if info ~= nil then
-							checked += 1
-							expect(info.Class).toBe("Water")
+		-- 강 중심선의 한 점이 "자기 강 것"인가: 여러 물길이 겹치면 폭이 가장 넓은 물길의 깊이를 쓴다(River.search). 호수(폭 1600)에 들어간 큰 강·수로·지류의 입구와
+		-- 큰 강 둑에 닿은 지류 끝은 넓은 쪽(호수·큰 강)의 둑 쪽 얕은 깊이를 받는다(아래 "겹침 구간").
+		t.test(
+			"강 중심선 위 열은 물이다(큰 강·호수·수로·지류의 모든 중심선 점; 겹침 구간은 넓은 물길의 깊이 규칙을 따른다)",
+			function()
+				local plan = getPlan()
+				local owned, overlapped = 0, 0
+				for _, river in plan.Terrain.Rivers do
+					for i = 1, #river.Points - 1 do
+						local a, b = river.Points[i], river.Points[i + 1]
+						for step = 0, 10 do
+							local u = step / 10
+							local x, z = a.x + (b.x - a.x) * u, a.z + (b.z - a.z) * u
+							local info = exactColumn(x, z)
+							if info ~= nil then
+								local hit = Kit.River.query(plan.Terrain.Rivers, info.X, info.Z)
+								if hit ~= nil and hit.RiverId == river.Id then
+									owned += 1
+									expect(info.Class).toBe("Water")
+								else
+									-- 겹침 구간: 열 분류는 정답(해석식)과 같고 육지는 아니다(물길 안이니 깊이 >= BedStep). 겹친 쪽(호수·큰 강)이 더 넓다.
+									overlapped += 1
+									expect(info.Class).toBe(expectedClass(oracleDepth(info.X, info.Z)))
+									expect(info.Class ~= "Land").toBe(true)
+									local here = Kit.River.query(plan.Terrain.Rivers, x, z)
+									expect(here.Width).toBeGreaterThan(a.w + (b.w - a.w) * u - 1e-6)
+								end
+							end
 						end
 					end
 				end
+				expect(owned).toBeGreaterThan(200)
+				expect(overlapped).toBeLessThan(owned / 10) -- 겹침 구간은 호수 둘레·지류 끝 몇 점뿐이다
 			end
-			expect(checked).toBeGreaterThan(80)
+		)
+
+		t.test("새 맵: 남쪽 바다와 내해(만)는 물, 세 섬 안은 육지(재생 결과)", function()
+			local plan, sim = getPlan(), getSim()
+			local function at(nx, nz)
+				return sim:column((nx - 0.5) * plan.Size, (nz - 0.5) * plan.Size)
+			end
+			expect(at(0.3, 0.95).Class).toBe("Water") -- 남쪽 바다
+			expect(at(0.7, 0.98).Class).toBe("Water") -- 남쪽 바다(동쪽)
+			expect(at(0.52, 0.65).Class).toBe("Water") -- 내해(만) 한가운데
+			expect(at(0.52, 0.86).Class).toBe("Water") -- 내해 남쪽(만 입구 쪽)
+			for _, island in cfg.Coast.Islands do
+				expect(at(island.X, island.Z).Class).toBe("Land")
+				expect(at(island.X, island.Z).SurfaceY).toBe(plan.GroundY)
+			end
 		end)
 
 		t.test("항행 가능 강 셀(중심선 가까이)은 전부 물, 지류의 중심선도 물", function()
@@ -385,51 +416,78 @@ return function(t)
 				expect(tiles).toBeGreaterThan(50)
 			end)
 
-			t.test(
-				"강 하구·합류점 근처 창(D=1 재생)에서 모든 열이 정답과 같다(균일 타일 판정이 강 가까이에서도 맞다)",
-				function()
-					local plan, result = getPlan(), getResult()
-					-- 본류 하구(동쪽 끝) ~ 지류 합류점을 포함하는 창
-					local window = { MinX = 1400, MaxX = 3000, MinZ = -1300, MaxZ = -100 }
-					local ops = {}
-					for _, op in result.Ops do
-						local box = if op.Kind == "Block"
-							then op
-							else {
-								Min = op.Min,
-								Max = { x = op.Min.x + op.Dims.nx * V, z = op.Min.z + op.Dims.nz * V },
-							}
-						if
-							box.Min.x < window.MaxX
-							and box.Max.x > window.MinX
-							and box.Min.z < window.MaxZ
-							and box.Max.z > window.MinZ
-						then
-							table.insert(ops, op)
-						end
+			-- 창(D=1 재생) 하나: 안의 모든 열을 정답과 비교한다
+			local function replayWindow(window)
+				local plan, result = getPlan(), getResult()
+				local ops = {}
+				for _, op in result.Ops do
+					local box = if op.Kind == "Block"
+						then op
+						else {
+							Min = op.Min,
+							Max = { x = op.Min.x + op.Dims.nx * V, z = op.Min.z + op.Dims.nz * V },
+						}
+					if
+						box.Min.x < window.MaxX
+						and box.Max.x > window.MinX
+						and box.Min.z < window.MaxZ
+						and box.Max.z > window.MinZ
+					then
+						table.insert(ops, op)
 					end
-					local sim =
-						VoxelSim.new({ Extent = window, Bottom = result.Bottom, Top = plan.GroundY, Downsample = 1 })
-					sim:replay(ops, chunk)
-					local mismatches, water = 0, 0
-					sim:forEachColumn(function(cx, cz)
-						local info = sim:column(cx, cz)
-						local want = expectedClass(oracleDepth(cx, cz))
-						if want == "Water" then
-							water += 1
-						end
-						if info.Class ~= want then
-							mismatches += 1
-						end
-					end)
-					expect(mismatches).toBe(0)
-					expect(water).toBeGreaterThan(10000)
 				end
-			)
+				local sim =
+					VoxelSim.new({ Extent = window, Bottom = result.Bottom, Top = plan.GroundY, Downsample = 1 })
+				sim:replay(ops, chunk)
+				local mismatches, water, land = 0, 0, 0
+				sim:forEachColumn(function(cx, cz)
+					local info = sim:column(cx, cz)
+					local want = expectedClass(oracleDepth(cx, cz))
+					if want == "Water" then
+						water += 1
+					elseif want == "Land" then
+						land += 1
+					end
+					if info.Class ~= want then
+						mismatches += 1
+					end
+				end)
+				return mismatches, water, land
+			end
+
+			-- 창 목록(월드 studs). 균일 타일 판정이 물길·해안에 가까운 곳에서도 맞는지 본다. 모든 창에 물과 육지가 같이 있다.
+			local windows = {
+				-- 큰 강 하구: 하구 폭 600 의 큰 강이 동쪽 바다(해안 x ≈ 3000)로 들어간다
+				{ Name = "큰 강 하구", Window = { MinX = 2300, MaxX = 3500, MinZ = -2400, MaxZ = -1400 } },
+				-- 북쪽 지류(폭 50)가 큰 강(폭 약 400) 북쪽 둑에 합류하는 곳
+				{ Name = "지류 합류점", Window = { MinX = 300, MaxX = 1200, MinZ = -2700, MaxZ = -1500 } },
+				-- 북서 호수(반지름 800, 중심 (-2800, -2500)) 둘레: 큰 강이 호수에서 나가고 수로가 호수 남쪽 끝에서 시작한다
+				{ Name = "호수 둘레", Window = { MinX = -3200, MaxX = -1700, MinZ = -2700, MaxZ = -1400 } },
+				-- 내해 만 머리(200, 0): 수로가 만 머리에 합류한다
+				{
+					Name = "만 머리·수로 합류점",
+					Window = { MinX = -600, MaxX = 900, MinZ = -500, MaxZ = 700 },
+				},
+			}
+			for _, entry in windows do
+				t.test(
+					"창(D=1 재생) · "
+						.. entry.Name
+						.. ": 모든 열이 정답과 같다(균일 타일 판정이 물길·해안 가까이에서도 맞다)",
+					function()
+						local mismatches, water, land = replayWindow(entry.Window)
+						expect(mismatches).toBe(0)
+						expect(water).toBeGreaterThan(10000)
+						expect(land).toBeGreaterThan(10000)
+					end
+				)
+			end
 		end
 	)
 
 	t.describe("연산 순서: 파낸 뒤 채움 — 뒤의 연산이 앞의 연산을 이긴다", function()
+		-- 구덩이 자리(160 × 160 의 서쪽·북쪽 모서리 월드 studs): 서쪽 육지 한가운데 정규화 (0.10, 0.70) 둘레. 강·해안·내해와 멀리 떨어진 육지다
+		local PIT_X, PIT_Z = -4000, 2000
 		t.test(
 			"연산은 서로 겹치지 않으므로 정방향 재생과 역방향 재생이 열마다 같다",
 			function()
@@ -456,13 +514,13 @@ return function(t)
 			"가상 입력: 계획 연산 뒤에 Air 상자(파냄)를 붙이면 그 자리가 비고, 앞에 두면 계획이 이긴다",
 			function()
 				local plan, result = getPlan(), getResult()
-				-- 서쪽 육지 한가운데(강·해안과 멀리)의 160 × 160 구덩이
+				-- 서쪽 육지 한가운데(강·해안과 멀리, 정규화 (0.10, 0.70) 둘레)의 160 × 160 구덩이
 				local dig = {
 					Kind = "Block",
 					Phase = "Edge",
 					Role = ROLE.Air,
-					Min = { x = -4000, y = result.SurfaceBottom, z = 4000 },
-					Max = { x = -3840, y = plan.GroundY, z = 4160 },
+					Min = { x = PIT_X, y = result.SurfaceBottom, z = PIT_Z },
+					Max = { x = PIT_X + 160, y = plan.GroundY, z = PIT_Z + 160 },
 				}
 				local digLast = table.clone(result.Ops)
 				table.insert(digLast, dig)
@@ -474,11 +532,11 @@ return function(t)
 				local first = fullSim(8, digFirst)
 				local reference = fullSim(8)
 				-- 구덩이(SurfaceBottom ~ GroundY)를 뒤에 파면 바닥 슬래브 윗면만 남고, 앞에 파면 계획 연산이 다시 채워 윗면이 GroundY 다
-				expect(last:column(-3900, 4100).SurfaceY).toBe(result.SurfaceBottom)
-				expect(first:column(-3900, 4100).SurfaceY).toBe(plan.GroundY)
-				expect(reference:column(-3900, 4100).SurfaceY).toBe(plan.GroundY)
+				expect(last:column(PIT_X + 100, PIT_Z + 100).SurfaceY).toBe(result.SurfaceBottom)
+				expect(first:column(PIT_X + 100, PIT_Z + 100).SurfaceY).toBe(plan.GroundY)
+				expect(reference:column(PIT_X + 100, PIT_Z + 100).SurfaceY).toBe(plan.GroundY)
 				-- 구덩이 밖은 그대로
-				expect(last:column(-3000, 4100).Class).toBe("Land")
+				expect(last:column(PIT_X + 1000, PIT_Z + 100).Class).toBe("Land")
 			end
 		)
 
@@ -490,21 +548,21 @@ return function(t)
 					Kind = "Block",
 					Phase = "Surface",
 					Role = ROLE.Land,
-					Min = { x = -4000, y = result.SurfaceBottom, z = 4000 },
-					Max = { x = -3840, y = plan.GroundY, z = 4160 },
+					Min = { x = PIT_X, y = result.SurfaceBottom, z = PIT_Z },
+					Max = { x = PIT_X + 160, y = plan.GroundY, z = PIT_Z + 160 },
 				}
 				local water = {
 					Kind = "Block",
 					Phase = "Surface",
 					Role = ROLE.Water,
-					Min = { x = -4000, y = plan.WaterY - V, z = 4000 },
-					Max = { x = -3840, y = plan.WaterY, z = 4160 },
+					Min = { x = PIT_X, y = plan.WaterY - V, z = PIT_Z },
+					Max = { x = PIT_X + 160, y = plan.WaterY, z = PIT_Z + 160 },
 				}
 				local dig = table.clone(land)
 				dig.Role = ROLE.Air
 				-- 파냄(Air) → 채움(Water) 순서면 물이 남는다. 순서를 뒤집으면(채움 → 파냄) 비어 있다.
-				expect(fullSim(8, { dig, water }):column(-3900, 4100).Class).toBe("Water")
-				expect(fullSim(8, { water, dig }):column(-3900, 4100).Class).toBe("Empty")
+				expect(fullSim(8, { dig, water }):column(PIT_X + 100, PIT_Z + 100).Class).toBe("Water")
+				expect(fullSim(8, { water, dig }):column(PIT_X + 100, PIT_Z + 100).Class).toBe("Empty")
 			end
 		)
 	end)

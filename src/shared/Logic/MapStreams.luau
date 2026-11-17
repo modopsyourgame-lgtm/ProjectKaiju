@@ -21,6 +21,7 @@ MapStreams.Names = {
 	SpawnCivilian = "Spawn.Civilian", -- 민간인 안전 지점 선택
 	SpawnMonsterLand = "Spawn.MonsterLand", -- 괴수 육지 지점 후보
 	SpawnMonsterSea = "Spawn.MonsterSea", -- 괴수 바다 지점 후보
+	SpawnMonsterAir = "Spawn.MonsterAir", -- 항공형 괴수 맵 가장자리 지점 후보(D-377)
 	SpawnVehicles = "Spawn.Vehicles", -- 차량 기본 스폰 지점 선택
 }
 

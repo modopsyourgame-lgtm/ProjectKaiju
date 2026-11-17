@@ -221,16 +221,22 @@ return function(t)
 		end)
 
 		t.test(
-			"같은 시드(같은 해시) → 같은 연산, 다른 시드 → 해시가 달라 결과의 PlanHash 도 다르다",
+			"같은 시드(같은 해시) → 같은 연산, 다른 시드 → 해시가 달라 결과의 PlanHash 도 다르고 연산도 다르다(해안 흔들림이 시드로 정해진다)",
 			function()
 				local fast = TestConfig.fast()
 				local a = MapPlan.build(fast, { Kit = Kit })
+				local a2 = MapPlan.build(TestConfig.withSeed(fast, fast.Seed), { Kit = Kit })
 				local b = MapPlan.build(TestConfig.withSeed(fast, fast.Seed + 1), { Kit = Kit })
 				local resultA = TerrainPlan.build(tcfg, a, Kit)
+				local resultA2 = TerrainPlan.build(tcfg, a2, Kit)
 				local resultB = TerrainPlan.build(tcfg, b, Kit)
+				-- 같은 시드: 계획 해시도 연산 배열(순서까지)도 같다
+				expect(resultA2.PlanHash).toBe(resultA.PlanHash)
+				expect(resultA2.Ops).toEqual(resultA.Ops)
+				-- D-377: 해안선(동·남쪽 해안·내해·섬)이 불규칙해서(Config.Map.Coast.Jitter) 모양이 시드로 정해진다. 다른 시드 = 다른 해안 = 다른 연산
+				-- (옛 맵은 해안·강이 사양 좌표라 시드와 무관해 연산 배열이 같았다)
 				expect(resultA.PlanHash).never.toBe(resultB.PlanHash)
-				-- 지형(해안·강)은 사양 좌표라 시드와 무관하다: 연산 배열은 같다
-				expect(resultA.Ops).toEqual(resultB.Ops)
+				expect(resultA.Ops).never.toEqual(resultB.Ops)
 			end
 		)
 
@@ -557,16 +563,68 @@ return function(t)
 	end)
 
 	t.describe("columnDepth: 열의 물 깊이(0 = 육지) 정답 질의", function()
+		-- 해안이 불규칙해서(Config.Map.Coast.Jitter) 해안선은 비스듬하다: x 를 해안 x 에서 일정하게 띄우면 "해안까지 거리"가 달라진다.
+		-- 그래서 z 를 고정하고 동쪽 해안에서 바다 쪽으로 이분 탐색해 부호 거리가 sd 인 열을 찾는다.
+		local function eastColumnAt(coast, z, sd)
+			local shore = Kit.Coast.shoreX(coast, z)
+			local lo, hi = shore - 50, shore + 600 -- lo 는 육지(부호 거리 < sd), hi 는 바다(부호 거리 > sd)
+			for _ = 1, 60 do
+				local mid = (lo + hi) / 2
+				if Kit.Coast.signedDistance(coast, mid, z) < sd then
+					lo = mid
+				else
+					hi = mid
+				end
+			end
+			return (lo + hi) / 2
+		end
+
 		t.test("육지 열 0, 해안 램프는 거리에 비례, 바다 최대 깊이에서 멈춘다", function()
 			local plan = getPlan()
 			local coast = plan.Terrain.Coast
-			local shore = Kit.Coast.shoreX(coast, -2000)
-			expect(TerrainPlan.columnDepth(plan, Kit, shore - 50, -2000)).toBe(0)
+			-- z = 0 의 동쪽 해안(강·섬·만과 멀다)
+			local z = 0
+			local shore = Kit.Coast.shoreX(coast, z)
+			expect(TerrainPlan.columnDepth(plan, Kit, shore - 50, z)).toBe(0)
 			local ramp = cfg.Coast.ShoreRampWidth
 			local sea = cfg.Coast.SeaDepth
-			expect(TerrainPlan.columnDepth(plan, Kit, shore + ramp / 2, -2000)).toBeNear(sea / 2, 1e-6)
-			expect(TerrainPlan.columnDepth(plan, Kit, shore + ramp * 2, -2000)).toBe(sea)
+			expect(TerrainPlan.columnDepth(plan, Kit, eastColumnAt(coast, z, ramp / 2), z)).toBeNear(sea / 2, 1e-6)
+			expect(TerrainPlan.columnDepth(plan, Kit, eastColumnAt(coast, z, ramp / 4), z)).toBeNear(sea / 4, 1e-6)
+			expect(TerrainPlan.columnDepth(plan, Kit, eastColumnAt(coast, z, ramp * 2), z)).toBe(sea)
 		end)
+
+		t.test(
+			"새 맵(D-377): 남쪽 바다·내해(만)는 바다 깊이, 섬 안은 육지(0), 섬 둘레는 바다 쪽으로 깊어진다",
+			function()
+				local plan = getPlan()
+				local coast = plan.Terrain.Coast
+				local sea = cfg.Coast.SeaDepth
+				local function world(nx, nz)
+					return (nx - 0.5) * cfg.Size, (nz - 0.5) * cfg.Size
+				end
+				-- 남쪽 바다 한가운데(해안 z 0.88 에서 700 studs, 램프 200 보다 멀다)
+				local sx, sz = world(0.3, 0.95)
+				expect(Kit.Coast.isSea(coast, sx, sz)).toBe(true)
+				expect(TerrainPlan.columnDepth(plan, Kit, sx, sz)).toBe(sea)
+				-- 내해(만) 안쪽: 만 머리(0.52, 0.50) 남쪽 1500 studs, 양쪽 둑에서 600 studs 넘게 떨어진 곳
+				local bx, bz = world(0.52, 0.65)
+				expect(Kit.Coast.seaRegion(coast, bx, bz)).toBe("Bay")
+				expect(TerrainPlan.columnDepth(plan, Kit, bx, bz)).toBe(sea)
+				-- 섬 안(중형 섬 IslandE 의 중심)은 육지: 깊이 0
+				local ix, iz = world(0.92, 0.62)
+				expect(Kit.Coast.islandAt(coast, ix, iz)).toBe("IslandE")
+				expect(TerrainPlan.columnDepth(plan, Kit, ix, iz)).toBe(0)
+				-- 섬 둘레: 섬 중심에서 북쪽(탁 트인 바다 쪽)으로 가면서 처음 바다가 되는 곳 바로 밖은 얕고(램프), 램프 폭의 두 배를 나가면 최대 깊이
+				local edgeZ = iz
+				while Kit.Coast.islandAt(coast, ix, edgeZ) ~= nil do
+					edgeZ -= 1
+				end
+				local shallow = TerrainPlan.columnDepth(plan, Kit, ix, edgeZ - 4)
+				expect(shallow).toBeGreaterThan(0)
+				expect(shallow).toBeLessThan(sea / 2)
+				expect(TerrainPlan.columnDepth(plan, Kit, ix, edgeZ - 4 - cfg.Coast.ShoreRampWidth * 2)).toBe(sea)
+			end
+		)
 
 		t.test("강 안은 Coast 가 육지여도 깊이 > 0(최소 BedStep), 강 밖은 0", function()
 			local plan = getPlan()

@@ -4,7 +4,7 @@
 -- 계획(build): 진영별 후보 점 목록. 3b 가 SpawnService.registerSpawnProvider 로 연결하고 점 선택은 pick(순수)이 한다.
 --   Military = 기지 군인 스폰 패드(기지 Config 순서 → 패드 번호 순). 기지 선택 = 라운드로빈(요청마다 다음 기지), 기지 안 패드도 라운드로빈.
 --   Civilian = 도시 구역·마을 안 "안전 지점"(거리 선분 위에서 건물과 겹치지 않는 점. 구역당 CivilianPointsPerZone, 마을당 CivilianPointsPerTown). 스트림 SpawnCivilian.
---   Monster = 5단계 전 임시: 육지 점(도시·마을·기지에서 MonsterMinHumanDistance 이상 떨어진 숲, MonsterLandPoints 개)과 바다 점(해안에서 MonsterSeaShoreDistance 이상,
+--   Monster = D-377: 육지형 = 서쪽 산지·북쪽 구릉 가장자리 띠, 항공형 = 맵 가장자리 육지, 바다형 = 바깥 바다(내해·섬 둘레 제외), 모두 기지 영역에서 MonsterBaseDistance 이상. (옛 설명) 5단계 전 임시: 육지 점(도시·마을·기지에서 MonsterMinHumanDistance 이상 떨어진 숲, MonsterLandPoints 개)과 바다 점(해안에서 MonsterSeaShoreDistance 이상,
 --     항행 가능한 바다 셀, MonsterSeaPoints 개). 스트림 SpawnMonsterLand / SpawnMonsterSea.
 --   Vehicles = 차량 기본 스폰 지점(6·10단계가 소환): 도시 거리(VehicleSpacing 간격)·마을 거리(VehiclesPerTown)의 가장자리(도로 반폭 + VehicleSideOffset). 총 MaxVehicleSpawns 이하. 스트림 SpawnVehicles.
 -- 점은 x/z(월드)와 Yaw 만 가진다(높이는 3b 가 Surface 로 정한다: Land/Road = 지면, Sea = 수면).
@@ -26,6 +26,7 @@ export type SpawnPoint = {
 	z: number,
 	Yaw: number,
 	Surface: string, -- "Land" | "Road" | "Sea"
+	Region: string?, -- 괴수 점의 지역(D-377): "WestMountains" | "NorthHills" 등 Regions 이름(육지형) · "Edge"(맵 가장자리, 항공형) · "OuterSea"(바깥 바다)
 }
 export type Spawn = {
 	Military: { SpawnPoint },
@@ -247,25 +248,78 @@ function SpawnPlan.build(ctx: any, parts: any): Spawn
 		end
 		return true
 	end
-	for _ = 1, spawnCfg.MonsterLandPoints do
+	-- 기지 영역에서 MonsterBaseDistance 이상 떨어졌는가(모든 괴수 지점, D-377)
+	local function farFromBases(x: number, z: number): boolean
+		for _, rect in baseRects do
+			if distToRect(rect, x, z) < spawnCfg.MonsterBaseDistance then
+				return false
+			end
+		end
+		return true
+	end
+	local function addMonster(x: number, z: number, yaw: number, surface: string, region: string)
+		table.insert(spawn.Monster, {
+			Id = string.format("K:%04d", #spawn.Monster + 1),
+			Faction = FACTION_MONSTER,
+			x = x,
+			z = z,
+			Yaw = yaw,
+			Surface = surface,
+			Region = region,
+		})
+	end
+
+	-- 육지형: 서쪽 산지와 북쪽 구릉(Regions 의 Mountain·Hills)의 가장자리 띠. 지역을 번갈아 돈다(이름 순).
+	local landRegions: { string } = {}
+	for name, region in cfg.Regions or {} do
+		if region.Kind == "Mountain" or region.Kind == "Hills" then
+			table.insert(landRegions, name)
+		end
+	end
+	table.sort(landRegions)
+	for n = 1, spawnCfg.MonsterLandPoints do
 		ctx.Step()
+		local name = landRegions[(n - 1) % math.max(1, #landRegions) + 1]
+		local region = if name ~= nil then cfg.Regions[name] else nil
 		for _ = 1, MONSTER_ATTEMPTS do
-			local x = round2(-half + landRng:float() * cfg.Size)
-			local z = round2(-half + landRng:float() * cfg.Size)
+			local angle = landRng:float() * 2 * math.pi
+			local fraction = spawnCfg.MonsterRegionInner + (1 - spawnCfg.MonsterRegionInner) * landRng:float()
 			local yaw = round2(landRng:float() * 360) % 360
-			if landMonsterOk(x, z) then
-				table.insert(spawn.Monster, {
-					Id = string.format("K:%04d", #spawn.Monster + 1),
-					Faction = FACTION_MONSTER,
-					x = x,
-					z = z,
-					Yaw = yaw,
-					Surface = "Land",
-				})
+			local cx, cz = 0, 0
+			local radius = 0
+			if region ~= nil then
+				cx, cz = round2((region.X - 0.5) * cfg.Size), round2((region.Z - 0.5) * cfg.Size)
+				radius = region.Radius * fraction
+			end
+			local x = round2(cx + math.cos(angle) * radius)
+			local z = round2(cz + math.sin(angle) * radius)
+			if math.abs(x) <= half and math.abs(z) <= half and landMonsterOk(x, z) and farFromBases(x, z) then
+				addMonster(x, z, yaw, "Land", name or "Free")
 				break
 			end
 		end
 	end
+
+	-- 항공형: 맵 가장자리(MonsterEdgeBand 안)의 육지. 서쪽·북쪽 가장자리를 번갈아 쓴다(동쪽·남쪽은 바다).
+	local airRng = Streams.get(ctx.Streams, Streams.Names.SpawnMonsterAir)
+	for n = 1, spawnCfg.MonsterAirPoints do
+		ctx.Step()
+		for _ = 1, MONSTER_ATTEMPTS do
+			local along = round2(-half + airRng:float() * cfg.Size)
+			local depth = round2(airRng:float() * spawnCfg.MonsterEdgeBand)
+			local yaw = round2(airRng:float() * 360) % 360
+			local x, z = round2(-half + depth), along
+			if n % 2 == 0 then
+				x, z = along, round2(-half + depth)
+			end
+			if landMonsterOk(x, z) and farFromBases(x, z) then
+				addMonster(x, z, yaw, "Land", "Edge")
+				break
+			end
+		end
+	end
+
+	-- 바다형: 바깥 바다(동쪽·남쪽 바다, 내해와 섬 둘레 제외)에서 해안과 MonsterSeaShoreDistance 이상
 	local seaRng = Streams.get(ctx.Streams, Streams.Names.SpawnMonsterSea)
 	for _ = 1, spawnCfg.MonsterSeaPoints do
 		ctx.Step()
@@ -276,16 +330,11 @@ function SpawnPlan.build(ctx: any, parts: any): Spawn
 			if
 				NavMask.classAt(water, x, z) == SEA
 				and NavMask.isNavigableIn(water, x, z)
+				and CoastModule.seaRegion(ctx.Coast, x, z) == "Outer"
 				and CoastModule.distanceToShore(ctx.Coast, x, z) >= spawnCfg.MonsterSeaShoreDistance
+				and farFromBases(x, z)
 			then
-				table.insert(spawn.Monster, {
-					Id = string.format("K:%04d", #spawn.Monster + 1),
-					Faction = FACTION_MONSTER,
-					x = x,
-					z = z,
-					Yaw = yaw,
-					Surface = "Sea",
-				})
+				addMonster(x, z, yaw, "Sea", "OuterSea")
 				break
 			end
 		end

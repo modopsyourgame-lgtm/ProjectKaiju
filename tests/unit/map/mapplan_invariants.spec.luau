@@ -43,38 +43,105 @@ return function(t)
 
 	t.describe("사양 좌표(정규화 × 10000 - 5000, 직접 적은 값)", function()
 		t.test(
-			"동쪽 바다: 해안선 x≈0.77, 남쪽(z>0.85)에서 해안이 동쪽으로 휘어 x≈0.98까지",
+			"바다: 동쪽 x ≥ 0.80(≈3000)·남쪽 z ≥ 0.88(≈3800), 모서리에서 만나고 해안은 육지 쪽으로만 흔들린다",
 			function()
 				local coast = getPlan().Terrain.Coast
-				expect(Kit.Coast.shoreX(coast, -5000)).toBeNear(2700, 1e-6) -- 북쪽 끝 x=0.77
-				expect(Kit.Coast.shoreX(coast, 3500)).toBeNear(2700, 1e-6) -- z=0.85
-				expect(Kit.Coast.shoreX(coast, 5000)).toBeNear(4800, 1e-6) -- 남쪽 끝 x=0.98
-				local last = Kit.Coast.shoreX(coast, 3500)
-				for z = 3600, 4300, 100 do -- z=0.93(4300) 에서 x=0.98 에 닿는다
-					expect(Kit.Coast.shoreX(coast, z)).toBeGreaterThan(last) -- z>0.85 에서 계속 동쪽으로
-					last = Kit.Coast.shoreX(coast, z)
+				local amplitude = cfg.Coast.Jitter.Amplitude
+				-- 끝점·모서리는 흔들림이 줄어 사양 값 그대로
+				expect(Kit.Coast.shoreX(coast, -5000)).toBeNear(3000, 1e-6) -- 북쪽 끝 x=0.80
+				expect(Kit.Coast.shoreX(coast, 3800)).toBeNear(3000, 1e-6) -- 모서리 (0.80, 0.88)
+				expect(Kit.Coast.shoreZ(coast, -5000)).toBeNear(3800, 1e-6) -- 서쪽 끝 z=0.88
+				expect(Kit.Coast.shoreZ(coast, 3000)).toBeNear(3800, 1e-6) -- 모서리
+				local wiggled = false
+				for z = -5000, 3800, 100 do
+					local x = Kit.Coast.shoreX(coast, z)
+					expect(x).toBeLessThanOrEqual(3000 + 1e-6) -- 바다는 언제나 x ≥ 0.80 을 덮는다
+					expect(x).toBeGreaterThanOrEqual(3000 - amplitude - 1e-6)
+					wiggled = wiggled or math.abs(x - 3000) > 1
 				end
+				expect(wiggled).toBe(true) -- 불규칙한 해안선(곧은 선이 아니다)
+				for x = -5000, 3000, 100 do
+					local z = Kit.Coast.shoreZ(coast, x)
+					expect(z).toBeLessThanOrEqual(3800 + 1e-6) -- 바다는 언제나 z ≥ 0.88 을 덮는다
+					expect(z).toBeGreaterThanOrEqual(3800 - amplitude - 1e-6)
+				end
+				expect(Kit.Coast.isSea(coast, 3000.5, 0)).toBe(true) -- 동쪽 바다
+				expect(Kit.Coast.isSea(coast, -3000, 3800.5)).toBe(true) -- 남쪽 바다
+				expect(Kit.Coast.isSea(coast, 2700, 0)).toBe(false) -- 해안 안쪽 육지
+				expect(Kit.Coast.isSea(coast, -3000, 3000)).toBe(false)
+				expect(Kit.Coast.seaRegion(coast, 4000, 0)).toBe("Outer")
+				expect(Kit.Coast.seaRegion(coast, -3000, 4300)).toBe("Outer")
 			end
 		)
 
 		t.test(
-			"큰 강: 북서 (0.02,0.08)에서 남동쪽 (0.37,0.39)까지, 거기서 동쪽으로 바다(0.77, z 0.39~0.50)로 흐른다",
+			"내해(만): 남쪽 바다에서 x 0.42~0.62(-800 ~ 1200)로 들어와 머리 (0.52, 0.50) = (200, 0) 까지 뻗는다",
+			function()
+				local coast = getPlan().Terrain.Coast
+				local control = coast.Control.Bay
+				expect(control[1].x).toBe(-800) -- 서쪽 입구 x=0.42
+				expect(control[#control].x).toBe(1200) -- 동쪽 입구 x=0.62
+				local head = nil
+				for _, p in control do
+					expect(p.z).toBeGreaterThanOrEqual(0) -- 머리(z=0.50)가 가장 북쪽
+					if p.x == 200 and p.z == 0 then
+						head = p
+					end
+				end
+				expect(head ~= nil).toBe(true)
+				expect(Kit.Coast.seaRegion(coast, 200, 2500)).toBe("Bay") -- 만 안쪽은 내해
+				expect(Kit.Coast.seaRegion(coast, 200, 300)).toBe("Bay") -- 머리 바로 아래
+				expect(Kit.Coast.isSea(coast, 200, -100)).toBe(false) -- 머리 너머 북쪽은 육지
+				expect(Kit.Coast.isSea(coast, -2000, 2500)).toBe(false) -- 만 서쪽 육지
+				expect(Kit.Coast.isSea(coast, 2000, 2500)).toBe(false) -- 만 동쪽 육지
+				expect(Kit.Coast.seaRegion(coast, 200, 3900)).toBe("Outer") -- 입구 아래는 남쪽 바다
+			end
+		)
+
+		t.test(
+			"섬 3개: 소형 (0.90, 0.20)·중형 (0.92, 0.62)·소형 (0.85, 0.95) 이 바다 안의 육지다",
+			function()
+				local coast = getPlan().Terrain.Coast
+				local expected = {
+					IslandNE = { 4000, -3000 },
+					IslandE = { 4200, 1200 },
+					IslandSE = { 3500, 4500 },
+				}
+				expect(#coast.Islands).toBe(3)
+				for id, center in expected do
+					expect(Kit.Coast.islandAt(coast, center[1], center[2])).toBe(id)
+					expect(Kit.Coast.isSea(coast, center[1], center[2])).toBe(false) -- 섬은 육지
+					expect(classAt(getPlan(), center[1], center[2])).toBe(0)
+				end
+				expect(Kit.Coast.isSea(coast, 4000, -2500)).toBe(true) -- 섬 바로 밖은 바다
+				expect(Kit.Coast.isSea(coast, 4200, 300)).toBe(true)
+				expect(Kit.Coast.isSea(coast, 3500, 3900)).toBe(true)
+				expect(Kit.Coast.islandAt(coast, 0, 0)).toBeNil()
+			end
+		)
+
+		t.test(
+			"큰 강: 북서 호수 쪽 (0.27, 0.26)에서 시작해 (0.45, 0.30) 을 지나 동쪽 바다 하구(0.80, z 0.28~0.34)로 흐른다",
 			function()
 				local main = getPlan().Terrain.Rivers[1]
 				expect(main.Id).toBe("Main")
-				expect(main.Points[1].x).toBe(-4800)
-				expect(main.Points[1].z).toBe(-4200)
-				local found = false
+				expect(main.Points[1].x).toBe(-2300)
+				expect(main.Points[1].z).toBe(-2400)
+				local found, estuary = false, nil
 				for _, p in main.Points do
-					if p.x == -1300 and p.z == -1100 then
-						found = true
+					if p.x == -500 and p.z == -2000 then
+						found = true -- (0.45, 0.30)
+					end
+					if p.x == 2800 then
+						estuary = p -- 하구 제어점 x 0.78(해안 x 0.80 바로 안쪽)
 					end
 				end
 				expect(found).toBe(true)
+				expect(estuary ~= nil).toBe(true)
+				expect(estuary.z - estuary.w / 2).toBeNear(-2200, 1) -- z 0.28
+				expect(estuary.z + estuary.w / 2).toBeNear(-1600, 1) -- z 0.34
 				local mouth = main.Points[#main.Points]
-				expect(mouth.x).toBe(2700) -- 바다(해안 x=0.77)에 닿는다
-				expect(mouth.z - mouth.w / 2).toBeNear(-1100, 1) -- z 0.39
-				expect(mouth.z + mouth.w / 2).toBeNear(0, 1) -- z 0.50
+				expect(Kit.Coast.isSea(getPlan().Terrain.Coast, mouth.x, mouth.z)).toBe(true) -- 끝은 바다 안(하구가 바다와 이어진다)
 			end
 		)
 
@@ -83,75 +150,132 @@ return function(t)
 			for i = 2, #main.Points do
 				expect(main.Points[i].w).toBeGreaterThanOrEqual(main.Points[i - 1].w)
 			end
-			expect(main.Points[#main.Points].w).toBeGreaterThan(main.Points[1].w * 10)
-		end)
-
-		t.test("(0.35,0.45) 근처에서 남쪽 지류가 (0.38,0.70)까지 이어지고, 지류는 좁다", function()
-			local plan = getPlan()
-			local tributary = plan.Terrain.Rivers[2]
-			expect(tributary.Id).toBe("Tributary")
-			local last = tributary.Points[#tributary.Points]
-			expect(last.x).toBe(-1200) -- 0.38
-			expect(last.z).toBe(2000) -- 0.70
-			local nearest = math.huge
-			for _, p in tributary.Points do
-				nearest = math.min(nearest, math.sqrt((p.x + 1500) ^ 2 + (p.z + 500) ^ 2)) -- (0.35, 0.45)
-				expect(p.w).toBeLessThan(plan.Nav.MinWidth)
-			end
-			expect(nearest).toBeLessThan(150)
+			expect(main.Points[#main.Points].w).toBeGreaterThanOrEqual(main.Points[1].w * 2)
 		end)
 
 		t.test(
-			"대도시1(강을 둘러쌈) 강 북쪽·강 남쪽·지류 서쪽, 대도시2: 사양 사각형 4개",
+			"호수·운하: 북서 호수 중심 (0.22, 0.25), 운하는 호수 남쪽 (0.22, 0.33) 에서 (0.30, 0.55) 를 지나 내해 머리 (0.52, 0.50) 에 닿는다",
+			function()
+				local plan = getPlan()
+				local lake = plan.Terrain.Rivers[3]
+				expect(lake.Id).toBe("Lake")
+				expect(lake.Points[1].x).toBe(-2800)
+				expect(lake.Points[1].z).toBe(-2500)
+				expect(lake.Points[1].w).toBe(1600)
+				local canal = plan.Terrain.Rivers[2]
+				expect(canal.Id).toBe("Canal")
+				local south, passes = false, false
+				for _, p in canal.Points do
+					south = south or (p.x == -2800 and p.z == -1700) -- (0.22, 0.33)
+					passes = passes or (p.x == -2000 and p.z == 500) -- (0.30, 0.55)
+					expect(p.w).toBeGreaterThanOrEqual(plan.Nav.MinWidth)
+				end
+				expect(south).toBe(true)
+				expect(passes).toBe(true)
+				local last = canal.Points[#canal.Points]
+				expect(last.x).toBe(200) -- 만 머리 (0.52, 0.50)
+				expect(last.z).toBe(0)
+			end
+		)
+
+		t.test(
+			"좁은 지류 둘(서쪽 산지 → 호수, 북쪽 구릉 → 큰 강)은 항행 기준 미만이고 각각 호수·큰 강에 닿는다",
+			function()
+				local plan = getPlan()
+				local west, north = plan.Terrain.Rivers[4], plan.Terrain.Rivers[5]
+				expect(west.Id).toBe("StreamWest")
+				expect(north.Id).toBe("StreamNorth")
+				for _, stream in { west, north } do
+					for _, p in stream.Points do
+						expect(p.w).toBeLessThan(plan.Nav.MinWidth)
+					end
+				end
+				local westEnd = west.Points[#west.Points] -- (0.16, 0.26): 호수 원 안
+				expect(math.sqrt((westEnd.x + 2800) ^ 2 + (westEnd.z + 2500) ^ 2)).toBeLessThan(800)
+				local northEnd = north.Points[#north.Points] -- (0.57, 0.30): 큰 강 안
+				local hit = Kit.River.query(plan.Terrain.Rivers, northEnd.x, northEnd.z)
+				expect(hit ~= nil and hit.Inside).toBe(true)
+			end
+		)
+
+		t.test(
+			"대도시 3곳(항구·내해·호수) 구역 6개: 사양 사각형을 둑마다 나눈 월드 사각형",
 			function()
 				local expected = {
-					City1North = { -2700, -2900, 2700, -1100 },
-					City1South = { -1300, 0, 2700, 1300 },
-					City1West = { -3200, -1700, -2300, 1000 },
-					City2 = { -4600, 2300, -1800, 4700 },
+					HarborNorth = { "Harbor", 1200, -3400, 3000, -2250 },
+					HarborSouth = { "Harbor", 1200, -1550, 3000, -1000 },
+					InnerNorth = { "Inner", -1200, -600, 1600, -50 },
+					InnerEast = { "Inner", 1050, 50, 1600, 1600 },
+					InnerWest = { "Inner", -1200, 900, -500, 1600 },
+					LakeCity = { "Lake", -2200, -3500, -1000, -1800 },
 				}
 				local plan = getPlan()
-				expect(#plan.Zones).toBe(4)
+				expect(#plan.Zones).toBe(6)
 				for _, zone in plan.Zones do
 					local want = expected[zone.Id]
 					expect(want ~= nil).toBe(true)
-					expect({ zone.Rect.x0, zone.Rect.z0, zone.Rect.x1, zone.Rect.z1 }).toEqual(want)
+					expect(zone.City).toBe(want[1])
+					expect({ zone.Rect.x0, zone.Rect.z0, zone.Rect.x1, zone.Rect.z1 }).toEqual({
+						want[2],
+						want[3],
+						want[4],
+						want[5],
+					})
 				end
 			end
 		)
 
-		t.test(
-			"군사기지 5곳: 북부 / 북서 / 남서 / 남부 공군기지 / 해군기지(해안 부두)",
-			function()
-				local expected = {
-					BaseNorth = { 500, -4300, "Ground" },
-					BaseNorthwest = { -4200, -500, "Ground" },
-					BaseSouthwest = { -800, 3000, "Ground" },
-					BaseAir = { 1000, 4300, "Air" },
-					BaseNaval = { 2400, 2200, "Naval" },
-				}
-				local plan = getPlan()
-				expect(#plan.Bases).toBe(5)
-				for _, base in plan.Bases do
-					local want = expected[base.Id]
-					expect(want ~= nil).toBe(true)
-					expect({ base.Center.x, base.Center.z, base.Kind }).toEqual(want)
-					expect(classAt(plan, base.Center.x, base.Center.z)).toBe(0) -- 육지 위
-				end
+		t.test("군사기지 5곳: 북부 / 북서 / 공군 / 내해 해군 / 동해안 해군(부두)", function()
+			local expected = {
+				BaseNorth = { 0, -4300, "Ground" },
+				BaseNorthwest = { -4000, 0, "Ground" },
+				BaseAir = { -3000, 2800, "Air" },
+				BaseSouthwest = { -1400, 2800, "Naval" },
+				BaseNaval = { 2600, 1200, "Naval" },
+			}
+			local plan = getPlan()
+			expect(#plan.Bases).toBe(5)
+			local order = {}
+			for _, base in plan.Bases do
+				table.insert(order, base.Id)
+				local want = expected[base.Id]
+				expect(want ~= nil).toBe(true)
+				expect({ base.Center.x, base.Center.z, base.Kind }).toEqual(want)
+				expect(classAt(plan, base.Center.x, base.Center.z)).toBe(0) -- 육지 위
 			end
-		)
+			expect(order).toEqual({ "BaseNorth", "BaseNorthwest", "BaseAir", "BaseSouthwest", "BaseNaval" }) -- Config 순서
+		end)
 
 		t.test(
-			"항행 가능 구간을 데이터 마스크로: 바다 가능·하류 가능·상류 불가·지류 불가·육지 불가",
+			"항행 가능 구간을 데이터 마스크로: 바다·내해·하구·큰 강·호수·운하 가능, 지류·육지·섬 불가",
 			function()
 				local plan = getPlan()
-				expect(Kit.NavMask.isNavigable(plan, 4000, 0)).toBe(true) -- 바다
-				expect(Kit.NavMask.isNavigable(plan, 2000, -550)).toBe(true) -- 하류(폭 800 이상)
-				expect(Kit.NavMask.isNavigable(plan, -4800, -4200)).toBe(false) -- 상류 시작(폭 40)
-				expect(Kit.NavMask.isNavigable(plan, -1500, -500)).toBe(false) -- 지류(폭 50)
-				expect(classAt(plan, -1500, -500)).toBe(3)
-				expect(Kit.NavMask.isNavigable(plan, -3000, 3500)).toBe(false) -- 육지
-				expect(#plan.Nav.Reaches).toBeGreaterThan(0)
+				local nav = function(x, z)
+					return Kit.NavMask.isNavigable(plan, x, z)
+				end
+				expect(nav(4000, 0)).toBe(true) -- 동쪽 바다
+				expect(classAt(plan, 4000, 0)).toBe(1)
+				expect(nav(-3000, 4300)).toBe(true) -- 남쪽 바다
+				expect(nav(200, 2500)).toBe(true) -- 내해
+				expect(nav(2800, -1900)).toBe(true) -- 하구(폭 600)
+				expect(nav(-500, -2000)).toBe(true) -- 큰 강 (0.45, 0.30), 폭 320 ≥ 250
+				expect(classAt(plan, -500, -2000)).toBe(2)
+				expect(nav(-2800, -2500)).toBe(true) -- 호수 중심
+				expect(nav(-2000, 500)).toBe(true) -- 운하 (0.30, 0.55), 폭 260 ≥ 250
+				expect(nav(-4700, -1000)).toBe(false) -- 서쪽 지류 시작(폭 40)
+				expect(classAt(plan, -4700, -1000)).toBe(3)
+				expect(nav(800, -3000)).toBe(false) -- 북쪽 지류 (0.58, 0.20, 폭 50)
+				expect(classAt(plan, 800, -3000)).toBe(3)
+				expect(nav(0, -4000)).toBe(false) -- 육지
+				expect(classAt(plan, 0, -4000)).toBe(0)
+				expect(nav(4000, -3000)).toBe(false) -- 섬(육지)
+				-- 항행 구간(Reaches)은 큰 강·운하·호수뿐이다(지류는 없다)
+				local reachIds = {}
+				for _, reach in plan.Nav.Reaches do
+					table.insert(reachIds, reach.RiverId)
+				end
+				table.sort(reachIds)
+				expect(reachIds).toEqual({ "Canal", "Lake", "Main" })
 			end
 		)
 	end)
@@ -246,6 +370,10 @@ return function(t)
 			"건물 Id 는 오름차순이고 도시 건물은 '<구역ID>-<4자리>', 집은 '<마을ID>-H<2자리>' 형식이다",
 			function()
 				local plan = getPlan()
+				local zoneIds = {}
+				for _, zone in plan.Zones do
+					zoneIds[zone.Id] = true
+				end
 				for i, b in plan.Buildings do
 					if i > 1 then
 						expect(plan.Buildings[i - 1].Id < b.Id).toBe(true)
@@ -253,7 +381,11 @@ return function(t)
 					if b.Kind == "House" then
 						expect(string.find(b.Id, "^T%d%d%-H%d%d$") ~= nil).toBe(true)
 					else
-						expect(string.find(b.Id, "^City%w+%-%d%d%d%d$") ~= nil).toBe(true)
+						-- 구역 ID 는 HarborNorth 처럼 영문자·숫자 이름이다. 접두가 실제 구역이고 건물의 Zone 과 같아야 한다
+						local prefix = string.match(b.Id, "^(%w+)%-%d%d%d%d$")
+						expect(prefix ~= nil).toBe(true)
+						expect(zoneIds[prefix]).toBe(true)
+						expect(b.Zone).toBe(prefix)
 					end
 				end
 			end
@@ -364,29 +496,43 @@ return function(t)
 				for _, base in plan.Bases do
 					expect(nodes["Gate:" .. base.Id] ~= nil).toBe(true)
 				end
+				local islandTowns = 0
 				for _, town in plan.Towns do
-					expect(nodes["Town:" .. town.Id] ~= nil).toBe(true)
+					if town.Island then
+						-- 섬은 다리로 잇지 않으므로 섬 마을은 도로 노드가 없다
+						islandTowns += 1
+						expect(nodes["Town:" .. town.Id] == nil).toBe(true)
+					else
+						expect(nodes["Town:" .. town.Id] ~= nil).toBe(true)
+					end
 				end
+				expect(islandTowns).toBeGreaterThanOrEqual(cfg.Towns.MinByRegion.Island)
 				expect(Kit.RoadNetwork.isConnected(plan.Roads)).toBe(true)
 			end
 		)
 
 		t.test(
-			"마을 입구 노드는 계획의 마을과 일대일이다(집이 모자라 빠진 마을의 막다른 길 없음)",
+			"마을 입구 노드는 육지 마을과 일대일이다(섬 마을은 노드 없음, 집이 모자라 빠진 마을의 막다른 길 없음)",
 			function()
 				local plan = getPlan()
-				local townIds = {}
+				local landTownIds = {}
+				local islandTownCount = 0
 				for _, town in plan.Towns do
-					townIds[town.Id] = true
+					if town.Island then
+						islandTownCount += 1
+					else
+						landTownIds[town.Id] = true
+					end
 				end
 				local nodeCount = 0
 				for _, node in plan.Roads.Nodes do
 					if node.Kind == "Town" then
 						nodeCount += 1
-						expect(townIds[string.sub(node.Id, #"Town:" + 1)]).toBe(true)
+						-- 노드는 육지 마을 것이어야 한다(섬 마을이거나 계획에 없는 마을이면 실패)
+						expect(landTownIds[string.sub(node.Id, #"Town:" + 1)]).toBe(true)
 					end
 				end
-				expect(nodeCount).toBe(#plan.Towns)
+				expect(nodeCount + islandTownCount).toBe(#plan.Towns)
 			end
 		)
 
@@ -438,26 +584,30 @@ return function(t)
 				"부두는 육지와 바다를 모두 덮고, 함선 소환 지점은 항행 가능한 바다다",
 				function()
 					local plan = getPlan()
-					local naval
+					-- 해군기지 두 곳(내해 BaseSouthwest · 동해안 BaseNaval)이 모두 부두를 갖는다
+					local navals = {}
 					for _, base in plan.Bases do
 						if base.Kind == "Naval" then
-							naval = base
+							table.insert(navals, base)
 						end
 					end
-					local pier
-					for _, s in naval.Structures do
-						if s.Kind == "Pier" then
-							pier = s
+					expect(#navals).toBe(2)
+					for _, naval in navals do
+						local pier
+						for _, s in naval.Structures do
+							if s.Kind == "Pier" then
+								pier = s
+							end
 						end
-					end
-					expect(pier ~= nil).toBe(true)
-					local r = Geom.rectFromCenter(pier.Center.x, pier.Center.z, pier.Size.w, pier.Size.d, pier.Yaw)
-					local zMid = (r.z0 + r.z1) / 2
-					expect(classAt(plan, r.x0 + 1, zMid)).toBe(0) -- 육지 쪽 끝
-					expect(classAt(plan, r.x1 - 1, zMid)).toBe(1) -- 바다 쪽 끝
-					expect(#naval.ShipSpawns).toBeGreaterThan(0)
-					for _, ship in naval.ShipSpawns do
-						expect(Kit.NavMask.isNavigable(plan, ship.Center.x, ship.Center.z)).toBe(true)
+						expect(pier ~= nil).toBe(true)
+						local r = Geom.rectFromCenter(pier.Center.x, pier.Center.z, pier.Size.w, pier.Size.d, pier.Yaw)
+						local zMid = (r.z0 + r.z1) / 2
+						expect(classAt(plan, r.x0 + 1, zMid)).toBe(0) -- 육지 쪽 끝
+						expect(classAt(plan, r.x1 - 1, zMid)).toBe(1) -- 바다(내해 또는 동쪽 바다) 쪽 끝
+						expect(#naval.ShipSpawns).toBeGreaterThan(0)
+						for _, ship in naval.ShipSpawns do
+							expect(Kit.NavMask.isNavigable(plan, ship.Center.x, ship.Center.z)).toBe(true)
+						end
 					end
 				end
 			)

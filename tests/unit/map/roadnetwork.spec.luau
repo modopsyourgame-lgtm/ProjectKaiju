@@ -13,7 +13,7 @@ return function(t)
 	local Kit = { Coast = Coast, River = River, NavMask = NavMask }
 
 	-- ===== 작은 세계: 한 변 2000 studs(월드 -1000 ~ 1000), 도로 격자 50 studs(셀 중심 = -975 + 50k), 표본 간격 5 studs =====
-	-- opts: Coast(정규화 점 목록), River({ {X,Z,Width}... } 한 줄기 강 "A"), MaxBridge, Wide, ExtraLinks
+	-- opts: Coast(정규화 점 목록), River({ {X,Z,Width}... } 한 줄기 강 "A"), MaxBridge, Wide, ExtraLinks, NavBridgeCost(D-377: 항행 가능 물길 위 이동의 추가 비용 배, 없으면 0)
 	local function world(opts)
 		opts = opts or {}
 		local rivers = { Order = {}, DepthPerWidth = 0.1, MinDepth = 2, MaxDepth = 10 }
@@ -41,6 +41,7 @@ return function(t)
 				LandCost = 1,
 				RiverCost = 8,
 				WideRiverWidth = opts.Wide or 400,
+				NavBridgeCost = opts.NavBridgeCost,
 				MaxRetries = 4,
 			},
 		}
@@ -524,6 +525,65 @@ return function(t)
 				expect(geometricallyConnected(roads)).toBe(true)
 			end
 		)
+	end)
+
+	-- D-377: 항행 가능한 물길(폭 >= NavMinWidth = 250) 위를 지나는 다리는 상판이 함선 높이 위라서 비싸다 → Roads.NavBridgeCost 만큼 비용을 더해 되도록 피한다.
+	t.describe("항행 물길 위 다리는 비싸다(NavBridgeCost)", function()
+		-- 폭 100(북) → 300(남)으로 벌어지는 세로 강: 폭 250 이 되는 곳은 z = 500. 그 북쪽은 항행 불가(폭 < 250), 남쪽은 항행 가능. 폭 400 은 넘지 않는다.
+		local FUNNEL = { { X = 0.5, Z = 0, Width = 100 }, { X = 0.5, Z = 1, Width = 300 } }
+		-- 두 노드는 z = 775(강 폭 277.5 = 항행 가능)의 서·동쪽: 곧장 건너면 항행 물길 위 다리, 북쪽(z <= 475, 폭 <= 247.5)으로 돌면 일반 다리
+		local west, east = node("Hub:West", -575, 775), node("Town:East", 625, 775)
+
+		local function widestUnder(w, bridge)
+			local widest = 0
+			samplesOf(bridge.A, bridge.B, 2, function(x, z)
+				local hit = River.query(w.Rivers, x, z)
+				if hit ~= nil and hit.Inside and hit.Width > widest then
+					widest = hit.Width
+				end
+			end)
+			return widest
+		end
+
+		t.test(
+			"비용이 없으면(0) 곧장 항행 물길을 건너고, 비용이 크면 좁은 상류(항행 불가)로 돌아가 건넌다",
+			function()
+				local freeWorld = world({ River = FUNNEL, MaxBridge = 400 })
+				local free = build(freeWorld, { west, east })
+				expect(#free.Bridges).toBe(1)
+				expect(widestUnder(freeWorld, free.Bridges[1])).toBeGreaterThanOrEqual(freeWorld.Cfg.NavMinWidth)
+				expect(math.abs(free.Bridges[1].A.z - 775)).toBeLessThan(60) -- 두 노드 높이에서 곧장
+
+				local costlyWorld = world({ River = FUNNEL, MaxBridge = 400, NavBridgeCost = 40 })
+				local costly = build(costlyWorld, { west, east })
+				expect(#costly.Bridges).toBe(1)
+				local bridge = costly.Bridges[1]
+				expect(widestUnder(costlyWorld, bridge)).toBeLessThan(costlyWorld.Cfg.NavMinWidth)
+				expect(bridge.A.z).toBeLessThan(500) -- 폭 250 이 되는 z = 500 보다 북쪽
+				expect(costly.Edges[1].Length).toBeGreaterThan(free.Edges[1].Length) -- 돌아가니 도로가 더 길다
+				expect(wetPointOnSegments(costlyWorld, costly)).toBeNil()
+				expect(RoadNetwork.isConnected(costly)).toBe(true)
+				expect(geometricallyConnected(costly)).toBe(true)
+			end
+		)
+
+		t.test(
+			"비용이 비싸도 다른 길이 없으면 항행 물길 위 다리를 놓는다(비용은 금지가 아니라 회피다)",
+			function()
+				local wide = { { X = 0.5, Z = 0, Width = 300 }, { X = 0.5, Z = 1, Width = 300 } } -- 전 구간 항행 가능
+				local w = world({ River = wide, MaxBridge = 400, NavBridgeCost = 40 })
+				local roads = build(w, { node("Hub:West", -575, 25), node("Town:East", 625, 25) })
+				expect(#roads.Bridges).toBe(1)
+				expect(widestUnder(w, roads.Bridges[1])).toBeGreaterThanOrEqual(w.Cfg.NavMinWidth)
+				expect(roads.Bridges[1].Length).toBeLessThanOrEqual(w.Cfg.MaxBridgeLength)
+			end
+		)
+
+		t.test("비용은 결정적이다: 같은 입력이면 같은 도로망", function()
+			local a = build(world({ River = FUNNEL, MaxBridge = 400, NavBridgeCost = 40 }), { west, east })
+			local b = build(world({ River = FUNNEL, MaxBridge = 400, NavBridgeCost = 40 }), { east, west })
+			expect(a).toEqual(b)
+		end)
 	end)
 
 	t.describe("끝까지 못 잇는 경우와 설정 오류", function()

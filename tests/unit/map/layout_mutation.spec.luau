@@ -24,7 +24,7 @@ return function(t)
 
 	local coast = Kit.Coast.build(Map)
 	local rivers = Kit.River.build(Map)
-	local water = Kit.NavMask.build(Map, coast, rivers)
+	local water = Kit.NavMask.build(Map, coast, rivers, nil, Kit.Coast)
 
 	local function ctxFor(cfg)
 		return {
@@ -69,9 +69,11 @@ return function(t)
 	local ctx = ctxFor(Map)
 	local zones = Kit.CityLayout.zones(Map)
 	local bases = Kit.BaseLayout.build(ctx)
+	-- 간선도로 하나가 항구 대도시 북쪽 둑(HarborNorth: 월드 x 1200~3000, z -3400~-2250)을 가로지른다. 가로선 z=-2850 은 구역 격자(z0=-3400 에서 BlockSize 200 간격)에서
+	-- 블록 한가운데(-3400 + 550)라서 도시 거리와 겹치지 않고 건물 부지를 실제로 지나간다(거리와 겹치는 선이면 건물이 원래 비켜서 변이체가 안 잡힌다).
 	local roads = {
 		Segments = {
-			{ Id = "RA00001", Kind = "Arterial", A = { x = -600, z = 650 }, B = { x = 2400, z = 650 }, Width = 20 },
+			{ Id = "RA00001", Kind = "Arterial", A = { x = 1000, z = -2850 }, B = { x = 2900, z = -2850 }, Width = 20 },
 		},
 		Bridges = {},
 	}

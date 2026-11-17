@@ -15,7 +15,9 @@ Habitat.Env = {
 -- 스폰 점 출처(pickSpawnPoint 의 두 번째 반환값)
 Habitat.Source = { Plan = "Plan", Alternate = "Alternate", None = "None" }
 
-export type Registry = { Info: { [string]: { SpawnSurface: string, WaterDependent: boolean, CanFly: boolean } } } -- Data/Habitats
+export type Registry = {
+	Info: { [string]: { SpawnSurface: string, SpawnRegions: { string }?, WaterDependent: boolean, CanFly: boolean } },
+} -- Data/Habitats
 
 local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
@@ -25,7 +27,7 @@ end
 local function infoOf(
 	registry: Registry,
 	habitat: string
-): { SpawnSurface: string, WaterDependent: boolean, CanFly: boolean }
+): { SpawnSurface: string, SpawnRegions: { string }?, WaterDependent: boolean, CanFly: boolean }
 	local info = registry.Info[habitat]
 	if info == nil then
 		error("Habitat: 모르는 서식지: " .. tostring(habitat), 3)
@@ -155,7 +157,12 @@ function Habitat.spawnSurface(registry: Registry, habitat: string): string
 	return infoOf(registry, habitat).SpawnSurface
 end
 
-export type SpawnPoint = { x: number, z: number, Yaw: number, Surface: string, Id: string? }
+-- 서식지 → 선호하는 스폰 지역 이름 목록(plan.Spawn.Monster 점의 Region, D-377). 없으면 nil(표면만 본다).
+function Habitat.spawnRegions(registry: Registry, habitat: string): { string }?
+	return infoOf(registry, habitat).SpawnRegions
+end
+
+export type SpawnPoint = { x: number, z: number, Yaw: number, Surface: string, Id: string?, Region: string? }
 
 local function usablePoint(point: any): boolean
 	return type(point) == "table" and isFinite(point.x) and isFinite(point.z) and isFinite(point.Yaw)
@@ -164,21 +171,36 @@ end
 -- 3a 계획의 괴수 점 목록(plan.Spawn.Monster)에서 surface 와 같은 점을 균등 선택(rand(n) → 1..n). 결과 (점, 출처):
 --   "Plan" = 같은 표면 점에서 선택, "Alternate" = 같은 표면 점이 없어 다른 표면 점에서 선택, "None" = 점이 하나도 없다(점 = nil).
 -- 값이 유한하지 않은 점(x·z·Yaw)은 후보에서 뺀다. 후보 순서는 입력 순서(결정적).
+-- regions(선택, D-377): 있으면 같은 표면 점 중 Region 이 이 목록에 드는 점을 먼저 쓴다(육지형 = 서쪽 산지·북쪽 구릉, 항공형 = 맵 가장자리,
+--   바다형 = 바깥 바다). 그런 점이 하나도 없으면 같은 표면의 다른 점으로 물러난다("Plan" 으로 센다).
 function Habitat.pickSpawnPoint(
 	points: { SpawnPoint },
 	surface: string,
-	rand: (number) -> number
+	rand: (number) -> number,
+	regions: { string }?
 ): (SpawnPoint?, string)
+	local preferred: { SpawnPoint } = {}
 	local same: { SpawnPoint } = {}
 	local other: { SpawnPoint } = {}
+	local wanted: { [string]: boolean } = {}
+	for _, name in regions or {} do
+		wanted[name] = true
+	end
 	if type(points) == "table" then
 		for _, point in points do
 			if usablePoint(point) then
-				table.insert(if point.Surface == surface then same else other, point)
+				if point.Surface ~= surface then
+					table.insert(other, point)
+				elseif point.Region ~= nil and wanted[point.Region] then
+					table.insert(preferred, point)
+					table.insert(same, point)
+				else
+					table.insert(same, point)
+				end
 			end
 		end
 	end
-	local pool, source = same, Habitat.Source.Plan
+	local pool, source = if #preferred > 0 then preferred else same, Habitat.Source.Plan
 	if #pool == 0 then
 		pool, source = other, Habitat.Source.Alternate
 	end

@@ -59,13 +59,14 @@ return function(t)
 					end
 					seenSalt[s] = constant
 				end
-				expect(count).toBe(11) -- 계약 §3.2 표의 상수 개수
+				expect(count).toBe(12) -- 계약 §3.2 표의 상수 개수 11 + D-377 항공형 괴수 스트림 SpawnMonsterAir
+				expect(MapStreams.Names.SpawnMonsterAir).toBe("Spawn.MonsterAir")
 			end)
 
 			t.test("하위 키로 만든 이름도 서로 다르다(구역·마을·군집별 스트림)", function()
 				local seen = {}
 				for _, base in { MapStreams.Names.CityLots, MapStreams.Names.TownHouses, MapStreams.Names.ForestTrees } do
-					for _, sub in { "City1North", "City2", "T01", "T02", 1, 2, 3, 40 } do
+					for _, sub in { "HarborNorth", "LakeCity", "T01", "T02", 1, 2, 3, 40 } do
 						local name = MapStreams.key(base, sub)
 						expect(seen[name]).toBeNil()
 						seen[name] = true
@@ -77,7 +78,7 @@ return function(t)
 			end)
 
 			t.test("key 는 '이름/하위키' 형식이고 문자열·숫자만 받는다", function()
-				expect(MapStreams.key("Cities.Lots", "City1North")).toBe("Cities.Lots/City1North")
+				expect(MapStreams.key("Cities.Lots", "HarborNorth")).toBe("Cities.Lots/HarborNorth")
 				expect(MapStreams.key("Forest.Trees", 12)).toBe("Forest.Trees/12")
 				expect(function()
 					MapStreams.key("Forest.Trees", nil)

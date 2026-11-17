@@ -339,14 +339,20 @@ return function(t)
 		end)
 
 		t.test(
-			"getGroundY / getWaterY 는 계획 값, isNavigable 은 동쪽 바다 true · 서쪽 육지 false",
+			"getGroundY / getWaterY 는 계획 값, isNavigable 은 동쪽 바다·남쪽 바다·내해·호수·큰 강 true · 서쪽 육지·섬 안 false (D-377)",
 			function()
 				local world = sharedWorld()
 				local plan = world.map.getPlan()
 				expect(world.map.getGroundY()).toBe(plan.GroundY)
 				expect(world.map.getWaterY()).toBe(plan.WaterY)
-				expect(world.map.isNavigable(4800, 0)).toBe(true)
-				expect(world.map.isNavigable(-4000, 0)).toBe(false)
+				expect(world.map.isNavigable(4800, 0)).toBe(true) -- 동쪽 바다
+				expect(world.map.isNavigable(-4000, 0)).toBe(false) -- 서쪽 육지
+				expect(world.map.isNavigable(-2000, 4500)).toBe(true) -- 남쪽 바다(정규화 (0.30, 0.95))
+				expect(world.map.isNavigable(200, 1500)).toBe(true) -- 내해(만) 한가운데(정규화 (0.52, 0.65))
+				expect(world.map.isNavigable(-2800, -2500)).toBe(true) -- 북서 호수 중심(정규화 (0.22, 0.25))
+				expect(world.map.isNavigable(0, -1950)).toBe(true) -- 큰 강 중간(정규화 (0.50, 0.305))
+				expect(world.map.isNavigable(4200, 1200)).toBe(false) -- 중형 섬 IslandE 안(섬은 육지)
+				expect(world.map.isNavigable(-4000, -3500)).toBe(false) -- 호수 북서쪽 육지(정규화 (0.10, 0.15))
 			end
 		)
 

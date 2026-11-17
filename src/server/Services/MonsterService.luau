@@ -637,9 +637,10 @@ local function provideSpawn(player: Player): CFrame?
 
 	local surface = if item ~= nil then HabitatRules.spawnSurface(HabitatsData, item.Habitat) else "Land"
 	local points = if plan.Spawn ~= nil then plan.Spawn.Monster else nil
+	local regions = if item ~= nil then HabitatRules.spawnRegions(HabitatsData, item.Habitat) else nil -- D-377: 육지형 산지·구릉, 항공형 가장자리, 바다형 바깥 바다
 	local point = HabitatRules.pickSpawnPoint(points or {}, surface, function(count: number): number
 		return math.floor(rng:NextNumber() * count) + 1 -- 1..count 균등(범위를 벗어나도 pickSpawnPoint 가 맞춘다)
-	end)
+	end, regions)
 	local x, z, yaw, pointSurface = 0, 0, 0, "Land"
 	if point ~= nil then
 		x, z, yaw, pointSurface = point.x, point.z, point.Yaw, point.Surface

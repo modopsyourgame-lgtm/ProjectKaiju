@@ -4,7 +4,7 @@ Roblox 게임 "ProjectKaiju" (Luau + Rojo + Rokit 툴체인). 사용자는 **코
 
 ## 이어서 진행할 때 (사용자가 "이어서 진행"이라고 하면)
 1. `PROGRESS.md` 를 읽고 "현재 상태 / 다음 할 일"부터 이어간다.
-2. `docs/SPEC.md`(사양 원문, 수정 금지), `docs/ARCHITECTURE.md`(구조·규약), `docs/DECISIONS.md`(사양 빈틈 결정), 직전 단계의 `docs/stages/stage-N.md` 를 읽는다.
+2. `docs/SPEC.md`(확정 사양 — 2026-11-18 사용자 요청으로 최신화, 원문은 git `a30d36b`), `docs/ARCHITECTURE.md`(구조·규약), `docs/DECISIONS.md`(사양 빈틈 결정), 직전 단계의 `docs/stages/stage-N.md` 를 읽는다.
 3. 단계는 번호 순서대로. 각 단계는 **자체 검증 통과 → PROGRESS.md 갱신 → git 커밋** 후 다음으로.
 
 ## 불변 규칙 (사양 요약 — 자세한 건 docs/SPEC.md)

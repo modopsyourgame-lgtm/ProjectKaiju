@@ -4,7 +4,7 @@
 
 - 프로젝트는 Roblox 게임이며 Luau로 작성하고 Rokit으로 설치한 Rojo로 Studio에 동기화한다. 명령은 저장소 루트에서 실행한다.
 - `PROGRESS.md`의 현재 상태와 다음 할 일을 먼저 읽는다. `README.md`에서 실행 방법을, `docs/SPEC.md`에서 확정 사양을, `docs/ARCHITECTURE.md`에서 구조와 코딩 규약을 확인한다. `docs/DECISIONS.md`와 관련 `docs/stages/` 문서도 참고한다. `CLAUDE.md`는 이전 작업 지침으로 참고한다.
-- `docs/SPEC.md`는 사용자 사양 원문이므로 보존한다. 사양에 없는 구현상 결정은 `docs/DECISIONS.md`에 기록한다.
+- `docs/SPEC.md`는 확정 사양이다(2026-11-18 사용자 요청으로 현재 코드·결정 기록 기준으로 최신화했고 원문은 git `a30d36b` 에 있다). 사용자가 요청할 때만 고친다. 사양에 없는 구현상 결정은 `docs/DECISIONS.md`에 기록한다.
 
 ## 구현
 

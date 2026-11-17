@@ -5,6 +5,9 @@
 --   → 도시 구역(연한 사각형 윤곽 또는 채움) → 건물 점(Building 색, 도시 건물·집) → 마을(Town 색 원) → 도로(Arterial·거리) → 다리 → 기지(종류별 색: 기지 영역 사각형 + 구조물).
 -- 좌표: 픽셀 (px, py) 의 월드 = ((px + 0.5) * StudsPerPixel - Size/2, (py + 0.5) * StudsPerPixel - Size/2). 북쪽이 위, 동쪽이 오른쪽(사양 스케치와 같은 방향).
 --
+-- 높이 표현(2단계, D-377): options.Relief = true 이고 options.MapHeight(Logic/MapHeight)가 있으면 육지에 음영(북서쪽 빛)·높이 색조·등고선을, 바다·강에 깊이 음영을 더한다.
+--   등고선 = Config.Map.Preview.Relief.ContourInterval studs 마다 가는 선, IndexEvery 번째는 굵게(진하게). 끄면 옛 그림 그대로다(스펙이 색 위치를 본다).
+--
 -- 구현 메모: 이 파일은 Roblox 도 Lune 도 모른다(순수 계산). 숲 영역은 "나무가 서 있는 육지"를 나무 둘레 반경만큼 칠해서 보여 준다
 -- (숲 규칙 판정은 ForestLayout 이 이미 끝낸 결과가 나무 목록이므로, 그림은 그 결과를 그대로 따른다).
 -- 도시 구역·기지 영역은 물 위(강·바다)를 덮지 않는다(강이 도시 안을 지나는 모습이 보여야 한다).
@@ -200,8 +203,8 @@ end
 
 -- 렌더 -----------------------------------------------------------------------------------------
 
--- plan = MapPlan.Plan, cfg = Config.Map. 순수 계산(파일·시계 없음).
-function Preview.render(plan: any, cfg: any): Image
+-- plan = MapPlan.Plan, cfg = Config.Map. options(선택) = { Relief: boolean?, MapHeight: any? }. 순수 계산(파일·시계 없음).
+function Preview.render(plan: any, cfg: any, options: any?): Image
 	local studsPerPixel = cfg.Preview.StudsPerPixel
 	if not (type(studsPerPixel) == "number" and studsPerPixel > 0) then
 		error("Preview.render: Config.Map.Preview.StudsPerPixel 는 0 보다 커야 한다")
@@ -250,12 +253,80 @@ function Preview.render(plan: any, cfg: any): Image
 		return px >= 0 and py >= 0 and px < dimension and py < dimension and isLand[py * dimension + px + 1]
 	end
 
+	-- 1b) 높이 표현(선택): 육지 음영·높이 색조·등고선, 물 깊이 음영
+	local relief = options ~= nil and options.Relief == true and options.MapHeight ~= nil and plan.Terrain.Height ~= nil
+	if relief then
+		local MapHeight = options.MapHeight
+		local grid = plan.Terrain.Height
+		local rc = cfg.Preview.Relief
+		local top = grid.Max
+		local function heightAtPx(px: number, py: number): number
+			return MapHeight.at(
+				grid,
+				(px + 0.5) * studsPerPixel - canvas.Origin,
+				(py + 0.5) * studsPerPixel - canvas.Origin
+			)
+		end
+		for py = 0, dimension - 1 do
+			for px = 0, dimension - 1 do
+				local offset = (py * dimension + px) * 3
+				local r, g, b =
+					buffer.readu8(canvas.Pixels, offset),
+					buffer.readu8(canvas.Pixels, offset + 1),
+					buffer.readu8(canvas.Pixels, offset + 2)
+				if isLand[py * dimension + px + 1] then
+					local h = heightAtPx(px, py)
+					-- 음영: 북서쪽(왼쪽 위)에서 오는 빛. 기울기(rise/run)를 ShadeScale 배로 키운다
+					local gx = (heightAtPx(px + 1, py) - heightAtPx(px - 1, py)) / (2 * studsPerPixel)
+					local gz = (heightAtPx(px, py + 1) - heightAtPx(px, py - 1)) / (2 * studsPerPixel)
+					local shade =
+						math.clamp(1 + rc.ShadeScale * (gx + gz) * -0.7071, 1 - rc.ShadeStrength, 1 + rc.ShadeStrength)
+					-- 높이 색조: 낮은 곳은 육지 색 그대로, 높을수록 회갈색→흰색 쪽으로
+					local t = math.clamp(h / math.max(top, 1), 0, 1)
+					local tint = rc.HighColor
+					r = r + (tint[1] - r) * t * rc.TintStrength
+					g = g + (tint[2] - g) * t * rc.TintStrength
+					b = b + (tint[3] - b) * t * rc.TintStrength
+					r, g, b = r * shade, g * shade, b * shade
+					-- 등고선
+					local interval = rc.ContourInterval
+					local level = math.floor(h / interval)
+					local right, down =
+						math.floor(heightAtPx(px + 1, py) / interval), math.floor(heightAtPx(px, py + 1) / interval)
+					if level ~= right or level ~= down then
+						local index = math.max(level, if level ~= right then right else down)
+						local k = if index % rc.IndexEvery == 0 then rc.IndexDarken else rc.ContourDarken
+						r, g, b = r * (1 - k), g * (1 - k), b * (1 - k)
+					end
+				else
+					local wx = (px + 0.5) * studsPerPixel - canvas.Origin
+					local wz = (py + 0.5) * studsPerPixel - canvas.Origin
+					local col = math.floor((wx - water.OriginX) / water.CellSize)
+					local row = math.floor((wz - water.OriginZ) / water.CellSize)
+					if col >= 0 and col < water.Cols and row >= 0 and row < water.Rows then
+						local bed = string.byte(water.Bed, row * water.Cols + col + 1) or 0
+						local depth = bed * (water.BedStep or 1)
+						local k = math.clamp(depth / rc.DepthScale, 0, 1) * rc.DepthDarken
+						r, g, b = r * (1 - k), g * (1 - k), b * (1 - k)
+					end
+				end
+				buffer.writeu8(canvas.Pixels, offset, math.clamp(math.floor(r + 0.5), 0, 255))
+				buffer.writeu8(canvas.Pixels, offset + 1, math.clamp(math.floor(g + 0.5), 0, 255))
+				buffer.writeu8(canvas.Pixels, offset + 2, math.clamp(math.floor(b + 0.5), 0, 255))
+			end
+		end
+	end
+
 	-- 2) 숲: 나무 둘레를 육지에만 칠한다
 	local stamp = math.max(1, cfg.Forest.ClusterRadius / studsPerPixel / FOREST_STAMP_DIVISOR)
 	for _, tree in plan.Trees do
 		eachDiscPixel(canvas, tree.x, tree.z, stamp, function(px, py)
 			if onLand(px, py) then
-				setPixel(canvas, px, py, colors.Forest)
+				if relief then
+					blendPixel(canvas, px, py, colors.Forest, cfg.Preview.Relief.ForestBlend) -- 음영이 비치게 섞는다
+				else
+					setPixel(canvas, px, py, colors.Forest)
+				end
 			end
 		end)
 	end

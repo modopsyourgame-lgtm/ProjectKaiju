@@ -6,6 +6,7 @@
 --     lune run tools/map/preview -- --seed 123          시드 바꿔서(Config 는 건드리지 않는다)
 --     lune run tools/map/preview -- --fast              시험용 축소 설정(빠름, 불변식 검사는 생략)
 --     lune run tools/map/preview -- --no-validate       불변식 검사를 건너뛰고 그림만 만든다(개발 중 확인용)
+--     lune run tools/map/preview -- --no-relief         높이 표현(음영·등고선·해저 깊이) 없이 그린다
 --
 -- 하는 일: tests/support/MapKit + MapPlan.build(cfg, { Kit }) → tools/map/lib/Preview.render → Png.encode(serde.compress("zlib")) → 파일 쓰기.
 -- 끝에 계획 해시와 통계 요약(건물·마을·나무·도로·기지 HP)을 출력한다. 게이트(scripts/check)에는 넣지 않는다(느릴 수 있음).
@@ -32,6 +33,7 @@ end
 local outPath = DEFAULT_OUT
 local seed: number? = nil
 local fast = false
+local noRelief = false -- --no-relief: 높이 표현(음영·등고선·해저 깊이) 없이 옛 그림으로
 local skipValidate = false -- --no-validate: 불변식 위반이 있어도 그림은 만든다(개발 중 확인용)
 do
 	local args = process.args
@@ -54,6 +56,8 @@ do
 			fast = true
 		elseif arg == "--no-validate" then
 			skipValidate = true
+		elseif arg == "--no-relief" then
+			noRelief = true
 		elseif arg ~= "--" then -- `lune run 도구 -- 인자` 형태의 구분자 "--" 는 건너뛴다
 			fatal(
 				"알 수 없는 인자: "
@@ -81,7 +85,7 @@ local plan = MapPlan.build(cfg, {
 })
 local builtAt = os.clock()
 
-local image = Preview.render(plan, cfg)
+local image = Preview.render(plan, cfg, { Relief = not noRelief, MapHeight = Kit.MapHeight })
 local png = Png.encode(image.Width, image.Height, image.Pixels, function(raw)
 	return serde.compress("zlib", raw)
 end)

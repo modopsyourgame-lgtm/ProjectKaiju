@@ -17,6 +17,32 @@ function VehicleGeometry.point(vehicle: Model, position: Vector3): Vector3
 	return Vector3.new(p[1], p[2], p[3])
 end
 
+-- 포신이 붙어 있는 원본은 차체 내부에서 탄이 시작하지 않도록 발사선의 경계점을 쓴다.
+local function hullExit(pivot: Vector3, muzzle: Vector3, size: Vector3): Vector3
+	local half = size / 2
+	local direction = muzzle - pivot
+	if
+		math.abs(muzzle.X) >= half.X
+		or math.abs(muzzle.Y) >= half.Y
+		or math.abs(muzzle.Z) >= half.Z
+		or direction.Magnitude == 0
+	then
+		return muzzle
+	end
+	local function exitAt(position: number, delta: number, extent: number): number
+		if delta == 0 then
+			return math.huge
+		end
+		return ((if delta > 0 then extent else -extent) - position) / delta
+	end
+	local travel = math.min(
+		exitAt(muzzle.X, direction.X, half.X),
+		exitAt(muzzle.Y, direction.Y, half.Y),
+		exitAt(muzzle.Z, direction.Z, half.Z)
+	)
+	return muzzle + direction * travel
+end
+
 -- 포신과 발사관 끝은 상세 외형의 관절과 같은 방식으로 차체에 대해 회전한다.
 function VehicleGeometry.muzzle(
 	vehicle: Model,
@@ -27,7 +53,10 @@ function VehicleGeometry.muzzle(
 ): (Vector3, Vector3)
 	local tip = vehicle:GetAttribute(Names.Attr.EquipmentMuzzle)
 	if typeof(tip) ~= "Vector3" then
-		return VehicleGeometry.point(vehicle, pivot), VehicleGeometry.point(vehicle, fallback)
+		local origin = VehicleGeometry.point(vehicle, pivot)
+		local muzzle = VehicleGeometry.point(vehicle, fallback)
+		local hull = vehicle:GetAttribute(Names.Attr.EquipmentMuzzleHull)
+		return origin, if typeof(hull) == "Vector3" then hullExit(origin, muzzle, hull) else muzzle
 	end
 	local yawPivot = vehicle:GetAttribute(Names.Attr.EquipmentMuzzleYaw)
 	local pitchPivot = vehicle:GetAttribute(Names.Attr.EquipmentMuzzlePitch)

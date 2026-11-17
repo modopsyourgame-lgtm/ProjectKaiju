@@ -56,7 +56,7 @@ local function attachEquipment(model: Model, entry: { Id: string, Group: string 
 	model:SetAttribute("EquipmentVisualPitch", pitch)
 	removeNameplates(model)
 	if chassisOnly then
-		if entry.Group == "Tank" or entry.Group == "Artillery" or entry.Group == "Launcher" then
+		if entry.Group == "Tank" or entry.Group == "Apc" or entry.Group == "Artillery" or entry.Group == "Launcher" then
 			EquipmentMuzzle.apply(model, stored, modelId, entry.Group, length, yaw, roll, pitch, fitSize)
 		end
 		return

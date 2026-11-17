@@ -818,6 +818,28 @@ return function(t)
 	end)
 
 	t.describe("로컬 투사체·섬광·반동(발사자 본인은 Spawned 를 받지 않는다)", function()
+		t.test("장갑차의 포탑이 회전하면 발사자도 포구 끝에서 탄과 섬광을 본다", function()
+			local world = newWorld({
+				withProjectile = true,
+				config = function(config)
+					config.VehicleDynamics.ClassById.Mil_Apc_T1 = "Medium"
+				end,
+			})
+			local vehicle = board(world, "Mil_Apc_T1")
+			vehicle:SetAttribute(Names.Attr.EquipmentMuzzle, Vector3.new(0, 4, -8))
+			vehicle:SetAttribute(Names.Attr.EquipmentMuzzleYaw, Vector3.new(0, 4, 0))
+			vehicle:SetAttribute(Names.Attr.EquipmentMuzzlePitch, Vector3.new(0, 4, -1))
+			vehicle:SetAttribute(Names.Attr.TurretYaw, 90)
+			vehicle:SetAttribute(Names.Attr.TurretPitch, 0)
+			world.step(EQUIP_WAIT)
+			click(world)
+			local folder = world.workspace:FindFirstChild(Names.Folder.ProjectileFx)
+			for _, name in { "Flash", "Projectile" } do
+				near(folder:FindFirstChild(name).CFrame.Position, 8, 7, 0)
+			end
+			noProblems(world)
+		end)
+
 		t.test(
 			"발사하면 포구에서 투사체 파트와 섬광이 즉시 보이고 Ended 의 FireSeq 로 지워진다",
 			function()

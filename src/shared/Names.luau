@@ -19,6 +19,7 @@ return {
 		BinocularInUse = "BinocularInUse", -- 로컬 플레이어: 망원경 조작 중
 		EquipmentAppearance = "EquipmentAppearance", -- 차량 차체에 적용할 외형 ID
 		EquipmentMuzzle = "EquipmentMuzzle", -- 외형 좌표계 포신/발사관 끝
+		EquipmentMuzzleHull = "EquipmentMuzzleHull", -- 포신이 합쳐진 외형의 발사 원점 보정에 쓰는 경계 크기
 		EquipmentMuzzleYaw = "EquipmentMuzzleYaw", -- 차체 기준 포탑 회전축
 		EquipmentMuzzlePitch = "EquipmentMuzzlePitch", -- 차체 기준 포신 회전축
 		EquipmentPartCount = "EquipmentPartCount", -- 저장된 외형 사본의 BasePart 수

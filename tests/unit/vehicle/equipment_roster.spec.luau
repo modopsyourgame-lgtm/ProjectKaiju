@@ -134,6 +134,34 @@ return function(t)
 		expect(coaxial[2].Reverse).toBe(true)
 	end)
 
+	t.test("장갑차·자주포 측정 포신은 원본 외형에 존재한다", function()
+		local rigConfig = t.load("shared/Config/EquipmentRig")
+		local rigLogic = t.load("shared/Logic/EquipmentRig")
+		for id, rig in rigConfig.Measured do
+			local group = id:match("^Eq_(%w+)_")
+			if group == "Apc" or group == "Artillery" then
+				expect(rigLogic.validate(rig, rigConfig)).toBe(true)
+				local model =
+					roblox.deserializeModel(fs.readFile("assets/equipment/" .. group .. "/" .. id .. ".rbxm"))[1]
+				local ids = {}
+				for _, part in model:GetDescendants() do
+					local partId = part:GetAttribute(rigConfig.PartAttribute)
+					if part:IsA("BasePart") and partId then
+						ids[partId] = true
+					end
+				end
+				for _, mount in rig.Groups do
+					expect(#mount.Barrel > 0).toBe(true)
+					for _, parts in { mount.Barrel, mount.Turret } do
+						for _, partId in parts do
+							expect(ids[partId]).toBe(true)
+						end
+					end
+				end
+			end
+		end
+	end)
+
 	t.test("편성 104종은 고유 ID이며 가격표의 모든 단계에 장비가 있다", function()
 		expect(#roster).toBe(104)
 		expect(#registry.Vehicles.List - #vehicles.List).toBe(89)

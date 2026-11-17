@@ -37,6 +37,9 @@ function EquipmentMuzzle.apply(
 	local turret = if definition and definition.Groups then definition.Groups[1] else nil
 	local parts = if launcher then launcher.Launcher elseif turret then turret.Barrel else nil
 	if not parts or #parts == 0 then
+		if group == "Apc" or group == "Artillery" then
+			model:SetAttribute(Names.Attr.EquipmentMuzzleHull, fit or primary.Size)
+		end
 		return
 	end
 	local pose = Visual.pose(template, length, yaw, roll, pitch, -primary.Size.Y / 2, fit)

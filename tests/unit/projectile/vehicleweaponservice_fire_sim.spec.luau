@@ -155,6 +155,26 @@ return function(t)
 	t.describe(
 		"서버가 원점·방향을 정한다(클라이언트 원점은 받지도 쓰지도 않는다)",
 		function()
+			t.test("장갑차 탄은 회전한 실제 포구를 사용한다", function()
+				local world, driven = newScene({ vehicle = "Mil_Apc_T1" })
+				local vehicle = driven.Vehicle
+				vehicle:SetAttribute("EquipmentMuzzle", Vector3.new(0, 4, -8))
+				vehicle:SetAttribute("EquipmentMuzzleYaw", Vector3.new(0, 4, 0))
+				vehicle:SetAttribute("EquipmentMuzzlePitch", Vector3.new(0, 4, -1))
+				world.fireVehicle(driven.Player, 1, Vector3.new(1, 0, 0))
+				near(world.spy.calls[1].Origin, 8, TANK_AT.Y + 4, 0)
+			end)
+
+			t.test(
+				"분리 포신이 없는 장갑차는 내부에서 시작할 탄을 차체 경계에서 쏜다",
+				function()
+					local world, driven = newScene({ vehicle = "Mil_Apc_T1" })
+					driven.Vehicle:SetAttribute("EquipmentMuzzleHull", Vector3.new(10, 8, 18))
+					world.fireVehicle(driven.Player, 1, FORWARD)
+					near(world.spy.calls[1].Origin, 0, TANK_AT.Y + 3, -9)
+				end
+			)
+
 			t.test("원점 = 차체 CFrame × (PivotOffset + 방향 × MuzzleLength)", function()
 				local world, driven = newScene()
 				world.fireVehicle(driven.Player, 1, FORWARD)

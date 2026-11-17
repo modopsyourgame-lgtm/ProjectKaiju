@@ -950,8 +950,17 @@ local function tryShoot(s: State, now: number): boolean
 			local pitch = readNumber(vehicle, Names.Attr.TurretPitch, 0)
 			local localDirection = VehicleWeapon.dirOf(yaw, pitch)
 			direction = body.CFrame:VectorToWorldSpace(fromVec(localDirection))
-			muzzle = body.CFrame:PointToWorldSpace(
-				VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(cfg.Mount, localDirection)))
+			local pivot, localMuzzle = VehicleGeometry.muzzle(
+				vehicle,
+				pivotOf(cfg.Mount),
+				fromVec(VehicleWeapon.muzzleLocal(cfg.Mount, localDirection)),
+				yaw,
+				pitch
+			)
+			muzzle = VehicleGeometry.clearMuzzle(
+				body.CFrame:PointToWorldSpace(pivot),
+				body.CFrame:PointToWorldSpace(localMuzzle),
+				s.rayParams
 			)
 		end
 		projectileController.spawnLocal({

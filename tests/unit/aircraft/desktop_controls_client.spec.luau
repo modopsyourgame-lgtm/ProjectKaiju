@@ -298,26 +298,37 @@ return function(t)
 		t.expect(camera.CFrame.LookVector.X < 0.4).toBe(true)
 		t.expect(world.errors[1]).toBeNil()
 	end)
-	t.test("폭격기도 롤 각도를 유지하고 Z로 수평 복귀한다", function()
-		local world = World.new({ controllers = { "AircraftDriveController" }, aircraft = true })
-		world.boot()
-		world.addLocalHuman({ faction = "Military" })
-		local model, seats = world.addVehicleModel("Mil_Bomber_T1", { position = V.new(0, 200, 0) })
-		world.seatLocal(seats.SeatDriver)
-		world.setAssemblyVelocity(model, V.new(0, 0, -150))
-		local align = world.liveInstances("AlignOrientation")[1]
-		world.keyDown("D")
-		world.step(1, 0.1)
-		world.keyUp("D")
-		local pitch = math.atan2(-align.CFrame.RightVector.Y, align.CFrame.UpVector.Y)
-		t.expect(math.deg(pitch)).toBeNear(world.config.Aircraft.Stats.Mil_Bomber_T1.RollRate, 1e-6)
-		local bank = align.CFrame.RightVector.Y
-		world.step(0.3)
-		t.expect(align.CFrame.RightVector.Y).toBeNear(bank)
-		world.keyDown("Z")
-		world.step(2, 0.1)
-		t.expect(align.CFrame.UpVector.Y).toBeNear(1)
-	end)
+	t.test(
+		"폭격기는 같은 A/D 키로 MaxBank 까지만 기울고 놓거나 Z 를 누르면 수평으로 돌아온다(D-371)",
+		function()
+			local world = World.new({ controllers = { "AircraftDriveController" }, aircraft = true })
+			world.boot()
+			world.addLocalHuman({ faction = "Military" })
+			local model, seats = world.addVehicleModel("Mil_Bomber_T1", { position = V.new(0, 200, 0) })
+			world.seatLocal(seats.SeatDriver)
+			world.setAssemblyVelocity(model, V.new(0, 0, -150))
+			local align = world.liveInstances("AlignOrientation")[1]
+			local bomber = world.config.Aircraft.Bomber
+			local function roll()
+				return math.deg(math.atan2(-align.CFrame.RightVector.Y, align.CFrame.UpVector.Y))
+			end
+			world.keyDown("D")
+			world.step(1, 0.1)
+			t.expect(roll()).toBeNear(bomber.RollRate, 1e-6) -- 1초 동안 RollRate 만큼(전투기처럼 계속 굴지 않는다)
+			world.step(3, 0.1)
+			t.expect(roll()).toBeNear(bomber.MaxBank, 1e-6) -- 계속 눌러도 MaxBank 에서 멈춘다
+			world.keyUp("D")
+			world.step(3, 0.1)
+			t.expect(math.abs(roll()) < 1).toBe(true) -- 놓으면 3초 안에 수평
+			world.keyDown("A")
+			world.step(0.5, 0.1)
+			t.expect(roll() < 0).toBe(true)
+			world.keyDown("Z") -- A 를 누르고 있어도 Z 가 수평 복귀를 앞선다
+			world.step(3, 0.1)
+			t.expect(math.abs(roll()) < 1).toBe(true)
+			t.expect(world.errors[1]).toBeNil()
+		end
+	)
 	t.test(
 		"헬기 키보드의 높이, 전후·좌우 이동, 회전은 독립이고 놓으면 서서히 침하한다",
 		function()

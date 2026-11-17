@@ -12,6 +12,7 @@
 --   UpDownVisible = Visible ∧ IsTouch. UpText/DownText = FlightModel 에 따라 Up/DownFixedWing·Up/DownRotary.
 --   SwitchVisible = Visible ∧ IsTouch ∧ SlotCount >= 2. SwitchText = Strings.Aircraft.SwitchButton.
 --   HintVisible = Visible ∧ not IsTouch. HintText = format(HintFixedWing | HintRotary, 표시이름(Keys.Ascend), 표시이름(Keys.Descend), 표시이름(Keys.Exit), 표시이름(Keys.Slot[1]), 표시이름(Keys.Slot[2])).
+--     FighterKeys(PC 전투기 키)면 HintFighterKeyboard, FighterKeys ∧ Bomber 면 HintBomberKeyboard(D-371) — 이때 기수 두 자리는 Cfg.Fighter.Keys.NoseUp/NoseDown.
 --     표시이름(키) = Strings.Aircraft.KeyNames[키] 없으면 키 이름 그대로. Keys = Cfg.Client.Keys. Strings 키가 빠졌거나 Keys.Slot 이 2개 미만이면 error(설정 오류).
 --   ExitKey = Cfg.Client.Keys.Exit(KeyCode 이름 — VehicleController 가 6a 운전 HUD 의 PC 하차 안내를 이 키로 바꿔 부른다. Visible 이 아니어도 값은 같다).
 --
@@ -41,6 +42,7 @@ export type Input = {
 	Grounded: boolean?, -- AircraftDrive.step Output.Grounded
 	GearDown: boolean?,
 	FighterKeys: boolean?,
+	Bomber: boolean?, -- 폭격기(Config.Aircraft.Bomber.Bases). FighterKeys 와 함께면 PC 안내가 폭격기 문구(HintBomberKeyboard, D-371)
 	IsTouch: boolean, -- 터치 UI 판정(D-097 과 같은 식)
 	SlotCount: number, -- 이 차량의 무기 슬롯 수(Data/Vehicles.Info[ID].Weapons 길이, 없으면 0)
 	SpeedDisplayScale: number, -- Config.Vehicle.Client.SpeedDisplayScale
@@ -163,8 +165,9 @@ function AircraftHudState.compute(input: Input): ViewModel
 	local speed = if isFinite(input.Speed) then (input.Speed :: number) * scale else 0
 	local altitude = input.Altitude
 
-	local hintFormat = if input.FighterKeys
-		then strings.HintFighterKeyboard
+	local hintFormat = if input.FighterKeys and input.Bomber
+		then strings.HintBomberKeyboard
+		elseif input.FighterKeys then strings.HintFighterKeyboard
 		elseif fixedWing then strings.HintFixedWing
 		else strings.HintRotary
 	local stateText = if input.Grounded == true then strings.StateGround else strings.StateAir

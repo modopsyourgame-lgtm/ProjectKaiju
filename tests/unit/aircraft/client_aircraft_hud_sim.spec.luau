@@ -199,7 +199,13 @@ return function(t)
 		t.test(
 			"PC: 안내 알약이 보이고(전투기·헬기 문구가 다르다) 터치 버튼은 없다",
 			function()
-				for _, case in { { FIGHTER, AIR.HintFighterKeyboard }, { HELI, AIR.HintRotary } } do
+				for _, case in
+					{
+						{ FIGHTER, AIR.HintFighterKeyboard },
+						{ "Mil_Bomber_T1", AIR.HintBomberKeyboard }, -- D-371: 폭격기는 키가 같고 안내만 다르다
+						{ HELI, AIR.HintRotary },
+					}
+				do
 					local world = buildWorld()
 					board(world, { vehicleId = case[1] })
 					expect(visible(world, "Hint")).toBe(true)

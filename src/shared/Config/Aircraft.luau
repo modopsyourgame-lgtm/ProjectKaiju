@@ -53,6 +53,7 @@ return {
 	-- 클라이언트 조종(AircraftDriveController, AircraftController). 서버는 이 값을 신뢰하지 않는다(서버는 Check·Crash 로 점검).
 	----------------------------------------------------------------------
 	Fighter = {
+		-- 이 기본 ID(또는 장비의 EquipmentBase)인 항공기가 PC 키보드 고정익 조종(아래 Keys·착륙장치·추적 시점)을 쓴다. 폭격기도 같은 키를 쓰고, 공중 자세 규칙만 아래 Bomber 를 따른다
 		Bases = { Mil_Fighter_T1 = true, Mil_Bomber_T1 = true },
 		Keys = {
 			NoseUp = { "S" },
@@ -68,6 +69,22 @@ return {
 		},
 		YawRateMultiplier = 0.25, -- 임시값: Q/E 수평 회전 속도 배율
 	},
+	-- 폭격기 키보드 조종(D-371). 키는 Fighter.Keys 그대로이고 지상 활주·속도·터치(좌석 입력) 조종은 기종 Stats 그대로다. 공중 자세만 이 표를 따른다:
+	--   A/D 를 누르는 동안 ±MaxBank 까지 기울고(전투기처럼 계속 굴지 않는다) 놓으면 수평으로 돌아오며, 기운 만큼 방위가 돈다(기울여도 고도·옆 미끄러짐 없음).
+	--   W/S 는 기울임과 상관없이 기수만 올리고 내리며 놓으면 수평으로 돌아온다. Q/E 수평 회전·Z 수평 복귀는 전투기와 같은 키.
+	--   서버 충돌 허용 변화량(AircraftDrive.dynamics = Stats 의 max(PitchRate, TurnRate))보다 BankTurnRate + Q/E(TurnRate × YawRateMultiplier)와 PitchRate 가 작아야 한다(시험이 고정).
+	Bomber = {
+		Bases = { Mil_Bomber_T1 = true }, -- 이 기본 ID(또는 장비의 EquipmentBase)인 항공기가 폭격기 규칙을 쓴다(Fighter.Bases 에도 있어야 키보드 경로를 탄다)
+		MaxBank = 45, -- 임시값 (도): 최대 기울임. A/D 목표 = 입력 × 이 값. 앉는 순간 더 기울어 있어도 이 안으로 자른다
+		RollRate = 30, -- 임시값 (도/초): A/D 를 누르는 동안 목표 기울임으로 가는 빠르기(0 → 45도 1.5초)
+		LevelRate = 25, -- 임시값 (도/초): A/D 를 놓거나 Z 일 때 0 으로 돌아오는 빠르기(45도 → 0 이 1.8초. 3초 안이어야 한다 — 시험이 고정)
+		BankTurnRate = 25, -- 임시값 (도/초): MaxBank 로 기울었을 때의 방위 회전(기울임 / MaxBank 에 비례). 한 바퀴 선회 약 14초
+		PitchRate = 20, -- 임시값 (도/초): W/S 기수 각속도
+		PitchUpLimit = 30, -- 임시값 (도): 기수 최대 올림
+		PitchDownLimit = 40, -- 임시값 (도): 기수 최대 내림(급강하 폭격 여유)
+		PitchLevelRate = 15, -- 임시값 (도/초): W/S 를 놓으면 기수가 0 으로 돌아오는 빠르기(30도 → 0 이 2초)
+		AlignResponsiveness = 45, -- 임시값: PC 키보드 폭격기 규칙의 AlignOrientation.Responsiveness(전투기·헬기·터치 폭격기는 Client.AlignResponsiveness). 2026-11-17 Studio 실측에서 18 이면 45도 선회 중 방위가 약 5.3도, 기울기 시작 순간 최대 8도 늦었다 — 목표/실제 자세 차이 5도 안을 위해 높인다(시험이 실측 비례식으로 5도 예산을 고정)
+	},
 	Client = {
 		-- 입력(KeyCode 이름: Enum.KeyCode[이름]). 추력·선회는 운전석 VehicleSeat 의 ThrottleFloat/SteerFloat(Config.Vehicle.Client.InputSource 를 따른다), 상승·하강은 이 키·터치 버튼.
 		-- Space 는 Roblox 기본 점프 = 좌석에서 내리기라서 운전 중에는 ContextActionService 로 먹는다(SinkJumpKeys). 대신 하차는 Exit 키(Vehicle.Exit 리모트). Shift 는 Shift 잠금 토글이라 하강은 LeftControl(5b D-124 와 같다).
@@ -81,8 +98,12 @@ return {
 		SinkJumpKeys = true, -- 임시값(불리언): 항공기 운전 중 Ascend·Descend 키를 ContextActionService 로 먹어 기본 점프(= 하차)를 막는다. 엔진에서 안 먹히면 Keys.Ascend 를 다른 키로 바꾼다(Studio 확인)
 		SinkPriority = 3000, -- 임시값: ContextActionService:BindActionAtPriority 우선순위(Enum.ContextActionPriority.High = 3000, 기본 조작 모듈의 Medium 보다 높게)
 		SinkActionName = "AircraftKeySink", -- 임시값: 바인딩 이름(운전을 마치면 UnbindAction)
-		VelocityMaxForce = 100000000, -- 임시값: LinearVelocity.MaxForce(Vector 모드. 중력·관성을 이기고 목표 속도를 따라가게 크게)
-		AlignMaxTorque = 100000000, -- 임시값: AlignOrientation.MaxTorque
+		-- 제약 한도는 기체 질량·관성에 비례한다(D-371, AircraftDrive.constraintLimits): MaxForce = max(VelocityMaxForce, AssemblyMass × ForcePerMass),
+		-- MaxTorque = max(AlignMaxTorque, 최대 주축 관성 × TorquePerInertia). 고정 1e8 토크로는 B-2 급(롤 관성 약 2.2e8) 기체의 롤 각가속도가 26도/초² 밖에 안 돼 목표 자세를 놓쳤다(Studio 측정).
+		VelocityMaxForce = 100000000, -- 임시값: LinearVelocity.MaxForce 하한(Vector 모드). 가벼운 기체(전투기·헬기)는 이 값 그대로다
+		ForcePerMass = 1000, -- 임시값 (studs/초² = 힘/질량): 낼 수 있는 가속도. 중력 196.2 + 급기동(최고 속도 220 × 최대 선회 각속도 1.22 ≈ 269)의 2배 이상(시험이 고정)
+		AlignMaxTorque = 100000000, -- 임시값: AlignOrientation.MaxTorque 하한
+		TorquePerInertia = 100, -- 임시값 (라디안/초² = 토크/관성): 낼 수 있는 각가속도. 명령 롤 각가속도(롤 각속도 × AlignResponsiveness: 전투기·터치 폭격기 150도/초 × 18 ≈ 47, PC 키보드 폭격기 30도/초 × Bomber.AlignResponsiveness 45 ≈ 23.6)의 2배 이상(시험이 고정)
 		AlignResponsiveness = 18, -- 임시값: AlignOrientation.Responsiveness(목표 자세를 따라가는 빠르기. 높을수록 즉각)
 		InputDeadzone = 0.05, -- 임시값: 입력 절댓값이 이 값 미만이면 0(6a 와 같은 뜻)
 		GroundProbeDistance = 40, -- 임시값 (studs): 기체 바닥 아래로 지면·구조물까지 거리를 재는 레이 길이(착륙·이륙 판정, 레이는 매 프레임 한 번)

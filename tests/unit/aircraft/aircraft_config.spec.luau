@@ -393,6 +393,9 @@ return function(t)
 			t.expect(type(strings.KeyNames)).toBe("table")
 			t.expect(select(2, string.gsub(strings.HintFixedWing, "%%s", ""))).toBe(5)
 			t.expect(select(2, string.gsub(strings.HintRotary, "%%s", ""))).toBe(5)
+			-- PC 전투기 키 안내 두 가지(전투기·폭격기 D-371)는 같은 자리(기수 2·하차·무기 2)를 쓴다
+			t.expect(select(2, string.gsub(strings.HintFighterKeyboard, "%%s", ""))).toBe(5)
+			t.expect(select(2, string.gsub(strings.HintBomberKeyboard, "%%s", ""))).toBe(5)
 			t.expect(select(2, string.gsub(strings.Status, "%%d", ""))).toBe(2)
 		end)
 

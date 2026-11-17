@@ -11,7 +11,8 @@
 --
 -- ■ step(cfg, model, stats, scale, state, input, ctx, dt) → (State, Output). dt <= 0 이거나 비유한이면 상태 그대로(복사본)와 그 상태로 만든 Output. 입력은 sanitizeInput 으로 먼저 정리한다.
 --   ctx = { Clearance: number?(기체 바닥에서 아래 지면·구조물까지 거리, nil = 프로브 안에 없음), Altitude: number?(지면 GroundY 대비 기체 바닥 높이, nil = 모름 → 고도 제한 없음),
---           X: number, Z: number(월드 수평 위치), Half: number?(맵 반변 = Config.Map.Size / 2, nil = 경계 없음) }.
+--           X: number, Z: number(월드 수평 위치), Half: number?(맵 반변 = Config.Map.Size / 2, nil = 경계 없음), IdleSinkSpeed: number?(헬기),
+--           Bomber: boolean?(true = 폭격기 기체. 컨트롤러가 Config.Aircraft.Bomber.Bases[EquipmentBase 또는 ID] 로 정한다. 아래 폭격기 규칙은 키보드 입력(Input.Bank ~= nil)일 때만 쓴다) }.
 --   EngineSpoolSeconds 가 있으면 추력은 시동 입력을 받는 동안 선형으로 오르고, 지상에서 입력을 놓으면 내려간다.
 --   고정익은 프레임 평균 추력으로 가속한다. 회전익은 준비가 끝난 뒤에 상승할 수 있다.
 --   ■ FixedWing(전투기, 아케이드 고정익):
@@ -22,6 +23,11 @@
 --     · 공중: 속도 = Throttle > 0 이면 + Acceleration·Throttle·추력·dt(상한 MaxSpeed·scale), < 0 이면 - Deceleration·|Throttle|·dt, 0 이면 유지. 하한 MinFlightSpeed·scale(공중에서는 이 아래로 안 내려간다 — 실속 없음).
 --       pitch: Lift ≠ 0 이면 pitch += Lift·PitchRate·dt(범위 -PitchDownLimit ~ +PitchUpLimit), Lift == 0 이면 0 쪽으로 AutoLevelRate·dt. 고도 한계: ctx.Altitude >= cfg.Altitude.MaxHeight 이면 pitch 는 0 을 넘어 오르지 못한다(상한 0).
 --       yaw -= Steer·TurnRate·dt. roll 은 목표 = Steer·BankAngle 로 RollRate 만큼씩. Velocity = forwardOf(yaw, pitch) × Speed. Grounded = false.
+--     · 공중 폭격기 키보드 규칙(D-371, ctx.Bomber == true ∧ Input.Bank ~= nil): 자세만 cfg.Bomber 를 따른다(속도·최저 비행 속도·지상 활주·좌석/마우스 입력 경로는 위 그대로).
+--       roll: 시작 roll 을 한 바퀴 안(-π~π)으로 접고 ±MaxBank 로 자른 뒤, Level 이 아니고 Bank ≠ 0 이면 목표 Bank·MaxBank 로 RollRate, 아니면 0 으로 LevelRate(놓으면 수평 복귀). |roll| ≤ MaxBank.
+--       방위: yaw -= BankTurnRate·(roll / MaxBank)·dt(오른쪽으로 기울면 오른쪽 선회 = yaw 감소)에 전투기 키보드와 같은 Q/E 수평 회전(Steer·TurnRate·Fighter.YawRateMultiplier)을 더한다.
+--       pitch: Level 이 아니고 Lift ≠ 0 이면 pitch += Lift·PitchRate·dt(범위 -PitchDownLimit ~ +PitchUpLimit, 기울임으로 나누지 않는다), 아니면 0 으로 PitchLevelRate. TargetPitch 는 쓰지 않는다.
+--       고도 한계(하드·부드러운 천장)는 같은 식에 cfg.Bomber 의 PitchRate·PitchUpLimit 를 쓴다. Velocity = forwardOf(yaw, pitch) × Speed(기울여도 수직 성분 0·옆 성분 없음 = 고도를 잃지 않는다).
 --   ■ Rotary(헬리콥터, 아케이드 수직이착륙): Speed = 앞 방향 속도(후진 음수), Side = 우측 이동 속도, Vy = 수직 속도. 정지·호버 가능.
 --     · 수평 목표 = Throttle > 0 ? MaxSpeed·scale·Throttle : Throttle < 0 ? -MaxSpeed·scale·ReverseRatio·|Throttle| : 0. Speed 는 목표로 접근: 목표 방향이 같고 크기가 크면 Acceleration, 아니면(정지·감속·반대) Deceleration 으로 dt 만큼.
 --     · 수직 목표 = Lift > 0 ? ClimbSpeed·scale·Lift : Lift < 0 ? -DescendSpeed·scale·|Lift| : 0. Vy 는 VerticalAcceleration·dt 로 접근. Altitude >= MaxHeight 이면 목표는 0 이하. Clearance <= GroundContactHeight 이면 Vy 는 0 미만이 되지 못한다(땅에 박지 않는다).
@@ -34,6 +40,11 @@
 -- ■ dynamics(model, stats, scale) → { MaxDecel, TurnRate }: MaxDecel = 속도가 정상적으로 줄어드는 최대 가속도(FixedWing: max(Brake, Deceleration, GroundFriction), Rotary: max(Deceleration·sqrt(2), VerticalAcceleration); Strafe가 없는 기존 데이터는 이전 한도),
 --   TurnRate = 속도 방향이 정상적으로 도는 최대 각속도(라디안/초, FixedWing: max(PitchRate, TurnRate), Rotary: TurnRate). 서버 AircraftCrash 허용 변화량의 기준(scale 은 받지만 곱하지 않는다 — 가속·각속도).
 -- ■ newState(model, yaw, pitch, roll, speed): 운전석에 앉은 순간 기체의 실제 자세·속도로 만든 시작 상태({ Speed = speed, Yaw, Pitch, Roll, Vy = 0, Grounded = false }). 클라이언트는 매 프레임 실제 앞 방향 속도로 state.Speed 를 덮어쓴다(벽에 막히면 가속이 이어지지 않게, 6a 와 같다).
+-- ■ massProperties(parts) → { Mass, Center, Moments, Principal, Max } (D-371): parts = 루트 축 기준 { Mass, Size: Vec3, Offset: Vec3(파트 중심), X·Y·Z: Vec3?(파트 축을 루트 축으로 나타낸 단위 벡터, 없으면 루트 축. 부호 무관) }.
+--   각 파트를 균일한 상자로 보고 질량 중심(Center, 루트 축) 둘레 관성 텐서를 더한다(상자 관성 + 평행축). Moments = 루트 x(피치)·y(요)·z(롤) 축 둘레 관성, Principal = 주축 관성(텐서 고유값, 큰 것부터),
+--   Max = Principal[1]. Mass·Size·Offset 이 유한하지 않거나 Mass <= 0 인 항목은 뺀다(남는 것이 없으면 전부 0). 연결부가 Massless 파트를 빼고 넘긴다.
+-- ■ constraintLimits(client, mass, inertia) → (MaxForce, MaxTorque) (D-371): client = Config.Aircraft.Client. MaxForce = max(VelocityMaxForce, mass·ForcePerMass), MaxTorque = max(AlignMaxTorque, inertia·TorquePerInertia).
+--   mass·inertia(최대 주축 관성)가 유한한 양수가 아니면 0 으로 본다(하한만 남는다). 무거운 기체(폭격기)도 목표 속도·자세를 따라가게 질량·관성에 비례시킨다. 설정 오류는 error.
 -- 구현 메모(계약 보강): 전투기의 고도 한계는 Altitude >= MaxHeight 에서 기수 상한 0(계약)에 더해, 그 아래에서도 "수평을 잡는 데 필요한 높이가 남은 높이보다 크지 않게" 기수 상한을 부드럽게 낮춘다(위 공중 pitch 규칙의 천장).
 --   이유: 상한 0 으로 갑자기 꺾으면 60도로 오르던 기체의 수직 속도가 한 프레임에 사라져 서버 충돌 추정이 '벽 충돌'로 오인한다(시뮬레이션으로 확인).
 -- 구현 메모: 지상 판정은 갱신 전의 속도·기수로 한다(계약 그대로). dt 가 유효하지 않으면 시간을 0 으로 두고 같은 계산을 한 출력만 돌려준다(상태는 복사본 그대로).
@@ -70,6 +81,7 @@ export type Context = {
 	Z: number,
 	Half: number?,
 	IdleSinkSpeed: number?,
+	Bomber: boolean?,
 }
 export type Output = {
 	Velocity: Vec3,
@@ -81,6 +93,9 @@ export type Output = {
 	Altitude: number?,
 }
 export type Dynamics = { MaxDecel: number, TurnRate: number }
+-- massProperties 의 입력 한 칸(루트 축 기준)과 결과
+export type MassPart = { Mass: number, Size: Vec3, Offset: Vec3, X: Vec3?, Y: Vec3?, Z: Vec3? }
+export type MassProperties = { Mass: number, Center: Vec3, Moments: Vec3, Principal: { number }, Max: number }
 
 local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
@@ -230,6 +245,114 @@ function AircraftDrive.dynamics(model: string, stats: any, _scale: number?): Dyn
 	}
 end
 
+local function isVec(value: any): boolean
+	return type(value) == "table" and isFinite(value.x) and isFinite(value.y) and isFinite(value.z)
+end
+
+local ROOT_AXES: { Vec3 } = { { x = 1, y = 0, z = 0 }, { x = 0, y = 1, z = 0 }, { x = 0, y = 0, z = 1 } }
+
+-- 대칭 3x3 행렬 [[xx, xy, xz], [xy, yy, yz], [xz, yz, zz]] 의 고유값(큰 것부터). 비대각이 0 이면 대각을 정렬하고, 아니면 삼각 함수 닫힌 식.
+local function symmetricEigenvalues(xx: number, yy: number, zz: number, xy: number, xz: number, yz: number): { number }
+	local off = xy * xy + xz * xz + yz * yz
+	if off == 0 then
+		local values = { xx, yy, zz }
+		table.sort(values, function(a: number, b: number): boolean
+			return a > b
+		end)
+		return values
+	end
+	local q = (xx + yy + zz) / 3
+	local p = math.sqrt(((xx - q) ^ 2 + (yy - q) ^ 2 + (zz - q) ^ 2 + 2 * off) / 6)
+	-- B = (A - q·I) / p 일 때 det(B) / 2 = cos(3φ)
+	local a, b, c = (xx - q) / p, (yy - q) / p, (zz - q) / p
+	local d, e, f = xy / p, xz / p, yz / p
+	local half = (a * (b * c - f * f) - d * (d * c - f * e) + e * (d * f - b * e)) / 2
+	local phi = math.acos(math.clamp(half, -1, 1)) / 3
+	local largest = q + 2 * p * math.cos(phi)
+	local smallest = q + 2 * p * math.cos(phi + 2 * math.pi / 3)
+	return { largest, 3 * q - largest - smallest, math.max(smallest, 0) }
+end
+
+function AircraftDrive.massProperties(parts: { MassPart }): MassProperties
+	local list: { MassPart } = {}
+	local total, sumX, sumY, sumZ = 0, 0, 0, 0
+	for _, part: any in if type(parts) == "table" then parts else {} do
+		if
+			type(part) == "table"
+			and isFinite(part.Mass)
+			and part.Mass > 0
+			and isVec(part.Size)
+			and isVec(part.Offset)
+		then
+			table.insert(list, part)
+			total += part.Mass
+			sumX += part.Mass * part.Offset.x
+			sumY += part.Mass * part.Offset.y
+			sumZ += part.Mass * part.Offset.z
+		end
+	end
+	if total <= 0 then
+		return {
+			Mass = 0,
+			Center = { x = 0, y = 0, z = 0 },
+			Moments = { x = 0, y = 0, z = 0 },
+			Principal = { 0, 0, 0 },
+			Max = 0,
+		}
+	end
+	local cx, cy, cz = sumX / total, sumY / total, sumZ / total
+	local xx, yy, zz, xy, xz, yz = 0, 0, 0, 0, 0, 0
+	for _, part in list do
+		local mass, size = part.Mass, part.Size
+		-- 파트 축 둘레의 상자 관성을 루트 축으로 돌린다: R·diag·Rᵀ = Σ 관성_k · 축_k·축_kᵀ (축 부호는 결과에 영향이 없다)
+		local axes = if isVec(part.X)
+				and isVec(part.Y)
+				and isVec(part.Z)
+			then { part.X :: Vec3, part.Y :: Vec3, part.Z :: Vec3 }
+			else ROOT_AXES
+		local moments = {
+			mass * (size.y ^ 2 + size.z ^ 2) / 12,
+			mass * (size.x ^ 2 + size.z ^ 2) / 12,
+			mass * (size.x ^ 2 + size.y ^ 2) / 12,
+		}
+		for index, moment in moments do
+			local axis = axes[index]
+			xx += moment * axis.x * axis.x
+			yy += moment * axis.y * axis.y
+			zz += moment * axis.z * axis.z
+			xy += moment * axis.x * axis.y
+			xz += moment * axis.x * axis.z
+			yz += moment * axis.y * axis.z
+		end
+		-- 평행축: 질량 중심에서 떨어진 만큼 m(|d|²·E - d·dᵀ)
+		local dx, dy, dz = part.Offset.x - cx, part.Offset.y - cy, part.Offset.z - cz
+		xx += mass * (dy * dy + dz * dz)
+		yy += mass * (dx * dx + dz * dz)
+		zz += mass * (dx * dx + dy * dy)
+		xy -= mass * dx * dy
+		xz -= mass * dx * dz
+		yz -= mass * dy * dz
+	end
+	local principal = symmetricEigenvalues(xx, yy, zz, xy, xz, yz)
+	return {
+		Mass = total,
+		Center = { x = cx, y = cy, z = cz },
+		Moments = { x = xx, y = yy, z = zz },
+		Principal = principal,
+		Max = principal[1],
+	}
+end
+
+function AircraftDrive.constraintLimits(client: any, mass: number?, inertia: number?): (number, number)
+	local forceFloor = numberOf(client, "VelocityMaxForce", "client")
+	local perMass = numberOf(client, "ForcePerMass", "client")
+	local torqueFloor = numberOf(client, "AlignMaxTorque", "client")
+	local perInertia = numberOf(client, "TorquePerInertia", "client")
+	local safeMass = if isFinite(mass) and (mass :: number) > 0 then mass :: number else 0
+	local safeInertia = if isFinite(inertia) and (inertia :: number) > 0 then inertia :: number else 0
+	return math.max(forceFloor, safeMass * perMass), math.max(torqueFloor, safeInertia * perInertia)
+end
+
 local function copyState(state: State): State
 	return {
 		Speed = finiteOr(state.Speed, 0),
@@ -372,28 +495,56 @@ local function stepFixedWing(
 		end
 		speed = math.min(math.max(speed, minFlight), maxSpeed)
 		local bankInput = input.Bank
-		if input.Level then
-			roll = approach(roll, 0, rollRate * dt)
-		elseif bankInput == nil then
-			roll = approach(roll, input.Steer * bank, rollRate * dt)
-		elseif bankInput ~= 0 then
-			-- 키를 놓으면 마지막 롤 각도를 유지하고, 회전 중에는 각도를 한 바퀴 안에 저장한다.
-			roll = (roll + bankInput * rollRate * dt + math.pi) % (2 * math.pi) - math.pi
-		end
-		if targetPitch ~= nil then
-			pitch = approach(pitch, math.clamp(targetPitch, -pitchDown, pitchUp), targetPitchRate * dt)
-		elseif input.Lift ~= 0 then
-			local pull = input.Lift * pitchRate * dt
-			if keyboardFighter then
-				-- 기체가 기운 만큼 기수 조작을 수직·수평 회전으로 나눈다.
-				-- 경사진 비행 경로에서는 같은 수평 방향 변화에 필요한 방위 각도가 커진다.
-				local horizontal = math.cos(math.clamp(pitch, -pitchDown, pitchUp))
-				yaw -= pull * math.sin(roll) / horizontal
-				pull *= math.cos(roll)
+		if bankInput ~= nil and ctx.Bomber == true then
+			-- 폭격기 키보드(cfg.Bomber, D-371): ±MaxBank 안에서 목표 기울임으로 가고 A/D 를 놓거나 Level 이면 수평으로 돌아온다.
+			local profile = cfg.Bomber
+			local maxBank = math.rad(numberOf(profile, "MaxBank", "cfg.Bomber"))
+			if maxBank <= 0 then
+				error("AircraftDrive: cfg.Bomber.MaxBank 는 0 보다 커야 한다", 2)
 			end
-			pitch = math.clamp(pitch + pull, -pitchDown, pitchUp)
-		elseif not keyboardFighter then
-			pitch = approach(pitch, 0, autoLevel * dt)
+			-- 앉는 순간 더 기울어 있었어도 한 바퀴 안으로 접고 범위 안으로 자른다
+			roll = math.clamp((roll + math.pi) % (2 * math.pi) - math.pi, -maxBank, maxBank)
+			if input.Level or bankInput == 0 then
+				roll = approach(roll, 0, math.rad(numberOf(profile, "LevelRate", "cfg.Bomber")) * dt)
+			else
+				local rollSpeed = math.rad(numberOf(profile, "RollRate", "cfg.Bomber"))
+				roll = approach(roll, bankInput * maxBank, rollSpeed * dt)
+			end
+			-- 기운 만큼 방위가 돈다(오른쪽 날개 아래 = roll 양수 = 오른쪽 선회 = yaw 감소, 전투기 선회와 같은 부호)
+			yaw -= math.rad(numberOf(profile, "BankTurnRate", "cfg.Bomber")) * (roll / maxBank) * dt
+			-- W/S 는 기울임과 상관없이 기수만 바꾸고 놓으면 수평으로 돌아온다. 아래 고도 한계도 폭격기 기수 값으로 계산한다.
+			pitchRate = math.rad(numberOf(profile, "PitchRate", "cfg.Bomber"))
+			pitchUp = math.rad(numberOf(profile, "PitchUpLimit", "cfg.Bomber"))
+			pitchDown = math.rad(numberOf(profile, "PitchDownLimit", "cfg.Bomber"))
+			if input.Lift ~= 0 and not input.Level then
+				pitch = math.clamp(pitch + input.Lift * pitchRate * dt, -pitchDown, pitchUp)
+			else
+				pitch = approach(pitch, 0, math.rad(numberOf(profile, "PitchLevelRate", "cfg.Bomber")) * dt)
+			end
+		else
+			if input.Level then
+				roll = approach(roll, 0, rollRate * dt)
+			elseif bankInput == nil then
+				roll = approach(roll, input.Steer * bank, rollRate * dt)
+			elseif bankInput ~= 0 then
+				-- 키를 놓으면 마지막 롤 각도를 유지하고, 회전 중에는 각도를 한 바퀴 안에 저장한다.
+				roll = (roll + bankInput * rollRate * dt + math.pi) % (2 * math.pi) - math.pi
+			end
+			if targetPitch ~= nil then
+				pitch = approach(pitch, math.clamp(targetPitch, -pitchDown, pitchUp), targetPitchRate * dt)
+			elseif input.Lift ~= 0 then
+				local pull = input.Lift * pitchRate * dt
+				if keyboardFighter then
+					-- 기체가 기운 만큼 기수 조작을 수직·수평 회전으로 나눈다.
+					-- 경사진 비행 경로에서는 같은 수평 방향 변화에 필요한 방위 각도가 커진다.
+					local horizontal = math.cos(math.clamp(pitch, -pitchDown, pitchUp))
+					yaw -= pull * math.sin(roll) / horizontal
+					pull *= math.cos(roll)
+				end
+				pitch = math.clamp(pitch + pull, -pitchDown, pitchUp)
+			elseif not keyboardFighter then
+				pitch = approach(pitch, 0, autoLevel * dt)
+			end
 		end
 		if isFinite(ctx.Altitude) then
 			local remaining = numberOf(cfg.Altitude, "MaxHeight", "cfg.Altitude") - (ctx.Altitude :: number)

@@ -43,6 +43,7 @@ type SeatInfo = {
 	VehicleId: string,
 	Role: string?, -- "Driver" | "Passenger"
 	Fighter: boolean,
+	Bomber: boolean, -- Config.Aircraft.Bomber.Bases(PC 키는 전투기와 같고 자세 규칙·안내가 다르다, D-371)
 	FlightModel: string?, -- Data/Vehicles.Info[ID].FlightModel
 }
 
@@ -147,6 +148,7 @@ local function seatedAircraft(s: State): SeatInfo?
 		Vehicle = vehicle,
 		VehicleId = vehicleId,
 		Fighter = s.aircraft.Fighter.Bases[info.EquipmentBase or vehicleId] == true,
+		Bomber = s.aircraft.Bomber.Bases[info.EquipmentBase or vehicleId] == true,
 		Role = role,
 		FlightModel = if type(flightModel) == "string" then flightModel else nil,
 	}
@@ -201,6 +203,7 @@ local function computeHud(s: State): AircraftHudState.ViewModel
 			and info.Fighter
 			and s.config.DesktopControls.Enabled
 			and s.config.DesktopControls.FighterKeys,
+		Bomber = info ~= nil and info.Bomber,
 		GearDown = if info and (info.FlightModel == "Rotary" or info.Fighter)
 			then info.Vehicle:GetAttribute(s.config.Helicopter.Gear.Attribute) ~= false
 			else nil,

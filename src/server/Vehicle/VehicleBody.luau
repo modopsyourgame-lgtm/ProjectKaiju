@@ -96,6 +96,7 @@ local LOG_TAG = "Vehicle"
 local ROLE_DRIVER = "Driver"
 local SEAT_CLASS_DRIVER = "VehicleSeat"
 local SEAT_CLASS_PASSENGER = "Seat"
+local CLASS_AIR = "Air"
 
 -- Workspace/Vehicles 폴더(없으면 만든다)
 function VehicleBody.ensureFolder(): Instance
@@ -143,6 +144,14 @@ local function setupSeats(model: Model, vehicleId: string): { SeatEntry }
 				if role == ROLE_DRIVER then
 					-- VehicleSeat 기본 HeadsUpDisplay(엔진 속도계)는 true 라서 프로젝트 운전 HUD 와 겹친다 → 끈다
 					(seat :: any).HeadsUpDisplay = false
+					if VehiclesData.Info[vehicleId].Class == CLASS_AIR then
+						-- 항공기(D-371): 좌석 기본 입력(Throttle/Steer)이 바퀴·모터를 아무것도 돌리지 못하게 끈다. 항공기는 클라이언트 항공 제약으로만 움직인다.
+						-- 0 은 조정 수치가 아니라 "구동 끔"이다(고정값).
+						local driverSeat = seat :: any
+						driverSeat.MaxSpeed = 0
+						driverSeat.Torque = 0
+						driverSeat.TurnSpeed = 0
+					end
 				end
 				table.insert(seats, {
 					Part = seat,

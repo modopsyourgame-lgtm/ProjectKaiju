@@ -6,6 +6,11 @@
 --          입력(고정익: 좌석·캐릭터 입력 및 상승 버튼 / 헬기: 설정 키와 독립된 두 터치 스틱)과 지면 프로브(Raycast 한 번)로 Logic/AircraftDrive.step 을 불러
 --          목표 속도 벡터·목표 자세를 제약에 쓴다. 고정익은 Space·LeftControl, 헬기는 이동 키·Space를 ContextActionService로 받아 점프 하차를 막고 Space를 발사에 연결한다(Config.Aircraft.Client.SinkJumpKeys).
 --          내리거나(SeatPart 변경)·사망·진영/스폰 단계 변경·차량 파괴(VehicleHealth <= 0)·차량이 사라지면 제약과 키 바인딩을 전부 정리한다.
+--          (D-371) 제약 한도는 기체 질량·관성에 비례한다(AssemblyMass·GetConnectedParts(true) → AircraftDrive.massProperties·constraintLimits), Attachment 는 어셈블리 질량 중심에 둔다.
+--          폭격기(Config.Aircraft.Bomber.Bases[EquipmentBase 또는 ID])는 문맥 ctx.Bomber = true 로 AircraftDrive 의 폭격기 키보드 규칙을 쓴다(키는 전투기와 같다).
+--          폭격기 AlignOrientation.Responsiveness 는 Config.Aircraft.Bomber.AlignResponsiveness(전투기·헬기는 Client.AlignResponsiveness).
+--          스트리밍: 운전석이 차량 PrimaryPart 보다 먼저 들어오거나 운전 중 차체가 빠지면(Parent = nil) 제약을 놓고, PrimaryPart 신호와 기다리는 동안만의 Heartbeat 로
+--          다시 확인해 돌아오는 즉시 다시 맞춘다(같은 파트가 속성 변화 없이 돌아오는 경우 포함, 좌석이 바뀌면 연결을 정리한다).
 -- 하지 않는 일: 속도·고도·충돌의 최종 판정(서버 VehicleService 가 클라이언트 값을 믿지 않고 AircraftCheck·AircraftCrash 로 다시 판정한다), 승객석·괴수·지상 차량·함선의 구동, 표시(AircraftController), 하차 요청.
 -- 공개: getFlightInfo()(HUD 가 읽는 마지막 계산값, 운전 중이 아니면 nil) · setTouchLift(lift)(터치 상승/하강 버튼의 눌림, -1|0|1) · 시험용 getState.
 --
@@ -45,6 +50,7 @@ type Rig = {
 	Root: BasePart, -- 차량 PrimaryPart
 	Humanoid: Humanoid,
 	Fighter: boolean,
+	Bomber: boolean, -- Config.Aircraft.Bomber.Bases(폭격기 키보드 자세 규칙, AircraftDrive 문맥 Bomber)
 	FlightModel: string, -- Data/Vehicles.Info[ID].FlightModel
 	Stats: any, -- Config.Aircraft.Stats[ID]
 	Seats: { BasePart }, -- 이 차량의 모든 좌석(탑승자 캐릭터를 지면 프로브에서 빼려고)
@@ -80,6 +86,11 @@ type State = {
 	touchLift: number, -- 터치 상승/하강 버튼(-1 | 0 | 1)
 	rig: Rig?, -- 항공 제약(없으면 운전 중이 아니다)
 	heartbeat: RBXScriptConnection?, -- 항공 제약이 있는 동안만 연결
+	rootWait: Janitor.Janitor, -- 차체(PrimaryPart)를 기다리는 연결(스트리밍: 운전석이 먼저 들어왔을 때만)
+	rootWaitVehicle: Model?, -- 지금 PrimaryPart 를 기다리는 차량
+	-- 같은 운전석에 앉은 채 차체만 스트리밍으로 빠져 제약을 놓았을 때 다시 붙으면 이어 쓸 것(터치 눌림은 s 에 그대로 두고 엔진 회전만 여기 남긴다).
+	-- 다른 차량·좌석이 되거나 내리면 버리고 터치 눌림도 푼다.
+	resume: { Vehicle: Model, Seat: BasePart, Spool: number? }?,
 	destroyed: boolean,
 }
 
@@ -262,20 +273,30 @@ local function stopTicking(s: State)
 	end
 end
 
+-- 터치 상승/하강 버튼과 헬기 두 스틱의 눌림을 푼다(내린 뒤 남지 않게)
+local function clearTouchInput(s: State)
+	s.touchLift = 0
+	s.leftStick, s.rightStick = { 0, 0 }, { 0, 0 }
+end
+
 -- 항공 제약과 키 바인딩을 전부 정리한다. 제약이 없으면 아무 일도 없다.
-local function releaseDrive(s: State)
+-- suspend = true: 같은 운전석에 앉은 채 차체만 스트리밍으로 빠졌다. 터치 눌림(버튼·스틱은 바뀔 때만 알려 준다)과 엔진 회전(Spool)을 남겨
+-- 다시 붙을 때 이어 쓴다(s.resume). 사격은 차체가 없는 동안 멈춘다(다시 눌러야 한다).
+local function releaseDrive(s: State, suspend: boolean?)
 	local rig = s.rig
 	if rig == nil then
 		return
 	end
 	s.rig = nil
+	s.resume = if suspend then { Vehicle = rig.Vehicle, Seat = rig.Seat, Spool = rig.State.Spool } else nil
 	unbindSink(s, rig)
 	rig.Janitor:Cleanup()
 	rig.Linear:Destroy()
 	rig.Align:Destroy()
 	rig.Attachment:Destroy()
-	s.touchLift = 0 -- 내린 뒤 눌림이 남지 않게
-	s.leftStick, s.rightStick = { 0, 0 }, { 0, 0 }
+	if not suspend then
+		clearTouchInput(s)
+	end
 	local weapons = s.controllers.VehicleWeaponController
 	if weapons and weapons.setFiring then
 		weapons.setFiring(false)
@@ -293,6 +314,46 @@ local function seatsOf(vehicle: Model): { BasePart }
 	return list
 end
 
+local function vecOf(vector: Vector3): AircraftDrive.Vec3
+	return { x = vector.X, y = vector.Y, z = vector.Z }
+end
+
+-- 질량·관성 비례 제약 한도와 질량 중심(D-371). 루트와 같은 어셈블리(GetConnectedParts(true): 용접·Motor6D 로 묶인 파트, 앉은 탑승자 포함)에서
+-- Massless 가 아닌 파트(어셈블리 루트는 Massless 여도 질량이 있다)를 상자로 보고 질량 중심 둘레 최대 주축 관성을 잰다.
+-- 질량은 엔진 값 AssemblyMass(없으면 파트 합). 돌려주는 값: LinearVelocity.MaxForce, AlignOrientation.MaxTorque, 질량 중심(루트 로컬 위치).
+local function assemblyLimits(s: State, root: BasePart): (number, number, Vector3)
+	local frame = root.CFrame
+	local assemblyRoot = root.AssemblyRootPart
+	local parts = root:GetConnectedParts(true)
+	table.insert(parts, root) -- 결과에 자기 자신이 드는지 문서가 정하지 않는다: 직접 넣고 중복은 뺀다
+	local seen: { [BasePart]: boolean } = {}
+	local entries: { AircraftDrive.MassPart } = {}
+	for _, part in parts do
+		if seen[part] then
+			continue
+		end
+		seen[part] = true
+		if part.Massless and part ~= assemblyRoot then
+			continue
+		end
+		local relative = frame:ToObjectSpace(part.CFrame)
+		table.insert(entries, {
+			Mass = part.Mass,
+			Size = vecOf(part.Size),
+			Offset = vecOf(relative.Position),
+			X = vecOf(relative.RightVector),
+			Y = vecOf(relative.UpVector),
+			Z = vecOf(relative.LookVector), -- 파트 -Z 축(축 부호는 관성에 영향이 없다)
+		})
+	end
+	local properties = AircraftDrive.massProperties(entries)
+	local engineMass: any = root.AssemblyMass
+	local mass = if Validate.finite(engineMass) then engineMass :: number else properties.Mass
+	local force, torque = AircraftDrive.constraintLimits(s.client, mass, properties.Max)
+	local center: any = root.AssemblyCenterOfMass
+	return force, torque, if typeof(center) == "Vector3" then frame:PointToObjectSpace(center) else Vector3.zero
+end
+
 local function createDrive(
 	s: State,
 	vehicle: Model,
@@ -303,9 +364,12 @@ local function createDrive(
 	stats: any
 ): Rig
 	local client = s.client
+	local maxForce, maxTorque, center = assemblyLimits(s, root)
 
+	-- 질량 중심에 둔다: 속도 제약의 힘이 기체를 돌리지 않고, 자세 제약이 그 둘레로 돌린다
 	local attachment = Instance.new("Attachment")
 	attachment.Name = ATTACHMENT_NAME
+	attachment.Position = center
 	attachment.Parent = root
 
 	-- 목표 속도 벡터를 월드 기준으로 구동한다(중력·관성을 이기고 따라간다). 처음에는 지금 속도를 유지한다.
@@ -315,9 +379,18 @@ local function createDrive(
 	linear.RelativeTo = Enum.ActuatorRelativeTo.World
 	linear.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
 	linear.ForceLimitMode = Enum.ForceLimitMode.Magnitude
-	linear.MaxForce = client.VelocityMaxForce
+	linear.MaxForce = maxForce
 	linear.VectorVelocity = root.AssemblyLinearVelocity
 	linear.Parent = root
+
+	local id = vehicle:GetAttribute(Names.Attr.VehicleId) :: string
+	local info = (VehiclesData.Info :: any)[id]
+	local base = info.EquipmentBase or id
+	local fighter = s.desktop and s.desktop.Enabled and s.desktop.FighterKeys and s.aircraft.Fighter.Bases[base] == true
+	local bomber = s.aircraft.Bomber.Bases[base] == true
+	-- 폭격기 키보드 규칙이 도는 경우(PC 전투기 키·터치 아님 — onHeartbeat 의 Bank 입력과 같은 조건)만 폭격기 반응 속도를 쓴다.
+	-- 터치(좌석 입력)의 폭격기는 예전 규칙(Stats 의 RollRate·BankAngle)이라 반응 속도도 예전 값이다(D-371).
+	local bomberKeys = bomber and fighter == true and not UserInputService.TouchEnabled
 
 	-- 목표 자세를 따라간다(처음에는 지금 자세 — 앉는 순간 뒤틀리지 않는다)
 	local yaw, pitch, roll = attitudeOf(root.CFrame)
@@ -326,8 +399,9 @@ local function createDrive(
 	align.Mode = Enum.OrientationAlignmentMode.OneAttachment
 	align.Attachment0 = attachment
 	align.RigidityEnabled = false
-	align.MaxTorque = client.AlignMaxTorque
-	align.Responsiveness = client.AlignResponsiveness
+	align.MaxTorque = maxTorque
+	-- 폭격기 키보드 규칙은 느린 자세 목표를 5도 안에서 따라가도록 반응을 따로 둔다(Studio 실측: 18 이면 45도 선회 중 방위가 약 5도 늦었다)
+	align.Responsiveness = if bomberKeys then s.aircraft.Bomber.AlignResponsiveness else client.AlignResponsiveness
 	align.CFrame = attitudeFrame(yaw, pitch, roll)
 	align.Parent = root
 
@@ -336,18 +410,14 @@ local function createDrive(
 	local speed = if flightModel == AircraftDrive.Model.FixedWing
 		then actual.X * look.X + actual.Y * look.Y + actual.Z * look.Z
 		else VehicleDrive.forwardSpeed(actual.X, actual.Z, look.X, look.Z)
-	local id = vehicle:GetAttribute(Names.Attr.VehicleId) :: string
-	local info = (VehiclesData.Info :: any)[id]
 
 	return {
 		Vehicle = vehicle,
 		Seat = seat,
 		Root = root,
 		Humanoid = humanoid,
-		Fighter = s.desktop
-			and s.desktop.Enabled
-			and s.desktop.FighterKeys
-			and s.aircraft.Fighter.Bases[info.EquipmentBase or id] == true,
+		Fighter = fighter,
+		Bomber = bomber,
 		FlightModel = flightModel,
 		Stats = stats,
 		Seats = seatsOf(vehicle),
@@ -366,6 +436,7 @@ local onHeartbeat -- 아래에서 정의(applyDrive 가 연결한다)
 local applyDrive -- 아래에서 정의(체력 변화 연결이 부른다)
 
 -- 지금 구동해야 하는 상태면 (차량, 운전석, 루트, Humanoid, FlightModel, 능력치 표), 아니면 nil 들.
+-- 루트(차량 PrimaryPart)만 nil 일 수 있다: 스트리밍으로 운전석이 차체보다 먼저 들어온 경우(applyDrive 가 제약 없이 기다린다).
 local function wantedDrive(s: State): (Model?, BasePart?, BasePart?, Humanoid?, string?, any)
 	if s.destroyed then
 		return nil, nil, nil, nil, nil, nil
@@ -402,14 +473,38 @@ local function wantedDrive(s: State): (Model?, BasePart?, BasePart?, Humanoid?, 
 	if health ~= nil and health <= 0 then
 		return nil, nil, nil, nil, nil, nil -- 파괴된 차량
 	end
+	-- 스트리밍으로 빠진 차체(Parent = nil)나 모델째 빠진 차량(모델 Parent = nil)은 아직 없는 것과 같다: 제약을 놓고 돌아오기를 기다린다
+	-- (Studio 실측: 탑승 직후 B-2 차체가 잠깐 빠졌다 돌아왔고, 모델째 빠졌을 때 기다리지 않고 놓아 버리면 전투기 구동이 끝내 붙지 않았다).
+	-- 차량이 정말 없어지면 좌석이 사라져 SeatPart 가 비므로(위에서 nil) 기다림도 끝난다. 빠진 모델에는 제약을 달지 않는다.
 	local root = vehicle.PrimaryPart
-	if root == nil then
-		return nil, nil, nil, nil, nil, nil
+	if root ~= nil and (root.Parent == nil or vehicle.Parent == nil) then
+		root = nil
 	end
 	return vehicle, seat, root, humanoid, flightModel :: string, stats
 end
 
--- 항공 제약이 있어야 하는 상태인지 보고 만들거나 파괴한다(멱등). 좌석 변경·사망·진영/스폰 단계 변경·캐릭터 교체·차량 파괴·Destroy 에서 부른다.
+-- 스트리밍(StreamingEnabled): 운전석은 왔는데 차체(PrimaryPart)가 아직 없거나 스트리밍으로 빠져 있으면, 준비될 때까지 applyDrive 를 다시 부른다.
+-- PrimaryPart 속성 변화만으로는 같은 파트가 빠졌다 돌아오는 경우를 놓치므로 기다리는 동안만 Heartbeat 로도 확인한다(운전석에 앉아 있는 동안만, 준비되면 바로 끊는다).
+-- vehicle = 기다릴 차량(nil = 기다리지 않는다). 같은 차량이면 연결을 그대로 두고, 바뀌거나 nil 이면 이전 연결을 정리한다(좌석 변경·하차·사망·Destroy).
+local function waitForRoot(s: State, vehicle: Model?)
+	if s.rootWaitVehicle == vehicle then
+		return
+	end
+	s.rootWait:Cleanup()
+	s.rootWaitVehicle = vehicle
+	if vehicle ~= nil then
+		s.rootWait:Add(vehicle:GetPropertyChangedSignal("PrimaryPart"):Connect(function()
+			applyDrive(s)
+		end))
+		s.rootWait:Add(RunService.Heartbeat:Connect(function()
+			if s.rootWaitVehicle == vehicle then
+				applyDrive(s)
+			end
+		end))
+	end
+end
+
+-- 항공 제약이 있어야 하는 상태인지 보고 만들거나 파괴한다(멱등). 좌석 변경·사망·진영/스폰 단계 변경·캐릭터 교체·차량 파괴·PrimaryPart 도착·Destroy 에서 부른다.
 function applyDrive(s: State)
 	local vehicle, seat, root, humanoid, flightModel, stats = wantedDrive(s)
 	local rig = s.rig
@@ -417,8 +512,25 @@ function applyDrive(s: State)
 		releaseDrive(s) -- 더 이상 필요 없거나 다른 차량·좌석이다
 		rig = nil
 	end
+	if rig ~= nil and vehicle ~= nil and rig.Root ~= root then
+		-- 같은 차량·좌석인데 차체(PrimaryPart)가 바뀌었거나 스트리밍으로 빠졌다: 터치 눌림·엔진 회전은 남겨 다시 붙을 때 이어 쓴다
+		releaseDrive(s, true)
+		rig = nil
+	end
+	local resume = s.resume
+	if resume ~= nil and (resume.Vehicle ~= vehicle or resume.Seat ~= seat) then
+		-- 기다리는 사이 내렸거나 다른 차량·좌석으로 옮겼다: 남겨 둔 것을 버리고 터치 눌림을 푼다(보통 하차와 같다)
+		s.resume = nil
+		resume = nil
+		clearTouchInput(s)
+	end
+	waitForRoot(s, if vehicle ~= nil and root == nil then vehicle else nil)
 	if rig == nil and vehicle ~= nil and seat ~= nil and root ~= nil and humanoid ~= nil and flightModel ~= nil then
 		local created = createDrive(s, vehicle, seat, root, humanoid, flightModel, stats)
+		if resume ~= nil then
+			created.State.Spool = resume.Spool -- 같은 운전석: 엔진 회전을 이어 쓴다(헬기 목표 속도·고정익 추력이 0 부터 다시 오르지 않게)
+			s.resume = nil
+		end
 		s.rig = created
 		bindSink(s, created)
 		-- 차량이 부서지면(VehicleHealth <= 0) 바로 놓는다
@@ -492,11 +604,12 @@ function onHeartbeat(s: State, dt: number)
 	end
 	-- 내렸거나 죽었거나 차량이 사라졌거나 부서졌다면 여기서 정리한다(이벤트를 놓쳤을 때의 안전장치)
 	if rig.Root.Parent == nil or rig.Vehicle.Parent == nil then
-		releaseDrive(s)
+		-- 차량이 사라졌으면 해제, 차체만 스트리밍으로 빠졌으면 해제 후 돌아올 때까지 기다린다(applyDrive 가 판단)
+		applyDrive(s)
 		return
 	end
-	local wanted = wantedDrive(s)
-	if wanted ~= rig.Vehicle then
+	local wanted, _, wantedRoot = wantedDrive(s)
+	if wanted ~= rig.Vehicle or wantedRoot ~= rig.Root then
 		applyDrive(s)
 		return
 	end
@@ -589,6 +702,7 @@ function onHeartbeat(s: State, dt: number)
 		Z = position.Z,
 		Half = s.half,
 		IdleSinkSpeed = if rig.FlightModel == AircraftDrive.Model.Rotary then s.helicopter.IdleSinkSpeed else nil,
+		Bomber = rig.Bomber, -- 폭격기 자세 규칙(키보드 입력일 때만 AircraftDrive 가 쓴다)
 	}
 
 	-- 실제 속도로 상태를 다시 맞춘다(벽·지면에 막혀 멈추면 가속이 이어지지 않는다).
@@ -681,6 +795,9 @@ local function teardown(s: State)
 	releaseDrive(s)
 	s.destroyed = true
 	stopTicking(s)
+	s.rootWait:Cleanup()
+	s.rootWaitVehicle = nil
+	s.resume = nil
 	s.characterJanitor:Cleanup()
 	s.janitor:Cleanup()
 	if state == s then
@@ -719,9 +836,27 @@ function AircraftDriveController.Init(ctx: Context)
 		type(mapConfig) == "table" and Validate.finite(mapConfig.GroundY) and Validate.number(mapConfig.Size, 0),
 		"AircraftDriveController: Config.Map(GroundY·Size)가 없다"
 	)
-	for _, key in { "VelocityMaxForce", "AlignMaxTorque", "AlignResponsiveness", "GroundProbeDistance", "SinkPriority" } do
+	for _, key in
+		{
+			"VelocityMaxForce",
+			"ForcePerMass",
+			"AlignMaxTorque",
+			"TorquePerInertia",
+			"AlignResponsiveness",
+			"GroundProbeDistance",
+			"SinkPriority",
+		}
+	do
 		requiredSetting(client, key, "Config.Aircraft.Client")
 	end
+	assert(
+		type(aircraft.Bomber) == "table" and type(aircraft.Bomber.Bases) == "table",
+		"AircraftDriveController: Config.Aircraft.Bomber.Bases 가 없다"
+	)
+	assert(
+		requiredSetting(aircraft.Bomber, "AlignResponsiveness", "Config.Aircraft.Bomber") > 0,
+		"AircraftDriveController: Config.Aircraft.Bomber.AlignResponsiveness 는 0 보다 커야 한다"
+	)
 	assert(
 		type(client.SinkActionName) == "string" and client.SinkActionName ~= "",
 		"AircraftDriveController: Config.Aircraft.Client.SinkActionName 이 없다"
@@ -753,6 +888,9 @@ function AircraftDriveController.Init(ctx: Context)
 		touchLift = 0,
 		rig = nil,
 		heartbeat = nil,
+		rootWait = Janitor.new(),
+		rootWaitVehicle = nil,
+		resume = nil,
 		destroyed = false,
 	}
 	state = s
@@ -805,6 +943,9 @@ function AircraftDriveController.getState(): {
 	Sinking: boolean,
 	TouchLift: number,
 	FlightModel: string?,
+	Bomber: boolean,
+	WaitingForRoot: boolean,
+	Spool: number?,
 }?
 	local s = state
 	if s == nil then
@@ -817,6 +958,9 @@ function AircraftDriveController.getState(): {
 		Sinking = rig ~= nil and rig.SinkBound,
 		TouchLift = s.touchLift,
 		FlightModel = if rig ~= nil then rig.FlightModel else nil,
+		Bomber = rig ~= nil and rig.Bomber,
+		WaitingForRoot = s.rootWaitVehicle ~= nil, -- 운전석에 앉았지만 차체(PrimaryPart)가 아직 스트리밍되지 않아 기다리는 중
+		Spool = if rig ~= nil then rig.State.Spool else nil, -- 엔진 회전(0~1, 시동 시간이 있는 기종만)
 	}
 end
 

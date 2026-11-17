@@ -146,6 +146,26 @@ return function(t)
 		end)
 
 		t.test(
+			"PC 전투기 키: 폭격기는 폭격기 안내(기울여 선회·놓으면 수평), 전투기는 연속 롤 안내. 기수 키는 Fighter.Keys",
+			function()
+				local keys = Aircraft.Fighter.Keys
+				local function label(key)
+					return S.KeyNames[key] or key
+				end
+				local args = { label(keys.NoseUp[1]), label(keys.NoseDown[1]), "X", "1", "2" }
+				local fighter = Hud.compute(input({ FighterKeys = true }))
+				expect(fighter.HintText).toBe(string.format(S.HintFighterKeyboard, table.unpack(args)))
+				local bomber = Hud.compute(input({ FighterKeys = true, Bomber = true }))
+				expect(bomber.HintText).toBe(string.format(S.HintBomberKeyboard, table.unpack(args)))
+				expect(bomber.HintText ~= fighter.HintText).toBe(true)
+				expect(string.find(bomber.HintText, "연속 롤", 1, true)).toBeNil()
+				-- 전투기 키가 꺼져 있으면(설정) 폭격기도 기존 고정익 안내
+				local plain = Hud.compute(input({ Bomber = true }))
+				expect(plain.HintText).toBe(string.format(S.HintFixedWing, "Space", "Ctrl", "X", "1", "2"))
+			end
+		)
+
+		t.test(
 			"키 표시 이름: KeyNames 에 없으면 키 이름 그대로, 설정 키를 바꾸면 안내도 따라간다",
 			function()
 				local cfg = TableUtil.deepCopy(Aircraft)

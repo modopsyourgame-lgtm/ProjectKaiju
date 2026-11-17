@@ -1052,6 +1052,7 @@ function ClientWorld.new(opts)
 			end,
 			workspace = fakeWorkspace,
 			services = services,
+			instanceMethods = instanceMethods,
 			Enum = fakeEnum,
 			isDestroyed = function(instance)
 				return world.isDestroyed(instance)

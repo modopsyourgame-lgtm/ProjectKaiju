@@ -51,6 +51,9 @@
 --   · world.integrateAircraft(모델, 초, { }) = 차체(PrimaryPart)에 달린 살아 있는 LinearVelocity(Vector 모드)의 VectorVelocity 대로 옮기고(제약이 없으면 안 움직인다),
 --     AlignOrientation(Attachment0 가 차체)의 CFrame 방향으로 한 번에 돌리고(Responsiveness 는 무시), 실제 속도(AssemblyLinearVelocity)를 제약 속도로 둔다. 돌려주는 값: 새 위치, 속도, 목표 자세(없으면 nil).
 --   · 가짜 LinearVelocity(VectorVelocity)·AlignOrientation(CFrame)은 5b 가 이미 기록한다: world.liveInstances("LinearVelocity")/("AlignOrientation")·world.lastWrite(제약, "VectorVelocity"|"CFrame").
+--   · (D-371) BasePart:GetConnectedParts(recursive) = workspace 의 강체 결합(WeldConstraint·Weld·Motor6D 등 Part0·Part1)으로 이어진 파트(자기 자신 제외).
+--     world.setAssemblyMass(모델, { masses = { [파트 이름] = 질량 }, massless = { [파트 이름] = true }, density }) = 파트 Mass·Massless 와 모든 파트의 AssemblyMass·AssemblyCenterOfMass
+--     (Massless 가 아닌 파트의 합·가중 중심)를 둔다. 돌려주는 값: 질량, 중심(월드). 부르지 않으면 이 값들은 nil(컨트롤러는 제약 한도 하한을 쓴다).
 --   · UserInputService:IsKeyDown·world.keyDown/keyUp·world.setMoveDirection·world.setThrottle/setSteer 는 이미 있는 것을 그대로 쓴다.
 -- 흉내 내지 않는 것: 항공 물리(중력·양력·충돌·실속; integrateAircraft 는 제약 속도 × 시간의 단순 적분이고 서버 쪽 속도는 시험이 정한다), 클라이언트 소유 기체의 AssemblyLinearVelocity 복제 지연·지터,
 --   AlignOrientation 의 따라가는 빠르기, 실제 ContextActionService 의 UserInputService.gameProcessedEvent 연동, 지면 이외의 Raycast 지형(건물·나무는 world.addPart + world.addTarget 박스).
@@ -72,6 +75,10 @@ local GROUND_PART_THICKNESS = 4 -- 같은 Part 의 두께(시험 편의 값)
 local GROUND_PART_NAME = "AircraftGround"
 local DEFAULT_UNLOCK = { FIGHTER_ID, "Mil_Heli_T1" } -- addAirPilot 의 기본 해금(Data/Vehicles 의 항공기 ID)
 local TIME_EPSILON = 1e-9 -- flyAircraft 가 남은 시간이 0 인지 볼 때의 오차(시험 편의 값)
+local DEFAULT_DENSITY = 0.7 -- setAssemblyMass 기본 밀도(Roblox 기본 재질 Plastic 의 밀도와 같다, 시험 편의 값)
+-- GetConnectedParts 가 따라가는 강체 결합 클래스(엔진 문서: Weld·Snap·ManualWeld·Motor·Motor6D·WeldConstraint)
+local JOINT_CLASSES =
+	{ WeldConstraint = true, Weld = true, ManualWeld = true, Snap = true, Motor = true, Motor6D = true }
 
 ----------------------------------------------------------------------
 -- 순수 도우미: 가짜 계획(공군기지·지상 기지)
@@ -392,7 +399,7 @@ end
 
 ----------------------------------------------------------------------
 -- 클라이언트 설치(ClientWorld.new 가 opts.aircraft 일 때 6b 투사체 부품 설치 직후 한 번 부른다).
--- hooks = { newInstance, flush, workspace, services, Enum, isDestroyed(instance), loadShared(name) }
+-- hooks = { newInstance, flush, workspace, services, instanceMethods, Enum, isDestroyed(instance), loadShared(name) }
 ----------------------------------------------------------------------
 function AircraftWorld.installClient(world, aircraftOpts, hooks)
 	world.aircraftOpts = aircraftOpts
@@ -470,6 +477,76 @@ function AircraftWorld.installClient(world, aircraftOpts, hooks)
 
 	local function groundTop()
 		return world.config.Map.GroundY
+	end
+
+	----- 어셈블리 질량 흉내(D-371: 컨트롤러가 질량·관성으로 제약 한도를 정한다) -----
+	local methods = hooks.instanceMethods
+
+	-- BasePart:GetConnectedParts(recursive): 강체 결합(JOINT_CLASSES 의 Part0·Part1, Enabled ~= false)으로 이어진 파트. 결합은 workspace 전체에서 찾는다.
+	-- recursive 면 어셈블리 전체, 아니면 바로 붙은 파트만. 자기 자신은 넣지 않는다(엔진 문서가 정하지 않아 컨트롤러가 직접 넣는다 — 빠뜨리면 시험이 잡는다).
+	function methods.GetConnectedParts(self, recursive)
+		local neighbours = {}
+		for _, joint in hooks.workspace:GetDescendants() do
+			if JOINT_CLASSES[joint.ClassName] and joint.Enabled ~= false then
+				local a, b = joint.Part0, joint.Part1
+				if a ~= nil and b ~= nil and a ~= b then
+					neighbours[a] = neighbours[a] or {}
+					neighbours[b] = neighbours[b] or {}
+					table.insert(neighbours[a], b)
+					table.insert(neighbours[b], a)
+				end
+			end
+		end
+		local seen, out, queue = { [self] = true }, {}, { self }
+		while #queue > 0 do
+			local current = table.remove(queue, 1)
+			for _, other in neighbours[current] or {} do
+				if not seen[other] then
+					seen[other] = true
+					table.insert(out, other)
+					if recursive == true then
+						table.insert(queue, other)
+					end
+				end
+			end
+		end
+		return out
+	end
+
+	-- 엔진이 계산하는 질량 값을 둔다: 모델의 BasePart 마다 Mass(o.masses[이름], 없으면 부피 × o.density(기본 DEFAULT_DENSITY)), o.massless[이름] = true 면 Massless,
+	-- Massless 가 아닌 파트의 합·가중 중심을 모든 파트의 AssemblyMass·AssemblyCenterOfMass 로(쓰기 기록 없음). 부르지 않으면 이 값들은 nil 이다. 돌려주는 값: 질량, 중심(월드)
+	function world.setAssemblyMass(model, o)
+		o = o or {}
+		local density = o.density or DEFAULT_DENSITY
+		local parts = {}
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("BasePart") then
+				table.insert(parts, descendant)
+			end
+		end
+		local total, weighted = 0, Vector3.zero
+		world.silently(function()
+			for _, part in parts do
+				local size = part.Size
+				local mass = (o.masses ~= nil and o.masses[part.Name]) or size.X * size.Y * size.Z * density
+				part.Mass = mass
+				if o.massless ~= nil and o.massless[part.Name] then
+					part.Massless = true
+				end
+				if part.Massless ~= true then
+					total += mass
+					weighted += part.CFrame.Position * mass
+				end
+			end
+		end)
+		local center = if total > 0 then weighted / total else model.PrimaryPart.CFrame.Position
+		world.silently(function()
+			for _, part in parts do
+				part.AssemblyMass = total
+				part.AssemblyCenterOfMass = center
+			end
+		end)
+		return total, center
 	end
 
 	----- 항공기 모델·운전석 -----

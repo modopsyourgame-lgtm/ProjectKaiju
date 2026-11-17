@@ -30,10 +30,9 @@ function Controller.Init(ctx: { Config: any })
 	local cursorWasFree = false
 	local fovCamera: Camera? = nil
 	local fov: number? = nil
-	local function restoreScope()
+	local function restoreZoom()
 		if fovCamera and fov then
 			fovCamera.FieldOfView = fov
-			player:SetAttribute(Names.Attr.DesktopScoped, nil)
 		end
 		fovCamera, fov = nil, nil
 	end
@@ -51,7 +50,8 @@ function Controller.Init(ctx: { Config: any })
 	reset = function()
 		RunService:UnbindFromRenderStep("DesktopCombatCamera")
 		restore()
-		restoreScope()
+		restoreZoom()
+		player:SetAttribute(Names.Attr.DesktopScoped, nil)
 	end
 	local priority = if typeof(Enum.RenderPriority.Camera) == "EnumItem" then Enum.RenderPriority.Camera.Value else 200
 	RunService:BindToRenderStep("DesktopCombatCamera", priority + 3, function(dt)
@@ -168,16 +168,20 @@ function Controller.Init(ctx: { Config: any })
 			else Input:IsKeyDown(Enum.KeyCode[cfg.ScopeKey]) or Input:IsKeyDown(
 				Enum.KeyCode[cfg.ScopeAlternateKey]
 			)
-		local scope = not blocked and human and human.Health > 0 and (armed or gun) and aimPressed
-		if scope and current then
+		local scope = current and not blocked and human and human.Health > 0 and (armed or gun) and aimPressed
+		local zoom = scope and (not aircraft or info.FlightModel ~= "Rotary")
+		if zoom and current then
 			if fovCamera ~= current then
-				restoreScope()
+				restoreZoom()
 				fovCamera, fov = current, current.FieldOfView
-				player:SetAttribute(Names.Attr.DesktopScoped, true)
 			end
 			current.FieldOfView = math.min(fov :: number, if aircraft then cfg.AircraftScopeFov else cfg.ScopeFov)
 		else
-			restoreScope()
+			restoreZoom()
+		end
+		local aimState = if scope then true else nil
+		if player:GetAttribute(Names.Attr.DesktopScoped) ~= aimState then
+			player:SetAttribute(Names.Attr.DesktopScoped, aimState)
 		end
 	end)
 end

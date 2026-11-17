@@ -15,7 +15,7 @@ return {
 	-- (포인트·해금·업그레이드는 Attribute 로 복제하지 않는다: 다른 플레이어에게도 보인다. 2a단계 D-035)
 	Attr = {
 		DevToolsInputActive = "DevToolsInputActive", -- 로컬 Player: F8 조작 중 게임 무기 입력 보류
-		DesktopScoped = "DesktopScoped", -- 로컬 Player: 정밀 조준선과 카메라 확대
+		DesktopScoped = "DesktopScoped", -- 로컬 Player: 정밀 조준 상태
 		BinocularInUse = "BinocularInUse", -- 로컬 플레이어: 망원경 조작 중
 		EquipmentAppearance = "EquipmentAppearance", -- 차량 차체에 적용할 외형 ID
 		EquipmentMuzzle = "EquipmentMuzzle", -- 외형 좌표계 포신/발사관 끝

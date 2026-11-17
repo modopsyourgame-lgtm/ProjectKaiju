@@ -363,6 +363,34 @@ return function(t)
 			t.expect(world.errors[1]).toBeNil()
 		end
 	)
+	t.test(
+		"PC 헬기는 마우스 시선(카메라 방향)으로 조종하지 않는다 — 키보드만 따른다(D-375, D-358 대체)",
+		function()
+			local world = World.new({ controllers = { "AircraftDriveController" }, aircraft = true })
+			world.boot()
+			world.addLocalHuman({ faction = "Military", position = V.new(0, 200, 0) })
+			local _, seats = world.addVehicleModel("Mil_Heli_T1", { position = V.new(0, 200, 0) })
+			world.seatLocal(seats.SeatDriver)
+			local velocity = world.liveInstances("LinearVelocity")[1]
+			local align = world.liveInstances("AlignOrientation")[1]
+			local look = align.CFrame.LookVector
+			-- 카메라를 옆·아래로 돌려도 목표 속도와 자세는 그대로다
+			for _, target in { V.new(100, 100, 0), V.new(-100, 300, 50), V.new(0, 0, 100) } do
+				world.camera.CFrame = C.lookAt(V.new(0, 200, 0), target)
+				world.step(0.2)
+				t.expect(velocity.VectorVelocity.X).toBe(0)
+				t.expect(velocity.VectorVelocity.Z).toBe(0)
+				t.expect(align.CFrame.LookVector:Dot(look)).toBeNear(1, 1e-6)
+			end
+			-- 키를 누르면 키대로 움직인다: W 전진(-Z), D 오른쪽 이동(+X), E 오른쪽 회전
+			world.keyDown("W")
+			world.keyDown("D")
+			world.step(0.2)
+			t.expect(velocity.VectorVelocity.Z < 0).toBe(true)
+			t.expect(velocity.VectorVelocity.X > 0).toBe(true)
+			t.expect(world.errors[1]).toBeNil()
+		end
+	)
 	t.test("모바일 헬기는 기울어진 카메라보다 두 스틱 입력을 따른다", function()
 		local world = World.new({ controllers = { "AircraftDriveController" }, aircraft = true, touchOnly = true })
 		world.boot()

@@ -31,6 +31,18 @@ return function(t)
 			end
 		)
 
+		t.test(
+			"음성은 Roblox 기본 근거리 음성 채팅만 켠다(D-376): 기본 음성 켜짐, 게임 안 무전기 서비스는 꺼짐",
+			function()
+				local voice = project.tree.VoiceChatService
+				t.expect(voice["$className"]).toBe("VoiceChatService")
+				t.expect(voice["$properties"].EnableDefaultVoice).toBe(true)
+				-- 무전 서비스가 켜져 있으면 무전 음성 연결(AudioDeviceOutput·Wire)이 기본 근거리 음성과 섞인다
+				local source = t.readFile("src/server/Services/RadioService.luau")
+				t.expect(string.find(source, "RadioService.Enabled = false", 1, true) ~= nil).toBe(true)
+			end
+		)
+
 		t.test("스트리밍 반경이 Config.Game.Streaming 과 같다", function()
 			t.expect(workspaceProps.StreamingMinRadius).toBe(Game.Streaming.MinRadius)
 			t.expect(workspaceProps.StreamingTargetRadius).toBe(Game.Streaming.TargetRadius)

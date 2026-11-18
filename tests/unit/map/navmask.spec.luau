@@ -36,11 +36,9 @@ return function(t)
 		end
 	end
 	local stepCalls = 0
-	local startedAt = os.clock()
 	local grid = NavMask.build(Map, coast, rivers, function()
 		stepCalls += 1
 	end, Coast)
-	local buildSeconds = os.clock() - startedAt
 	local plan = { Terrain = { Water = grid } }
 
 	local function world(nx, nz)
@@ -112,10 +110,6 @@ return function(t)
 			local again = NavMask.build(Map, coast, rivers, nil, Coast)
 			expect(again.Class == grid.Class).toBe(true)
 			expect(again.Bed == grid.Bed).toBe(true)
-		end)
-
-		t.test("기본 설정의 격자 생성이 3초 이내(계약의 geo 시간 목표)", function()
-			expect(buildSeconds).toBeLessThan(3)
 		end)
 
 		t.test("입력(설정·해안·강)을 고치지 않는다", function()

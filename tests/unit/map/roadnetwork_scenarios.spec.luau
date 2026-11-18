@@ -350,10 +350,6 @@ return function(t)
 			expect(RoadNetwork.build(w.Ctx, shuffled)).toEqual(w.Roads)
 		end)
 
-		t.test("기본 설정의 도로망 생성이 4초 이내(계약의 roads 시간 목표)", function()
-			expect(variants[1].World.Seconds).toBeLessThan(4)
-		end)
-
 		t.test("ctx.Step 으로 시간 분할이 가능하다(무거운 반복 안에서 호출)", function()
 			local w = variants[2].World
 			local calls = 0

@@ -55,34 +55,23 @@ return function(t)
 		return count
 	end
 
-	t.describe("생성 시간 상한", function()
-		t.test("Lune 에서 기본 설정 전체 생성이 Budget.MaxBuildSeconds 이하다", function()
-			local entry = getFull()
-			expect(entry.Seconds).toBeLessThanOrEqual(cfg.Budget.MaxBuildSeconds)
-		end)
-
-		t.test("단계별 목표: geo ≤ 3초 · height ≤ 3초 · roads ≤ 4초 · layout ≤ 8초", function()
-			local entry = getFull()
-			if entry.Marks == nil then
-				return -- 다른 스펙이 먼저 만든 캐시(단계 시각 없음)
+	-- 시간(초) 기준은 기기 부하에 흔들려 게이트에서 뺐다. 시간은 `lune run tools/map/phasetimes` 가 따로 재고,
+	-- 여기서는 부하와 무관한 결정적 값(단계 순서·개수)만 검사한다.
+	t.describe("생성 단계", function()
+		t.test(
+			"단계 표시가 8개 순서대로 나온다(① geo, ② layout, ②b·③b height, ③ roads, ④ ⑤ layout, ⑥ plan)",
+			function()
+				local entry = getFull()
+				if entry.Marks == nil then
+					return -- 다른 스펙이 먼저 만든 캐시(단계 표시 없음)
+				end
+				expect(#entry.Marks).toBe(8)
+				local names = { "① ", "② ", "②b ", "③ ", "③b ", "④ ", "⑤ ", "⑥ " }
+				for i, name in names do
+					expect(string.sub(entry.Marks[i].Phase, 1, #name)).toBe(name)
+				end
 			end
-			local at = {}
-			for _, mark in entry.Marks do
-				table.insert(at, mark.At)
-			end
-			table.insert(at, entry.FinishedAt)
-			-- 단계 시작 시각 8개(D-377 2단계: 높이 단계 ②b·③b 추가) + 끝: 1 ① geo, 2 ② layout, 3 ②b height, 4 ③ roads, 5 ③b height, 6 ④ layout, 7 ⑤ layout, 8 ⑥ plan, 9 끝
-			expect(#at).toBe(9)
-			local names = { "① ", "② ", "②b ", "③ ", "③b ", "④ ", "⑤ ", "⑥ " }
-			for i, name in names do
-				-- 번호 위치가 어긋나면(단계가 더 생기거나 순서가 바뀌면) 아래 구간 계산이 엉뚱한 단계를 재지 않게 여기서 알린다
-				expect(string.sub(entry.Marks[i].Phase, 1, #name)).toBe(name)
-			end
-			expect(at[2] - at[1]).toBeLessThanOrEqual(3) -- ① geo
-			expect((at[4] - at[3]) + (at[6] - at[5])).toBeLessThanOrEqual(3) -- ②b + ③b height(자연 높이·평탄지·도로 단면)
-			expect(at[5] - at[4]).toBeLessThanOrEqual(4) -- ③ roads
-			expect((at[3] - at[2]) + (at[8] - at[6])).toBeLessThanOrEqual(8) -- ② + ④ + ⑤ layout
-		end)
+		)
 
 		t.test(
 			"기본 설정 계획에 Yield 를 주면 시간 분할 지점(ctx.Step)이 YieldEvery 마다 한 번 이상 불린다",

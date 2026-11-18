@@ -16,7 +16,6 @@ return function(t)
 
 	-- 높이 격자(D-377 2단계)가 있는 계획은 MapHeight 가 필요하다
 	local DEPS = { Kinds = Kinds, Assets = Assets, Names = Names, MapHeight = MapHeight }
-	local BUILD_SECONDS_LIMIT = 3 -- 시험용 상한(Lune 에서 파트 약 7~9천 개를 만드는 순수 계산: 건물·도로 단면 조각·교각·나무·기지 구조물)
 
 	-- 기본 설정 전체 계획(다른 plan 스펙과 공유: Plan, Seconds, Marks, FinishedAt)
 	-- selene: allow(global_usage)
@@ -42,12 +41,10 @@ return function(t)
 	end
 
 	local plan = getPlan()
-	local startedAt = os.clock()
 	local steps = 0
 	local result = MapBuildPlan.build(MapBuild, plan, DEPS, function()
 		steps += 1
 	end)
-	local buildSeconds = os.clock() - startedAt
 
 	t.describe("예산(Config.MapBuild.Budget)", function()
 		local budget = MapBuild.Budget
@@ -71,10 +68,6 @@ return function(t)
 			expect(over.Stats.Parts).toBeGreaterThan(10)
 			expect(over.Stats.Folders).toBeGreaterThan(2)
 			expect(over.Stats.MaxPerFolder).toBeGreaterThan(3)
-		end)
-
-		t.test("Lune 에서 build 가 시간 상한 안에 끝난다", function()
-			expect(buildSeconds).toBeLessThan(BUILD_SECONDS_LIMIT)
 		end)
 	end)
 

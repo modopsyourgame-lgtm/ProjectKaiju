@@ -315,12 +315,12 @@ return function(t)
 				expect(result.PlanHash).toBe(plan.Hash)
 				expect(result.VoxelSize).toBe(4)
 				expect(result.Bottom).toBe(plan.GroundY - tcfg.LandThickness)
-				-- 바다·강 최대 깊이 = 60 → 가장 깊은 바닥 y = -40, 그 아래 Bed 두께 8 → -48(복셀 배수). 옛 설계는 한 층 더 내렸다(-44 아님 → -44 - 4)
+				-- 바다·강 최대 깊이(Config, D-381: 40) → 가장 깊은 바닥 y = GroundY - 깊이, 그 아래 Bed 두께 8 → 복셀 배수. 옛 설계는 한 층 더 내렸다
 				local maxDepth = cfg.Coast.SeaDepth
-				expect(maxDepth).toBe(60)
+				expect(maxDepth).toBe(cfg.Rivers.MaxDepth) -- 바다·강 최대 깊이가 같다(40)
 				expect(BED_THICK).toBe(8)
 				expect(result.SurfaceBottom).toBe(plan.GroundY - maxDepth - BED_THICK)
-				expect(result.SurfaceBottom).toBe(-48)
+				expect(result.SurfaceBottom).toBe(math.floor((plan.GroundY - maxDepth - BED_THICK) / V) * V)
 				expect(result.SurfaceBottom % V).toBe(0)
 				expect(result.SurfaceBottom).toBeGreaterThanOrEqual(result.Bottom)
 			end
@@ -814,11 +814,11 @@ return function(t)
 		t.test(
 			"LandThickness 가 최대 깊이 + BedThickness + 2 × 복셀 크기보다 작으면 오류(LandThickness)",
 			function()
-				expect(buildWith(nil, with(tcfg, { LandThickness = 64 }))).toThrow("LandThickness")
-				-- 경계값: 정확히 최대 깊이 60 + BedThickness 8 + 2 × 복셀 크기 8 = 76 은 통과, 한 칸 아래(72)는 오류(옛 하한 68 은 이제 부족하다)
-				expect(buildWith(nil, with(tcfg, { LandThickness = 72 }))).toThrow("BedThickness")
-				expect(buildWith(nil, with(tcfg, { LandThickness = 68 }))).toThrow("LandThickness")
-				expect(buildWith(nil, with(tcfg, { LandThickness = 76 }))).never.toThrow()
+				expect(buildWith(nil, with(tcfg, { LandThickness = tcfg.LandThickness - 40 }))).toThrow("LandThickness")
+				-- 경계값: 정확히 최대 깊이 + BedThickness 8 + 2 × 복셀 크기 8 = 56(깊이 40)은 통과, 한 칸 아래(52)는 오류
+				expect(buildWith(nil, with(tcfg, { LandThickness = 52 }))).toThrow("BedThickness")
+				expect(buildWith(nil, with(tcfg, { LandThickness = 48 }))).toThrow("LandThickness")
+				expect(buildWith(nil, with(tcfg, { LandThickness = 56 }))).never.toThrow()
 			end
 		)
 

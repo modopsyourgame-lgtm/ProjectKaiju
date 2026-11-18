@@ -71,7 +71,7 @@ return {
 			{ Id = "IslandE", X = 0.92, Z = 0.62, Radius = 650, Irregular = 0.2, Vertices = 24 }, -- 고정값(사양): 중형 섬(x 0.90 을 0.92 로 옮긴 것은 부두 앞 함선 소환 지점과 떨어뜨리려는 임시 결정). 반지름은 임시값
 			{ Id = "IslandSE", X = 0.85, Z = 0.95, Radius = 300, Irregular = 0.25, Vertices = 20 }, -- 고정값(사양): 소형 섬 위치. 반지름은 임시값
 		},
-		SeaDepth = 60, -- 임시값 (studs)
+		SeaDepth = 40, -- 임시값 (studs, D-381: 60 → 40. 함선 흘수 4~6·괴수 잠수 12 보다 깊으면 충분)
 		ShoreRampWidth = 200, -- 임시값 (studs)
 	},
 
@@ -83,7 +83,7 @@ return {
 		Order = { "Main", "Canal", "Lake", "LakeNorth", "LakeSouth", "LakeWest", "StreamWest", "StreamNorth" },
 		DepthPerWidth = 0.12, -- 임시값
 		MinDepth = 6, -- 임시값 (studs)
-		MaxDepth = 60, -- 임시값 (studs)
+		MaxDepth = 40, -- 임시값 (studs, D-381: 60 → 40)
 		-- 큰 강: 북서 호수에서 동쪽 바다 하구까지(전 구간 항행 가능). 하구 (0.80, z 0.28 ~ 0.34) = 중심 z 0.31, 폭 600. 제어점 (0.45, 0.30) 을 지난다.
 		Main = {
 			Kind = "Main",

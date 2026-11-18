@@ -133,7 +133,7 @@ return {
 		Habitats = { Land = true }, -- 임시값: 규칙이 적용되는 서식지(육지형만)
 		RiverSpeed = 0.6, -- 임시값: 강·수로·호수 안 걷는 속도 배율
 		SeaShallowSpeed = 0.5, -- 임시값: 바다 얕은 띠 안 걷는 속도 배율
-		SeaShoreBand = 80, -- 임시값 (studs): 해안에서 이 거리 안의 바다까지만 들어갈 수 있다(깊이는 해안에서 ShoreRampWidth 만에 최대가 되므로 이 띠의 깊이는 최대 약 24)
+		SeaShoreBand = 80, -- 임시값 (studs): 해안에서 이 거리 안의 바다까지만 들어갈 수 있다(깊이는 해안에서 ShoreRampWidth 만에 최대가 되므로 이 띠의 깊이는 최대 약 16)
 		SurfaceMargin = 6, -- 임시값 (studs): 발이 수면보다 이만큼 이상 높으면(다리 위·점프) 물에 든 것이 아니다
 	},
 

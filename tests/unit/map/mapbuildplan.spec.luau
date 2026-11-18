@@ -1003,6 +1003,291 @@ return function(t)
 		end)
 	end)
 
+	t.describe("교각(D-380): 합성 계획(높이 격자 없음 = 평지)", function()
+		local DECK = Assets[Kinds.BridgeAsset].Size[2]
+		-- 다리 BR001((0, -100) → (0, -200)) 아래 교각 셋. 일부러 Id 순서를 섞어 넣는다(결과는 Id 순서여야 한다). 윗면 = 상판 밑면, 바닥 = 물 바닥 - PierEmbed
+		local function pierPlan()
+			local plan = miniPlan()
+			plan.Roads.Piers = {
+				{
+					Id = "BR001-P02",
+					BridgeId = "BR001",
+					x = 0,
+					z = -170,
+					Yaw = 0,
+					Width = 14,
+					Thickness = 8,
+					Bottom = -30,
+					Top = 12,
+				},
+				{
+					Id = "BR001-P01",
+					BridgeId = "BR001",
+					x = 0,
+					z = -130,
+					Yaw = 0,
+					Width = 14,
+					Thickness = 8,
+					Bottom = -24.5,
+					Top = 10,
+				},
+				{
+					Id = "BR001-P03",
+					BridgeId = "BR001",
+					x = 5.5,
+					z = -190.25,
+					Yaw = 270,
+					Width = 11,
+					Thickness = 6,
+					Bottom = -18,
+					Top = 15,
+				},
+			}
+			return plan
+		end
+		local plan = pierPlan()
+		local result = build(plan)
+		local rec = byId(result)
+
+		t.test(
+			"교각 레코드 필드: Id·Name = 교각 Id, Folder Roads/Piers, Asset = Kinds.PierAsset, Pos·Size·Yaw·CanCollide·CastShadow",
+			function()
+				expect(Kinds.PierAsset).toBe("MapRoad_Pier")
+				for _, pier in plan.Roads.Piers do
+					local r = rec[pier.Id]
+					expect(r ~= nil).toBe(true)
+					expect(r.Id).toBe(pier.Id)
+					expect(r.Name).toBe(pier.Id)
+					expect(r.Folder).toBe("Roads/Piers")
+					expect(r.Asset).toBe(Kinds.PierAsset)
+					expect(r.Yaw).toBe(pier.Yaw)
+					expect(r.Pitch).toBeNil()
+					expect(r.Pos.x).toBe(pier.x)
+					expect(r.Pos.z).toBe(pier.z)
+					expect(r.Size.x).toBe(pier.Width)
+					expect(r.Size.z).toBe(pier.Thickness)
+					expect(r.CanCollide).toBe(true)
+					expect(r.CastShadow).toBe(PARTS.CastShadowRoads)
+					expect(r.Label).toBeNil()
+					expect(r.Attrs).toBeNil()
+					expect(r.Tags).toBeNil()
+				end
+			end
+		)
+
+		t.test(
+			"교각 높이: 윗면 = GroundY + Top + BridgeTopOffset - 상판 두께, 바닥 = GroundY + Bottom - PierEmbed, 중심 y = 가운데, Size.y = 윗면 - 바닥",
+			function()
+				-- 손으로 계산한 값: P01 윗면 20 + 10 + 0.8 - 두께, 바닥 20 - 24.5 - 2
+				local p1 = rec["BR001-P01"]
+				local top1 = 20 + 10 + PARTS.BridgeTopOffset - DECK
+				local bottom1 = 20 - 24.5 - PARTS.PierEmbed
+				expect(p1.Pos.y + p1.Size.y / 2).toBeNear(top1, 1e-9)
+				expect(p1.Pos.y - p1.Size.y / 2).toBeNear(bottom1, 1e-9)
+				expect(p1.Size.y).toBeNear(top1 - bottom1, 1e-9)
+				expect(p1.Pos.y).toBeNear((top1 + bottom1) / 2, 1e-9)
+				for _, pier in plan.Roads.Piers do
+					local r = rec[pier.Id]
+					expect(r.Pos.y + r.Size.y / 2).toBeNear(20 + pier.Top + PARTS.BridgeTopOffset - DECK, 1e-9)
+					expect(r.Pos.y - r.Size.y / 2).toBeNear(20 + pier.Bottom - PARTS.PierEmbed, 1e-9)
+				end
+				-- 교각이 깊을수록 길다: P02(바닥 -30, 윗면 +12)가 P03(바닥 -18, 윗면 +15)보다 높이가 크다
+				expect(rec["BR001-P02"].Size.y).toBeGreaterThan(rec["BR001-P03"].Size.y)
+			end
+		)
+
+		t.test(
+			"PierEmbed 와 BridgeTopOffset 을 바꾸면 교각 바닥·윗면이 따라 바뀐다(코드에 값을 박지 않는다)",
+			function()
+				local cfg = deepCopy(MapBuild)
+				cfg.Parts.PierEmbed = 5
+				cfg.Parts.BridgeTopOffset = 3
+				local r = byId(build(plan, cfg))["BR001-P01"]
+				expect(r.Pos.y - r.Size.y / 2).toBeNear(20 - 24.5 - 5, 1e-9)
+				expect(r.Pos.y + r.Size.y / 2).toBeNear(20 + 10 + 3 - DECK, 1e-9)
+			end
+		)
+
+		t.test(
+			"교각 수만큼 레코드가 늘고 Stats.ByGroup.Piers = 교각 수, 다른 그룹 수는 그대로다",
+			function()
+				local base = build()
+				expect(#result.Records).toBe(#base.Records + 3)
+				expect(result.Stats.Parts).toBe(#result.Records)
+				expect(result.Stats.ByGroup.Piers).toBe(3)
+				expect(base.Stats.ByGroup.Piers).toBe(0)
+				for _, group in { "Buildings", "Roads", "Bridges", "Trees", "Structures", "Pads" } do
+					expect(result.Stats.ByGroup[group]).toBe(base.Stats.ByGroup[group])
+				end
+				local sum = 0
+				for _, count in result.Stats.ByGroup do
+					sum += count
+				end
+				expect(sum).toBe(result.Stats.Parts)
+			end
+		)
+
+		t.test(
+			"교각이 없으면(Piers 가 nil 이거나 빈 표) 레코드도 폴더도 없고 옛 결과와 같다",
+			function()
+				local old = build()
+				local empty = miniPlan()
+				empty.Roads.Piers = {}
+				local emptyResult = build(empty)
+				for _, other in { old, emptyResult } do
+					expect(other.Stats.ByGroup.Piers).toBe(0)
+					expect(table.find(other.Folders, "Roads/Piers")).toBeNil()
+					for _, r in other.Records do
+						expect(r.Folder == "Roads/Piers").toBe(false)
+					end
+				end
+				expect(PlanHash.of(emptyResult)).toBe(PlanHash.of(old))
+				-- 교각이 없으면 교각 에셋·다리 에셋을 보지 않는다(옛 동작): Pier 에셋이 없어도 error 하지 않는다
+				local assets = deepCopy(Assets)
+				assets.MapRoad_Pier = nil
+				expect(#build(nil, nil, { Kinds = Kinds, Assets = assets, Names = Names }).Records).toBe(14)
+			end
+		)
+
+		t.test(
+			"폴더 목록에 Roads/Piers 가 부모(Roads) 뒤, 이름 순서 자리에 나오고 레코드는 Id 순서다",
+			function()
+				expect(result.Folders).toEqual({
+					"Bases",
+					"Bases/B01",
+					"Buildings",
+					"Buildings/CD1",
+					"Buildings/T01",
+					"Roads",
+					"Roads/Arterial",
+					"Roads/Bridges",
+					"Roads/CityStreet",
+					"Roads/Piers",
+					"Roads/TownStreet",
+					"Trees",
+					"Trees/G0_1",
+					"Trees/G1_1",
+				})
+				expect(result.Stats.Folders).toBe(14)
+				expect(table.find(result.Folders, "Roads")).toBeLessThan(table.find(result.Folders, "Roads/Piers"))
+				-- 레코드: 폴더 순서 → 폴더 안에서 Id 오름차순. 교각 레코드는 한 덩어리로 P01 → P02 → P03
+				local folderIndex = {}
+				for i, folder in result.Folders do
+					folderIndex[folder] = i
+				end
+				local piers = {}
+				for i = 2, #result.Records do
+					local a, b = result.Records[i - 1], result.Records[i]
+					if a.Folder == b.Folder then
+						expect(a.Id < b.Id).toBe(true)
+					else
+						expect(folderIndex[a.Folder] < folderIndex[b.Folder]).toBe(true)
+					end
+				end
+				for _, r in result.Records do
+					if r.Folder == "Roads/Piers" then
+						table.insert(piers, r.Id)
+					end
+				end
+				expect(piers).toEqual({ "BR001-P01", "BR001-P02", "BR001-P03" })
+			end
+		)
+
+		t.test(
+			"교각 입력 순서가 달라도 결과가 같다(결정적)이고 입력 계획을 고치지 않는다",
+			function()
+				local reversed = pierPlan()
+				reversed.Roads.Piers = { plan.Roads.Piers[3], plan.Roads.Piers[1], plan.Roads.Piers[2] }
+				expect(PlanHash.of(build(reversed))).toBe(PlanHash.of(result))
+				local before = PlanHash.of(plan)
+				build(plan)
+				expect(PlanHash.of(plan)).toBe(before)
+			end
+		)
+
+		t.test("step 은 교각 레코드에도 한 번씩 불린다", function()
+			local calls = 0
+			build(plan, nil, nil, function()
+				calls += 1
+			end)
+			expect(calls).toBe(17)
+		end)
+
+		t.test("교각 Id 가 다른 레코드와 같으면 error(계획 전체에서 유일)", function()
+			local dup = pierPlan()
+			dup.Roads.Piers[1].Id = "BR001-P01" -- P02 가 P01 이 된다
+			expect(function()
+				build(dup)
+			end).toThrow("BR001-P01")
+		end)
+
+		t.test("교각 높이가 0 이하(윗면 <= 바닥)이면 계획 불변식 오류", function()
+			local flat = pierPlan()
+			flat.Roads.Piers[2].Bottom = 40 -- 바닥이 상판 밑면보다 위
+			expect(function()
+				build(flat)
+			end).toThrow("BR001-P01")
+			expect(function()
+				build(flat)
+			end).toThrow("높이가 0 이하")
+			-- 윗면이 바닥보다 낮아도 오류, 바닥을 충분히 내리면 통과한다
+			local low = pierPlan()
+			low.Roads.Piers = { low.Roads.Piers[2] }
+			low.Roads.Piers[1].Top = -50
+			low.Roads.Piers[1].Bottom = -10
+			expect(function()
+				build(low)
+			end).toThrow("높이가 0 이하")
+			low.Roads.Piers[1].Bottom = -60
+			expect(build(low).Stats.ByGroup.Piers).toBe(1)
+		end)
+
+		t.test("Kinds.PierAsset 이 Assets 에 없으면 error(교각 Id 가 메시지에)", function()
+			local assets = deepCopy(Assets)
+			assets.MapRoad_Pier = nil
+			expect(function()
+				build(plan, nil, { Kinds = Kinds, Assets = assets, Names = Names })
+			end).toThrow("MapRoad_Pier")
+			expect(function()
+				build(plan, nil, { Kinds = Kinds, Assets = assets, Names = Names })
+			end).toThrow("BR001-P0")
+		end)
+
+		t.test(
+			"높이 격자가 있어도 교각 높이는 계획의 Top·Bottom 으로 정해진다(격자 지면 높이를 쓰지 않는다)",
+			function()
+				local sloped = pierPlan()
+				sloped.Terrain = {
+					Height = MapHeight.pack({
+						OriginX = -600,
+						OriginZ = -600,
+						CellSize = 20,
+						Cols = 70,
+						Rows = 70,
+						H = (function()
+							local values = {}
+							for i = 1, 70 * 70 do
+								values[i] = 50
+							end
+							return values
+						end)(),
+						Water = (function()
+							local flags = {}
+							for i = 1, 70 * 70 do
+								flags[i] = false
+							end
+							return flags
+						end)(),
+						Dist = {},
+					}, 0.25),
+				}
+				local r = byId(build(sloped))["BR001-P01"]
+				expect(r.Pos.y + r.Size.y / 2).toBeNear(20 + 10 + PARTS.BridgeTopOffset - DECK, 1e-9)
+				expect(r.Pos.y - r.Size.y / 2).toBeNear(20 - 24.5 - PARTS.PierEmbed, 1e-9)
+			end
+		)
+	end)
+
 	t.describe("설정을 따른다(코드에 값을 박지 않는다)", function()
 		t.test("Parts 오프셋·충돌·그림자 값을 바꾸면 결과가 바뀐다", function()
 			local cfg = deepCopy(MapBuild)
@@ -1340,9 +1625,9 @@ return function(t)
 		end)
 
 		t.test(
-			"레코드 수 = 건물 + 도로·다리 조각(단면 정점 합침·긴 조각 분할 반영) + 나무 + 구조물 + 패드·방공·표식",
+			"레코드 수 = 건물 + 도로·다리 조각(단면 정점 합침·긴 조각 분할 반영) + 교각 + 나무 + 구조물 + 패드·방공·표식",
 			function()
-				local want = #plan.Buildings + #plan.Trees
+				local want = #plan.Buildings + #plan.Trees + #plan.Roads.Piers
 				for _, entry in roadModels() do
 					want += #entry.Models
 				end
@@ -1366,17 +1651,31 @@ return function(t)
 		end)
 
 		t.test(
-			"위치는 맵 안이고 파트 밑면은 지면 위다(건물 = 부지 최저점, 나무·구조물·패드 = 중심 지면 높이. 도로·다리·함선 표식은 수면 이상)",
+			"위치는 맵 안이고 파트 밑면은 지면 위다(건물 = 부지 최저점, 나무·구조물·패드 = 중심 지면 높이. 도로·다리·함선 표식은 수면 이상. 교각은 물 속에서 시작해 윗면이 상판 밑면이다)",
 			function()
 				local half = plan.Size / 2
 				local buildings = {}
 				for _, b in plan.Buildings do
 					buildings[b.Id] = b
 				end
+				local piers = {}
+				for _, pier in plan.Roads.Piers do
+					piers[pier.Id] = pier
+				end
+				local deckThickness = Assets[Kinds.BridgeAsset].Size[2]
 				for _, r in result.Records do
 					expect(math.abs(r.Pos.x) <= half and math.abs(r.Pos.z) <= half).toBe(true)
 					local bottom = r.Pos.y - r.Size.y / 2
-					if string.sub(r.Folder, 1, 5) ~= "Roads" and r.Asset ~= "MapPad_Ship" then
+					if r.Folder == "Roads/Piers" then
+						-- 교각: 윗면 = 상판 밑면(GroundY + 상판 중심선 높이 + BridgeTopOffset - 상판 두께), 바닥 = 물 바닥 - PierEmbed. 물 속에서 시작해 수면 위로 올라간다
+						local pier = piers[r.Id]
+						expect(pier ~= nil).toBe(true)
+						local top = r.Pos.y + r.Size.y / 2
+						expect(top).toBeNear(plan.GroundY + pier.Top + PARTS.BridgeTopOffset - deckThickness, 1e-6)
+						expect(bottom).toBeNear(plan.GroundY + pier.Bottom - PARTS.PierEmbed, 1e-6)
+						expect(bottom).toBeLessThan(plan.WaterY)
+						expect(top).toBeGreaterThan(plan.WaterY)
+					elseif string.sub(r.Folder, 1, 5) ~= "Roads" and r.Asset ~= "MapPad_Ship" then
 						local ground = plan.GroundY + gridHeight(grid, r.Pos.x, r.Pos.z)
 						if buildings[r.Id] ~= nil then
 							ground = plan.GroundY + footprintLow(grid, buildings[r.Id])
@@ -1561,6 +1860,80 @@ return function(t)
 						expect(r.Pos.y - r.Size.y / 2).toBeNear(plan.WaterY + PARTS.ShipMarkerRaise, 1e-9)
 					end
 				end
+			end
+		)
+
+		t.test(
+			"교각(D-380): 교각 레코드 수 = #Plan.Roads.Piers 이고 각 교각이 Plan 값과 일치한다(폴더 Roads/Piers, 이름 = Id, 에셋 PierAsset)",
+			function()
+				local rec = byId(result)
+				local piers = plan.Roads.Piers
+				expect(#piers).toBeGreaterThan(0) -- 기본 계획에는 항행 물길 위 다리가 있어 교각이 있다(이 시험의 전제)
+				local inFolder = 0
+				for _, r in result.Records do
+					if r.Folder == "Roads/Piers" then
+						inFolder += 1
+					end
+				end
+				expect(inFolder).toBe(#piers)
+				expect(result.Stats.ByGroup.Piers).toBe(#piers)
+				expect(plan.Stats.Roads.Piers).toBe(#piers)
+				local deckThickness = Assets[Kinds.BridgeAsset].Size[2]
+				for _, pier in piers do
+					local r = rec[pier.Id]
+					expect(r ~= nil).toBe(true)
+					expect(r.Name).toBe(pier.Id)
+					expect(r.Folder).toBe("Roads/Piers")
+					expect(r.Asset).toBe(Kinds.PierAsset)
+					expect(r.Pos.x).toBe(pier.x)
+					expect(r.Pos.z).toBe(pier.z)
+					expect(r.Yaw).toBe(pier.Yaw)
+					expect(r.Pitch).toBeNil()
+					expect(r.Size.x).toBe(pier.Width)
+					expect(r.Size.z).toBe(pier.Thickness)
+					local top = plan.GroundY + pier.Top + PARTS.BridgeTopOffset - deckThickness
+					local bottom = plan.GroundY + pier.Bottom - PARTS.PierEmbed
+					expect(r.Size.y).toBeNear(top - bottom, 1e-6)
+					expect(r.Pos.y).toBeNear((top + bottom) / 2, 1e-6)
+					expect(r.CanCollide).toBe(true)
+					expect(r.CastShadow).toBe(PARTS.CastShadowRoads)
+					expect(r.Label).toBeNil()
+					expect(r.Attrs).toBeNil()
+					expect(r.Tags).toBeNil()
+				end
+			end
+		)
+
+		t.test(
+			"교각 윗면은 그 자리의 상판 밑면과 맞는다(다리 조각 레코드에서 따로 계산. 단면 합침 허용오차 + 기울기 반올림만큼만 다르다)",
+			function()
+				local rec = byId(result)
+				local deckThickness = Assets[Kinds.BridgeAsset].Size[2]
+				local checked = 0
+				for _, pier in plan.Roads.Piers do
+					local best
+					for id, r in rec do
+						local owner = string.match(id, "^([^#]*)")
+						if owner == pier.BridgeId and r.Folder == "Roads/Bridges" then
+							local a, b = endpointsOf(r)
+							local hx, hz = b.x - a.x, b.z - a.z
+							local len2 = hx * hx + hz * hz
+							local u = ((pier.x - a.x) * hx + (pier.z - a.z) * hz) / len2
+							local px, pz = a.x + hx * u, a.z + hz * u
+							local off = math.sqrt((pier.x - px) ^ 2 + (pier.z - pz) ^ 2)
+							if u >= -0.001 and u <= 1.001 and off < 1 then
+								local pitch = math.rad(r.Pitch or 0)
+								local centerY = a.y + (b.y - a.y) * u
+								best = centerY - deckThickness / 2 / math.cos(pitch)
+							end
+						end
+					end
+					expect(best ~= nil).toBe(true) -- 교각은 자기 다리 아래에 있다
+					local record = rec[pier.Id]
+					expect(math.abs(record.Pos.y + record.Size.y / 2 - best)).toBeLessThan(PARTS.ProfileTolerance + 0.1)
+					checked += 1
+				end
+				expect(checked).toBe(#plan.Roads.Piers)
 			end
 		)
 

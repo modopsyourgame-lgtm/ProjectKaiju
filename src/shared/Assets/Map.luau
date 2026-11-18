@@ -42,6 +42,13 @@ return {
 		Color = { 100, 100, 100 },
 		ShowLabel = false,
 	}, -- 임시값
+	MapRoad_Pier = {
+		Label = "MapRoad_Pier (교각)",
+		Shape = "Box",
+		Size = { 14, 60, 8 }, -- 임시값: 실제 크기·높이는 계획(Plan.Roads.Piers)이 정한다
+		Color = { 150, 150, 150 },
+		ShowLabel = false,
+	}, -- 임시값: 단순한 사각 콘크리트 기둥(다른 모양은 만들지 않는다)
 
 	-- 기지 구조물(이름표 켬: 기지는 5곳뿐이라 수가 적다)
 	MapBase_Hq = { Label = "MapBase_Hq (사령부)", Shape = "Box", Size = { 40, 16, 40 } }, -- 임시값

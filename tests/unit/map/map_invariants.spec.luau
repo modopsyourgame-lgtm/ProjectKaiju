@@ -102,6 +102,56 @@ return function(t)
 			end
 		)
 
+		t.test(
+			"교각(D-380): 항행 물길 다리마다 있고, 항행 통로(가장 큰 함선 폭 + 여유) 바깥·물 위에만 서며, 교각을 장애물로 보고도 항행 고리가 통과한다",
+			function()
+				local pc = cfg.Piers
+				expect(#plan.Roads.Piers > 0).toBe(true)
+				local channelHalf = (cfg.Ships.MaxWidth + pc.ChannelMargin) / 2
+				local bridgesWithPiers = {}
+				for _, pier in plan.Roads.Piers do
+					bridgesWithPiers[pier.BridgeId] = true
+					expect(pier.Width).toBe(pc.Width)
+					expect(pier.Thickness).toBe(pc.Thickness)
+					expect(Kit.NavMask.classAt(plan.Terrain.Water, pier.x, pier.z) ~= 0).toBe(true)
+					expect(pier.Top > pier.Bottom).toBe(true)
+				end
+				-- 항행 물길 위 다리 모두에 교각이 있다(좁은 개울 다리는 제외)
+				for _, bridge in plan.Roads.Bridges do
+					local navigable = false
+					for k = 0, math.ceil(bridge.Length / 5) do
+						local s = math.min(bridge.Length, k * 5) / bridge.Length
+						local x = bridge.A.x + (bridge.B.x - bridge.A.x) * s
+						local z = bridge.A.z + (bridge.B.z - bridge.A.z) * s
+						if Kit.NavMask.classAt(plan.Terrain.Water, x, z) == 2 then
+							navigable = true
+						end
+					end
+					expect(bridgesWithPiers[bridge.Id] == true).toBe(navigable)
+				end
+				-- 통로 안에는 교각이 없다: 다리 직선 위 교각의 통로 중심에서의 거리
+				for _, bridge in plan.Roads.Bridges do
+					local ux = (bridge.B.x - bridge.A.x) / bridge.Length
+					local uz = (bridge.B.z - bridge.A.z) / bridge.Length
+					local s0, s1 = math.huge, -math.huge
+					for k = 0, math.ceil(bridge.Length / 5) do
+						local s = math.min(bridge.Length, k * 5)
+						if Kit.NavMask.classAt(plan.Terrain.Water, bridge.A.x + ux * s, bridge.A.z + uz * s) == 2 then
+							s0, s1 = math.min(s0, s), math.max(s1, s)
+						end
+					end
+					for _, pier in plan.Roads.Piers do
+						if pier.BridgeId == bridge.Id then
+							local along = (pier.x - bridge.A.x) * ux + (pier.z - bridge.A.z) * uz
+							expect(math.abs(along - (s0 + s1) / 2) >= channelHalf + pc.Thickness / 2 - 1e-6).toBe(true)
+						end
+					end
+				end
+				-- 교각을 막힌 칸으로 본 항행 고리(navLoop 은 교각을 장애물로 쓴다)
+				expect(Inv.navLoop(plan, Kit, cfg).Connected).toBe(true)
+			end
+		)
+
 		t.test("섬은 다리로 잇지 않는다: 다리 양 끝이 섬 안에 있지 않다", function()
 			for _, bridge in plan.Roads.Bridges do
 				expect(Kit.Coast.islandAt(plan.Terrain.Coast, bridge.A.x, bridge.A.z)).toBeNil()

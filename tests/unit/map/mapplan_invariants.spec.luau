@@ -37,6 +37,16 @@ return function(t)
 		return Kit.NavMask.classAt(plan.Terrain.Water, x, z)
 	end
 
+	-- 계획의 물길(Terrain.Rivers)을 Id 로 찾는다(Order 위치에 기대지 않는다)
+	local function riverById(plan, id)
+		for _, river in plan.Terrain.Rivers do
+			if river.Id == id then
+				return river
+			end
+		end
+		error("물길 없음: " .. id, 0)
+	end
+
 	local function buildingRect(b)
 		return Geom.rectFromCenter(b.Center.x, b.Center.z, b.Size.w, b.Size.d, b.Yaw)
 	end
@@ -123,7 +133,7 @@ return function(t)
 		t.test(
 			"큰 강: 북서 호수 쪽 (0.27, 0.26)에서 시작해 (0.45, 0.30) 을 지나 동쪽 바다 하구(0.80, z 0.28~0.34)로 흐른다",
 			function()
-				local main = getPlan().Terrain.Rivers[1]
+				local main = riverById(getPlan(), "Main")
 				expect(main.Id).toBe("Main")
 				expect(main.Points[1].x).toBe(-2300)
 				expect(main.Points[1].z).toBe(-2400)
@@ -146,7 +156,7 @@ return function(t)
 		)
 
 		t.test("하류(동쪽)가 가장 넓고 상류로 갈수록 좁아진다", function()
-			local main = getPlan().Terrain.Rivers[1]
+			local main = riverById(getPlan(), "Main")
 			for i = 2, #main.Points do
 				expect(main.Points[i].w).toBeGreaterThanOrEqual(main.Points[i - 1].w)
 			end
@@ -154,16 +164,48 @@ return function(t)
 		end)
 
 		t.test(
-			"호수·운하: 북서 호수 중심 (0.22, 0.25), 운하는 호수 남쪽 (0.22, 0.33) 에서 (0.30, 0.55) 를 지나 내해 머리 (0.52, 0.50) 에 닿는다",
+			"호수·운하: 북서 호수(중심 (0.22, 0.25) 둘레의 불규칙한 호안선 = 본체 + 만 셋), 운하는 호수 남쪽 (0.22, 0.33) 에서 (0.30, 0.55) 를 지나 내해 머리 (0.52, 0.50) 에 닿는다",
 			function()
 				local plan = getPlan()
-				local lake = plan.Terrain.Rivers[3]
-				expect(lake.Id).toBe("Lake")
-				expect(lake.Points[1].x).toBe(-2800)
-				expect(lake.Points[1].z).toBe(-2500)
-				expect(lake.Points[1].w).toBe(1600)
-				local canal = plan.Terrain.Rivers[2]
+				local lake = riverById(plan, "Lake")
+				-- 본체: (0.18, 0.245)·(0.20, 0.252)·(0.222, 0.256)·(0.235, 0.25) = 월드 (-3200,-2550)·(-3000,-2480)·(-2780,-2440)·(-2650,-2500), 폭 1100~1300
+				local bodyWant = {
+					{ -3200, -2550, 1100 },
+					{ -3000, -2480, 1300 },
+					{ -2780, -2440, 1200 },
+					{ -2650, -2500, 1150 },
+				}
+				expect(#lake.Points).toBe(#bodyWant)
+				for i, want in bodyWant do
+					expect(lake.Points[i].x).toBeNear(want[1], 0.01)
+					expect(lake.Points[i].z).toBeNear(want[2], 0.01)
+					expect(lake.Points[i].w).toBe(want[3])
+				end
+				-- 만 셋: 북쪽 (0.19,0.205)→(0.215,0.21) 폭 600·500, 남쪽 (0.205,0.29)→(0.222,0.315) 폭 700·500, 서쪽 (0.15,0.255)→(0.155,0.275) 폭 600·400
+				local lobesWant = {
+					LakeNorth = { { -3100, -2950, 600 }, { -2850, -2900, 500 } },
+					LakeSouth = { { -2950, -2100, 700 }, { -2780, -1850, 500 } },
+					LakeWest = { { -3500, -2450, 600 }, { -3450, -2250, 400 } },
+				}
+				local lakeRivers = { lake }
+				for id, want in lobesWant do
+					local lobe = riverById(plan, id)
+					expect(lobe.Kind).toBe("Lake")
+					expect(#lobe.Points).toBe(2)
+					for i, w in want do
+						expect(lobe.Points[i].x).toBeNear(w[1], 0.01)
+						expect(lobe.Points[i].z).toBeNear(w[2], 0.01)
+						expect(lobe.Points[i].w).toBe(w[3])
+					end
+					table.insert(lakeRivers, lobe)
+				end
+				-- 사양 호수 중심 (0.22, 0.25) = (-2800, -2500) 은 호수 안이고, 큰 강 시작·운하 시작도 호수 안이다
+				expect(Kit.River.query(lakeRivers, -2800, -2500).Inside).toBe(true)
+				local canal = riverById(plan, "Canal")
 				expect(canal.Id).toBe("Canal")
+				expect(Kit.River.query(lakeRivers, canal.Points[1].x, canal.Points[1].z).Inside).toBe(true)
+				local mainStart = riverById(plan, "Main").Points[1]
+				expect(Kit.River.query(lakeRivers, mainStart.x, mainStart.z).Inside).toBe(true)
 				local south, passes = false, false
 				for _, p in canal.Points do
 					south = south or (p.x == -2800 and p.z == -1700) -- (0.22, 0.33)
@@ -182,16 +224,23 @@ return function(t)
 			"좁은 지류 둘(서쪽 산지 → 호수, 북쪽 구릉 → 큰 강)은 항행 기준 미만이고 각각 호수·큰 강에 닿는다",
 			function()
 				local plan = getPlan()
-				local west, north = plan.Terrain.Rivers[4], plan.Terrain.Rivers[5]
-				expect(west.Id).toBe("StreamWest")
-				expect(north.Id).toBe("StreamNorth")
+				local west, north = riverById(plan, "StreamWest"), riverById(plan, "StreamNorth")
 				for _, stream in { west, north } do
+					expect(stream.Kind).toBe("Stream")
 					for _, p in stream.Points do
 						expect(p.w).toBeLessThan(plan.Nav.MinWidth)
 					end
 				end
-				local westEnd = west.Points[#west.Points] -- (0.16, 0.26): 호수 원 안
-				expect(math.sqrt((westEnd.x + 2800) ^ 2 + (westEnd.z + 2500) ^ 2)).toBeLessThan(800)
+				-- (0.16, 0.26): 호수(본체·만 어디든) 안. 호수 물길 = Kind 가 "Lake" 인 모든 물길
+				local westEnd = west.Points[#west.Points]
+				local lakeRivers = {}
+				for _, river in plan.Terrain.Rivers do
+					if river.Kind == "Lake" then
+						table.insert(lakeRivers, river)
+					end
+				end
+				local westHit = Kit.River.query(lakeRivers, westEnd.x, westEnd.z)
+				expect(westHit ~= nil and westHit.Inside).toBe(true)
 				local northEnd = north.Points[#north.Points] -- (0.57, 0.30): 큰 강 안
 				local hit = Kit.River.query(plan.Terrain.Rivers, northEnd.x, northEnd.z)
 				expect(hit ~= nil and hit.Inside).toBe(true)
@@ -269,13 +318,16 @@ return function(t)
 				expect(nav(0, -4000)).toBe(false) -- 육지
 				expect(classAt(plan, 0, -4000)).toBe(0)
 				expect(nav(4000, -3000)).toBe(false) -- 섬(육지)
-				-- 항행 구간(Reaches)은 큰 강·운하·호수뿐이다(지류는 없다)
+				expect(nav(-3100, -2950)).toBe(true) -- 북쪽 만 시작 (0.19, 0.205)
+				expect(nav(-2950, -2100)).toBe(true) -- 남쪽 만 시작 (0.205, 0.29)
+				expect(nav(-3500, -2450)).toBe(true) -- 서쪽 만 시작 (0.15, 0.255)
+				-- 항행 구간(Reaches)은 큰 강·운하·호수(본체 + 북·남·서 만)뿐이다(지류는 없다)
 				local reachIds = {}
 				for _, reach in plan.Nav.Reaches do
 					table.insert(reachIds, reach.RiverId)
 				end
 				table.sort(reachIds)
-				expect(reachIds).toEqual({ "Canal", "Lake", "Main" })
+				expect(reachIds).toEqual({ "Canal", "Lake", "LakeNorth", "LakeSouth", "LakeWest", "Main" })
 			end
 		)
 	end)

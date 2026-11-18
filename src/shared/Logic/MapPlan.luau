@@ -41,7 +41,14 @@ export type Plan = {
 	Bases: { any }, -- { BaseLayout.Base }
 	Towns: { any }, -- { TownLayout.Town }
 	Buildings: { any }, -- { CityLayout.Building } 도시 건물 + 집
-	Roads: { Nodes: { any }, Edges: { any }, Segments: { any }, Bridges: { any }, Profiles: { [string]: any } }, -- Profiles = 선분·다리 Id → 단면 { { x, z, y(GroundY 기준) } }(2단계)
+	Roads: {
+		Nodes: { any },
+		Edges: { any },
+		Segments: { any },
+		Bridges: { any },
+		Profiles: { [string]: any },
+		Piers: { any },
+	}, -- Profiles = 선분·다리 Id → 단면 { { x, z, y(GroundY 기준) } }(2단계)
 	Trees: { any }, -- { ForestLayout.Tree }
 	Spawn: any, -- SpawnPlan.Spawn
 	Stats: any, -- MapPlan.Stats(아래)
@@ -53,7 +60,7 @@ export type Stats = {
 	Buildings: { Total: number, ByKind: { [string]: number }, EstimatedParts: number },
 	Towns: { Count: number, Houses: number },
 	Trees: number,
-	Roads: { Segments: number, LengthStuds: number, Bridges: number, LongestBridge: number }, -- LengthStuds = 선분 + 다리 길이 합
+	Roads: { Segments: number, LengthStuds: number, Bridges: number, LongestBridge: number, Piers: number }, -- LengthStuds = 선분 + 다리 길이 합, Piers = 교각 수(D-380)
 	Bases: { Count: number, TotalMaxHp: number, ByBase: { [string]: number } },
 	Water: { SeaCells: number, RiverNavigableCells: number, RiverNarrowCells: number, NavigableReachLength: number },
 	ForestAreaFraction: number, -- 숲 규칙을 만족하는 육지 비율(0~1, 래스터 표본)
@@ -89,6 +96,7 @@ local REQUIRED_KIT = {
 	"River",
 	"NavMask",
 	"MapHeight",
+	"BridgePiers",
 	"CityLayout",
 	"TownLayout",
 	"ForestLayout",
@@ -282,6 +290,7 @@ function MapPlan.computeStats(plan: Plan, cfg: any, kit: any?): Stats
 			LengthStuds = round2(roadLength),
 			Bridges = #plan.Roads.Bridges,
 			LongestBridge = round2(longestBridge),
+			Piers = if plan.Roads.Piers ~= nil then #plan.Roads.Piers else 0,
 		},
 		Bases = { Count = #plan.Bases, TotalMaxHp = totalHp, ByBase = baseHp },
 		Water = {
@@ -543,6 +552,9 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 	progress("③b height: 도로 단면·마을 평탄지")
 	local finalRaw, carve = finalHeights(cfg, kit, water, baseRaw, landmarkSites, roads, townResult.Towns)
 	local heightGrid = kit.MapHeight.pack(finalRaw, cfg.Heights.Unit)
+	-- 교각(D-380): 항행 물길 위 다리의 항행 통로 바깥
+	local piers =
+		kit.BridgePiers.build(cfg, roads.Bridges, carve.Profiles, water, kit.NavMask.classAt, kit.NavMask.bedDepthAt)
 	ctx.HeightAt = function(x: number, z: number): number
 		return kit.MapHeight.at(heightGrid, x, z) -- 계획에 담기는 격자(Unit 반올림)와 같은 값(검증과 숲이 같은 높이를 본다)
 	end
@@ -600,6 +612,7 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 			Segments = segments,
 			Bridges = sortedById(roads.Bridges),
 			Profiles = carve.Profiles,
+			Piers = piers,
 		},
 		Trees = forest.Trees,
 		Spawn = spawn,
@@ -1919,6 +1932,48 @@ local function checkHeights(state: State)
 				end
 			end
 		end
+	end
+	-- 교각(D-380): 항행 물 위, 항행 통로 바깥, 서로 겹치지 않음, 윗면(상판 밑면)이 물 바닥 위
+	local pc = cfg.Piers
+	local channelHalf = (cfg.Ships.MaxWidth + pc.ChannelMargin) / 2
+	local bridgeById: { [string]: any } = {}
+	for _, bridge in plan.Roads.Bridges do
+		bridgeById[bridge.Id] = bridge
+	end
+	local seenPiers: { { x: number, z: number } } = {}
+	for _, pier in plan.Roads.Piers do
+		local bridge = bridgeById[pier.BridgeId]
+		if bridge == nil then
+			fail(state, check, "교각 " .. pier.Id .. " 의 다리 " .. pier.BridgeId .. " 가 없다")
+		else
+			if kit.NavMask.classAt(water, pier.x, pier.z) == 0 then
+				fail(state, check, "교각 " .. pier.Id .. " 가 물 위가 아니다")
+			end
+			-- 통로 중심 = 항행 물 위 구간의 한가운데(교각 자신과 같은 규칙으로 다리 직선을 훑어 다시 구한다)
+			local dx, dz = bridge.B.x - bridge.A.x, bridge.B.z - bridge.A.z
+			local length = math.sqrt(dx * dx + dz * dz)
+			local ux, uz = dx / length, dz / length
+			local s0, s1 = math.huge, -math.huge
+			for k = 0, math.ceil(length / 5) do
+				local s = math.min(length, k * 5)
+				if kit.NavMask.classAt(water, bridge.A.x + ux * s, bridge.A.z + uz * s) == 2 then
+					s0, s1 = math.min(s0, s), math.max(s1, s)
+				end
+			end
+			local along = (pier.x - bridge.A.x) * ux + (pier.z - bridge.A.z) * uz
+			if math.abs(along - (s0 + s1) / 2) < channelHalf + pc.Thickness / 2 - 1e-6 then
+				fail(state, check, "교각 " .. pier.Id .. " 가 항행 통로 안에 있다")
+			end
+		end
+		if not (pier.Top > pier.Bottom) then
+			fail(state, check, "교각 " .. pier.Id .. " 의 윗면이 물 바닥보다 낮다")
+		end
+		for _, other in seenPiers do
+			if math.abs(other.x - pier.x) < pc.Width and math.abs(other.z - pier.z) < pc.Width then
+				fail(state, check, "교각 " .. pier.Id .. " 가 다른 교각과 겹친다")
+			end
+		end
+		table.insert(seenPiers, pier)
 	end
 	for id, profile in profiles do
 		for k = 2, #profile do

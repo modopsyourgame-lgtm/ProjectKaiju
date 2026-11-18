@@ -321,13 +321,13 @@ return function(t)
 			function()
 				local checks = {
 					{
-						"구간의 점은 모두 폭 ≥ 기준이고 큰 강·수로·호수가 각각 한 구간이다",
+						"구간의 점은 모두 폭 ≥ 기준이고 큰 강·수로·호수(본체 + 만 셋)가 각각 한 구간이다",
 						function(NavMask)
 							local reaches = NavMask.reaches(Map, rivers)
-							if #reaches ~= 3 then
+							if #reaches ~= 6 then
 								return false
 							end
-							local expectedIds = { "Main", "Canal", "Lake" }
+							local expectedIds = { "Main", "Canal", "Lake", "LakeNorth", "LakeSouth", "LakeWest" } -- D-380: 호수는 물길 넷
 							for i, reach in reaches do
 								if reach.RiverId ~= expectedIds[i] or #reach.Points ~= #rivers[i].Points then
 									return false
@@ -347,7 +347,7 @@ return function(t)
 					"local bOk = b.w >= navMin",
 					"local bOk = b.w < navMin",
 					checks,
-					"구간의 점은 모두 폭 ≥ 기준이고 큰 강·수로·호수가 각각 한 구간이다"
+					"구간의 점은 모두 폭 ≥ 기준이고 큰 강·수로·호수(본체 + 만 셋)가 각각 한 구간이다"
 				)
 			end
 		)

@@ -16,6 +16,7 @@ return {
 	River = load("Logic/River"),
 	NavMask = load("Logic/NavMask"),
 	MapHeight = load("Logic/MapHeight"),
+	BridgePiers = load("Logic/BridgePiers"),
 	CityLayout = load("Logic/CityLayout"),
 	TownLayout = load("Logic/TownLayout"),
 	ForestLayout = load("Logic/ForestLayout"),

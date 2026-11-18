@@ -3,6 +3,7 @@
 --   MapBuildPlan: 도로 윗면 오프셋 무시 / 도로 끝 연장 무시 / 긴 도로 분할 무시 / 다리 윗면 오프셋 무시 / ShowLabel 무시 / 이름 중복 허용 / Id 중복 허용
 --     (D-377 2단계 높이 지형) 건물 높이 무시(평지 가정) / 건물 부지 최저점 → 중심 높이 / Yaw 90 가로·세로 교환 무시 / 나무 높이 무시 / 도로 단면 무시 / Pitch 무시 /
 --     3차원 길이 → 수평 길이 / 끝 연장을 모든 조각에 넣음 / 단면 합침 과다·과소
+--     (D-380 교각) 윗면의 상판 두께 항 삭제 / 바닥의 PierEmbed 항 삭제 / 높이(Size.y) 항 삭제 / 중심을 윗면으로 / 높이 0 이하 검사 삭제 / 교각 에셋 검사 삭제
 --   SpawnRules  : pick 이 폴백 없이 nil 반환 / NaN 점 거르기 삭제 / 바다 점 높이를 지면 높이로
 --                 / (D-377 2단계 높이 지형) 육지 점 높이를 평지로 · pick 이 지면 높이 함수를 안 넘김 · 마지막 위치 높이를 평지로
 -- 각 검사(check)는 모듈을 받아 사양 규칙 하나를 확인한다. 원본은 모든 검사를 통과하고, 변이체는 지정한 검사에서 실패해야 한다
@@ -315,6 +316,78 @@ return function(t)
 		},
 	}
 
+	-- 교각(D-380): 다리 BR001 아래 교각 하나(윗면 = 상판 밑면, 바닥 = 물 바닥 - PierEmbed). 높이 격자 없는 평지 계획
+	local DECK = Assets[Kinds.BridgeAsset].Size[2]
+	local function pierPlan()
+		local plan = miniPlan()
+		plan.Roads.Piers = {
+			{
+				Id = "BR001-P01",
+				BridgeId = "BR001",
+				x = 0,
+				z = -150,
+				Yaw = 0,
+				Width = 14,
+				Thickness = 8,
+				Bottom = -24.5,
+				Top = 10,
+			},
+		}
+		return plan
+	end
+	local function pier(M, plan, assets)
+		return records(build(M, plan or pierPlan(), assets))["BR001-P01"]
+	end
+	local pierChecks = {
+		{
+			"교각 윗면 = GroundY + 상판 높이 + BridgeTopOffset - 상판 두께(상판 밑면)",
+			function(M)
+				local r = pier(M)
+				return math.abs(r.Pos.y + r.Size.y / 2 - (20 + 10 + PARTS.BridgeTopOffset - DECK)) < EPS
+			end,
+		},
+		{
+			"교각 바닥 = GroundY + 물 바닥 - PierEmbed(물 바닥 아래로 박힌다)",
+			function(M)
+				local r = pier(M)
+				return math.abs(r.Pos.y - r.Size.y / 2 - (20 - 24.5 - PARTS.PierEmbed)) < EPS
+			end,
+		},
+		{
+			"교각 높이(Size.y) = 윗면 - 바닥",
+			function(M)
+				local r = pier(M)
+				local top, bottom = 20 + 10 + PARTS.BridgeTopOffset - DECK, 20 - 24.5 - PARTS.PierEmbed
+				return math.abs(r.Size.y - (top - bottom)) < EPS
+			end,
+		},
+		{
+			"교각 중심 y = 윗면과 바닥의 가운데",
+			function(M)
+				local r = pier(M)
+				local top, bottom = 20 + 10 + PARTS.BridgeTopOffset - DECK, 20 - 24.5 - PARTS.PierEmbed
+				return math.abs(r.Pos.y - (top + bottom) / 2) < EPS
+			end,
+		},
+		{
+			"교각 높이가 0 이하이면 error",
+			function(M)
+				local plan = pierPlan()
+				plan.Roads.Piers[1].Top = -50
+				plan.Roads.Piers[1].Bottom = -10
+				return not pcall(build, M, plan) and pier(M) ~= nil
+			end,
+		},
+		{
+			"교각 에셋이 Assets 에 없으면 error",
+			function(M)
+				local assets = deepCopy(Assets)
+				assets.MapRoad_Pier = nil
+				return not pcall(build, M, pierPlan(), assets) and #build(M).Records == 4
+			end,
+		},
+	}
+
 	local PLAN_HEIGHTS = { GroundY = 20, WaterY = 16 }
 	local DEPS = { SpawnPlan = SpawnPlan }
 	local function planWith(spawn)
@@ -567,6 +640,55 @@ return function(t)
 			heightChecks,
 			"꺾인 도로 단면은 기울어진 두 조각이다(오르막 Pitch 11.31 + 평지 Pitch 없음)",
 		},
+		-- 교각(D-380)
+		{
+			"교각 윗면이 상판 두께를 무시(윗면 = 상판 중심선 높이 + 오프셋: 교각이 상판을 뚫고 나온다)",
+			"MapBuildPlan.luau",
+			"local top = groundY + pier.Top + parts.BridgeTopOffset - deckThickness",
+			"local top = groundY + pier.Top + parts.BridgeTopOffset",
+			pierChecks,
+			"교각 윗면 = GroundY + 상판 높이 + BridgeTopOffset - 상판 두께(상판 밑면)",
+		},
+		{
+			"교각 바닥이 PierEmbed 를 무시(물 바닥에 얹히기만 한다)",
+			"MapBuildPlan.luau",
+			"local bottom = groundY + pier.Bottom - parts.PierEmbed",
+			"local bottom = groundY + pier.Bottom",
+			pierChecks,
+			"교각 바닥 = GroundY + 물 바닥 - PierEmbed(물 바닥 아래로 박힌다)",
+		},
+		{
+			"교각 높이를 윗면 높이로(Size.y = top)",
+			"MapBuildPlan.luau",
+			"y = top - bottom, z = pier.Thickness",
+			"y = top, z = pier.Thickness",
+			pierChecks,
+			"교각 높이(Size.y) = 윗면 - 바닥",
+		},
+		{
+			"교각 중심을 윗면으로(가운데가 아니다)",
+			"MapBuildPlan.luau",
+			"y = (top + bottom) / HALF, z = pier.z",
+			"y = top, z = pier.z",
+			pierChecks,
+			"교각 중심 y = 윗면과 바닥의 가운데",
+		},
+		{
+			"교각 높이 0 이하 검사 삭제",
+			"MapBuildPlan.luau",
+			"if not (top > bottom) then",
+			"if false then",
+			pierChecks,
+			"교각 높이가 0 이하이면 error",
+		},
+		{
+			"교각 에셋 존재 검사 삭제",
+			"MapBuildPlan.luau",
+			'assetOf(Assets, pierAsset, "교각", pier.Id)',
+			"local _ = pierAsset",
+			pierChecks,
+			"교각 에셋이 Assets 에 없으면 error",
+		},
 		{
 			"pick 이 폴백 없이 nil 반환",
 			"SpawnRules.luau",
@@ -623,6 +745,10 @@ return function(t)
 
 	t.test("원본 MapBuildPlan 은 높이 지형 검사도 모두 통과한다", function()
 		expect(failedNames(heightChecks, MapBuildPlan)).toEqual({})
+	end)
+
+	t.test("원본 MapBuildPlan 은 교각 검사도 모두 통과한다", function()
+		expect(failedNames(pierChecks, MapBuildPlan)).toEqual({})
 	end)
 
 	t.test("원본 SpawnRules 는 모든 검사를 통과한다", function()

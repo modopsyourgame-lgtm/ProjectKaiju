@@ -53,7 +53,15 @@ export type Stats = {
 	Parts: number,
 	Folders: number,
 	MaxPerFolder: number,
-	ByGroup: { Buildings: number, Roads: number, Bridges: number, Trees: number, Structures: number, Pads: number },
+	ByGroup: {
+		Buildings: number,
+		Roads: number,
+		Bridges: number,
+		Piers: number,
+		Trees: number,
+		Structures: number,
+		Pads: number,
+	},
 }
 export type Result = {
 	PlanHash: string,
@@ -206,7 +214,7 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 	local byFolder: { [string]: { PartRecord } } = {}
 	local seenIds: { [string]: boolean } = {}
 	local seenNames: { [string]: { [string]: boolean } } = {}
-	local groupCounts = { Buildings = 0, Roads = 0, Bridges = 0, Trees = 0, Structures = 0, Pads = 0 }
+	local groupCounts = { Buildings = 0, Roads = 0, Bridges = 0, Piers = 0, Trees = 0, Structures = 0, Pads = 0 }
 
 	local function add(record: PartRecord, group: string)
 		if seenIds[record.Id] then
@@ -456,6 +464,37 @@ function MapBuildPlan.build(cfg: any, plan: any, deps: any, step: (() -> ())?): 
 			"Bridges",
 			length
 		)
+	end
+
+	-- ②b 교각(D-380): 항행 물길 위 다리의 사각 콘크리트 기둥. 윗면 = 상판 밑면, 바닥 = 물 바닥 - Embed. 레코드 Id·이름 = 교각 Id, 폴더 "Roads/Piers".
+	local pierAsset = Kinds.PierAsset
+	local deckThickness = if plan.Roads.Piers ~= nil and #plan.Roads.Piers > 0
+		then assetOf(Assets, Kinds.BridgeAsset, "다리", "Pier").Size[2]
+		else 0
+	for _, pier in plan.Roads.Piers or {} do
+		assetOf(Assets, pierAsset, "교각", pier.Id)
+		local top = groundY + pier.Top + parts.BridgeTopOffset - deckThickness
+		local bottom = groundY + pier.Bottom - parts.PierEmbed
+		if not (top > bottom) then
+			error(
+				string.format("MapBuildPlan: 교각 '%s' 의 높이가 0 이하다(계획 불변식 위반)", pier.Id),
+				0
+			)
+		end
+		add({
+			Id = pier.Id,
+			Name = pier.Id,
+			Folder = roadRoot .. PATH_SEPARATOR .. "Piers",
+			Asset = pierAsset,
+			Pos = { x = pier.x, y = (top + bottom) / HALF, z = pier.z },
+			Yaw = pier.Yaw,
+			Size = { x = pier.Width, y = top - bottom, z = pier.Thickness },
+			Label = nil,
+			Attrs = nil,
+			Tags = nil,
+			CanCollide = true,
+			CastShadow = parts.CastShadowRoads,
+		}, "Piers")
 	end
 
 	-- ③ 나무: 위치 격자(TreeGroupSize)로 묶은 폴더, 이름 "Tree%05d"(Plan.Trees 순서 번호)

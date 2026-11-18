@@ -2,6 +2,8 @@
 -- 3a단계 geo: NavMask(항행 마스크·물 격자·구간 목록). 계약: docs/stages/stage-3a.md §3.3, 결정 D-057. 기본 래스터(20 studs)로 시험한다.
 -- 사양: "강 폭 분포와 항행 기준 폭은 Config이며, 항행 가능 구간을 데이터 마스크로 미리 계산한다."
 --       D-377: 항행 가능한 물길은 큰 강(Main)·수로(Canal)·호수(Lake) 전 구간이고, 개울(StreamWest·StreamNorth, 폭 40~50)은 항행 불가.
+--       D-380: 호수는 불규칙한 호안선 — 본체 Lake(4점)와 만 LakeNorth·LakeSouth·LakeWest(각 2점)가 모두 Kind = "Lake"·폭 ≥ 기준이라 전부 항행 가능(물길 8개, 항행 가능 구간 6개).
+--       내해 만 머리는 반원으로 둥글다(Coast.Bay).
 --       바다(동쪽 x ≥ 0.80 + 남쪽 z ≥ 0.88 + 내해, 섬 제외)는 항상 항행 가능, 육지는 불가.
 --       새 맵을 시험하는 곳은 NavMask.build 5번째 인자로 Coast 모듈을 넘긴다(MapPlan 의 kit.Coast 와 같다). 안 넘기면 동쪽 해안선만 쓰는 옛 규칙이다.
 return function(t)
@@ -12,6 +14,7 @@ return function(t)
 	local MapKinds = t.load("shared/Data/MapKinds")
 	local Map = t.load("shared/Config/Map")
 	local TestConfig = require("../../support/MapTestConfig")
+	local Inv = require("../../support/MapInvariants")
 	local expect = t.expect
 
 	local SIZE = Map.Size
@@ -19,6 +22,19 @@ return function(t)
 
 	local coast = Coast.build(Map)
 	local rivers = River.build(Map)
+	-- 큰 강(Order 첫째)과 호수 전체(Kind 가 "Lake" 인 본체 + 만 셋). 물길 위치(Order 번호)에 기대지 않는다
+	local mainRiver, lakeBody
+	local lakes = {}
+	for _, river in rivers do
+		if river.Id == "Main" then
+			mainRiver = river
+		elseif river.Id == "Lake" then
+			lakeBody = river
+		end
+		if river.Kind == "Lake" then
+			table.insert(lakes, river)
+		end
+	end
 	local stepCalls = 0
 	local startedAt = os.clock()
 	local grid = NavMask.build(Map, coast, rivers, function()
@@ -233,14 +249,26 @@ return function(t)
 		end)
 
 		t.test(
-			"호수(중심 (0.22,0.25), 반지름 800)와 수로(폭 260 ≥ 250)는 항행 가능한 강이다",
+			"호수(본체 + 북·남·서 만, 폭 400~1300)와 수로(폭 260 ≥ 250)는 항행 가능한 강이다",
 			function()
-				-- 호수 안: 중심과 둘레(반지름 800) 안쪽 770 지점 여러 방향
+				-- 호수 안: 사양 중심 (0.22, 0.25), 호수 물길(본체·만)의 모든 중심선 점, 본체 점들의 평균 둘레 반지름 400 의 8방향
 				local cx, cz = world(0.22, 0.25)
 				expect(NavMask.classAt(grid, cx, cz)).toBe(NAVIGABLE)
+				for _, lake in lakes do
+					expect(lake.Kind).toBe("Lake")
+					for _, p in lake.Points do
+						expect(p.w).toBeGreaterThanOrEqual(Map.NavMinWidth)
+						expect(NavMask.classAt(grid, p.x, p.z)).toBe(NAVIGABLE)
+					end
+				end
+				local ox, oz = 0, 0
+				for _, p in lakeBody.Points do
+					ox += p.x / #lakeBody.Points
+					oz += p.z / #lakeBody.Points
+				end
 				for deg = 0, 315, 45 do
 					local dx, dz = math.cos(math.rad(deg)), math.sin(math.rad(deg))
-					expect(NavMask.classAt(grid, cx + dx * 770, cz + dz * 770)).toBe(NAVIGABLE)
+					expect(NavMask.classAt(grid, ox + dx * 400, oz + dz * 400)).toBe(NAVIGABLE)
 				end
 				-- 수로: 호수 남쪽 끝 → (0.30, 0.55) → 내해 머리 (0.52, 0.50). 머리 쪽 점은 만 가장자리라 셀이 바다일 수 있다
 				for _, p in Map.Rivers.Canal.Points do
@@ -261,7 +289,11 @@ return function(t)
 			for _, id in { "StreamWest", "StreamNorth" } do
 				for _, p in Map.Rivers[id].Points do
 					local x, z = world(p.X, p.Z)
-					local merged = River.query({ rivers[1], rivers[3] }, x, z)
+					local bigWaters = { mainRiver }
+					for _, lake in lakes do
+						table.insert(bigWaters, lake)
+					end
+					local merged = River.query(bigWaters, x, z)
 					if merged == nil or not merged.Inside then
 						checked += 1
 						expect(NavMask.classAt(grid, x, z)).toBe(NARROW)
@@ -316,6 +348,91 @@ return function(t)
 				expect(byKind.Canal).toBeGreaterThan(100)
 				expect(byKind.Lake).toBeGreaterThan(100)
 				expect(byKind.Stream).toBeGreaterThan(20)
+			end
+		)
+	end)
+
+	t.describe("새 물 모양(D-380): 호수 본체 회항 구역·둥근 만 머리", function()
+		-- 항행 가능한 칸(바다·항행 가능한 강) 표와 "비항행 칸까지 거리"(체임퍼 거리, studs)
+		local open = table.create(grid.Cols * grid.Rows, false)
+		for i = 1, grid.Cols * grid.Rows do
+			local class = string.byte(grid.Class, i)
+			open[i] = class == SEA or class == NAVIGABLE
+		end
+		local clear = Inv.clearance(grid, open)
+		local function clearanceAt(x, z)
+			local col = math.floor((x - grid.OriginX) / grid.CellSize)
+			local row = math.floor((z - grid.OriginZ) / grid.CellSize)
+			return clear[row * grid.Cols + col + 1]
+		end
+
+		t.test(
+			"호수 본체 한가운데에서 가장 가까운 비항행 칸까지가 TurnBasinDiameter / 2 이상이다(회항 원이 들어간다)",
+			function()
+				local radius = Map.Ships.TurnBasinDiameter / 2
+				-- 본체 중심선 위 25 studs 간격 표본 중 가장 넉넉한 곳
+				local best, bestX, bestZ = 0, 0, 0
+				for i = 1, #lakeBody.Points - 1 do
+					local a, b = lakeBody.Points[i], lakeBody.Points[i + 1]
+					local length = math.sqrt((b.x - a.x) ^ 2 + (b.z - a.z) ^ 2)
+					local steps = math.ceil(length / 25)
+					for k = 0, steps do
+						local x = a.x + (b.x - a.x) * k / steps
+						local z = a.z + (b.z - a.z) * k / steps
+						local c = clearanceAt(x, z)
+						if c > best then
+							best, bestX, bestZ = c, x, z
+						end
+					end
+				end
+				expect(best).toBeGreaterThanOrEqual(radius)
+				-- 그 지점은 호수 본체 둘레 안쪽이다(본체 폭 1100~1300 의 반폭 이내)
+				local hit = River.query({ lakeBody }, bestX, bestZ)
+				expect(hit.Inside).toBe(true)
+				expect(NavMask.classAt(grid, bestX, bestZ)).toBe(NAVIGABLE)
+				-- 사양 호수 중심 (0.22, 0.25) 둘레에도 회항 원이 들어간다
+				local cx, cz = world(0.22, 0.25)
+				expect(clearanceAt(cx, cz)).toBeGreaterThanOrEqual(radius)
+			end
+		)
+
+		t.test(
+			"내해 만 머리가 둥글다: 머리 (0.52, 0.50) 에서 남쪽으로 200 studs 지점의 만 폭이 이미 200 이상이다(뾰족한 삼각형이 아니다)",
+			function()
+				-- 만 머리: Config 에서 가장 북쪽(Z 가 가장 작은) 만 점
+				local head
+				for _, p in Map.Coast.Bay.Points do
+					if head == nil or p.Z < head.Z then
+						head = p
+					end
+				end
+				expect(head.X).toBe(0.52)
+				expect(head.Z).toBe(0.5)
+				local hx, hz = world(head.X, head.Z)
+				-- 한 가로줄(z)에서 머리 x 를 지나는 연속된 바다 칸의 폭(studs, 칸 수 × 칸 크기)
+				local function bayWidthAt(z)
+					local row = math.floor((z - grid.OriginZ) / grid.CellSize)
+					local col = math.floor((hx - grid.OriginX) / grid.CellSize)
+					local function isSea(c)
+						return string.byte(grid.Class, row * grid.Cols + c + 1) == SEA
+					end
+					if not isSea(col) then
+						return 0
+					end
+					local left, right = col, col
+					while left > 0 and isSea(left - 1) do
+						left -= 1
+					end
+					while right < grid.Cols - 1 and isSea(right + 1) do
+						right += 1
+					end
+					return (right - left + 1) * grid.CellSize
+				end
+				-- 머리 위(300 studs 북쪽)는 육지, 아래로 내려갈수록 빨리 넓어진다: 200 에서 200 이상, 100 에서도 100 이상
+				expect(classOf(head.X, head.Z - 0.03)).toBe(LAND)
+				expect(bayWidthAt(hz + 200)).toBeGreaterThanOrEqual(200)
+				expect(bayWidthAt(hz + 100)).toBeGreaterThanOrEqual(100)
+				expect(bayWidthAt(hz + 200)).toBeGreaterThanOrEqual(bayWidthAt(hz + 100))
 			end
 		)
 	end)
@@ -478,7 +595,7 @@ return function(t)
 	t.describe("reaches: 항행 가능한 강 구간 목록", function()
 		-- 큰 강 중심선(전체 제어점)에서 점 (px, pz) 에 가장 가까운 점의 x 좌표
 		local function nearestMainX(px, pz)
-			local points = rivers[1].Points
+			local points = mainRiver.Points
 			local bestDist, bestX = math.huge, 0
 			for i = 1, #points - 1 do
 				local a, b = points[i], points[i + 1]
@@ -503,14 +620,16 @@ return function(t)
 		end
 
 		t.test(
-			"기본 설정: 큰 강·수로·호수가 각각 전 구간 한 구간이고(제어점 그대로), 개울은 없다",
+			"기본 설정: 큰 강·수로·호수(본체 + 만 셋)가 각각 전 구간 한 구간이고(제어점 그대로), 개울은 없다",
 			function()
 				local reaches = NavMask.reaches(Map, rivers)
-				expect(#reaches).toBe(3)
-				-- 순서는 강 Order(Main, Canal, Lake)
-				expect(reaches[1].RiverId).toBe("Main")
-				expect(reaches[2].RiverId).toBe("Canal")
-				expect(reaches[3].RiverId).toBe("Lake")
+				expect(#reaches).toBe(6)
+				-- 순서는 강 Order 에서 개울을 뺀 것(Main, Canal, Lake, LakeNorth, LakeSouth, LakeWest)
+				local ids = {}
+				for i, reach in reaches do
+					ids[i] = reach.RiverId
+				end
+				expect(ids).toEqual({ "Main", "Canal", "Lake", "LakeNorth", "LakeSouth", "LakeWest" })
 				for _, reach in reaches do
 					local river
 					for _, candidate in rivers do
@@ -539,14 +658,16 @@ return function(t)
 		)
 
 		t.test(
-			"기준을 350 으로 올리면 큰 강 구간은 보간 폭이 350 이 되는 교차점 근처에서 시작하고, 폭 260 수로는 빠진다",
+			"기준을 350 으로 올리면 큰 강 구간은 보간 폭이 350 이 되는 교차점 근처에서 시작하고, 폭 260 수로는 빠진다(호수 본체·만 셋은 폭 400 이상이라 그대로)",
 			function()
 				local cfg = TestConfig.withSeed(Map, Map.Seed)
 				cfg.NavMinWidth = 350
 				local reaches = NavMask.reaches(cfg, rivers)
-				expect(#reaches).toBe(2)
-				expect(reaches[1].RiverId).toBe("Main")
-				expect(reaches[2].RiverId).toBe("Lake")
+				local ids = {}
+				for i, reach in reaches do
+					ids[i] = reach.RiverId
+				end
+				expect(ids).toEqual({ "Main", "Lake", "LakeNorth", "LakeSouth", "LakeWest" })
 				local count = 0
 				for _, p in Map.Rivers.Main.Points do
 					if p.Width >= 350 then
@@ -585,7 +706,7 @@ return function(t)
 				cfg.NavMinWidth = 350
 				local grid350 = NavMask.build(cfg, coast, rivers, nil, Coast)
 				local reaches = NavMask.reaches(cfg, rivers)
-				expect(#reaches).toBe(2)
+				expect(#reaches).toBe(5) -- 큰 강 + 호수 본체 + 만 셋(수로 260 은 빠진다)
 				for _, reach in reaches do
 					for _, p in reach.Points do
 						expect(NavMask.isNavigableIn(grid350, p.x, p.z)).toBe(true)
@@ -619,8 +740,14 @@ return function(t)
 					end
 				end
 				expect(navigableCells).toBeGreaterThan(0)
-				-- 반대 방향: 시작 점은 호수 안이라 호수(폭이 더 넓다)가 그 셀들을 차지한다. 큰 강 소유 셀은 호수 가장자리(x -2000) 바로 바깥부터 시작한다
-				local lakeRight = reachOf(NavMask.reaches(Map, rivers), "Lake").Points[1].x + 0.08 * SIZE
+				-- 반대 방향: 시작 점은 호수 안이라 호수(폭이 더 넓다)가 그 셀들을 차지한다. 큰 강 소유 셀은 호수 가장자리 바로 바깥부터 시작한다
+				-- (호수 물길들이 동쪽으로 가장 멀리 닿는 곳 = 각 중심선 점 x + 반폭의 최댓값)
+				local lakeRight = -math.huge
+				for _, lake in lakes do
+					for _, p in lake.Points do
+						lakeRight = math.max(lakeRight, p.x + p.w / 2)
+					end
+				end
 				expect(firstX).toBeLessThanOrEqual(lakeRight + 2 * cell)
 				expect(firstX).toBeGreaterThanOrEqual(startX)
 
@@ -710,8 +837,21 @@ return function(t)
 			expect(#main.Points).toBe(2)
 			expect(main.Points[1].w).toBe(600)
 			expect(main.Points[2].w).toBe(600)
-			-- 601 이면 큰 강은 전혀 없고 호수(1600)만 남는다
+			-- 601 이면 큰 강은 전혀 없다. 호수 본체(폭 1100~1300)와, 폭 700 → 500 으로 좁아지는 남쪽 만의 폭 601 이상인 앞부분(선분 일부)만 남는다
 			real.NavMinWidth = 601
+			reaches = NavMask.reaches(real, rivers)
+			local ids = {}
+			for i, reach in reaches do
+				ids[i] = reach.RiverId
+			end
+			expect(ids).toEqual({ "Lake", "LakeSouth" })
+			local south = reachOf(reaches, "LakeSouth")
+			expect(#south.Points).toBe(2) -- 제어점(폭 700) + 보간 폭이 기준이 되는 지점
+			expect(south.Points[1].w).toBe(700)
+			expect(south.Points[2].w).toBeGreaterThanOrEqual(601)
+			expect(south.Points[2].w).toBeLessThan(700)
+			-- 700 이면 남쪽 만의 폭 700 인 점이 점 하나뿐(길이 0)이라 구간이 아니고 호수 본체만 남는다
+			real.NavMinWidth = 700
 			reaches = NavMask.reaches(real, rivers)
 			expect(#reaches).toBe(1)
 			expect(reaches[1].RiverId).toBe("Lake")
@@ -750,12 +890,10 @@ return function(t)
 				expect(NavMask.reaches(cfg, rivers)).toEqual({})
 				cfg.NavMinWidth = 1
 				local all = NavMask.reaches(cfg, rivers)
-				expect(#all).toBe(5)
-				expect(all[1].RiverId).toBe("Main")
-				expect(all[2].RiverId).toBe("Canal")
-				expect(all[3].RiverId).toBe("Lake")
-				expect(all[4].RiverId).toBe("StreamWest")
-				expect(all[5].RiverId).toBe("StreamNorth")
+				expect(#all).toBe(#Map.Rivers.Order) -- 8
+				for i, id in Map.Rivers.Order do
+					expect(all[i].RiverId).toBe(id)
+				end
 				for i, reach in all do
 					expect(#reach.Points).toBe(#rivers[i].Points)
 				end

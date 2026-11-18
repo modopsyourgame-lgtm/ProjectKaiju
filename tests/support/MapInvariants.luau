@@ -102,6 +102,29 @@ function MapInvariants.clearance(water, open)
 	return d
 end
 
+-- 교각 사각형(D-380)이 덮는 물 격자 칸을 막힌 칸(open = false)으로 만든다. 사각형은 반 칸 키워서 칸 중심 표본이 놓치지 않게 한다.
+function MapInvariants.blockPiers(plan, open)
+	local water = plan.Terrain.Water
+	for _, pier in plan.Roads.Piers or {} do
+		local hw, hd = pier.Width / 2, pier.Thickness / 2
+		if pier.Yaw % 180 == 90 then
+			hw, hd = hd, hw
+		end
+		hw += water.CellSize / 2
+		hd += water.CellSize / 2
+		local c0, r0 = cellOf(water, pier.x - hw, pier.z - hd)
+		local c1, r1 = cellOf(water, pier.x + hw, pier.z + hd)
+		for row = math.max(0, r0), math.min(water.Rows - 1, r1) do
+			for col = math.max(0, c0), math.min(water.Cols - 1, c1) do
+				local cx, cz = centerOf(water, col, row)
+				if math.abs(cx - pier.x) <= hw and math.abs(cz - pier.z) <= hd then
+					open[indexOf(water, col, row)] = false
+				end
+			end
+		end
+	end
+end
+
 -- 항행 가능한 칸(바다·항행 강) 표 + 함선 간격(함선 폭 / 2 만큼 양쪽이 열린 칸)
 function MapInvariants.shipOpen(plan, halfWidth)
 	local water = plan.Terrain.Water
@@ -110,6 +133,7 @@ function MapInvariants.shipOpen(plan, halfWidth)
 		local class = string.byte(water.Class, i)
 		open[i] = class == CLASS_SEA or class == CLASS_NAVIGABLE
 	end
+	MapInvariants.blockPiers(plan, open)
 	local clear = MapInvariants.clearance(water, open)
 	local passable = table.create(#open, false)
 	for i = 1, #open do

@@ -278,7 +278,9 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 	local facts: { [string]: number } = {}
 
 	-- 맵(도로 선분·다리·나무·기지 파트), 건물 프록시
-	local roads = numberAt(stats, { "Roads", "Segments" }, 0) + numberAt(stats, { "Roads", "Bridges" }, 0)
+	local roads = numberAt(stats, { "Roads", "Segments" }, 0)
+		+ numberAt(stats, { "Roads", "Bridges" }, 0)
+		+ numberAt(stats, { "Roads", "Piers" }, 0)
 	local trees = numberAt(stats, { "Trees" }, #listOf(plan, "Trees"))
 	local baseParts, basePieces, basePieceParts = 0, 0, 0
 	local bases = listOf(plan, "Bases")
@@ -355,7 +357,7 @@ function PerfBudget.estimate(inputs: Inputs): Estimate
 			Estimate = roads + trees + baseParts,
 			Budget = budgets.PartsMap,
 			Basis = string.format(
-				"도로 선분·다리 %d + 나무 %d + 기지 구조물·패드 %d (계획 통계)",
+				"도로 선분·다리·교각 %d + 나무 %d + 기지 구조물·패드 %d (계획 통계)",
 				roads,
 				trees,
 				baseParts

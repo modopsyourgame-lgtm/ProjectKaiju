@@ -1,6 +1,6 @@
 --!nonstrict
 -- 3a단계 roads: 실제 지형(Config.Map 의 해안·강, 기본 래스터 20 studs)에서 RoadNetwork 시나리오. 계약: docs/stages/stage-3a.md §3.7, §9.
--- 사양: "도로가 도시·마을·기지를 잇는다." + 물길(Main 큰 강·Lake 호수·Canal 수로·StreamWest/StreamNorth 지류)·동쪽·남쪽 바다·내해 → 다리 위치와 길이, 바다 위 도로 없음, 결정성.
+-- 사양: "도로가 도시·마을·기지를 잇는다." + 물길(Main 큰 강·Lake 호수 본체와 LakeNorth·LakeSouth·LakeWest 만(D-380)·Canal 수로·StreamWest/StreamNorth 지류)·동쪽·남쪽 바다·내해 → 다리 위치와 길이, 바다 위 도로 없음, 결정성.
 -- D-377 새 규칙: 다리는 항행 가능한 물길(폭 ≥ NavMinWidth) 위를 지나면 Roads.NavBridgeCost 만큼 비싸서 되도록 피하고, MaxBridgeLength(420) 보다 긴 다리·폭 WideRiverWidth 이상인 물길(호수·큰 강 하류)을 건너는 다리는 없다.
 -- 노드는 새 맵의 육지 위 고정 목록이다(실제 허브·마을 위치는 layout 패키지가 정한다. 여기서는 도로망만 시험한다). 도시 허브 6(구역마다), 기지 정문 5, 마을 13.
 return function(t)
@@ -228,7 +228,7 @@ return function(t)
 			)
 
 			t.test(
-				"다리는 물길 위에서만: 양 끝은 육지, 가운데는 물길 위, 길이 <= MaxBridgeLength, 폭이 넓은 호수·하류는 건너지 않는다",
+				"다리는 물길 위에서만: 양 끝은 육지, 가운데는 물길 위(또는 가장자리 래스터 한 칸 안), 길이 <= MaxBridgeLength, 폭이 넓은 호수·하류는 건너지 않는다",
 				function()
 					expect(#roads.Bridges).toBeGreaterThan(0) -- 큰 강·수로 양쪽을 잇는 도로는 물길을 건넌다
 					expect(#roads.Bridges).toBeLessThanOrEqual(cfg.Budget.MaxBridges)
@@ -246,12 +246,17 @@ return function(t)
 							0.02
 						)
 						local middle = { x = (b.A.x + b.B.x) / 2, z = (b.A.z + b.B.z) / 2 }
-						expect(River.isRiver(w.Rivers, middle.x, middle.z)).toBe(true)
+						-- 다리 가운데는 물길 위(또는 그 가장자리 래스터 한 칸 안). 도로망은 래스터 셀 중심 표본으로 물을 읽어 굵은 래스터(빠른 설정: 셀 100)에서는
+						-- 좁은 개울(폭 40)을 건너는 다리가 물 셀 전체를 덮고, 개울 한 점 위로 놓인 다리의 가운데가 개울에서 셀 크기 안쪽으로 비껴날 수 있다.
+						local midHit = River.query(w.Rivers, middle.x, middle.z)
+						expect(midHit.Distance).toBeLessThanOrEqual(midHit.Width / 2 + cfg.Raster.CellSize)
+						-- 다리 선분은 실제로 물길 안(해석식 Inside)을 지난다
 						local widest, widestId = widestUnder(w, b)
+						expect(widest).toBeGreaterThan(0)
 						expect(widest).toBeLessThan(cfg.Roads.WideRiverWidth)
-						-- 다리가 건너는 물길 Id 는 실제 물길 이름이고 호수(폭 1600)는 아니다
+						-- 다리가 건너는 물길 Id 는 실제 물길 이름이고 호수(본체·만, Kind "Lake")는 아니다
 						expect(known[b.RiverId]).toBe(true)
-						expect(b.RiverId ~= "Lake").toBe(true)
+						expect(cfg.Rivers[b.RiverId].Kind ~= "Lake").toBe(true)
 						expect(b.RiverId).toBe(widestId)
 					end
 				end

@@ -28,6 +28,7 @@ return {
 		TownStreet = { Asset = "MapRoad_Segment" },
 	},
 	BridgeAsset = "MapRoad_Bridge",
+	PierAsset = "MapRoad_Pier", -- 교각(D-380): 단순한 사각 콘크리트 기둥
 	TreeAsset = "MapTree",
 
 	-- 도로 노드 종류: Hub = 도시 허브, Town = 마을 입구, Gate = 기지 정문

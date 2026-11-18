@@ -11,6 +11,27 @@ return function(t)
 		return math.abs(a - b) <= (eps or 1e-9)
 	end
 
+	-- 정규화 좌표 (X, Z) 가 Kind = "Lake" 인 물길(호수 본체 + 만, D-380) 어딘가의 안(중심선까지 거리 <= 보간 폭 / 2)인가. 거리·폭은 studs.
+	local function insideLake(X, Z)
+		local size = Map.Size
+		for _, id in Map.Rivers.Order do
+			local def = Map.Rivers[id]
+			if def.Kind == "Lake" then
+				for i = 1, #def.Points - 1 do
+					local a, b = def.Points[i], def.Points[i + 1]
+					local dx, dz = (b.X - a.X) * size, (b.Z - a.Z) * size
+					local px, pz = (X - a.X) * size, (Z - a.Z) * size
+					local u = math.clamp((px * dx + pz * dz) / (dx * dx + dz * dz), 0, 1)
+					local dist = math.sqrt((px - dx * u) ^ 2 + (pz - dz * u) ^ 2)
+					if dist <= (a.Width + (b.Width - a.Width) * u) / 2 then
+						return true
+					end
+				end
+			end
+		end
+		return false
+	end
+
 	local function zoneById(id)
 		for _, zone in Map.Cities.Zones do
 			if zone.Id == id then
@@ -79,6 +100,14 @@ return function(t)
 					end
 				end
 				t.expect(head ~= nil).toBe(true)
+				-- D-380: 머리는 둥글다 — 머리 둘레 반지름 0.04 안(머리 중심 (0.52, 0.54))의 반원 위에 점이 7개 이상 있다(뾰족한 삼각형이 아니다)
+				local onArc = 0
+				for _, p in bay do
+					if p.Z <= 0.54 and near(math.sqrt((p.X - 0.52) ^ 2 + (p.Z - 0.54) ^ 2), 0.04, 1e-3) then
+						onArc += 1
+					end
+				end
+				t.expect(onArc).toBeGreaterThanOrEqual(7)
 			end
 		)
 
@@ -132,11 +161,8 @@ return function(t)
 				t.expect(near(estuary.Width, 0.06 * Map.Size, 1e-6)).toBe(true)
 				-- 끝 제어점은 바다 안(해안 x 0.80 너머)이라 하구가 바다와 끊김 없이 이어진다
 				t.expect(points[#points].X).toBeGreaterThan(Map.Coast.Points[1].X)
-				-- 시작은 북서 호수 안(호수 중심 (0.22,0.25) 에서 반지름 0.08 이내)
-				local lake = Map.Rivers.Lake.Points[1]
-				local first = points[1]
-				t.expect(math.sqrt((first.X - lake.X) ^ 2 + (first.Z - lake.Z) ^ 2))
-					.toBeLessThan(lake.Width / 2 / Map.Size)
+				-- 시작은 북서 호수 안(D-380: 본체 + 만 물길 안)
+				t.expect(insideLake(points[1].X, points[1].Z)).toBe(true)
 			end
 		)
 
@@ -152,16 +178,38 @@ return function(t)
 			end
 		)
 
-		t.test("호수: 북서 중심 (0.22, 0.25), 지름 0.16 × Size 의 거의 점인 두 제어점", function()
-			local lake = Map.Rivers.Lake
-			t.expect(lake.Kind).toBe("Lake")
-			t.expect(#lake.Points).toBe(2)
-			for _, p in lake.Points do
-				t.expect(near(p.X, 0.22, 1e-3)).toBe(true)
-				t.expect(p.Z).toBe(0.25)
-				t.expect(near(p.Width, 0.16 * Map.Size, 1e-6)).toBe(true)
+		t.test(
+			"호수(D-380): 북서 사양 중심 (0.22, 0.25) 둘레의 불규칙한 호안선 — 본체 4점(폭 1100~1300) + 북·남·서 만 각 2점(폭 400~700), 모두 Kind Lake",
+			function()
+				local lake = Map.Rivers.Lake
+				t.expect(lake.Kind).toBe("Lake")
+				t.expect(#lake.Points).toBe(4)
+				for _, p in lake.Points do
+					t.expect(p.Width).toBeGreaterThanOrEqual(1100)
+					t.expect(p.Width).toBeLessThanOrEqual(1300)
+					-- 본체 점은 사양 호수 중심 (0.22, 0.25) 둘레(0.06 이내)에 있다
+					t.expect(math.sqrt((p.X - 0.22) ^ 2 + (p.Z - 0.25) ^ 2)).toBeLessThan(0.06)
+				end
+				for _, id in { "LakeNorth", "LakeSouth", "LakeWest" } do
+					local lobe = Map.Rivers[id]
+					t.expect(lobe.Kind).toBe("Lake")
+					t.expect(#lobe.Points).toBe(2)
+					for _, p in lobe.Points do
+						t.expect(p.Width).toBeGreaterThanOrEqual(400)
+						t.expect(p.Width).toBeLessThanOrEqual(700)
+					end
+				end
+				-- 사양 호수 중심은 호수 안이고, 호수 물길(본체·만)은 모든 점이 항행 기준 폭 이상이다
+				t.expect(insideLake(0.22, 0.25)).toBe(true)
+				for _, id in Map.Rivers.Order do
+					if Map.Rivers[id].Kind == "Lake" then
+						for _, p in Map.Rivers[id].Points do
+							t.expect(p.Width).toBeGreaterThanOrEqual(Map.NavMinWidth)
+						end
+					end
+				end
 			end
-		end)
+		)
 
 		t.test(
 			"운하: 호수 남쪽 끝 (0.22, 0.33) 에서 (0.30, 0.55) 를 지나 내해 만 머리 (0.52, 0.50) 에 합류, 전 구간 항행 가능",
@@ -194,11 +242,9 @@ return function(t)
 						t.expect(p.Width).toBeLessThan(Map.NavMinWidth)
 					end
 				end
-				-- 서쪽 지류는 호수 안에서 끝난다(끝점이 호수 원 안)
-				local lake = Map.Rivers.Lake.Points[1]
+				-- 서쪽 지류는 호수 안에서 끝난다(끝점이 호수 물길(본체·서쪽 만 등) 안)
 				local westEnd = west.Points[#west.Points]
-				t.expect(math.sqrt((westEnd.X - lake.X) ^ 2 + (westEnd.Z - lake.Z) ^ 2))
-					.toBeLessThan(lake.Width / 2 / Map.Size)
+				t.expect(insideLake(westEnd.X, westEnd.Z)).toBe(true)
 				-- 북쪽 지류는 큰 강 안에서 끝난다(끝점이 본류 중심선에서 본류 반폭 이내)
 				local northEnd = north.Points[#north.Points]
 				local closest = math.huge
@@ -216,9 +262,18 @@ return function(t)
 		)
 
 		t.test(
-			"물길 순서(Order)가 Main·Canal·Lake·StreamWest·StreamNorth 이고 모두 정의돼 있다",
+			"물길 순서(Order)가 Main·Canal·Lake·LakeNorth·LakeSouth·LakeWest·StreamWest·StreamNorth 이고 모두 정의돼 있다",
 			function()
-				t.expect(Map.Rivers.Order).toEqual({ "Main", "Canal", "Lake", "StreamWest", "StreamNorth" })
+				t.expect(Map.Rivers.Order).toEqual({
+					"Main",
+					"Canal",
+					"Lake",
+					"LakeNorth",
+					"LakeSouth",
+					"LakeWest",
+					"StreamWest",
+					"StreamNorth",
+				})
 				for _, id in Map.Rivers.Order do
 					t.expect(Map.Rivers[id]).never.toBeNil()
 					t.expect(#Map.Rivers[id].Points).toBeGreaterThanOrEqual(2)
@@ -229,7 +284,7 @@ return function(t)
 		t.test(
 			"항행 기준 폭: 큰 강·운하·호수는 기준 이상, 지류는 기준 미만, 가장 큰 함선이 지난다",
 			function()
-				for _, id in { "Main", "Canal", "Lake" } do
+				for _, id in { "Main", "Canal", "Lake", "LakeNorth", "LakeSouth", "LakeWest" } do
 					for _, p in Map.Rivers[id].Points do
 						t.expect(p.Width).toBeGreaterThanOrEqual(Map.NavMinWidth)
 					end
@@ -241,7 +296,9 @@ return function(t)
 				end
 				-- 가장 큰 함선(폭)이 양옆 여유를 두고 지난다 + 회항 구역(원)이 들어가는 넓은 물(호수·하구·내해)
 				t.expect(Map.NavMinWidth).toBeGreaterThanOrEqual(Map.Ships.MaxWidth * Map.Ships.ClearanceFactor)
-				t.expect(Map.Rivers.Lake.Points[1].Width).toBeGreaterThanOrEqual(Map.Ships.TurnBasinDiameter)
+				for _, p in Map.Rivers.Lake.Points do -- 호수 본체는 모든 점의 폭이 회항 구역 지름 이상이다
+					t.expect(p.Width).toBeGreaterThanOrEqual(Map.Ships.TurnBasinDiameter)
+				end
 				t.expect(Map.Ships.MaxLength).toBeGreaterThan(Map.Ships.MaxWidth)
 				t.expect(Map.BridgeClearance).toBeGreaterThan(0)
 				t.expect(Map.Roads.NavBridgeCost).toBeGreaterThan(Map.Roads.RiverCost) -- 항행 물길 다리는 일반 다리보다 비싸다

@@ -254,13 +254,18 @@ return function(t)
 			end
 		)
 
-		-- 강 중심선의 한 점이 "자기 강 것"인가: 여러 물길이 겹치면 폭이 가장 넓은 물길의 깊이를 쓴다(River.search). 호수(폭 1600)에 들어간 큰 강·수로·지류의 입구와
+		-- 강 중심선의 한 점이 "자기 강 것"인가: 여러 물길이 겹치면 폭이 가장 넓은 물길의 깊이를 쓴다(River.search). 호수 안에 들어간 큰 강·수로·지류의 입구와
 		-- 큰 강 둑에 닿은 지류 끝은 넓은 쪽(호수·큰 강)의 둑 쪽 얕은 깊이를 받는다(아래 "겹침 구간").
+		-- D-380: 호수는 본체(폭 1100~1300) + 작은 만 셋(폭 400~700)이고 만의 중심선은 거의 본체 폭 안에 든다. 만 ↔ 본체 겹침은 같은 호수 안이라 따로 센다.
 		t.test(
 			"강 중심선 위 열은 물이다(큰 강·호수·수로·지류의 모든 중심선 점; 겹침 구간은 넓은 물길의 깊이 규칙을 따른다)",
 			function()
 				local plan = getPlan()
-				local owned, overlapped = 0, 0
+				local owned, overlapped, lakeInternal = 0, 0, 0
+				local kindOf = {}
+				for _, river in plan.Terrain.Rivers do
+					kindOf[river.Id] = river.Kind
+				end
 				for _, river in plan.Terrain.Rivers do
 					for i = 1, #river.Points - 1 do
 						local a, b = river.Points[i], river.Points[i + 1]
@@ -275,7 +280,11 @@ return function(t)
 									expect(info.Class).toBe("Water")
 								else
 									-- 겹침 구간: 열 분류는 정답(해석식)과 같고 육지는 아니다(물길 안이니 깊이 >= BedStep). 겹친 쪽(호수·큰 강)이 더 넓다.
-									overlapped += 1
+									if river.Kind == "Lake" and hit ~= nil and kindOf[hit.RiverId] == "Lake" then
+										lakeInternal += 1 -- 호수 만이 호수 본체 폭 안에 든다
+									else
+										overlapped += 1
+									end
 									expect(info.Class).toBe(expectedClass(oracleDepth(info.X, info.Z)))
 									expect(info.Class ~= "Land").toBe(true)
 									local here = Kit.River.query(plan.Terrain.Rivers, x, z)
@@ -286,7 +295,8 @@ return function(t)
 					end
 				end
 				expect(owned).toBeGreaterThan(200)
-				expect(overlapped).toBeLessThan(owned / 10) -- 겹침 구간은 호수 둘레·지류 끝 몇 점뿐이다
+				expect(overlapped).toBeLessThan(owned / 10) -- 호수 밖 물길의 겹침 구간은 호수 둘레·지류 끝 몇 점뿐이다
+				expect(lakeInternal).toBeGreaterThan(0) -- 호수 만(겹쳐 놓은 물길)은 실제로 본체와 겹친다(이 시험이 그 겹침도 검사한다)
 			end
 		)
 

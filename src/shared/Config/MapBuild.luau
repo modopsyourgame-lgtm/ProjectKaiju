@@ -51,6 +51,7 @@ return {
 	-- 인스턴스(Logic/MapBuildPlan → Services/MapBuilder). 맵 파트는 전부 Anchored. 건물·도로·나무는 이름표 없음(AssetSpec.ShowLabel = false).
 	Parts = {
 		RoadTopOffset = 0.3, -- 임시값: 도로 윗면 = GroundY + 도로 단면 높이 + 이 값(지형 윗면과의 z-파이팅 방지)
+		PierEmbed = 2, -- 임시값 (studs, D-380): 교각이 물 바닥 아래로 박히는 깊이(Config.Map.Piers.Embed 와 같은 값을 쓴다)
 		ProfileTolerance = 0.4, -- 임시값 (studs, D-377 2단계): 도로·다리 단면 정점을 이 높이 오차 안에서 직선으로 합쳐 파트 수를 줄인다
 		BridgeTopOffset = 0.8, -- 임시값: 다리 윗면 = GroundY + 이 값(도로 끝과 겹치는 곳의 z-파이팅 방지로 도로보다 높게)
 		RoadEndExtend = 0.5, -- 임시값: 도로 선분 양 끝을 폭 × 이 값 만큼 늘려 꺾이는 곳의 틈을 메운다(같은 색·같은 높이라 겹쳐도 보이지 않는다)

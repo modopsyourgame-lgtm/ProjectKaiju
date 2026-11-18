@@ -664,6 +664,51 @@ return function(t)
 			end
 		)
 
+		t.test(
+			"교각(D-380): 계획의 교각마다 Workspace.Map/Roads/Piers 에 같은 이름의 파트가 있고 개수가 같다",
+			function()
+				local world = sharedWorld()
+				local plan = world.map.getPlan()
+				local piers = plan.Roads.Piers
+				expect(#piers).toBeGreaterThan(0) -- 이 시험이 보려는 전제: 계획에 교각이 있다
+				local root = world.workspace:FindFirstChild("Map")
+				local roads = root:FindFirstChild("Roads")
+				expect(roads).never.toBeNil()
+				local folder = roads:FindFirstChild("Piers")
+				expect(folder).never.toBeNil()
+				expect(folder.ClassName).toBe("Folder")
+				expect(#folder:GetChildren()).toBe(#piers) -- 개수
+				local deck = world.load("Shared/Assets/Map")[world.load("Shared/Data/MapKinds").BridgeAsset].Size[2]
+				local parts = world.Config.MapBuild.Parts
+				for _, pier in piers do
+					local part = folder:FindFirstChild(pier.Id) -- 이름 = 교각 Id
+					expect(part).never.toBeNil()
+					expect(part.ClassName).toBe("Part")
+					expect(part.Anchored).toBe(true)
+					expect(part.Size.X).toBeNear(pier.Width, 1e-9)
+					expect(part.Size.Z).toBeNear(pier.Thickness, 1e-9)
+					expect(part.Position.X).toBeNear(pier.x, 1e-6)
+					expect(part.Position.Z).toBeNear(pier.z, 1e-6)
+					-- 윗면 = 상판 밑면, 바닥 = 물 바닥 - PierEmbed
+					expect(part.Position.Y + part.Size.Y / 2).toBeNear(
+						plan.GroundY + pier.Top + parts.BridgeTopOffset - deck,
+						1e-6
+					)
+					expect(part.Position.Y - part.Size.Y / 2).toBeNear(
+						plan.GroundY + pier.Bottom - parts.PierEmbed,
+						1e-6
+					)
+				end
+				local walked = 0
+				for _, descendant in root:GetDescendants() do
+					if descendant.ClassName == "Part" and descendant.Parent == folder then
+						walked += 1
+					end
+				end
+				expect(walked).toBe(#piers)
+			end
+		)
+
 		t.test("보고서의 파트·폴더 수 = 레코드 수", function()
 			local world = sharedWorld()
 			local result = expectedResult(world)

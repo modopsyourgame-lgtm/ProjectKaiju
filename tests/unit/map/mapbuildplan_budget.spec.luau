@@ -16,7 +16,7 @@ return function(t)
 
 	-- 높이 격자(D-377 2단계)가 있는 계획은 MapHeight 가 필요하다
 	local DEPS = { Kinds = Kinds, Assets = Assets, Names = Names, MapHeight = MapHeight }
-	local BUILD_SECONDS_LIMIT = 3 -- 시험용 상한(Lune 에서 파트 약 7~9천 개를 만드는 순수 계산: 건물·도로 단면 조각·나무·기지 구조물)
+	local BUILD_SECONDS_LIMIT = 3 -- 시험용 상한(Lune 에서 파트 약 7~9천 개를 만드는 순수 계산: 건물·도로 단면 조각·교각·나무·기지 구조물)
 
 	-- 기본 설정 전체 계획(다른 plan 스펙과 공유: Plan, Seconds, Marks, FinishedAt)
 	-- selene: allow(global_usage)
@@ -82,46 +82,62 @@ return function(t)
 		t.test("Parts = 레코드 수 = 그룹별 합계", function()
 			local by = result.Stats.ByGroup
 			expect(result.Stats.Parts).toBe(#result.Records)
-			expect(by.Buildings + by.Roads + by.Bridges + by.Trees + by.Structures + by.Pads).toBe(result.Stats.Parts)
+			expect(by.Buildings + by.Roads + by.Bridges + by.Piers + by.Trees + by.Structures + by.Pads).toBe(
+				result.Stats.Parts
+			)
 		end)
 
-		t.test("그룹별 수 = 계획 Stats 의 수(건물·도로·다리·나무·기지 구조물)", function()
-			local by = result.Stats.ByGroup
-			expect(by.Buildings).toBe(plan.Stats.Buildings.Total)
-			-- 도로·다리는 단면(높이 지형, D-377)을 직선으로 합친 정점 사이마다 한 조각이고, 긴 조각은 MaxPartLength 로 다시 나뉘어 레코드가 늘어난다
-			-- (정확한 조각 수·배치는 mapbuildplan.spec 이 정답 계산으로 본다). 여기서는 그룹 수가 폴더별 레코드 수와 같고 계획의 모든 선분·다리가 하나 이상 있는지 본다.
-			local roadRecords, bridgeRecords = 0, 0
-			local baseIds = {}
-			for _, r in result.Records do
-				local baseId = string.match(r.Id, "^([^#]*)")
-				if r.Folder == "Roads/Bridges" then
-					bridgeRecords += 1
-					baseIds[baseId] = "Bridges"
-				elseif string.sub(r.Folder, 1, 6) == "Roads/" then
-					roadRecords += 1
-					baseIds[baseId] = "Roads"
+		t.test(
+			"그룹별 수 = 계획 Stats 의 수(건물·도로·다리·교각·나무·기지 구조물)",
+			function()
+				local by = result.Stats.ByGroup
+				expect(by.Buildings).toBe(plan.Stats.Buildings.Total)
+				-- 도로·다리는 단면(높이 지형, D-377)을 직선으로 합친 정점 사이마다 한 조각이고, 긴 조각은 MaxPartLength 로 다시 나뉘어 레코드가 늘어난다
+				-- (정확한 조각 수·배치는 mapbuildplan.spec 이 정답 계산으로 본다). 여기서는 그룹 수가 폴더별 레코드 수와 같고 계획의 모든 선분·다리가 하나 이상 있는지 본다.
+				local roadRecords, bridgeRecords = 0, 0
+				local baseIds = {}
+				for _, r in result.Records do
+					local baseId = string.match(r.Id, "^([^#]*)")
+					if r.Folder == "Roads/Bridges" then
+						bridgeRecords += 1
+						baseIds[baseId] = "Bridges"
+					elseif r.Folder ~= "Roads/Piers" and string.sub(r.Folder, 1, 6) == "Roads/" then
+						roadRecords += 1
+						baseIds[baseId] = "Roads"
+					end
 				end
+				expect(#plan.Roads.Segments).toBe(plan.Stats.Roads.Segments)
+				expect(by.Roads).toBe(roadRecords)
+				expect(by.Roads).toBeGreaterThanOrEqual(plan.Stats.Roads.Segments)
+				expect(by.Bridges).toBe(bridgeRecords)
+				expect(by.Bridges).toBeGreaterThanOrEqual(plan.Stats.Roads.Bridges)
+				for _, seg in plan.Roads.Segments do
+					expect(baseIds[seg.Id]).toBe("Roads")
+				end
+				for _, bridge in plan.Roads.Bridges do
+					expect(baseIds[bridge.Id]).toBe("Bridges")
+				end
+				-- 교각(D-380)은 교각 하나가 파트 하나다(분할 없음): 그룹 수 = 계획 Stats.Roads.Piers = 교각 폴더의 레코드 수
+				local pierRecords = 0
+				for _, r in result.Records do
+					if r.Folder == "Roads/Piers" then
+						pierRecords += 1
+					end
+				end
+				expect(by.Piers).toBe(plan.Stats.Roads.Piers)
+				expect(by.Piers).toBe(#plan.Roads.Piers)
+				expect(by.Piers).toBe(pierRecords)
+				expect(by.Piers).toBeGreaterThan(0)
+				expect(by.Trees).toBe(plan.Stats.Trees)
+				local structures, pads = 0, 0
+				for _, base in plan.Bases do
+					structures += #base.Structures
+					pads += #base.SpawnPads + #base.SummonPads + #base.AntiAirSlots + #base.ShipSpawns
+				end
+				expect(by.Structures).toBe(structures)
+				expect(by.Pads).toBe(pads)
 			end
-			expect(#plan.Roads.Segments).toBe(plan.Stats.Roads.Segments)
-			expect(by.Roads).toBe(roadRecords)
-			expect(by.Roads).toBeGreaterThanOrEqual(plan.Stats.Roads.Segments)
-			expect(by.Bridges).toBe(bridgeRecords)
-			expect(by.Bridges).toBeGreaterThanOrEqual(plan.Stats.Roads.Bridges)
-			for _, seg in plan.Roads.Segments do
-				expect(baseIds[seg.Id]).toBe("Roads")
-			end
-			for _, bridge in plan.Roads.Bridges do
-				expect(baseIds[bridge.Id]).toBe("Bridges")
-			end
-			expect(by.Trees).toBe(plan.Stats.Trees)
-			local structures, pads = 0, 0
-			for _, base in plan.Bases do
-				structures += #base.Structures
-				pads += #base.SpawnPads + #base.SummonPads + #base.AntiAirSlots + #base.ShipSpawns
-			end
-			expect(by.Structures).toBe(structures)
-			expect(by.Pads).toBe(pads)
-		end)
+		)
 
 		t.test(
 			"Folders 는 목록 길이, MaxPerFolder 는 실제 폴더별 레코드 수의 최대값이다",

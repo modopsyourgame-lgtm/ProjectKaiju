@@ -646,6 +646,31 @@ function CombatWorld.newMapService(world, o)
 		return world.Config.Map.GroundY - world.Config.Map.WaterDrop
 	end
 
+	-- 육지 괴수 물 건너기(D-379) 조회: 진짜 MapService.waterClassAt / shoreDistanceAt 와 같은 이름. 기본은 전부 육지(클래스 0)·해안 거리 0.
+	--   fake.setWater(classFn(x, z) → 0..3, shoreFn(x, z) → 거리 | nil): 시험이 물 모양을 주입한다.
+	local waterClassFn, shoreFn = nil, nil
+	function fake.setWater(classFn, distanceFn)
+		waterClassFn, shoreFn = classFn, distanceFn
+	end
+	function fake.waterClassAt(x, z)
+		if fake.plan == nil then
+			return nil
+		end
+		if waterClassFn ~= nil then
+			return waterClassFn(x, z)
+		end
+		return 0
+	end
+	function fake.shoreDistanceAt(x, z)
+		if fake.plan == nil then
+			return nil
+		end
+		if shoreFn ~= nil then
+			return shoreFn(x, z)
+		end
+		return 0
+	end
+
 	-- 높이 지형(D-377 2단계) 조회: 진짜 MapService.getHeightGrid / getGroundYAt 와 같은 이름·같은 규칙. 기본은 평지(계획에 Terrain.Height 가 없으면 높이 0 → getGroundYAt = getGroundY()).
 	--   o.relief / fake.setTerrainRelief(값): nil = 계획의 격자(없으면 평지) · function(x, z) → GroundY 위 높이(studs) · 표 = MapHeight 격자(진짜 MapHeight.at 으로 질의).
 	--   (BaseWorld.setRelief · VehicleWorld.setHeightField 는 이 위에 겹쳐 붙는다. 이름이 달라 서로 부딪히지 않는다.)

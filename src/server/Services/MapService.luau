@@ -162,6 +162,22 @@ function MapService.getWaterY(): number
 	return Config.Map.GroundY - Config.Map.WaterDrop
 end
 
+-- (x, z) 의 물 격자 클래스(0 육지, 1 바다, 2 항행 가능 강, 3 항행 불가 강). 계획이 없으면 nil.
+function MapService.waterClassAt(x: number, z: number): number?
+	if currentPlan == nil then
+		return nil
+	end
+	return NavMask.classAt(currentPlan.Terrain.Water, x, z)
+end
+
+-- (x, z) 에서 해안선까지 거리(바다 칸에서 의미가 있다). 계획이 없으면 nil.
+function MapService.shoreDistanceAt(x: number, z: number): number?
+	if currentPlan == nil then
+		return nil
+	end
+	return MapKit.Coast.distanceToShore(currentPlan.Terrain.Coast, x, z)
+end
+
 -- 계획이 없으면 false.
 function MapService.isNavigable(x: number, z: number): boolean
 	if currentPlan == nil then

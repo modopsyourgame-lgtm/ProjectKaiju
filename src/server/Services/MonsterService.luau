@@ -33,6 +33,7 @@ local Logic = Shared:WaitForChild("Logic")
 local Catalog = require(Logic:WaitForChild("Catalog"))
 local FlightRules = require(Logic:WaitForChild("Flight"))
 local HabitatRules = require(Logic:WaitForChild("Habitat"))
+local Wading = require(Logic:WaitForChild("Wading"))
 local MonsterMelee = require(Logic:WaitForChild("MonsterMelee"))
 local MonsterSelectState = require(Logic:WaitForChild("MonsterSelectState"))
 local MonsterStats = require(Logic:WaitForChild("MonsterStats"))
@@ -57,6 +58,8 @@ type BodyState = {
 	MonsterId: string,
 	Habitat: string,
 	Env: string, -- HabitatRules.Env 값
+	Wade: string, -- Wading.State 값(육지형 물 건너기, D-379)
+	Safe: CFrame?, -- 마지막으로 깊은 바다가 아니었던 몸 위치(깊은 바다에 들어가면 여기로 되돌린다)
 	Stats: MonsterStats.Stats,
 	Regen: HabitatRules.RegenState,
 	Drain: HabitatRules.DrainState,
@@ -332,6 +335,7 @@ local function writeStats(body: BodyState, stats: MonsterStats.Stats, levels: { 
 		stats.WalkSpeed
 	)
 	local disguised = body.Character:GetAttribute(Names.Attr.KaijuDisguised) == true
+	groundSpeed *= Wading.speedFactor(Config.Monster.Wading, body.Wade) -- 물속 속도 감소(D-379)
 	if not disguised and humanoid.WalkSpeed ~= groundSpeed then
 		humanoid.WalkSpeed = groundSpeed
 	end
@@ -359,6 +363,21 @@ local function applyStats(player: Player, body: BodyState)
 		return
 	end
 	writeStats(body, stats, levels, false)
+end
+
+-- 육지 괴수 물 건너기 상태(D-379): 발 아래 물 격자 클래스·해안 거리·발 높이로 Wading.classify. 규칙이 없는 서식지나 맵 정보가 없으면 Dry.
+local function resolveWade(body: BodyState): string
+	local cfg = Config.Monster.Wading
+	local mapService = services.MapService
+	if not Wading.appliesTo(cfg, body.Habitat) or mapService == nil or mapService.isReady() ~= true then
+		return Wading.State.Dry
+	end
+	local position = body.Root.Position
+	local waterClass = mapService.waterClassAt(position.X, position.Z)
+	local shore = if waterClass == 1 then mapService.shoreDistanceAt(position.X, position.Z) else nil
+	local foot =
+		Wading.footAboveWater(position.Y, body.Humanoid.HipHeight, body.Root.Size.Y / 2, mapService.getWaterY())
+	return Wading.classify(cfg, waterClass, shore, foot)
 end
 
 -- 환경(물/육지/중립)을 실제 루트 위치로 판정한다. 맵 정보를 모르면(서비스 없음·미준비·계획 없음) Neutral 이다(바다형이 영구 드레인되지 않게, D-110).
@@ -427,12 +446,18 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 		MonsterId = id,
 		Habitat = item.Habitat,
 		Env = HabitatRules.Env.Neutral,
+		Wade = Wading.State.Dry,
+		Safe = nil,
 		Stats = nil :: any,
 		Regen = HabitatRules.newRegenState(humanoid.Health, serverNow()),
 		Drain = HabitatRules.newDrainState(),
 		Levels = {},
 	}
 	body.Env = resolveEnv(body) -- 공급자가 가정한 환경이 아니라 실제 루트 위치로 다시 판정한다
+	body.Wade = resolveWade(body)
+	if not Wading.isForbidden(body.Wade) then
+		body.Safe = character:GetPivot()
+	end
 	local stats, levels = computeStats(player, id, item, body.Env)
 	if stats == nil or levels == nil then
 		return
@@ -753,6 +778,24 @@ local function envTick()
 	for player, record in records do
 		local body = liveBody(record)
 		if body ~= nil then
+			-- 육지 괴수 물 건너기(D-379): 상태가 바뀌면 속도를 다시 쓰고, 깊은 바다에 들어가면 마지막 안전 위치로 되돌린다
+			local wade = resolveWade(body)
+			if Wading.isForbidden(wade) then
+				if body.Safe ~= nil then
+					body.Character:PivotTo(body.Safe)
+					body.Root.AssemblyLinearVelocity = Vector3.zero
+					verbose("%s 깊은 바다 진입 → 안전 위치로 되돌림", player.Name)
+				end
+				wade = resolveWade(body)
+			end
+			if not Wading.isForbidden(wade) and wade ~= Wading.State.Deep then
+				body.Safe = body.Character:GetPivot()
+			end
+			if wade ~= body.Wade then
+				verbose("%s 물 건너기 상태 %s → %s", player.Name, body.Wade, wade)
+				body.Wade = wade
+				applyStats(player, body)
+			end
 			local env = resolveEnv(body)
 			if env ~= body.Env then
 				verbose("%s 환경 전환 %s → %s", player.Name, body.Env, env)

@@ -490,6 +490,58 @@ function MapInvariants.landConnectivity(plan)
 	}
 end
 
+-- 육지 괴수 물 건너기(D-379): 다리를 모두 없앤 상태에서, 육지·강·수로·호수(2·3)·바다 얕은 띠(해안 거리 <= wading.SeaShoreBand)를 걸어서
+-- 육지형 괴수 스폰 점들에서 모든 도시 허브까지 갈 수 있는가. 반환: { AllCitiesReachable, UnreachableHubs, LandSpawns }
+function MapInvariants.wadePaths(plan, kit, wading)
+	local water = plan.Terrain.Water
+	local cols, rows = water.Cols, water.Rows
+	local passable = table.create(cols * rows, false)
+	local coast = plan.Terrain.Coast
+	-- 바다 칸에서 육지·강 칸까지 거리(체임퍼)로 먼저 거르고, 가까운 칸만 해안 거리를 정확히 묻는다(느린 Coast 질의를 줄인다)
+	local seaOpen = table.create(cols * rows, false)
+	for i = 1, cols * rows do
+		seaOpen[i] = string.byte(water.Class, i) == 1
+	end
+	local nearLand = MapInvariants.clearance(water, seaOpen)
+	for row = 0, rows - 1 do
+		for col = 0, cols - 1 do
+			local i = row * cols + col + 1
+			local class = string.byte(water.Class, i)
+			if class == 1 then
+				if nearLand[i] - water.CellSize > wading.SeaShoreBand then
+					passable[i] = false
+				else
+					local x, z = centerOf(water, col, row)
+					passable[i] = kit.Coast.distanceToShore(coast, x, z) <= wading.SeaShoreBand
+				end
+			else
+				passable[i] = true
+			end
+		end
+	end
+	local starts, spawns = {}, 0
+	for _, point in plan.Spawn.Monster do
+		if point.Surface == "Land" then
+			spawns += 1
+			local col, row = cellOf(water, point.x, point.z)
+			if classAt(water, col, row) ~= nil then
+				table.insert(starts, indexOf(water, col, row))
+			end
+		end
+	end
+	local seen = MapInvariants.flood(water, passable, starts)
+	local unreachable = {}
+	for _, node in plan.Roads.Nodes do
+		if node.Kind == "Hub" then
+			local col, row = cellOf(water, node.x, node.z)
+			if not seen[indexOf(water, col, row)] then
+				table.insert(unreachable, node.Id)
+			end
+		end
+	end
+	return { AllCitiesReachable = #unreachable == 0 and spawns > 0, UnreachableHubs = unreachable, LandSpawns = spawns }
+end
+
 -- 평탄지 평탄도: 도시 구역·기지 영역·활주로의 높이 범위(최대 - 최소)가 tolerance 이하인가. 반환: { Worst, Violations }
 function MapInvariants.flatness(plan, kit, tolerance)
 	local grid = plan.Terrain.Height

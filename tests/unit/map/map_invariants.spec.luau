@@ -12,6 +12,7 @@ return function(t)
 	local MapPlan = t.load("shared/Logic/MapPlan")
 	local Aircraft = t.load("shared/Config/Aircraft")
 	local VehicleWeapons = t.load("shared/Config/VehicleWeapons")
+	local Monster = t.load("shared/Config/Monster")
 	local expect = t.expect
 	local cfg = TestConfig.default()
 	local heights = cfg.Heights
@@ -118,6 +119,16 @@ return function(t)
 				expect(land.LargestFraction >= LAND_MIN).toBe(true)
 				-- 다리 없이는 물길이 육지를 가른다(고리가 안쪽 육지를 섬처럼 만든다는 증거): 다리가 없으면 50% 미만
 				expect(land.LargestWithoutBridges < land.LargestFraction).toBe(true)
+			end
+		)
+
+		t.test(
+			"다리를 모두 없애도 육지형 괴수 스폰에서 모든 도시 허브까지 걸어서 간다(강·수로·호수 건너기 + 바다 얕은 띠, D-379)",
+			function()
+				local wade = Inv.wadePaths(plan, Kit, Monster.Wading)
+				expect(wade.LandSpawns > 0).toBe(true)
+				expect(wade.UnreachableHubs).toEqual({})
+				expect(wade.AllCitiesReachable).toBe(true)
 			end
 		)
 
@@ -261,6 +272,7 @@ return function(t)
 					expect(MapPlan.validate(seedPlan, seedCfg, Kit)).toEqual({})
 					expect(seedPlan.Warnings).toEqual({})
 					local fraction = Inv.waterFraction(seedPlan)
+					expect(Inv.wadePaths(seedPlan, Kit, Monster.Wading).AllCitiesReachable).toBe(true)
 					expect(fraction >= WATER_MIN and fraction <= WATER_MAX).toBe(true)
 					expect(Inv.navLoop(seedPlan, Kit, seedCfg).Connected).toBe(true)
 					expect(Inv.roadConnectivity(seedPlan).Connected).toBe(true)

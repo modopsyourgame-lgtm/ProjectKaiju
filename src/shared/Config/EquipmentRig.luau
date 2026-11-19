@@ -127,6 +127,10 @@ return {
 		MaxTipError = 0.05, -- 임시값 (studs): 서버가 정한 발사 위치와 클라이언트 외형 포신 끝(회전 반영)의 허용 거리
 		MaxAxisAngle = 8, -- 임시값 (도): 발사 방향과 외형 포신 방향의 허용 각도
 	},
+	-- D-388: 지정된 포신 검사(tools/vehicle/auditModels, tests/unit/vehicle/turret_barrel_parts.spec)
+	Barrel = {
+		MinElongation = 1.5, -- 임시값: 방향을 맞춘 뒤 포신 부품들의 앞뒤 길이 / 폭·높이 중 큰 값의 최솟값
+	},
 	BarrelRatio = 5, -- 임시값: 포신 길이 / 두께
 	BarrelMinLength = 0.12, -- 임시값: 전체 길이에 대한 최소 포신 길이
 	BarrelMaxLength = 0.65, -- 임시값

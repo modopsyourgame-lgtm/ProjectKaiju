@@ -10,7 +10,10 @@ local kaijuSettings = require("../src/shared/Config/KaijuAbilities")
 local kaijuTemplates = require("../src/shared/Config/KaijuTemplates")
 local kaijuCutOverrides = require("../src/shared/Data/KaijuCutOverrides")
 local mode = process.args[1]
-assert(mode == nil or mode == "--kaiju", "사용법: lune run scripts/prepare_meshy [--kaiju]")
+assert(
+	mode == nil or mode == "--kaiju" or mode == "--selftest",
+	"사용법: lune run scripts/prepare_meshy [--kaiju|--selftest]"
+)
 
 local function listDir(path)
 	return if fs.isDir(path) then fs.readDir(path) else {}
@@ -45,7 +48,10 @@ local result = process.exec(blender, {
 	"--python-exit-code",
 	"1",
 	"--python",
-	if mode == "--kaiju" then "tools/equipment/prepare_kaiju.py" else "tools/equipment/prepare_meshy.py",
+	if mode == "--kaiju"
+		then "tools/equipment/prepare_kaiju.py"
+		elseif mode == "--selftest" then "tools/equipment/prepare_meshy_selftest.py"
+		else "tools/equipment/prepare_meshy.py",
 })
 print(result.stdout)
 if not result.ok then

@@ -81,19 +81,37 @@ return function(t)
 			local stock = table.clone(dimensions)
 			stock.VehicleDimensions = nil
 			local before, after = registry(stock), registry(dimensions)
-			local studsPerMeter = dimensions.ReferenceHeightStuds / dimensions.ReferenceHeightMeters
-			for id, real in dimensions.VehicleDimensions do
+			-- D-388: 제원은 한 배율로만 적용한다(세 축을 따로 늘리지 않는다). 배율 = 제원이 있는 축의 (제원 ÷ 방향을 맞춘 모델 크기) 기하평균.
+			local hulls = t.load("shared/Config/EquipmentHulls")
+			local corrections = t.load("shared/Config/EquipmentCorrections")
+			local autoYaw = t.load("shared/Data/EquipmentAutoYaw")
+			local checked = 0
+			for _, entry in roster do
+				local id = entry.Id
 				local hull = after.Geometry[id]
-				local factor = if after.Vehicles.Info[id].Class == "Ship"
-					then dimensions.ShipScale
-					else dimensions.VehicleScale
-				for axis = 1, 3 do
-					local meters = real[axis] or (axis == 3 and dimensions.Length[id])
-					if meters then
-						t.expect(hull.Size[axis]).toBeNear(meters * studsPerMeter * factor)
-					end
+				if not (dimensions.VehicleDimensions[id] and hull) then
+					continue
 				end
+				local modelId = after.Appearances[id]
+				local source = hulls.Shapes[modelId or hulls.Sources[id] or id] or { Size = specs[entry.Base].Size }
+				local correction = modelId and corrections[modelId]
+				local yaw = if correction and correction.Yaw ~= nil
+					then correction.Yaw
+					else (modelId and autoYaw[modelId] or 0)
+				local oriented = rules.orientedSize(
+					source.Size,
+					yaw,
+					correction and correction.Roll,
+					correction and correction.Pitch
+				)
+				local goal = rules.vehicleSize(dimensions, id, entry.Group == "Ship", entry.Group)
+				local factor = rules.fitFactor(oriented, goal)
+				for axis = 1, 3 do
+					t.expect(hull.Size[axis]).toBeNear(oriented[axis] * factor)
+				end
+				checked += 1
 			end
+			t.expect(checked > 70).toBe(true)
 			for _, id in after.Vehicles.List do
 				local entry = after.ById[id]
 				local spec = specs[if entry then entry.Base else id]

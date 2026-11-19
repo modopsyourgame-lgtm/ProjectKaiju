@@ -72,12 +72,15 @@ return function(t)
 				nil,
 				corrections
 			)
-			for _, id in { direct, fallback } do
+			-- D-388: 제원이 있으면 한 배율(제원 ÷ 방향을 맞춘 모델 크기의 기하평균)로만 맞춘다. 수동 Scale 은 중복 적용하지 않고 방향(Yaw)은 반영한다.
+			local rotated = rules.orientedSize(hulls.Shapes[direct].Size, 90)
+			for _, id in { direct, fallback } do -- 공유 외형이라 방향(Yaw 90)은 둘 다 같고, 배율은 각 차량의 제원으로 정한다
+				local factor = rules.fitFactor(rotated, rules.vehicleSize(dimensions, id, false, "Tank"))
 				for axis = 1, 3 do
-					expect(updated.Geometry[id].Size[axis]).toBeNear(base.Geometry[id].Size[axis])
+					expect(updated.Geometry[id].Size[axis]).toBeNear(rotated[axis] * factor)
 				end
 			end
-			expect(updated.Geometry[direct].Size[3] > updated.Geometry[fallback].Size[3]).toBe(true)
+			expect(math.abs(updated.Geometry[direct].Size[3] - base.Geometry[direct].Size[3]) > 0.01).toBe(true)
 			expect(updated.Geometry[gray].Size[3]).toBe(base.Geometry[gray].Size[3])
 		end
 	)

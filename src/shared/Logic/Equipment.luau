@@ -9,7 +9,7 @@ export type Hull = {
 	Seats: { [string]: { number } }?,
 	SeatYaw: { [string]: number }?,
 	Windows: { { Offset: { number }, Size: { number } } }?,
-	FitAxes: boolean?,
+	FitAxes: boolean?, -- D-388: 균일 배율로 바뀌어 항상 nil(축별 맞춤 경로는 쓰이지 않는다)
 }
 
 local function multiply(values: { number }, factor: number): { number }
@@ -54,8 +54,9 @@ function Equipment.lengthStuds(settings: any, entry: Entry): number?
 		* (if entry.Group == "Ship" then settings.ShipScale else 1)
 end
 
--- X=폭(항공기는 날개폭), Y=높이, Z=길이. 미확인 축은 원본 비율을 사용한다.
-function Equipment.vehicleSize(settings: any, id: string, ship: boolean): { number }?
+-- X=폭(항공기는 날개폭), Y=높이, Z=길이. 미확인 축은 비어 있다.
+-- group 을 주면 settings.FitIgnoreAxes[group] 에 적힌 축(외형 모델과 비교할 수 없는 제원, 예: 헬기 폭 = 회전날개 지름)은 뺀다.
+function Equipment.vehicleSize(settings: any, id: string, ship: boolean, group: string?): { number }?
 	if not settings.VehicleDimensions then
 		return nil
 	end
@@ -64,6 +65,7 @@ function Equipment.vehicleSize(settings: any, id: string, ship: boolean): { numb
 	if not dimensions and not length then
 		return nil
 	end
+	local ignored = if group and settings.FitIgnoreAxes then settings.FitIgnoreAxes[group] else nil
 	local factor = settings.ReferenceHeightStuds
 		/ settings.ReferenceHeightMeters
 		* (if ship then settings.ShipScale else settings.VehicleScale)
@@ -73,11 +75,28 @@ function Equipment.vehicleSize(settings: any, id: string, ship: boolean): { numb
 		if axis == 3 and not meters then
 			meters = length
 		end
-		if meters then
+		if meters and not (ignored and table.find(ignored, axis)) then
 			size[axis] = meters * factor
 		end
 	end
 	return size
+end
+
+-- D-388: 모델은 한 배율로만 키운다(세 축 모양이 변하지 않는다). 배율 = 제원이 있는 축마다 (제원 ÷ 모델 크기)를 기하평균한 값.
+-- 제원이 한 축도 없으면 nil.
+function Equipment.fitFactor(oriented: { number }, targetSize: { number }): number?
+	local sum, count = 0, 0
+	for axis = 1, 3 do
+		local goal = targetSize[axis]
+		if goal and goal > 0 and oriented[axis] > 0 then
+			sum += math.log(goal / oriented[axis])
+			count += 1
+		end
+	end
+	if count == 0 then
+		return nil
+	end
+	return math.exp(sum / count)
 end
 
 function Equipment.scaleHull(
@@ -99,10 +118,10 @@ function Equipment.scaleHull(
 	local baseline = multiply(oriented, factor)
 	local size = baseline
 	if targetSize then
-		local fittedLength = targetSize[3] or targetLength or oriented[3]
-		size = multiply(oriented, fittedLength / oriented[3])
-		for axis = 1, 2 do
-			size[axis] = targetSize[axis] or size[axis]
+		-- 제원이 없는 차량은 기존 길이 기준(baseline)을 쓴다. 제원이 있으면 한 배율로만 맞춘다(D-388: 세 축을 따로 늘리지 않는다).
+		local fitted = Equipment.fitFactor(oriented, targetSize)
+		if fitted then
+			size = multiply(oriented, fitted)
 		end
 	end
 	local function resize(values: { number }): { number }
@@ -136,7 +155,6 @@ function Equipment.scaleHull(
 		Seats = seats,
 		Windows = windows,
 		SeatYaw = source.SeatYaw,
-		FitAxes = targetSize ~= nil and (targetSize[1] ~= nil or targetSize[2] ~= nil),
 	}
 end
 
@@ -316,7 +334,7 @@ function Equipment.registries(
 				Windows = if baseWindows then baseWindows[id] else nil,
 			}
 			local ship = baseVehicles.Info[id].Class == "Ship"
-			local targetSize = Equipment.vehicleSize(dimensions, id, ship)
+			local targetSize = Equipment.vehicleSize(dimensions, id, ship, baseVehicles.Info[id].Class)
 			local hull = Equipment.scaleHull(source, spec.Size, nil, nil, nil, targetSize)
 			if not hull then
 				continue
@@ -345,7 +363,9 @@ function Equipment.registries(
 		appearances[id] = modelId
 		local hull = if hulls then hulls.Shapes[modelId or hulls.Sources[id] or id] else nil
 		if dimensions and specs then
-			local targetSize = if rifle then nil else Equipment.vehicleSize(dimensions, id, entry.Group == "Ship")
+			local targetSize = if rifle
+				then nil
+				else Equipment.vehicleSize(dimensions, id, entry.Group == "Ship", entry.Group)
 			local correction = if modelId then (corrections or {})[modelId] else nil
 			if correction and modelId == entry.Appearance then
 				-- 지정한 공유 외형의 방향은 빌리되 장비 자체의 길이를 사용한다.

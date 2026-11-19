@@ -93,13 +93,13 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 	end
 	local function draw()
 		for _, p in parts do
-			p.Color = Color3.fromRGB(table.unpack(settings.BodyColor))
+			Selection.paint(p, Color3.fromRGB(table.unpack(settings.BodyColor)))
 		end
 		local g = group()
 		for _, field in { "Turret", "Barrel" } do
 			for _, partId in g[field] do
 				if parts[partId] then
-					parts[partId].Color = Color3.fromRGB(table.unpack(settings[field .. "Color"]))
+					Selection.paint(parts[partId], Color3.fromRGB(table.unpack(settings[field .. "Color"])))
 				end
 			end
 		end

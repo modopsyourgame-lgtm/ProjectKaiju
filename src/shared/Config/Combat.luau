@@ -136,7 +136,7 @@ return {
 		MaxEnds = 8, -- 임시값 (개): 한 발의 Fx 에 담는 탄도 끝점 최대 수(산탄 펠릿 수 상한)
 		TracerLifetime = 0.08, -- 임시값 (초)
 		TracerWidth = 0.15, -- 임시값 (studs)
-		TracerColor = { 255, 236, 170 }, -- 임시값
+		TracerColor = { 255, 190, 70 }, -- 임시값 (D-382: 소총·기관총 예광 = 주황빛 노랑, Config.Projectile.Look.Ammo.Tracer_Rifle 과 같은 색)
 		FlashLifetime = 0.05, -- 임시값 (초)
 		FlashSize = 0.8, -- 임시값 (studs)
 		FlashColor = { 255, 220, 120 }, -- 임시값

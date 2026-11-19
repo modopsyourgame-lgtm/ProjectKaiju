@@ -15,6 +15,17 @@ return function(t)
 	local Projectile = t.load("shared/Logic/Projectile")
 	local VehicleWeapons = t.load("shared/Config/VehicleWeapons")
 	local ProjectileConfig = t.load("shared/Config/Projectile")
+	local ProjectileLook = t.load("shared/Logic/ProjectileLook")
+	local VehicleWeaponData = t.load("shared/Data/VehicleWeapons")
+
+	-- 무기의 탄 모양 계획(D-382)
+	local function planOf(weaponId)
+		return ProjectileLook.forWeapon(
+			ProjectileConfig.Look,
+			VehicleWeaponData.Info[weaponId],
+			VehicleWeapons[weaponId]
+		)
+	end
 
 	local TANK = Names.VehicleWeapon.TankCannon
 	local MISSILE = Names.VehicleWeapon.MissileLauncher
@@ -81,9 +92,14 @@ return function(t)
 				expect(part.CanCollide).toBe(false)
 				expect(part.CanQuery).toBe(false)
 				expect(part.CanTouch).toBe(false)
-				local size = VehicleWeapons[TANK].VisualSize
-				near(part.Size, size[1], size[2], size[3])
-				expect(part.Color.R).toBe(VehicleWeapons[TANK].VisualColor[1]) -- 가짜 Color3 는 0~255 값 그대로
+				-- D-382: 뿌리 파트는 눈에 안 보이고, 전차포는 포탄 모양(몸통 + 쐐기 코 4 + 꼬리 빛)이 붙는다
+				expect(part.Transparency).toBe(1)
+				local plan = planOf(TANK)
+				expect(#part:GetChildren()).toBe(#plan.Parts)
+				local body = part:FindFirstChild("Body")
+				expect(body).never.toBeNil()
+				expect(body.Size.Y).toBeNear(plan.Diameter, 1e-9)
+				expect(body.Color.R).toBe(ProjectileConfig.Look.Ammo.Shell.BodyColor[1]) -- 가짜 Color3 는 0~255 값 그대로
 				expect(world.controllers.ProjectileController.getLiveCount()).toBe(1)
 				expect(world.controllers.ProjectileController.getFx():LiveProjectiles()).toBe(1)
 				noProblems(world)
@@ -91,12 +107,14 @@ return function(t)
 		)
 
 		t.test(
-			"무기마다 그 무기의 표시 크기를 쓰고, 모르는 무기는 섬광 크기로 대신한다",
+			"무기마다 그 무기의 탄 종류 모양을 쓰고, 모르는 무기는 섬광 크기로 대신한다",
 			function()
 				local world = newWorld()
 				world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
-				local size = VehicleWeapons[MISSILE].VisualSize
-				near(partsNamed(world, "Projectile")[1].Size, size[1], size[2], size[3])
+				local missile = partsNamed(world, "Projectile")[1]
+				expect(missile:FindFirstChild("Flame")).never.toBeNil() -- 유도 미사일: 꼬리 불꽃
+				expect(missile:FindFirstChild("Fin1")).never.toBeNil() -- 십자 날개
+				expect(missile:FindFirstChild("Body").Size.Y).toBeNear(planOf(MISSILE).Diameter, 1e-9)
 				local payload = world.sendProjectileSpawned({ Id = 2, Origin = Vector3.new(0, 5, 0) })
 				payload.WeaponId = "VWpn_Unknown"
 				world.fire("Projectile.Spawned", payload)
@@ -186,7 +204,7 @@ return function(t)
 				world.step(0.3, 0.1)
 				local part = partsNamed(world, "Projectile")[1]
 				world.sendProjectileEnded({ Id = 4, Position = Vector3.new(1, 2, 3), Radius = 16 })
-				expect(world.isDestroyed(part)).toBe(true)
+				expect(part.Parent).toBeNil() -- 풀에 되돌아갔다(눈에 보이는 곳에서 사라짐)
 				expect(world.controllers.ProjectileController.getLiveCount()).toBe(0)
 				local balls = partsNamed(world, "Explosion")
 				expect(#balls).toBe(1)
@@ -279,7 +297,7 @@ return function(t)
 				controller.spawnLocal(localInfo(3))
 				local part = partsNamed(world, "Projectile")[1]
 				world.sendProjectileEnded({ Id = 90, Position = Vector3.new(0, 0, -50), Radius = 16, FireSeq = 3 })
-				expect(world.isDestroyed(part)).toBe(true)
+				expect(part.Parent).toBeNil() -- 풀에 되돌아갔다(눈에 보이는 곳에서 사라짐)
 				expect(controller.getLiveCount()).toBe(0)
 				expect(#partsNamed(world, "Explosion")).toBe(1)
 			end
@@ -312,7 +330,7 @@ return function(t)
 				controller.spawnLocal(localInfo(1))
 				local first = partsNamed(world, "Projectile")[1]
 				controller.spawnLocal(localInfo(1))
-				expect(world.isDestroyed(first)).toBe(true)
+				expect(partsNamed(world, "Projectile")[1]).toBe(first) -- 같은 Seq 를 다시 쓰면 앞의 것이 풀에 돌아갔다가 다시 나온다
 				expect(controller.getLiveCount()).toBe(1)
 				local bad = localInfo(2)
 				bad.Velocity = Vector3.new(0, 0, 0 / 0)
@@ -500,6 +518,64 @@ return function(t)
 		end)
 	end)
 
+	t.describe("탄 모양 풀(D-382): 발사마다 Instance 를 새로 만들지 않는다", function()
+		t.test("Ended 로 거둔 탄 모양이 다음 Spawned 에 그대로 다시 나온다(같은 무기)", function()
+			local world = newWorld()
+			local fx = world.controllers.ProjectileController.getFx()
+			world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+			local first = partsNamed(world, "Projectile")[1]
+			local childCount = #first:GetChildren()
+			world.sendProjectileEnded({ Id = 1, Position = Vector3.new(0, 5, 0), Radius = 5 })
+			expect(#partsNamed(world, "Projectile")).toBe(0)
+			expect(fx:Pooled()).toBe(1)
+			world.sendProjectileSpawned({ Id = 2, Origin = Vector3.new(3, 5, 0) })
+			expect(partsNamed(world, "Projectile")[1]).toBe(first)
+			expect(#first:GetChildren()).toBe(childCount) -- 파트 수 그대로(새로 붙이지 않음)
+			expect(fx:Pooled()).toBe(0)
+			noProblems(world)
+		end)
+
+		t.test(
+			"다른 무기의 풀과 섞이지 않는다(전차포 탄 모양에 미사일이 나오지 않는다)",
+			function()
+				local world = newWorld()
+				world.sendProjectileSpawned({ Id = 1, WeaponId = TANK, Origin = Vector3.new(0, 5, 0) })
+				world.sendProjectileEnded({ Id = 1, Position = Vector3.new(0, 5, 0), Radius = 5 })
+				world.sendProjectileSpawned({ Id = 2, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
+				local missile = partsNamed(world, "Projectile")[1]
+				expect(missile:FindFirstChild("Flame")).never.toBeNil()
+				noProblems(world)
+			end
+		)
+
+		t.test("보관함은 Look.PoolMax 까지만 쌓고 넘는 것은 지운다", function()
+			local world = newWorld(function(config)
+				config.Projectile.Look.PoolMax = 2
+			end)
+			local fx = world.controllers.ProjectileController.getFx()
+			for id = 1, 4 do
+				world.sendProjectileSpawned({ Id = id, Origin = Vector3.new(id, 5, 0) })
+			end
+			for id = 1, 4 do
+				world.sendProjectileEnded({ Id = id, Position = Vector3.new(id, 5, 0), Radius = 5 })
+			end
+			expect(fx:Pooled()).toBe(2)
+			expect(fx:LiveProjectiles()).toBe(0)
+			noProblems(world)
+		end)
+
+		t.test("Fx 를 정리하면 보관함의 탄 모양도 함께 정리된다", function()
+			local world = newWorld()
+			local fx = world.controllers.ProjectileController.getFx()
+			world.sendProjectileSpawned({ Id = 1, Origin = Vector3.new(0, 5, 0) })
+			world.sendProjectileEnded({ Id = 1, Position = Vector3.new(0, 5, 0), Radius = 5 })
+			local pooled = fx:Pooled()
+			expect(pooled).toBe(1)
+			fx:Destroy()
+			expect(fx:Pooled()).toBe(0)
+		end)
+	end)
+
 	t.describe("상한과 수명", function()
 		t.test(
 			"동시 투사체는 MaxLiveProjectiles 까지이고 넘으면 가장 오래된 것부터 지운다",
@@ -507,16 +583,11 @@ return function(t)
 				local world = newWorld(function(config)
 					config.Projectile.Client.MaxLiveProjectiles = 3
 				end)
-				local first
 				for id = 1, 5 do
 					world.sendProjectileSpawned({ Id = id, Origin = Vector3.new(id, 5, 0) })
-					if id == 1 then
-						first = partsNamed(world, "Projectile")[1]
-					end
 				end
 				expect(world.controllers.ProjectileController.getLiveCount()).toBe(3)
 				expect(#partsNamed(world, "Projectile")).toBe(3)
-				expect(world.isDestroyed(first)).toBe(true)
 				-- 남은 것은 최근 셋(Id 3·4·5): 가장 오래된 Id 3 을 Ended 로 지우면 둘이 남는다
 				world.sendProjectileEnded({ Id = 3, Position = Vector3.new(0, 0, 0), Radius = 5 })
 				expect(world.controllers.ProjectileController.getLiveCount()).toBe(2)

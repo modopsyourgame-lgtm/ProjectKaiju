@@ -6,6 +6,7 @@
 --
 -- 필드
 --   Class      "Cannon"(단발 포) | "RocketLauncher"(로켓 발사대) — 표시·구분용. 6c 항공 무장·7 함포가 종류를 더한다
+--   Ammo       탄 종류(D-382, 클라이언트 탄 모양): Config.Projectile.Look.Ammo 의 키(Tracer_Rifle · Tracer_Cannon · Shell · GuidedMissile · Rocket · Bomb). 새 무기를 더하면 반드시 정한다(projectile_look.spec 이 빠진 무기를 잡는다)
 --   Kind       Names.DamageKind 값(Config.VehicleWeapons[ID].Kind 와 같아야 한다 — tests 가 검사). 폭발이 applyDamage 로 넘기는 종류
 --   Turret     true 면 포탑(조준 방향이 차체와 독립) — 차량 Model 에 TurretPart 파트가 있어야 하고 Attr TurretYaw/TurretPitch 가 쓰인다. false 면 고정 무기(6c 항공 무장): Mount.ConeHalfAngle·ConeAxisPitch 원뿔로 자른다
 
@@ -32,32 +33,34 @@ return {
 	}, -- 10b 민간 거치 무기(Mod_WeaponMount). 어느 차량의 Weapons 슬롯에도 없고 Attr MountedWeapon 으로 차량 인스턴스에 붙는다. 6b/6c/7a 시험이 List 를 '중화기 전부'로 가정하므로 따로 둔다. Info 에는 함께 있다
 	Classes = { "Cannon", "RocketLauncher" },
 	Info = {
-		VWpn_MachineGun_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
-		VWpn_Artillery_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true },
-		VWpn_Bomb_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false, Release = "Drop" },
+		VWpn_MachineGun_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true, Ammo = "Tracer_Rifle" },
+		VWpn_Artillery_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true, Ammo = "Shell" },
+		VWpn_Bomb_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false, Release = "Drop", Ammo = "Bomb" },
 		VWpn_TankCannon_T1 = {
 			Class = "Cannon",
 			Kind = "Heavy",
 			Turret = true,
+			Ammo = "Shell",
 		},
 		VWpn_Missile_T1 = {
 			Class = "RocketLauncher",
 			Kind = "Heavy",
 			Turret = true,
+			Ammo = "GuidedMissile",
 		},
 		-- 6c 항공 무장(고정 무기: 차체 정면 기준 조준 원뿔 안으로 자른다 — Logic/VehicleWeapon.clampFixed). 항공 무장도 중화기(Heavy, 건물 파괴 9단계).
-		VWpn_AutoCannon_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false }, -- 전투기 기관포(빠른 직진 연발)
-		VWpn_AirMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false }, -- 전투기 미사일(장약 큰 로켓)
-		VWpn_RocketPod_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false }, -- 헬기 로켓 포드(연발 로켓)
-		VWpn_ChainGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false }, -- 헬기 기관포(아래로 기울어진 넓은 원뿔)
+		VWpn_AutoCannon_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false, Ammo = "Tracer_Cannon" }, -- 전투기 기관포(빠른 직진 연발)
+		VWpn_AirMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false, Ammo = "GuidedMissile" }, -- 전투기 미사일(장약 큰 로켓)
+		VWpn_RocketPod_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = false, Ammo = "Rocket" }, -- 헬기 로켓 포드(연발 로켓)
+		VWpn_ChainGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = false, Ammo = "Tracer_Cannon" }, -- 헬기 기관포(아래로 기울어진 넓은 원뿔)
 		-- 7a 함포(포탑 무기). 함포는 중화기(Heavy, 건물 파괴 9단계). 한 차량의 포탑 무기들은 PivotOffset 이 같아야 한다(차량당 Turret 파트 하나)
-		VWpn_NavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true }, -- 함포(구축함 슬롯 1·전함 슬롯 2): 연발
-		VWpn_HeavyNavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true }, -- 주포(전함 슬롯 1): 느린 대구경 단발
-		VWpn_ShipMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = true }, -- 함대지 미사일(구축함 슬롯 2)
+		VWpn_NavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true, Ammo = "Shell" }, -- 함포(구축함 슬롯 1·전함 슬롯 2): 연발
+		VWpn_HeavyNavalGun_T1 = { Class = "Cannon", Kind = "Heavy", Turret = true, Ammo = "Shell" }, -- 주포(전함 슬롯 1): 느린 대구경 단발
+		VWpn_ShipMissile_T1 = { Class = "RocketLauncher", Kind = "Heavy", Turret = true, Ammo = "GuidedMissile" }, -- 함대지 미사일(구축함 슬롯 2)
 		-- 10b 민간 거치 무기(개조 Mod_WeaponMount. 어느 차량의 Weapons 에도 없고 Attr MountedWeapon 으로 차량 인스턴스에 붙는다). 투사체 체계 재사용 — ProjectileService 가 Bullet 을 받지 않고 Heavy 는 건물을 부수므로 Kind = Explosion
-		VWpn_MountPistol_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
-		VWpn_MountSmg_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
-		VWpn_MountShotgun_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
-		VWpn_MountRifle_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true },
+		VWpn_MountPistol_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true, Ammo = "Tracer_Rifle" },
+		VWpn_MountSmg_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true, Ammo = "Tracer_Rifle" },
+		VWpn_MountShotgun_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true, Ammo = "Tracer_Rifle" },
+		VWpn_MountRifle_T1 = { Class = "Cannon", Kind = "Explosion", Turret = true, Ammo = "Tracer_Rifle" },
 	},
 }

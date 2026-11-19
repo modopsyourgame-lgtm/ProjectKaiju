@@ -36,6 +36,7 @@
 --   [Visual — 클라이언트 투사체 표시(회색·밝은색 단순 파트, 디자인 추측 금지)]
 --   VisualSize             { 너비, 높이, 길이 } 투사체 파트 크기
 --   VisualColor            { r, g, b }
+--   Caliber                구경(mm, D-382). 탄 모양의 크기를 정한다(Config.Projectile.Look: 지름 = 구경 x StudsPerMm, 최소 크기 보장). 서버 판정에는 쓰이지 않는 표시 전용 값
 
 return {
 	VWpn_MachineGun_T1 = {
@@ -71,6 +72,7 @@ return {
 		},
 		VisualSize = { 0.5, 0.5, 1 }, -- 임시값
 		VisualColor = { 210, 210, 210 }, -- 임시값
+		Caliber = 12.7, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	VWpn_Artillery_T1 = {
@@ -114,6 +116,7 @@ return {
 		},
 		VisualSize = { 0.5, 0.5, 1 }, -- 임시값
 		VisualColor = { 210, 210, 210 }, -- 임시값
+		Caliber = 155, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	VWpn_Bomb_T1 = {
@@ -147,6 +150,7 @@ return {
 		},
 		VisualSize = { 0.5, 0.5, 1 }, -- 임시값
 		VisualColor = { 210, 210, 210 }, -- 임시값
+		Caliber = 450, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	VWpn_TankCannon_T1 = {
@@ -183,6 +187,7 @@ return {
 		},
 		VisualSize = { 0.9, 0.9, 2.2 }, -- 임시값 (studs)
 		VisualColor = { 190, 190, 195 }, -- 임시값
+		Caliber = 120, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_Missile_T1 = {
 		Targeting = { Range = 2800, Lifetime = 17, PathRange = 4200, TurnRate = 95 }, -- 임시값 (studs, 초, 도/초)
@@ -218,6 +223,7 @@ return {
 		},
 		VisualSize = { 0.6, 0.6, 2.6 }, -- 임시값 (studs)
 		VisualColor = { 210, 210, 215 }, -- 임시값
+		Caliber = 180, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	----------------------------------------------------------------------
@@ -258,6 +264,7 @@ return {
 		},
 		VisualSize = { 0.3, 0.3, 2 }, -- 임시값 (studs)
 		VisualColor = { 255, 235, 150 }, -- 임시값
+		Caliber = 30, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_AirMissile_T1 = {
 		Targeting = { Range = 3400, Lifetime = 17, PathRange = 4400, TurnRate = 105 }, -- 임시값 (studs, 초, 도/초)
@@ -295,6 +302,7 @@ return {
 		},
 		VisualSize = { 0.6, 0.6, 3 }, -- 임시값 (studs)
 		VisualColor = { 215, 215, 220 }, -- 임시값
+		Caliber = 200, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_RocketPod_T1 = {
 		Targeting = { Range = 800, Lifetime = 4, PathRange = 800 }, -- 임시값 (studs, 초): 좌표 사격만
@@ -332,6 +340,7 @@ return {
 		},
 		VisualSize = { 0.5, 0.5, 2.4 }, -- 임시값 (studs)
 		VisualColor = { 210, 210, 215 }, -- 임시값
+		Caliber = 70, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_ChainGun_T1 = {
 		FireMode = "Auto",
@@ -368,6 +377,7 @@ return {
 		},
 		VisualSize = { 0.3, 0.3, 2 }, -- 임시값 (studs)
 		VisualColor = { 255, 235, 150 }, -- 임시값
+		Caliber = 30, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	----------------------------------------------------------------------
@@ -408,6 +418,7 @@ return {
 		},
 		VisualSize = { 0.7, 0.7, 2.4 }, -- 임시값 (studs)
 		VisualColor = { 200, 200, 205 }, -- 임시값
+		Caliber = 127, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_HeavyNavalGun_T1 = {
 		FireMode = "Semi",
@@ -442,6 +453,7 @@ return {
 		},
 		VisualSize = { 1.2, 1.2, 4 }, -- 임시값 (studs)
 		VisualColor = { 190, 190, 195 }, -- 임시값
+		Caliber = 406, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_ShipMissile_T1 = {
 		Targeting = { Range = 3600, Lifetime = 18, PathRange = 4600, TurnRate = 85 }, -- 임시값 (studs, 초, 도/초)
@@ -477,6 +489,7 @@ return {
 		},
 		VisualSize = { 0.6, 0.6, 2.8 }, -- 임시값 (studs)
 		VisualColor = { 215, 215, 220 }, -- 임시값
+		Caliber = 350, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	----------------------------------------------------------------------
@@ -518,6 +531,7 @@ return {
 		},
 		VisualSize = { 0.2, 0.2, 1.2 }, -- 임시값 (studs)
 		VisualColor = { 200, 200, 205 }, -- 임시값
+		Caliber = 9, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	-- 거치 기관단총
@@ -554,6 +568,7 @@ return {
 		},
 		VisualSize = { 0.2, 0.2, 1.2 }, -- 임시값 (studs)
 		VisualColor = { 200, 200, 205 }, -- 임시값
+		Caliber = 9, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	-- 거치 산탄총(펠릿 여러 개를 큰 반경 한 발로 근사)
@@ -590,6 +605,7 @@ return {
 		},
 		VisualSize = { 0.3, 0.3, 1.0 }, -- 임시값 (studs)
 		VisualColor = { 200, 200, 205 }, -- 임시값
+		Caliber = 18.5, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 
 	-- 거치 소총
@@ -626,5 +642,6 @@ return {
 		},
 		VisualSize = { 0.2, 0.2, 1.6 }, -- 임시값 (studs)
 		VisualColor = { 200, 200, 205 }, -- 임시값
+		Caliber = 7.62, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 }

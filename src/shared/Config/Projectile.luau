@@ -94,6 +94,70 @@ return {
 	},
 
 	----------------------------------------------------------------------
+	-- 탄 모양(D-382, 클라이언트 표시 전용). 계획은 Logic/ProjectileLook, 파트·풀은 Ui/ProjectileFx. 서버의 명중·피해 판정과 무관하다.
+	-- 무기 → 탄 종류 연결은 Data/VehicleWeapons.Info[무기].Ammo, 구경(mm)은 Config.VehicleWeapons[무기].Caliber. 길이 studs, 비율은 몸통 지름 기준. 색은 { r, g, b }.
+	-- 기본 파트(원통·쐐기·얇은 판)만 쓰고 이 표에 없는 모양은 만들지 않는다. 어뢰는 게임에 아직 없어 정의하지 않았다.
+	----------------------------------------------------------------------
+	Look = {
+		StudsPerMm = 0.0036, -- 임시값 (studs/mm): 1 stud 를 약 280 mm 로 본다(구경 120 mm 전차포탄 = 지름 약 0.43 studs)
+		MinDiameter = 0.3, -- 임시값 (studs): 화면에서 보이도록 하는 몸통 지름 최소값
+		MinLength = 1.8, -- 임시값 (studs): 화면에서 보이도록 하는 전체 길이 최소값(짧으면 지름을 키운다)
+		PoolMax = 24, -- 임시값 (개): 무기마다 반납받아 재사용하는 탄 모양 최대 수(넘는 것은 지운다)
+		Others = { -- 차량 무기가 아닌 투사체의 탄 종류(무기 ID → { Ammo, Caliber(mm) })
+			AntiAir_Shell_T1 = { Ammo = "Tracer_Cannon", Caliber = 40 }, -- 임시값: 방공포탄(Config.AntiAir.Weapon.Id)은 기관포급(20~40mm) 예광으로 그린다
+		},
+		Ammo = {
+			Tracer_Rifle = { Kind = "Tracer", Length = 3, Diameter = 0.12, Color = { 255, 190, 70 }, Transparency = 0 }, -- 임시값: 소총·기관총, 가늘고 짧은 주황빛 노랑 예광
+			Tracer_Cannon = { Kind = "Tracer", Length = 6, Diameter = 0.3, Color = { 255, 130, 30 }, Transparency = 0 }, -- 임시값: 기관포(20~40mm), 더 굵고 긴 주황 예광
+			Shell = {
+				Kind = "Shell", -- 전차·함포 포탄: 짙은 회색 원통 + 쐐기 코, 꼬리에 약한 주황 빛
+				LengthRatio = 4.2, -- 임시값: 몸통 길이 / 지름
+				NoseRatio = 1.2, -- 임시값: 코 길이 / 지름
+				BodyColor = { 70, 72, 76 }, -- 임시값
+				NoseColor = { 82, 84, 88 }, -- 임시값
+				Glow = { Color = { 255, 150, 60 }, LengthRatio = 0.9, DiameterRatio = 0.8, Transparency = 0.55 }, -- 임시값: 꼬리의 약한 주황 빛
+			},
+			GuidedMissile = {
+				Kind = "Missile", -- 유도 미사일: 흰 원통 몸체 + 쐐기 코 + 십자 날개 + 꼬리 노즐 주황 불꽃
+				LengthRatio = 9, -- 임시값
+				NoseRatio = 1.6, -- 임시값
+				BodyColor = { 238, 238, 236 }, -- 임시값
+				NoseColor = { 205, 207, 210 }, -- 임시값
+				FinColor = { 225, 225, 225 }, -- 임시값
+				FinSpanRatio = 2.4, -- 임시값: 십자 날개 전체 폭 / 지름
+				FinChordRatio = 1.8, -- 임시값: 날개 앞뒤 길이 / 지름
+				FinThickRatio = 0.08, -- 임시값
+				Flame = { Color = { 255, 140, 40 }, LengthRatio = 2, DiameterRatio = 0.6, Transparency = 0.15 }, -- 임시값
+			},
+			Rocket = {
+				Kind = "Missile", -- 무유도 로켓: 올리브색 원통 + 쐐기 코 + 작은 날개 + 꼬리 불꽃
+				LengthRatio = 7, -- 임시값
+				NoseRatio = 1.2, -- 임시값
+				BodyColor = { 110, 120, 62 }, -- 임시값
+				NoseColor = { 92, 102, 52 }, -- 임시값
+				FinColor = { 80, 90, 46 }, -- 임시값
+				FinSpanRatio = 1.6, -- 임시값
+				FinChordRatio = 1.2, -- 임시값
+				FinThickRatio = 0.1, -- 임시값
+				Flame = { Color = { 255, 150, 50 }, LengthRatio = 1.4, DiameterRatio = 0.55, Transparency = 0.2 }, -- 임시값
+			},
+			Bomb = {
+				Kind = "Bomb", -- 폭탄: 올리브/짙은 녹색 통 + 짧은 코 + 가는 꼬리통 + 십자 꼬리 날개
+				LengthRatio = 3.2, -- 임시값
+				NoseRatio = 0.6, -- 임시값
+				TailLengthRatio = 1, -- 임시값
+				TailDiameterRatio = 0.55, -- 임시값
+				BodyColor = { 62, 78, 48 }, -- 임시값
+				NoseColor = { 54, 68, 42 }, -- 임시값
+				FinColor = { 50, 62, 40 }, -- 임시값
+				FinSpanRatio = 1.5, -- 임시값
+				FinChordRatio = 0.9, -- 임시값
+				FinThickRatio = 0.06, -- 임시값
+			},
+		},
+	},
+
+	----------------------------------------------------------------------
 	-- 밸런스 목표(heavy_balance.spec 가 계산). 5a 의 Config.Monster.BalanceTarget(소총 인간 Humans 명)은 그대로 통과해야 하고, 아래는 "중화기 차량은 더 적은 대수로 잡는다"를 못 박는다.
 	----------------------------------------------------------------------
 	BalanceTarget = {

@@ -1,7 +1,10 @@
 --!strict
 -- [Roblox · 클라이언트] 투사체·폭발 표시(6b단계). 계약: docs/stages/stage-6b.md §3.7, 결정 D-150.
 -- 판단은 하지 않는다: 언제·어디에 보일지는 ProjectileController(투사체 이동·삭제)와 VehicleWeaponController(포구 섬광)가 정한다. 소리는 없다.
--- 디자인을 추측하지 않는다: 투사체 = 회색 상자(Config.VehicleWeapons[무기].VisualSize/VisualColor, 모르는 무기는 섬광 크기·색으로 대신), 폭발 = 밝은 구(Ball), 섬광 = 밝은 작은 상자.
+-- 디자인을 추측하지 않는다: 투사체 = 탄 종류별 기본 파트 조합(D-382: Data/VehicleWeapons.Info[무기].Ammo → Logic/ProjectileLook 계획, 수치는 Config.Projectile.Look),
+--   탄 종류가 없는 무기는 예전처럼 회색 상자(Config.VehicleWeapons[무기].VisualSize/VisualColor, 모르는 무기는 섬광 크기·색으로 대신), 폭발 = 밝은 구(Ball), 섬광 = 밝은 작은 상자.
+-- 탄 모양은 풀(pool)로 재사용한다: Remove 하면 파괴하지 않고 무기별 보관함에 되돌리고(Look.PoolMax 까지), 다음 Spawn 이 꺼내 쓴다. 발사마다 Instance 를 새로 만들지 않는다.
+-- 탄 모양은 눈에 안 보이는 작은 뿌리 파트(이름 Projectile, Anchored) 하나에 나머지 파트를 WeldConstraint 로 붙인 것이고, Move 는 뿌리 파트만 옮긴다.
 -- 전부 로컬 파트(Anchored, CanCollide/CanQuery/CanTouch = false: 조준 레이·카메라·투사체 선분을 막지 않는다)이고 폴더 Workspace/<Names.Folder.ProjectileFx> 에 둔다(복제되지 않는다).
 -- 수명: 투사체 = 호출한 쪽이 Remove 한다. 폭발 = Fx:Step(dt) 로 나이를 먹여 ExplosionLifetime 이 지나면 거둔다(Logic/Projectile.explosionVisual). 섬광 = task.delay 한 번(FlashLifetime).
 --   동시 폭발·섬광은 MaxLiveExplosions 까지이고 넘으면 가장 오래된 것을 거둬서 다시 쓴다(대기 중인 task.delay 는 task.cancel). Heartbeat 연결은 만들지 않는다. Destroy 하면 파트·폴더·예약을 전부 정리한다.
@@ -14,6 +17,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
+local ProjectileLook = require(Shared:WaitForChild("Logic"):WaitForChild("ProjectileLook"))
+local VehicleWeaponData = require(Shared:WaitForChild("Data"):WaitForChild("VehicleWeapons"))
 
 export type Options = {
 	Config: any, -- 집계 Config. Projectile.Client · VehicleWeapons 를 읽는다
@@ -34,6 +39,10 @@ type Flash = {
 type FxFields = {
 	_folder: Folder,
 	_weapons: any, -- Config.VehicleWeapons
+	_look: any, -- Config.Projectile.Look
+	_plans: { [string]: any }, -- 무기 ID → ProjectileLook.Plan 또는 false(탄 종류 없음)
+	_pool: { [string]: { BasePart } }, -- 무기 ID → 반납된 탄 모양(뿌리 파트)
+	_handleWeapon: { [BasePart]: string }, -- 뿌리 파트 → 무기 ID(풀 키)
 	_projectiles: { [BasePart]: boolean },
 	_projectileCount: number,
 	_explosions: { Explosion }, -- 오래된 것이 앞
@@ -155,6 +164,7 @@ function ProjectileFx.new(options: Options): Fx
 	local client: any = if type(projectileConfig) == "table" then projectileConfig.Client else nil
 	assert(type(client) == "table", "ProjectileFx: Config.Projectile.Client 가 없다")
 	assert(type(config.VehicleWeapons) == "table", "ProjectileFx: Config.VehicleWeapons 가 없다")
+	assert(type(projectileConfig.Look) == "table", "ProjectileFx: Config.Projectile.Look 이 없다")
 
 	local maxExplosions = numberOf(client, "MaxLiveExplosions", 1)
 	assert(
@@ -168,6 +178,10 @@ function ProjectileFx.new(options: Options): Fx
 	local self: Fx = setmetatable({
 		_folder = folder,
 		_weapons = config.VehicleWeapons,
+		_look = projectileConfig.Look,
+		_plans = {},
+		_pool = {},
+		_handleWeapon = {},
 		_projectiles = {},
 		_projectileCount = 0,
 		_explosions = {},
@@ -195,18 +209,88 @@ function ProjectileFx.new(options: Options): Fx
 	return self
 end
 
--- 투사체 파트 하나를 만든다(회색 상자). 모르는 무기면 섬광 크기·색으로 대신 그린다. 돌려준 파트가 handle 이다.
-function ProjectileFx.Spawn(self: Fx, weaponId: string): BasePart
-	local part = newPart("Projectile")
-	local cfg: any = self._weapons[weaponId]
-	if type(cfg) == "table" and type(cfg.VisualSize) == "table" and type(cfg.VisualColor) == "table" then
-		part.Size = Vector3.new(cfg.VisualSize[1], cfg.VisualSize[2], cfg.VisualSize[3])
-		part.Color = colorFromRgb(cfg.VisualColor, "Config.VehicleWeapons." .. tostring(weaponId) .. ".VisualColor")
-	else
-		part.Size = Vector3.new(self._flashSize, self._flashSize, self._flashSize)
-		part.Color = self._flashColor
+-- 무기의 탄 모양 계획(없으면 false). 한 번 계산해 둔다.
+local function planOf(self: Fx, weaponId: string): any
+	local cached = self._plans[weaponId]
+	if cached ~= nil then
+		return cached
 	end
-	part.Material = Enum.Material.SmoothPlastic
+	local plan = ProjectileLook.forId(self._look, weaponId, VehicleWeaponData.Info, self._weapons)
+	if plan == nil then
+		self._plans[weaponId] = false
+		return false
+	end
+	self._plans[weaponId] = plan
+	return plan
+end
+
+local SHAPES = {
+	Cylinder = Enum.PartType.Cylinder,
+	Block = Enum.PartType.Block,
+}
+
+-- 탄 모양 하나를 만든다: 눈에 안 보이는 뿌리 파트 + 계획의 파트들(WeldConstraint 로 붙임). 풀에서 꺼낼 게 없을 때만 부른다.
+local function buildRoot(plan: any): BasePart
+	local root = newPart("Projectile")
+	root.Size = Vector3.new(0.2, 0.2, 0.2)
+	root.Transparency = 1
+	root.CFrame = CFrame.new(0, 0, 0)
+	for _, spec in plan.Parts do
+		local part: BasePart
+		if spec.Shape == "Wedge" then
+			part = Instance.new("WedgePart")
+		else
+			part = Instance.new("Part")
+			local plain = part :: Part
+			plain.Shape = SHAPES[spec.Shape] or Enum.PartType.Block
+		end
+		part.Name = spec.Name
+		part.Anchored = false
+		part.Massless = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Size = Vector3.new(spec.Size[1], spec.Size[2], spec.Size[3])
+		part.Color = Color3.fromRGB(spec.Color[1], spec.Color[2], spec.Color[3])
+		part.Material = if spec.Material == "Neon" then Enum.Material.Neon else Enum.Material.SmoothPlastic
+		part.Transparency = spec.Transparency
+		part.CFrame = CFrame.new(spec.Offset[1], spec.Offset[2], spec.Offset[3])
+			* CFrame.Angles(math.rad(spec.Rot[1]), math.rad(spec.Rot[2]), math.rad(spec.Rot[3]))
+		local weld = Instance.new("WeldConstraint")
+		weld.Part0 = root
+		weld.Part1 = part
+		weld.Parent = part
+		part.Parent = root
+	end
+	return root
+end
+
+-- 투사체 하나를 내보낸다. 탄 종류가 있는 무기는 풀에서 꺼낸(없으면 만든) 탄 모양, 없으면 예전 회색 상자(모르는 무기는 섬광 크기·색).
+-- 돌려준 파트(뿌리)가 handle 이다.
+function ProjectileFx.Spawn(self: Fx, weaponId: string): BasePart
+	local plan = planOf(self, weaponId)
+	local part: BasePart
+	if plan ~= false then
+		local pool = self._pool[weaponId]
+		if pool ~= nil and #pool > 0 then
+			part = table.remove(pool) :: BasePart
+		else
+			part = buildRoot(plan)
+		end
+		self._handleWeapon[part] = weaponId
+	else
+		part = newPart("Projectile")
+		local cfg: any = self._weapons[weaponId]
+		if type(cfg) == "table" and type(cfg.VisualSize) == "table" and type(cfg.VisualColor) == "table" then
+			part.Size = Vector3.new(cfg.VisualSize[1], cfg.VisualSize[2], cfg.VisualSize[3])
+			part.Color = colorFromRgb(cfg.VisualColor, "Config.VehicleWeapons." .. tostring(weaponId) .. ".VisualColor")
+		else
+			part.Size = Vector3.new(self._flashSize, self._flashSize, self._flashSize)
+			part.Color = self._flashColor
+		end
+		part.Material = Enum.Material.SmoothPlastic
+	end
 	if self._destroyed then
 		return part -- 정리된 뒤에는 폴더에 붙이지 않는다(호출한 쪽이 곧바로 Remove 한다)
 	end
@@ -223,12 +307,36 @@ function ProjectileFx.Move(self: Fx, handle: BasePart, cframe: CFrame)
 	handle.CFrame = cframe
 end
 
+-- 투사체를 거둔다. 탄 모양(풀에서 온 것)은 파괴하지 않고 보관함에 되돌린다(PoolMax 를 넘으면 파괴).
 function ProjectileFx.Remove(self: Fx, handle: BasePart)
 	if self._projectiles[handle] == true then
 		self._projectiles[handle] = nil
 		self._projectileCount -= 1
 	end
+	local weaponId = self._handleWeapon[handle]
+	if weaponId ~= nil and not self._destroyed then
+		local pool = self._pool[weaponId]
+		if pool == nil then
+			pool = {}
+			self._pool[weaponId] = pool
+		end
+		if #pool < self._look.PoolMax and table.find(pool, handle) == nil then
+			handle.Parent = nil
+			table.insert(pool, handle)
+			return
+		end
+	end
+	self._handleWeapon[handle] = nil
 	handle:Destroy()
+end
+
+-- 지금 보관함에 있는 탄 모양 수(시험·측정용)
+function ProjectileFx.Pooled(self: Fx): number
+	local total = 0
+	for _, pool in self._pool do
+		total += #pool
+	end
+	return total
 end
 
 -- 폭발 구(밝은 공): position 에서 반경 radius 까지 커지며 투명해진다. 나이는 Step 이 먹인다. 좌표·반경이 비정상이면 무시.
@@ -330,6 +438,13 @@ function ProjectileFx.Destroy(self: Fx)
 	table.clear(self._explosions)
 	table.clear(self._projectiles)
 	self._projectileCount = 0
+	for _, pool in self._pool do
+		for _, root in pool do
+			root:Destroy()
+		end
+	end
+	table.clear(self._pool)
+	table.clear(self._handleWeapon)
 	self._folder:Destroy()
 end
 

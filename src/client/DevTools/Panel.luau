@@ -817,6 +817,36 @@ local function openPanel()
 	action(kaijuRow, "부위 보정값 저장", 2, 2, function()
 		showCalibration(segments.save())
 	end)
+	local joints = require(script.Parent.Ui.KaijuJointEditor).new(player)
+	local jointRow = row()
+	action(jointRow, "괴수 관절 보정", 1, 2, function()
+		showCalibration(joints.toggle())
+	end)
+	action(jointRow, "관절 보정 저장", 2, 2, function()
+		showCalibration(joints.save())
+	end)
+	local jointMove = row()
+	for i, control in
+		{
+			{ "←", "Left" },
+			{ "→", "Right" },
+			{ "앞", "Forward" },
+			{ "뒤", "Back" },
+			{ "위", "Up" },
+			{ "아래", "Down" },
+		}
+	do
+		action(jointMove, "관절 " .. control[1], i, 6, function()
+			showCalibration(joints.move(control[2]))
+		end)
+	end
+	local jointCut = row()
+	action(jointCut, "절단 경계 −", 1, 2, function()
+		showCalibration(joints.cut(-1))
+	end)
+	action(jointCut, "절단 경계 +", 2, 2, function()
+		showCalibration(joints.cut(1))
+	end)
 	local fitSeats = row()
 	action(fitSeats, "다음 좌석", 1, 1, function()
 		showCalibration(calibration.seat())

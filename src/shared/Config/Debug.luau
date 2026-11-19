@@ -31,6 +31,13 @@ return {
 			PitchLimitDegrees = 88, -- 임시값: 위아래 시점 한계
 			MaxStep = 0.1, -- 임시값 (초): 창 전환 뒤 한 프레임의 최대 이동 시간
 		},
+		KaijuJoint = { -- D-384: F8 "관절 보정"(Ui/KaijuJointEditor)
+			BallSize = 1.2, -- 임시값 (studs): 관절 구 크기
+			Color = { 70, 255, 220 }, -- 임시값
+			SelectedColor = { 255, 220, 70 }, -- 임시값
+			Step = 0.02, -- 임시값: 한 번 누를 때 관절이 조각 크기의 이만큼 움직인다
+			CutStep = 0.01, -- 임시값: 한 번 누를 때 절단 경계가 이만큼(0~1 비율) 움직인다
+		},
 		Calibration = {
 			RotationStep = 90, -- 고정값(사양): R/T/Y
 			InputPriority = 3000, -- 임시값: 보정 키가 게임 조작보다 우선

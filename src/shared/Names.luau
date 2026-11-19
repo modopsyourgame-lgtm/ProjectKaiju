@@ -57,6 +57,7 @@ return {
 		MonsterTier = "MonsterTier", -- Character: 단계(number, 1~)
 		DetectionRange = "DetectionRange", -- Character: 지금 감지 범위(number, studs. 업그레이드·서식지 반영. 5b 감지 공유가 읽는다)
 		MonsterAttackCooldown = "MonsterAttackCooldown", -- Character: 지금 공격 간격(number, 초. 환경·업그레이드 반영. 클라이언트 쿨다운 표시용)
+		MonsterWade = "MonsterWade", -- Character: 육지형 물 건너기 상태(string "Dry" | "River" | "Shallow" | "Deep", Logic/Wading.State). 서버(MonsterService)가 바뀔 때만 쓴다. 클라이언트 괴수 모션(KaijuRigController)이 물속 걷기에 쓴다(표시 전용)
 		MonsterOffWater = "MonsterOffWater", -- Character: 바다형이 육지에 올라와 불이익 중인가(boolean). 아니면 false
 		MonsterAttackSeq = "MonsterAttackSeq", -- Character: 서버가 받아들인 공격 횟수(number, 증가만). 바뀌면 모든 클라이언트가 공격 이펙트를 보여 준다
 		-- 5b단계 감지 공유·항공형 비행(docs/stages/stage-5b.md §5)

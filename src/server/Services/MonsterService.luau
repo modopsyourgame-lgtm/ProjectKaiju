@@ -455,6 +455,7 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 	}
 	body.Env = resolveEnv(body) -- 공급자가 가정한 환경이 아니라 실제 루트 위치로 다시 판정한다
 	body.Wade = resolveWade(body)
+	character:SetAttribute(Names.Attr.MonsterWade, body.Wade) -- 클라이언트 물속 걷기 모션용(D-386)
 	if not Wading.isForbidden(body.Wade) then
 		body.Safe = character:GetPivot()
 	end
@@ -794,6 +795,7 @@ local function envTick()
 			if wade ~= body.Wade then
 				verbose("%s 물 건너기 상태 %s → %s", player.Name, body.Wade, wade)
 				body.Wade = wade
+				body.Character:SetAttribute(Names.Attr.MonsterWade, wade)
 				applyStats(player, body)
 			end
 			local env = resolveEnv(body)

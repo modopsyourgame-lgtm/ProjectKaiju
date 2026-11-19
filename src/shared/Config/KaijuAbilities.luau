@@ -57,13 +57,65 @@ return {
 		ChainSwing = 0.6, -- 임시값: 끝 관절 각도 배율
 		Recoil = 0.33, -- 임시값: 공격 준비 시 반대 방향으로 당기는 정도
 		HingeInset = 0.42, -- 임시값: 부위 중심부터 경계까지 크기 대비 기본 관절 거리 상한
+		Wade = { -- D-386: 물속 걷기(Config.Monster.Wading 규칙과 연동. 서버 Attribute MonsterWade)
+			Sink = 0.1, -- 임시값: 몸 높이 대비 가라앉는 정도
+			Lean = 5, -- 임시값 (도): 몸을 앞으로 숙임
+			LiftBoost = 0.6, -- 임시값: 다리를 더 높이 드는 비율
+			GaitSlow = 0.35, -- 임시값: 걸음 주기가 느려지는 비율
+			TailLift = 10, -- 임시값 (도): 꼬리를 물 위로 든다
+			ShallowFraction = 0.7, -- 임시값: 바다 얕은 띠에서의 물속 걷기 정도
+		},
+		Glide = { -- D-386: 날개를 펴고 활공 / 착륙 / 이륙
+			MinSpeed = 0.55, -- 임시값: 최고 속도 대비 이 비율 이상이어야 활공
+			MaxClimb = 0.1, -- 임시값: 상승 속도 비율이 이 값 이하(오르지 않음)
+			FlapScale = 0.15, -- 임시값: 활공 중 날갯짓 크기 배율
+			Spread = 14, -- 임시값 (도): 활공 중 날개를 활짝 편다
+			TakeoffFlap = 0.8, -- 임시값: 이륙 때 날갯짓이 더 커지는 비율
+			LandFlare = 28, -- 임시값 (도): 착륙 때 날개를 앞으로 모아 제동
+			LandPitch = 12, -- 임시값 (도): 착륙 때 기수를 든다
+		},
+		Flinch = { -- D-386: 피격 반응(Humanoid 체력이 줄 때 클라이언트가 재생)
+			MinFraction = 0.02, -- 임시값: 최대 체력 대비 이 비율 이상 맞아야 반응
+			FullAt = 0.1, -- 임시값: 이 비율 이상이면 최대 세기
+			MinStrength = 0.25, -- 임시값
+			MaxSeconds = 0.7, -- 임시값 (초)
+			Rise = 40, -- 임시값 (1/초): 솟는 속도
+			Decay = 5, -- 임시값 (1/초): 가라앉는 속도
+			Pitch = 9, -- 임시값 (도): 몸이 뒤로 젖혀짐
+			Yaw = 4, -- 임시값 (도)
+			Sink = 0.012, -- 임시값: 몸 높이 대비 움찔
+			Push = 0.01, -- 임시값: 몸 길이 대비 밀림
+			Whip = 0.8, -- 임시값: 머리·꼬리가 휘둘리는 정도
+			JawOpen = 14, -- 임시값 (도)
+		},
+		Death = { -- D-386: 사망(쓰러져 마지막 자세에 머문다)
+			Seconds = 1.6, -- 임시값 (초)
+			Sink = 0.22, -- 임시값: 몸 높이 대비 가라앉는 정도
+			Pitch = 14, -- 임시값 (도)
+			Roll = 70, -- 임시값 (도): 옆으로 쓰러짐
+			Curl = 38, -- 임시값 (도): 다리가 접힘
+			Spread = 10, -- 임시값 (도)
+			Droop = 40, -- 임시값 (도): 머리·날개가 처짐
+			JawOpen = 20, -- 임시값 (도)
+			TailLimp = 25, -- 임시값 (도)
+		},
+		Lod = { -- D-386: 먼 괴수는 모션 갱신을 줄인다(충돌 상자·피격 판정은 그대로)
+			Steps = {
+				{ Distance = 300, Interval = 0 }, -- 임시값: 가까우면 매 프레임
+				{ Distance = 700, Interval = 0.0667 }, -- 임시값: 초당 15번
+				{ Distance = 1400, Interval = 0.2 }, -- 임시값: 초당 5번
+			},
+			BeyondInterval = 0.5, -- 임시값 (초): 그보다 멀면 초당 2번
+		},
 		Profiles = {
 			Charge = {
+				Style = { HeadDip = 2, TailCoil = 0.6 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 1, -- 임시값
 				Weight = 1.15, -- 임시값
 				Action = { Windup = 0.12, Strike = 0.25, Recover = 0.48, Pitch = -16, Reach = 0.062, Lift = -0.018 }, -- 임시값
 			}, -- 임시값
 			Wrap = {
+				Style = { TailCoil = 1.5 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 0.9, -- 임시값
 				Weight = 1, -- 임시값
 				Swim = true,
@@ -78,29 +130,34 @@ return {
 				},
 			}, -- 임시값
 			Dive = {
+				Style = { WingTuck = 1.5, HeadDip = 2 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 1.05, -- 임시값
 				Weight = 0.9, -- 임시값
 				Wings = true,
 				Action = { Windup = 0.15, Strike = 0.28, Recover = 0.5, Pitch = -33, Reach = 0.035, Lift = -0.038 }, -- 임시값
 			}, -- 임시값
 			Slam = {
+				Style = { ArmRaise = 1.4, ArmSlam = -0.8 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 0.67, -- 임시값
 				Weight = 1.35, -- 임시값
 				Action = { Windup = 0.21, Strike = 0.14, Recover = 0.55, Pitch = -24, Reach = 0.02, Lift = -0.034 }, -- 임시값
 			}, -- 임시값
 			Spikes = {
+				Style = { HeadDip = -1, TailCoil = 0.5 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 1.2, -- 임시값
 				Weight = 0.8, -- 임시값
 				Swim = true,
 				Action = { Windup = 0.24, Strike = 0.1, Recover = 0.43, Pitch = 16, Reach = -0.018, Lift = 0.023 }, -- 임시값
 			}, -- 임시값
 			Emp = {
+				Style = { RingBoost = 2 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 0.8, -- 임시값
 				Weight = 0.7, -- 임시값
 				Hover = true,
 				Action = { Windup = 0.23, Strike = 0.12, Recover = 0.58, Pitch = 8, Reach = 0, Lift = 0.046, Roll = 15 }, -- 임시값
 			}, -- 임시값
 			Phase = {
+				Style = { ClothFlare = 1.2 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 0.72, -- 임시값
 				Weight = 0.65, -- 임시값
 				Hover = true,
@@ -115,6 +172,7 @@ return {
 				},
 			}, -- 임시값
 			Mimic = {
+				Style = { Squash = 0.06 }, -- 임시값: 스킬 동작(D-386, Logic/KaijuMotion)
 				Gait = 1.38, -- 임시값
 				Weight = 1.22, -- 임시값
 				Action = { Windup = 0.24, Strike = 0.42, Recover = 0.7, Pitch = -19, Reach = 0, Lift = -0.04 }, -- 임시값

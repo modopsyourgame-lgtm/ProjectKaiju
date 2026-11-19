@@ -13,9 +13,19 @@ local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 local Names = require(Shared:WaitForChild("Names"))
 local MonsterStats = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterStats"))
 local Rig = require(Shared:WaitForChild("Logic"):WaitForChild("KaijuRig"))
+local KaijuJoints = require(Shared:WaitForChild("Logic"):WaitForChild("KaijuJoints"))
+local JointData = require(Shared:WaitForChild("Data"):WaitForChild("KaijuJoints"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 
-local function segmentPivot(root: BasePart, parent: BasePart, part: BasePart): CFrame
+-- 관절 위치: 보정 데이터(Data/KaijuJoints, F8 "관절 보정" 결과)가 있으면 조각 중심에서 크기 비율로 정한 점, 없으면 PivotOffset(모델에 구워진 값), 그것도 없으면 이웃 조각 쪽 가장자리 근처
+local function segmentPivot(monsterId: string, root: BasePart, parent: BasePart, part: BasePart): CFrame
+	local calibrated = (JointData :: any)[monsterId]
+	local fraction = if calibrated ~= nil then calibrated[part.Name] else nil
+	if fraction ~= nil and parent ~= root then
+		local offset = KaijuJoints.localOffset({ part.Size.X, part.Size.Y, part.Size.Z }, fraction)
+		return CFrame.new(part.CFrame:PointToWorldSpace(Vector3.new(offset[1], offset[2], offset[3])))
+			* root.CFrame.Rotation
+	end
 	if part.PivotOffset ~= CFrame.identity then
 		return CFrame.new(part:GetPivot().Position) * root.CFrame.Rotation
 	end
@@ -32,7 +42,7 @@ local function segmentPivot(root: BasePart, parent: BasePart, part: BasePart): C
 	return CFrame.new(part.CFrame:PointToWorldSpace(localPivot)) * root.CFrame.Rotation
 end
 
-local function connectSegments(model: Model, root: BasePart, body: BasePart?)
+local function connectSegments(monsterId: string, model: Model, root: BasePart, body: BasePart?)
 	if model:GetAttribute("IsPlaceholder") ~= false or body == nil or body == root then
 		return
 	end
@@ -63,7 +73,7 @@ local function connectSegments(model: Model, root: BasePart, body: BasePart?)
 		local parent = if part == body then root else (parentName and byName[parentName]) or body
 		local pivot = if part == body or kind == "Ring"
 			then CFrame.new(part:GetPivot().Position) * root.CFrame.Rotation
-			else segmentPivot(root, parent, part)
+			else segmentPivot(monsterId, root, parent, part)
 		local joint = Instance.new("Motor6D")
 		joint.Name = "KaijuSegment"
 		joint.Part0, joint.Part1 = parent, part
@@ -207,7 +217,7 @@ function MonsterBody.create(monsterId: string, stats: MonsterStats.Stats, info: 
 		local root = ensureRoot(made)
 		made.PrimaryPart = root
 		configureParts(made, root)
-		connectSegments(made, root, body)
+		connectSegments(monsterId, made, root, body)
 		local geometry = MonsterStats.geometry(Config.Monster, MonsterBody.measure(made))
 		configureHumanoid(made, stats, geometry)
 		configureAttributes(made, monsterId, stats, info)

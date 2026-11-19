@@ -1,4 +1,8 @@
-"""Name disconnected GLB parts and leave uncertain regions for review."""
+"""Cut kaiju GLBs into named body pieces (D-384).
+
+Template models (Data/KaijuDesign Template, zones in Config/KaijuTemplates) are cut by ratio zones; other models keep the
+older way: name disconnected GLB parts and leave uncertain regions for review.
+"""
 
 import json
 import re
@@ -29,6 +33,71 @@ def detect(body_kind, part, center, size, settings):
     if body_kind == "Sea" and y < settings["Behind"]:
         return "Tail_"
     return None
+
+
+def in_range(value, bounds):
+    return bounds[0] <= value and (value < bounds[1] or (bounds[1] >= 1 and value <= 1))
+
+
+def zone_of(template, t, h, s):
+    """Zone name of a face centre: first matching zone wins, otherwise Body. See Config/KaijuTemplates for the axes."""
+    for zone in template["Zones"]:
+        if zone.get("T") and not in_range(t, zone["T"]):
+            continue
+        if zone.get("H") and not in_range(h, zone["H"]):
+            continue
+        if zone.get("S") and not (zone["S"][0] <= abs(s) <= zone["S"][1]):
+            continue
+        name = zone["Name"].replace("{side}", "L" if s < 0 else "R")
+        split = zone.get("Split")
+        if split:
+            value = {"T": t, "H": h, "S": abs(s)}[split["Axis"]]
+            name = name.replace("{n}", str(1 + sum(1 for edge in split["Edges"] if value >= edge)))
+        return name
+    return "Body"
+
+
+def cut_by_template(part, template, cap):
+    """Split one connected mesh into named pieces by template zones. Only cuts: faces keep their geometry and UV."""
+    mesh = bmesh.new()
+    mesh.from_mesh(part.data)
+    bmesh.ops.triangulate(mesh, faces=list(mesh.faces))
+    mesh.faces.ensure_lookup_table()
+    points = [part.matrix_world @ v.co for v in mesh.verts]
+    lo = Vector(min(p[i] for p in points) for i in range(3))
+    hi = Vector(max(p[i] for p in points) for i in range(3))
+    size, center = hi - lo, (lo + hi) / 2
+    groups = {}
+    for face in mesh.faces:
+        c = part.matrix_world @ face.calc_center_median()
+        t = (c[1] - lo[1]) / max(size[1], 1e-9)  # head end = smallest Y
+        h = (c[2] - lo[2]) / max(size[2], 1e-9)
+        s = (c[0] - center[0]) / max(size[0] / 2, 1e-9)
+        groups.setdefault(zone_of(template, t, h, s), set()).add(face.index)
+    mesh.free()
+    pieces = []
+    for name, keep in sorted(groups.items()):
+        piece_mesh = bmesh.new()
+        piece_mesh.from_mesh(part.data)
+        bmesh.ops.triangulate(piece_mesh, faces=list(piece_mesh.faces))
+        piece_mesh.faces.ensure_lookup_table()
+        bmesh.ops.delete(piece_mesh, geom=[f for f in piece_mesh.faces if f.index not in keep], context="FACES")
+        bmesh.ops.delete(piece_mesh, geom=[v for v in piece_mesh.verts if not v.link_faces], context="VERTS")
+        if cap:
+            boundary = [e for e in piece_mesh.edges if e.is_boundary]
+            if boundary:
+                bmesh.ops.holes_fill(piece_mesh, edges=boundary, sides=2000)
+        data = bpy.data.meshes.new(name)
+        piece_mesh.to_mesh(data)
+        piece_mesh.free()
+        for slot in part.material_slots:
+            data.materials.append(slot.material)
+        obj = bpy.data.objects.new(name, data)
+        obj.matrix_world = part.matrix_world.copy()
+        bpy.context.scene.collection.objects.link(obj)
+        pieces.append(obj)
+    bpy.data.objects.remove(part, do_unlink=True)
+    return pieces
 
 
 def triangulate(part, maximum):
@@ -63,7 +132,7 @@ def separate_connected(part, tolerance):
     bpy.ops.object.mode_set(mode="OBJECT")
 
 
-def prepare(source, model_id, design, settings):
+def prepare(source, model_id, design, settings, templates):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     # glTF can repeat a vertex at UV or normal seams. Merge those copies before
     # separating components so seams do not become detached body segments.
@@ -71,7 +140,23 @@ def prepare(source, model_id, design, settings):
     imported = [o for o in bpy.context.scene.objects if o.type == "MESH"]
     if not imported:
         raise ValueError(f"{source.name}: no mesh")
-    for part in imported:
+    template = templates["Templates"].get(design.get("Template", "Other"), {"Zones": []})
+    zones = json.loads(json.dumps(template.get("Zones", [])))
+    cut_changes = templates.get("CutOverrides")
+    cut_changes = cut_changes.get(model_id, []) if isinstance(cut_changes, dict) else []
+    for change in cut_changes:
+        for zone in zones:
+            if zone["Name"] == change["Zone"]:
+                for axis in ("T", "H", "S"):
+                    if axis in change:
+                        zone[axis] = change[axis]
+    template_name = design.get("Template", "Other")
+    cut_done = False
+    if zones and len(imported) == 1 and not NAME.fullmatch(imported[0].name.split(".")[0]):
+        # one connected mesh: cut it by the template zones (only cuts, no new shapes)
+        cut_by_template(imported[0], {"Zones": zones}, templates.get("Cap", True))
+        cut_done = True
+    for part in ([] if cut_done else imported):
         part.name = part.name.split(".")[0]
         if NAME.fullmatch(part.name):
             continue
@@ -84,7 +169,9 @@ def prepare(source, model_id, design, settings):
     used = {part.name for part in parts if NAME.fullmatch(part.name)}
     unassigned, counts = [], {}
     for i, part in enumerate(parts, 1):
-        if not NAME.fullmatch(part.name):
+        if cut_done:
+            pass  # pieces already carry their template names
+        elif not NAME.fullmatch(part.name):
             prefix = detect(design["Size"], part, center, size, settings)
             if i == 1 and "Body" not in used:
                 prefix = None
@@ -105,7 +192,7 @@ def prepare(source, model_id, design, settings):
             raise ValueError(f"{source.name}: triangle budget in {part.name}")
     bpy.context.scene.name = model_id
     bpy.ops.export_scene.gltf(filepath=str(ROOT / "prepared" / f"{model_id}.glb"), export_format="GLB")
-    return {"Triangles": counts, "Review": unassigned}
+    return {"Template": template_name, "Cut": cut_done, "Triangles": counts, "Review": unassigned}
 
 
 def main():
@@ -120,7 +207,7 @@ def main():
             raise ValueError(f"{source.name}: unknown kaiju ID")
         if model_id in report:
             raise ValueError(f"{source.name}: more than one input for {model_id}")
-        report[model_id] = prepare(source, model_id, designs[model_id], config["KaijuSettings"])
+        report[model_id] = prepare(source, model_id, designs[model_id], config["KaijuSettings"], config["KaijuTemplates"])
     (ROOT / "prepared" / "verification.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(f"{len(report)} kaiju GLBs")
 

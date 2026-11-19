@@ -48,7 +48,25 @@ function Controller.Start(ctx)
 			Special = model:GetAttribute(attr.KaijuAbilitySeq) or 0,
 			ActionAt = -math.huge,
 			UseSpecial = false,
-			Pose = { Time = 0, Phase = 0, Speed = 0, Flight = 0, Swimming = 0, Turn = 0, Climb = 0 },
+			Pose = {
+				Time = 0,
+				Phase = 0,
+				Speed = 0,
+				Flight = 0,
+				Swimming = 0,
+				Turn = 0,
+				Climb = 0,
+				Wade = 0,
+				Glide = 0,
+				Landing = 0,
+				Takeoff = 0,
+			},
+			Accum = 0, -- 거리별 갱신(LOD)에서 쌓인 시간
+			Health = nil,
+			FlinchAt = -math.huge,
+			FlinchStrength = 0,
+			DeathAt = nil,
+			Fx = { Flinch = 0, Death = 0 },
 		}
 		tracked[model] = row
 		local function index(joint)
@@ -87,12 +105,11 @@ function Controller.Start(ctx)
 	end
 	janitor:Add(RunService.PreSimulation:Connect(function(dt)
 		local time = workspace:GetServerTimeNow()
-		local smoothing = Motion.alpha(settings.PoseRate, dt)
 		local rate = settings.BlendRate
 		for model, row in tracked do
 			local root = model.PrimaryPart
 			local human = model:FindFirstChildOfClass("Humanoid")
-			if not root or not human or human.Health <= 0 then
+			if not root or not human then
 				if not row.Resting then
 					restore(row.Joints)
 					row.Resting = true
@@ -100,10 +117,42 @@ function Controller.Start(ctx)
 				continue
 			end
 			row.Resting = false
+			-- 피격 반응·사망 감지(체력 변화는 거리별 갱신으로 건너뛰는 프레임에도 센다)
+			local health = human.Health
+			if row.Health == nil then
+				row.Health = health
+			end
+			if health < row.Health and health > 0 then
+				local fraction = (row.Health - health) / math.max(1, human.MaxHealth)
+				if fraction >= settings.Flinch.MinFraction then
+					local current = Motion.flinch(settings, time - row.FlinchAt, row.FlinchStrength)
+					row.FlinchStrength = math.max(current, Motion.flinchStrength(settings, fraction))
+					row.FlinchAt = time
+				end
+			end
+			row.Health = health
+			if health <= 0 then
+				row.DeathAt = row.DeathAt or time
+			elseif row.DeathAt ~= nil then
+				row.DeathAt = nil
+				row.Pose.Speed = 0
+			end
+			-- 거리별 갱신(LOD): 멀수록 모션을 덜 자주 계산한다. 충돌 상자·피격 판정과 무관하다.
+			local camera = workspace.CurrentCamera
+			local distance = if camera then (camera.CFrame.Position - root.Position).Magnitude else 0
+			local interval = Motion.lodInterval(settings, distance)
+			row.Accum += dt
+			if interval > 0 and row.Accum < interval then
+				continue
+			end
+			local step = row.Accum
+			row.Accum = 0
+			local smoothing = Motion.alpha(settings.PoseRate, step)
+			local dead = row.DeathAt ~= nil
 			local design = Design[model:GetAttribute(attr.MonsterId)]
 			local profile = settings.Profiles[if design then design.Ability else "Charge"]
 			local velocity = root.AssemblyLinearVelocity
-			local speed = Vector3.new(velocity.X, 0, velocity.Z).Magnitude
+			local speed = if dead then 0 else Vector3.new(velocity.X, 0, velocity.Z).Magnitude
 			local size = model:GetAttribute(attr.MonsterBodySize) or root.Size
 			local flying = model:GetAttribute(attr.MonsterFlying) == true
 			local maximum = if flying
@@ -113,15 +162,23 @@ function Controller.Start(ctx)
 			local swimming = profile.Swim and model:GetAttribute(attr.MonsterOffWater) ~= true
 			local pose = row.Pose
 			pose.Time = time
-			pose.Speed = Motion.intensity(pose.Speed, speed, maximum, dt, settings)
-			pose.Flight = Motion.blend(pose.Flight, if airborne then 1 else 0, rate, dt)
-			pose.Swimming = Motion.blend(pose.Swimming, if swimming then 1 else 0, rate, dt)
+			pose.Speed = Motion.intensity(pose.Speed, speed, maximum, step, settings)
+			pose.Flight = Motion.blend(pose.Flight, if airborne then 1 else 0, rate, step)
+			pose.Swimming = Motion.blend(pose.Swimming, if swimming then 1 else 0, rate, step)
 			local turn = math.clamp(root.AssemblyAngularVelocity.Y / settings.TurnSpeed, -1, 1)
-			pose.Turn = Motion.blend(pose.Turn, turn, rate, dt)
-			pose.Climb = Motion.blend(pose.Climb, math.clamp(velocity.Y / math.max(1, maximum), -1, 1), rate, dt)
+			pose.Turn = Motion.blend(pose.Turn, turn, rate, step)
+			pose.Climb = Motion.blend(pose.Climb, math.clamp(velocity.Y / math.max(1, maximum), -1, 1), rate, step)
+			pose.Wade =
+				Motion.blend(pose.Wade, Motion.wadeTarget(settings, model:GetAttribute(attr.MonsterWade)), rate, step)
+			local glide = Motion.glideTarget(settings, airborne, speed / math.max(1, maximum), pose.Climb)
+			pose.Glide = Motion.blend(pose.Glide, if dead then 0 else glide, rate, step)
+			pose.Landing, pose.Takeoff = Motion.flightPhases(pose.Flight, airborne)
 			local stride = speed / math.max(1, size.Y * settings.StrideHeightRatio) * (1 - pose.Swimming)
 			local swim = settings.SwimHz * pose.Speed * pose.Swimming
-			pose.Phase = (pose.Phase + (stride + swim) * profile.Gait * dt * 2 * math.pi) % (2 * math.pi)
+			pose.Phase = (
+				pose.Phase
+				+ (stride + swim) * profile.Gait * (1 - pose.Wade * settings.Wade.GaitSlow) * step * 2 * math.pi
+			) % (2 * math.pi)
 			local melee = model:GetAttribute(attr.MonsterAttackSeq) or 0
 			local special = model:GetAttribute(attr.KaijuAbilitySeq) or 0
 			if special ~= row.Special or melee ~= row.Melee then
@@ -130,13 +187,18 @@ function Controller.Start(ctx)
 			end
 			local action = if row.UseSpecial then profile.Action else settings.Melee
 			local impact = Motion.action(settings, action, time - row.ActionAt)
-			local body = Motion.body(settings, profile, pose, action, impact)
+			local fx = row.Fx
+			fx.Flinch = Motion.flinch(settings, time - row.FlinchAt, row.FlinchStrength)
+			fx.Death = if dead then Motion.death(settings, time - row.DeathAt) else 0
+			local style = if row.UseSpecial and not dead then profile.Style else nil
+			local body = Motion.body(settings, profile, pose, action, impact, fx)
 			local overall = CFrame.new(body[1] * size.X, body[2] * size.Y, body[3] * size.Z)
 				* CFrame.Angles(math.rad(body[4]), math.rad(body[5]), math.rad(body[6]))
 			for joint, data in row.Joints do
 				local target = overall
 				if data.Kind ~= "Body" then
-					local a = Motion.segment(settings, pose, data.Kind, data.Index, data.Side, data.Depth, impact)
+					local a =
+						Motion.segment(settings, pose, data.Kind, data.Index, data.Side, data.Depth, impact, fx, style)
 					target = CFrame.Angles(math.rad(a[1]), math.rad(a[2]), math.rad(a[3]))
 				end
 				data.Current = data.Current:Lerp(data.Base * target, smoothing)

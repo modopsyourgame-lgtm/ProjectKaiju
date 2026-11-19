@@ -20,7 +20,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
 local ProjectileLook = require(Shared:WaitForChild("Logic"):WaitForChild("ProjectileLook"))
-local VehicleWeaponData = require(Shared:WaitForChild("Data"):WaitForChild("VehicleWeapons"))
+-- 실제 게임의 무기 ID 는 장비별로 확장된다(예: VWpn_TankCannon_T1_Tank_1). 확장 표는 EquipmentData.Weapons 에만 있고 Data/VehicleWeapons 는 기본 ID 만 가진다(D-387).
+local VehicleWeaponData = require(Shared:WaitForChild("EquipmentData")).Weapons
 
 export type Options = {
 	Config: any, -- 집계 Config. Projectile.Client · VehicleWeapons 를 읽는다

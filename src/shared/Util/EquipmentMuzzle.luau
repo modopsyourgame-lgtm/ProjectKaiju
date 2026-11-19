@@ -65,8 +65,18 @@ function EquipmentMuzzle.apply(
 		local hinge = Vector3.new(center.X, low.Y, high.Z)
 		tip = hinge + CFrame.Angles(math.rad(launcher.Pitch), 0, 0):VectorToWorldSpace(tip - hinge)
 	elseif turret then
-		model:SetAttribute(Names.Attr.EquipmentMuzzleYaw, pose.point(Vector3.new(table.unpack(turret.YawPivot))))
-		model:SetAttribute(Names.Attr.EquipmentMuzzlePitch, pose.point(Vector3.new(table.unpack(turret.PitchPivot))))
+		-- 회전축은 보정 도구가 "정규화 값"으로 저장한다. 클라이언트 외형(Rig.attach)과 똑같이 정규화 값 x Rig.scale 을 회전·늘림·들림에 넣어야 같은 점이 된다.
+		-- (D-387: 이전에는 pose.point 에 정규화 값을 그대로 넣어 회전축이 차체 중심 근처로 줄어들었고, 포탑이 돌면 탄이 포신 옆에서 나왔다.)
+		local ok, factor = pcall(Rig.scale, id, length, yaw or 0, roll, pitch)
+		if ok and type(factor) == "number" and factor == factor and factor > 0 then
+			local rotation = Visual.rotation(yaw, roll, pitch)
+			local function axis(point: { number }): Vector3
+				return rotation:VectorToWorldSpace(Vector3.new(table.unpack(point)) * factor) * pose.Stretch
+					+ Vector3.yAxis * pose.Lift
+			end
+			model:SetAttribute(Names.Attr.EquipmentMuzzleYaw, axis(turret.YawPivot))
+			model:SetAttribute(Names.Attr.EquipmentMuzzlePitch, axis(turret.PitchPivot))
+		end
 	end
 	model:SetAttribute(Names.Attr.EquipmentMuzzle, tip)
 end

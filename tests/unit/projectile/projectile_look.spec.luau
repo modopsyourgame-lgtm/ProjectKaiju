@@ -110,6 +110,100 @@ return function(t)
 		end)
 	end)
 
+	t.describe(
+		"실제 게임의 확장 무기 ID(D-387): 장비별로 늘어난 ID 도 전부 탄 모양에 연결된다",
+		function()
+			-- 게임에서는 무기 ID 가 장비마다 확장된다(예: VWpn_TankCannon_T1_Tank_1). 기본 ID 만 검사하면 놓친다 — Studio 에서 모든 탄이 회색 상자로 나온 원인이었다.
+			local rules = t.load("shared/Logic/Equipment")
+			local roster = t.load("shared/Data/EquipmentRoster")
+			local vehicles = t.load("shared/Data/Vehicles")
+			local rifles = t.load("shared/Data/Weapons")
+			local util = t.load("shared/Util/TableUtil")
+			local registry = rules.registries(roster, vehicles, rifles, VehicleWeaponData)
+			local config = {}
+			for _, name in
+				{ "Equipment", "Shop", "Strings", "Weapons", "Vehicle", "Aircraft", "Ship", "VehicleWeapons" }
+			do
+				config[name] = util.deepCopy(t.load("shared/Config/" .. name))
+			end
+			rules.extendConfig(config, roster, vehicles)
+
+			t.test(
+				"확장 표의 모든 무기 ID 가 탄 모양 계획을 가진다(회색 상자로 되돌아가는 무기 없음)",
+				function()
+					local total, extended = 0, 0
+					for _, weaponId in registry.Weapons.List do
+						local plan = ProjectileLook.forId(look, weaponId, registry.Weapons.Info, config.VehicleWeapons)
+						expect(plan).never.toBeNil()
+						total += 1
+						if VehicleWeaponData.Info[weaponId] == nil then
+							extended += 1
+						end
+					end
+					expect(extended > 20).toBe(true) -- 확장 ID 가 실제로 많이 있다
+					expect(total >= #VehicleWeaponData.List + extended).toBe(true)
+				end
+			)
+
+			t.test("모든 차량의 모든 무기 슬롯 ID(확장 포함)가 탄 모양을 가진다", function()
+				local slots = 0
+				for vehicleId, info in registry.Vehicles.Info do
+					for _, slot in info.Weapons or {} do
+						local plan =
+							ProjectileLook.forId(look, slot.WeaponId, registry.Weapons.Info, config.VehicleWeapons)
+						if plan == nil then
+							error(
+								vehicleId
+									.. " 의 무기 "
+									.. slot.WeaponId
+									.. " 가 탄 모양에 연결되지 않았다"
+							)
+						end
+						slots += 1
+					end
+				end
+				expect(slots > 30).toBe(true)
+			end)
+
+			t.test(
+				"확장 ID 의 구경·종류는 기본 무기와 같다(전차 포탄은 포탄, 미사일은 미사일)",
+				function()
+					local tank = ProjectileLook.forId(
+						look,
+						"VWpn_TankCannon_T1_Tank_1",
+						registry.Weapons.Info,
+						config.VehicleWeapons
+					)
+					expect(tank.Ammo).toBe("Shell")
+					expect(tank.Diameter).toBeNear(planOf("VWpn_TankCannon_T1").Diameter, 1e-9)
+					local missile = ProjectileLook.forId(
+						look,
+						"VWpn_Missile_T1_Launcher_1",
+						registry.Weapons.Info,
+						config.VehicleWeapons
+					)
+					expect(missile.Ammo).toBe("GuidedMissile")
+					expect(missile.Smoke).never.toBeNil()
+				end
+			)
+
+			t.test(
+				"확장 표가 없어도 확장 ID 에서 기본 ID 를 되돌려 같은 모양을 준다(안전망)",
+				function()
+					expect(ProjectileLook.baseWeaponId("VWpn_TankCannon_T1_Tank_1")).toBe("VWpn_TankCannon_T1")
+					expect(ProjectileLook.baseWeaponId("VWpn_RocketPod_T1_Helicopter_3")).toBe("VWpn_RocketPod_T1")
+					expect(ProjectileLook.baseWeaponId("VWpn_TankCannon_T1")).toBe("VWpn_TankCannon_T1")
+					expect(ProjectileLook.baseWeaponId("AntiAir_Shell_T1")).toBe("AntiAir_Shell_T1")
+					local plan =
+						ProjectileLook.forId(look, "VWpn_TankCannon_T1_Tank_9", VehicleWeaponData.Info, VehicleWeapons)
+					expect(plan).never.toBeNil()
+					expect(plan.Ammo).toBe("Shell")
+					expect(ProjectileLook.forId(look, "VWpn_Nope_T1_Tank_1", VehicleWeaponData.Info, VehicleWeapons)).toBeNil()
+				end
+			)
+		end
+	)
+
 	t.describe("차량 무기가 아닌 투사체(방공포탄)", function()
 		t.test(
 			"Config.AntiAir 의 방공포탄 ID 도 탄 모양을 가진다(노란 네모로 나오지 않는다)",

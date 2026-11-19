@@ -518,6 +518,98 @@ return function(t)
 		end)
 	end)
 
+	t.describe("실제 게임의 확장 무기 ID(D-387): 회색 상자가 하나도 나오지 않는다", function()
+		-- Studio 증상: 게임의 무기 ID 는 장비별로 확장되는데(VWpn_TankCannon_T1_Tank_1) 기본 ID 표만 보던 탄 모양 코드가 모든 탄을 회색 상자(VisualSize)로 되돌렸다.
+		-- 시험 세계의 Config.VehicleWeapons 는 기본 ID 만 가진다. 게임처럼 확장 ID 를 (기본 무기 복사본으로) 더해 준다.
+		local function extendedWorld()
+			return newWorld(function(config)
+				for _, case in
+					{
+						{ "VWpn_TankCannon_T1_Tank_1", "VWpn_TankCannon_T1" },
+						{ "VWpn_Artillery_T1_Artillery_1", "VWpn_Artillery_T1" },
+						{ "VWpn_Missile_T1_Launcher_1", "VWpn_Missile_T1" },
+						{ "VWpn_MachineGun_T1_Apc_1", "VWpn_MachineGun_T1" },
+						{ "VWpn_RocketPod_T1_Helicopter_1", "VWpn_RocketPod_T1" },
+						{ "VWpn_AutoCannon_T1_Fighter_1", "VWpn_AutoCannon_T1" },
+					}
+				do
+					config.VehicleWeapons[case[1]] = config.VehicleWeapons[case[2]]
+				end
+			end)
+		end
+
+		local EXTENDED = {
+			{ "VWpn_TankCannon_T1_Tank_1", "Shell" },
+			{ "VWpn_Artillery_T1_Artillery_1", "Shell" },
+			{ "VWpn_Missile_T1_Launcher_1", "GuidedMissile" },
+			{ "VWpn_MachineGun_T1_Apc_1", "Tracer_Rifle" },
+			{ "VWpn_RocketPod_T1_Helicopter_1", "Rocket" },
+			{ "VWpn_AutoCannon_T1_Fighter_1", "Tracer_Cannon" },
+		}
+
+		t.test("확장 ID 로 Spawned 를 받아도 탄 종류 모양이 나오고 회색 상자는 없다", function()
+			for index, case in EXTENDED do
+				local world = extendedWorld()
+				world.sendProjectileSpawned({ Id = index, WeaponId = case[1], Origin = Vector3.new(0, 5, 0) })
+				local root = partsNamed(world, "Projectile")[1]
+				expect(root).never.toBeNil()
+				expect(root.Transparency).toBe(1) -- 뿌리는 눈에 안 보인다
+				expect(#root:GetChildren() >= 1).toBe(true) -- 종류별 파트가 붙어 있다(예전 회색 상자는 자식이 없었다)
+				local visible = 0
+				for _, child in root:GetChildren() do
+					if child:IsA("BasePart") then
+						visible += 1
+					end
+				end
+				expect(visible >= 1).toBe(true)
+				local first = root:GetChildren()[1]
+				if case[2] == "Shell" or case[2] == "GuidedMissile" or case[2] == "Rocket" then
+					expect(root:FindFirstChild("Body")).never.toBeNil()
+					expect(root:FindFirstChild("Nose1")).never.toBeNil()
+				else
+					expect(root:FindFirstChild("Tracer")).never.toBeNil()
+				end
+				expect(first).never.toBeNil()
+			end
+		end)
+
+		t.test("확장 ID 미사일·로켓은 연기 장치를 단다", function()
+			local world = extendedWorld()
+			world.sendProjectileSpawned({
+				Id = 1,
+				WeaponId = "VWpn_Missile_T1_Launcher_1",
+				Origin = Vector3.new(0, 5, 0),
+			})
+			world.sendProjectileSpawned({
+				Id = 2,
+				WeaponId = "VWpn_RocketPod_T1_Helicopter_1",
+				Origin = Vector3.new(0, 5, 0),
+			})
+			for _, root in partsNamed(world, "Projectile") do
+				expect(root:FindFirstChild("Smoke")).never.toBeNil()
+			end
+		end)
+
+		t.test(
+			"서버는 보이는 투사체 Instance 를 만들지 않는다(Fx 폴더의 클라이언트 표시만 보인다)",
+			function()
+				local world = extendedWorld()
+				world.sendProjectileSpawned({
+					Id = 1,
+					WeaponId = "VWpn_TankCannon_T1_Tank_1",
+					Origin = Vector3.new(0, 5, 0),
+				})
+				local outside = 0
+				for _, child in world.workspace:GetChildren() do
+					if child.Name == "Projectile" or child.Name == "Shell" then
+						outside += 1
+					end
+				end
+				expect(outside).toBe(0) -- 탄 파트는 Workspace/ProjectileFx 폴더 안에만 있다
+			end
+		)
+	end)
+
 	t.describe("탄 모양 풀(D-382): 발사마다 Instance 를 새로 만들지 않는다", function()
 		t.test("Ended 로 거둔 탄 모양이 다음 Spawned 에 그대로 다시 나온다(같은 무기)", function()
 			local world = newWorld()

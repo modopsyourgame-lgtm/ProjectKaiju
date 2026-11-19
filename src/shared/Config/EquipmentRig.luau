@@ -123,6 +123,10 @@ return {
 	MaxGroups = 16, -- 임시값: 외형 하나의 독립 회전 중심 수
 	MaxParts = 300, -- 임시값: 저장 검증 한도
 	MaxPivotOffset = 2, -- 임시값: 원본 최대 수평 길이에 대한 비율
+	Muzzle = { -- D-387: 탄 발사 위치·방향 시험(tests/unit/vehicle/turret_muzzle_geometry.spec)
+		MaxTipError = 0.05, -- 임시값 (studs): 서버가 정한 발사 위치와 클라이언트 외형 포신 끝(회전 반영)의 허용 거리
+		MaxAxisAngle = 8, -- 임시값 (도): 발사 방향과 외형 포신 방향의 허용 각도
+	},
 	BarrelRatio = 5, -- 임시값: 포신 길이 / 두께
 	BarrelMinLength = 0.12, -- 임시값: 전체 길이에 대한 최소 포신 길이
 	BarrelMaxLength = 0.65, -- 임시값

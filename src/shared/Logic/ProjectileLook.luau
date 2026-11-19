@@ -314,10 +314,30 @@ end
 
 -- 무기 ID 하나 → 모양 계획. 차량 무기는 Data/VehicleWeapons.Info(infoTable)+Config.VehicleWeapons(weaponTable)에서,
 -- 차량 무기가 아닌 투사체(방공포탄 등)는 look.Others[ID] = { Ammo, Caliber } 에서 찾는다. 어느 쪽에도 없으면 nil.
+-- 장비별로 확장된 무기 ID(<기본 ID>_<그룹>_<단계>, 예: VWpn_TankCannon_T1_Tank_1)에서 기본 ID(VWpn_TankCannon_T1)를 돌려준다. 확장이 아니면 그대로.
+function ProjectileLook.baseWeaponId(weaponId: string): string
+	local base = weaponId:match("^(.-)_%a+_%d+$")
+	if base ~= nil and base:match("^VWpn_") ~= nil then
+		return base
+	end
+	return weaponId
+end
+
 function ProjectileLook.forId(look: any, weaponId: string, infoTable: any, weaponTable: any): Plan?
 	local info = if type(infoTable) == "table" then infoTable[weaponId] else nil
+	local weaponCfg = if type(weaponTable) == "table" then weaponTable[weaponId] else nil
+	if info == nil and type(infoTable) == "table" then
+		-- 확장 표에 없으면 기본 ID 의 정보·구경을 쓴다(D-387: 확장 ID 가 회색 상자로 되돌아가던 원인의 안전망)
+		local base = ProjectileLook.baseWeaponId(weaponId)
+		if base ~= weaponId then
+			info = infoTable[base]
+			if weaponCfg == nil and type(weaponTable) == "table" then
+				weaponCfg = weaponTable[base]
+			end
+		end
+	end
 	if info ~= nil then
-		return ProjectileLook.forWeapon(look, info, if type(weaponTable) == "table" then weaponTable[weaponId] else nil)
+		return ProjectileLook.forWeapon(look, info, weaponCfg)
 	end
 	local others = look.Others
 	local other = if type(others) == "table" then others[weaponId] else nil

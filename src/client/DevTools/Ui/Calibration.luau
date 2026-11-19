@@ -14,12 +14,16 @@ local Grip = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentGrip"))
 local GripData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentGrips"))
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local TurretEditor = require(script.Parent:WaitForChild("TurretEditor"))
-local TurretData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRigs"))
 local TourStage = require(script.Parent:WaitForChild("TourStage"))
 local settings = Config.Debug.DevTools.Calibration
 
 local Rotation = require(Shared:WaitForChild("Logic"):WaitForChild("EquipmentRotation"))
 local Calibration = {}
+
+local function supportsTurret(id)
+	local entry = EquipmentData.ById[id]
+	return entry ~= nil and Config.EquipmentRig.Groups[entry.Group] == true
+end
 
 function Calibration.new(player, updateTour, tourHudHeight)
 	local queue =
@@ -125,7 +129,7 @@ function Calibration.new(player, updateTour, tourHudHeight)
 			active.Marker.CFrame = body.CFrame * CFrame.new(active.Positions[active.Seats[active.Index]])
 		end
 	end
-	local function selectVehicle()
+	local function selectVehicle(eligible)
 		local character = player.Character
 		local origin = character and character:GetPivot().Position
 		local nearest, distance = nil, settings.SelectionDistance
@@ -136,6 +140,7 @@ function Calibration.new(player, updateTour, tourHudHeight)
 					and model.PrimaryPart
 					and model:GetAttribute(Names.Attr.OwnerUserId) == player.UserId
 					and type(model:GetAttribute(Names.Attr.EquipmentAppearance)) == "string"
+					and (not eligible or eligible(model:GetAttribute(Names.Attr.EquipmentAppearance)))
 				then
 					local delta = (model.PrimaryPart.Position - origin).Magnitude
 					if delta < distance then
@@ -256,8 +261,8 @@ function Calibration.new(player, updateTour, tourHudHeight)
 		return source .. " · 소총 미리보기"
 	end
 
-	local function begin()
-		local vehicle = selectVehicle()
+	local function begin(vehicle)
+		vehicle = vehicle or selectVehicle()
 		if not vehicle then
 			local rifle = startRifle(player.Character)
 			if rifle then
@@ -508,11 +513,20 @@ function Calibration.new(player, updateTour, tourHudHeight)
 			stopEditor()
 			return "포탑 지정 종료"
 		end
-		if not active then
-			return "장비 보정을 먼저 여세요"
-		end
-		if not TurretData[active.Id] or TurretData[active.Id].Groups == nil then
-			return "포탑 보정 대상이 아닙니다"
+		if not active or not supportsTurret(active.Id) then
+			local entry = if active then EquipmentData.ById[active.Id] else nil
+			if entry and entry.Group == "Launcher" then
+				return "미사일 발사관은 포탑 지정 메뉴에서 보정할 수 없습니다"
+			end
+			local vehicle = selectVehicle(supportsTurret)
+			if not vehicle then
+				return "외형이 있는 전차·장갑차·자주포·함선을 소환하고 가까이 가세요"
+			end
+			stop()
+			local message = begin(vehicle)
+			if not active then
+				return message
+			end
 		end
 		local skin, anchor
 		if active.Preview then
@@ -536,6 +550,9 @@ function Calibration.new(player, updateTour, tourHudHeight)
 		end
 		local entry = EquipmentData.ById[active.Id]
 		local template = EquipmentVisual.template(entry.Group, active.Id)
+		if not template then
+			return "장비 외형을 불러오는 중입니다. 다시 시도하세요"
+		end
 		editor = TurretEditor.new(
 			template,
 			skin,

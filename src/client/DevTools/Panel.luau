@@ -133,24 +133,33 @@ local function openPanel()
 		TextSize = 14,
 	})
 	local progressText = ""
-	local calibration = Calibration.new(player, function(entry, index, count, saved, message)
-		local wasVisible = tour.Visible
-		tour.Visible = entry ~= nil
-		if entry then
-			panel.Visible = false
-			progressText = string.format(
-				"%s · %s · %d/%d · %s",
-				entry.Model.Name,
-				table.concat(entry.Uses, ", "),
-				index,
-				count,
-				if saved then "저장됨" else "미저장"
-			)
-			tourTitle.Text = if message then progressText .. "\n" .. message else progressText
-		elseif wasVisible then
+	local rigBar, rigTitle
+	local calibration = Calibration.new(
+		player,
+		function(entry, index, count, saved, message)
+			local wasVisible = tour.Visible
+			tour.Visible = entry ~= nil
+			if entry then
+				panel.Visible = false
+				progressText = string.format(
+					"%s · %s · %d/%d · %s",
+					entry.Model.Name,
+					table.concat(entry.Uses, ", "),
+					index,
+					count,
+					if saved then "저장됨" else "미저장"
+				)
+				tourTitle.Text = if message then progressText .. "\n" .. message else progressText
+			elseif wasVisible then
+				panel.Visible = true
+			end
+		end,
+		tourHeight + tourCfg.HudGap,
+		function()
+			rigBar.Visible = false
 			panel.Visible = true
 		end
-	end, tourHeight + tourCfg.HudGap)
+	)
 	local controls = {
 		{
 			"이전",
@@ -219,7 +228,6 @@ local function openPanel()
 	end, function()
 		calibration.setFreeCamera(false)
 	end)
-	local rigBar, rigTitle
 	local reviewBar, quality
 	local comparing = false
 	local function toggle()
@@ -232,6 +240,10 @@ local function openPanel()
 			return
 		end
 		if rigBar and rigBar.Visible then
+			if calibration.isTurretTour() then
+				calibration.stop()
+				return
+			end
 			calibration.turret()
 			rigBar.Visible = false
 			panel.Visible = true
@@ -385,7 +397,8 @@ local function openPanel()
 			return
 		end
 		if rigBar and rigBar.Visible then
-			rigTitle.Text = message
+			local progress = calibration.turretProgress()
+			rigTitle.Text = if progress then progress .. "\n" .. message else message
 			return
 		end
 		if tour.Visible then
@@ -395,15 +408,18 @@ local function openPanel()
 		status.TextColor3 = Color3.new(1, 1, 1)
 		status.Text = message
 	end
+	local rigEditHeight = tourCfg.HeaderHeight + cfg.RowHeight
+	local rigTourHeight = rigEditHeight + cfg.RowHeight + cameraRow
 	rigBar = make("Frame", gui, {
 		Name = "RigCalibration",
 		Visible = false,
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = UDim2.fromScale(0.5, 0),
-		Size = UDim2.new(1, 0, 0, tourCfg.HeaderHeight + cfg.RowHeight),
+		Size = UDim2.new(0.96, 0, 0, rigEditHeight),
+		ClipsDescendants = true,
 		BackgroundColor3 = Color3.fromRGB(25, 28, 35),
 	})
-	make("UISizeConstraint", rigBar, { MaxSize = Vector2.new(tourCfg.HudWidth, tourCfg.HeaderHeight + cfg.RowHeight) })
+	make("UISizeConstraint", rigBar, { MaxSize = Vector2.new(tourCfg.HudWidth, rigTourHeight) })
 	rigTitle = make("TextLabel", rigBar, {
 		Size = UDim2.new(1, 0, 0, tourCfg.HeaderHeight),
 		BackgroundTransparency = 1,
@@ -433,6 +449,10 @@ local function openPanel()
 		{
 			"저장",
 			function()
+				if calibration.isTurretTour() then
+					showCalibration(calibration.save())
+					return
+				end
 				rigBar.Visible = false
 				local message = calibration.save()
 				if not tour.Visible then
@@ -443,11 +463,7 @@ local function openPanel()
 		},
 		{
 			"종료",
-			function()
-				calibration.turret()
-				rigBar.Visible = false
-				panel.Visible = true
-			end,
+			toggle,
 		},
 	}
 	for i, item in rigActions do
@@ -455,6 +471,28 @@ local function openPanel()
 			Position = UDim2.new((i - 1) / #rigActions, 0, 0, tourCfg.HeaderHeight),
 			Size = UDim2.new(1 / #rigActions, -1, 0, cfg.RowHeight),
 		})
+	end
+	for column, label in { "이전 장비 (B)", "다음 장비 (N)" } do
+		button(rigBar, label, function()
+			showCalibration(calibration.stepTour(if column == 1 then -1 else 1))
+		end, {
+			Position = UDim2.new((column - 1) / 2, 0, 0, rigEditHeight),
+			Size = UDim2.new(0.5, -1, 0, cfg.RowHeight),
+		})
+	end
+	cameraControls(rigBar, rigEditHeight + cfg.RowHeight, "자유 카메라", function()
+		calibration.setFreeCamera(true)
+	end, function()
+		calibration.setFreeCamera(false)
+	end)
+	local function showRigEditor(message)
+		if calibration.isTurretEditing() or calibration.isTurretTour() then
+			panel.Visible = false
+			tour.Visible = false
+			rigBar.Size = UDim2.new(0.96, 0, 0, if calibration.isTurretTour() then rigTourHeight else rigEditHeight)
+			rigBar.Visible = true
+		end
+		showCalibration(message)
 	end
 	Input.InputBegan:Connect(function(input, consumed)
 		if
@@ -475,8 +513,10 @@ local function openPanel()
 			return
 		end
 		local key = input.KeyCode.Name
-		if tour.Visible and (key == "N" or key == "B") then
-			calibration.stepTour(if key == "N" then 1 else -1)
+		if (tour.Visible or calibration.isTurretTour()) and (key == "N" or key == "B") then
+			showCalibration(calibration.stepTour(if key == "N" then 1 else -1))
+		elseif rigBar.Visible then
+			return
 		elseif key == "Minus" or key == "Equals" then
 			local message = calibration.scale(if key == "Minus" then -1 else 1, true)
 			if message then
@@ -632,7 +672,8 @@ local function openPanel()
 		function(_, state, input)
 			if
 				not calibration.isActive()
-				or (not panel.Visible and not tour.Visible and not rigBar.Visible)
+				or rigBar.Visible
+				or (not panel.Visible and not tour.Visible)
 				or Input:GetFocusedTextBox()
 			then
 				return Enum.ContextActionResult.Pass
@@ -791,13 +832,7 @@ local function openPanel()
 
 	local fitTurret = row()
 	action(fitTurret, "포탑 지정 시작/종료", 1, 3, function()
-		local message = calibration.turret()
-		if message:find("포탑 %d") then
-			panel.Visible = false
-			tour.Visible = false
-			rigBar.Visible = true
-		end
-		showCalibration(message)
+		showRigEditor(calibration.turret())
 	end)
 	action(fitTurret, "부품/회전 중심", 2, 3, function()
 		showCalibration(calibration.turretMode())
@@ -806,8 +841,11 @@ local function openPanel()
 		showCalibration(calibration.turretGroup())
 	end)
 	local rigPreview = row()
-	action(rigPreview, "포탑 회전 미리보기", 1, 1, function()
+	action(rigPreview, "포탑 회전 미리보기", 1, 2, function()
 		showCalibration(calibration.turretPreview())
+	end)
+	action(rigPreview, "포탑 보정 순회", 2, 2, function()
+		showRigEditor(calibration.startTurretTour())
 	end)
 	local segments = require(script.Parent.Ui.KaijuSegments).new(player)
 	local kaijuRow = row()

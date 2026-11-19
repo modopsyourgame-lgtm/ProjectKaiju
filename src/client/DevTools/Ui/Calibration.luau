@@ -7,6 +7,7 @@ local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local EquipmentData = require(Shared:WaitForChild("EquipmentData"))
 local EquipmentVisual = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentVisual"))
+local Rig = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentRig"))
 local Names = require(Shared:WaitForChild("Names"))
 local Roster = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentRoster"))
 local AutoYaw = EquipmentData.VisualYaws
@@ -25,9 +26,11 @@ local function supportsTurret(id)
 	return entry ~= nil and Config.EquipmentRig.Groups[entry.Group] == true
 end
 
-function Calibration.new(player, updateTour, tourHudHeight)
-	local queue =
+function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
+	local directionQueue =
 		Equipment.calibrationQueue(Roster, EquipmentData.Appearances, AutoYaw, Config.EquipmentCorrections, GripData)
+	local queue = directionQueue
+	local turretTour = false
 	local sessionValues = {}
 	local index
 	local active
@@ -43,7 +46,7 @@ function Calibration.new(player, updateTour, tourHudHeight)
 	end
 	local function showTour(message)
 		if updateTour then
-			local entry = index and queue[index]
+			local entry = not turretTour and index and queue[index] or nil
 			updateTour(
 				entry,
 				index,
@@ -114,7 +117,13 @@ function Calibration.new(player, updateTour, tourHudHeight)
 	local function stop()
 		clearPreview()
 		index = nil
+		local endedTurretTour = turretTour
+		turretTour = false
+		queue = directionQueue
 		showTour()
+		if endedTurretTour and onTurretTourEnded then
+			onTurretTourEnded()
+		end
 	end
 	local function show()
 		if active.Preview then
@@ -381,7 +390,7 @@ function Calibration.new(player, updateTour, tourHudHeight)
 			end
 		end)
 		showTour()
-		return model.Name .. " · " .. angles()
+		return model.Name .. " · " .. angles(), true
 	end
 
 	local api = {
@@ -412,10 +421,20 @@ function Calibration.new(player, updateTour, tourHudHeight)
 		end
 		local target = index + direction
 		if target < 1 or target > #queue then
+			if turretTour then
+				if target < 1 then
+					return "첫 장비입니다"
+				end
+				stop()
+				return "포탑 보정 순회를 마쳤습니다"
+			end
 			showTour(if target < 1 then "첫 모델입니다" else "마지막 모델입니다")
 			return nil
 		end
-		previewAt(target)
+		local message, opened = previewAt(target)
+		if turretTour then
+			return if opened then api.turret() else message
+		end
 		return nil
 	end
 	function api.toggle()
@@ -566,6 +585,39 @@ function Calibration.new(player, updateTour, tourHudHeight)
 		)
 		return editor:Status()
 	end
+	function api.isTurretTour()
+		return turretTour
+	end
+	function api.isTurretEditing()
+		return editor ~= nil
+	end
+	function api.turretProgress()
+		if not turretTour or not index then
+			return nil
+		end
+		local entry = queue[index]
+		return string.format("%s · %d/%d · %s", entry.Model.Name, index, #queue, table.concat(entry.Uses, ", "))
+	end
+	function api.startTurretTour()
+		stop()
+		local pending = Equipment.turretCalibrationQueue(Roster, EquipmentData.Appearances, function(entry)
+			local vehicle = EquipmentData.Vehicles.Info[entry.Id]
+			return supportsTurret(entry.Id) and vehicle ~= nil and vehicle.TurretPart ~= nil
+		end, function(modelId)
+			local saved = sessionValues[modelId]
+			return if saved and saved.Rig then saved.Rig else Rig.definition(modelId)
+		end)
+		if #pending == 0 then
+			return "포신 보정이 남은 외형이 없습니다"
+		end
+		queue, turretTour = pending, true
+		local message, opened = previewAt(1)
+		if not opened then
+			stop()
+			return message
+		end
+		return api.turret()
+	end
 	function api.turretMode()
 		return if editor then editor:NextMode() else "포탑 지정을 먼저 여세요"
 	end
@@ -599,16 +651,20 @@ function Calibration.new(player, updateTour, tourHudHeight)
 		values.Rig = if editor
 			then editor:Values()
 			else active.EditedRig or (sessionValues[active.Id] or Config.EquipmentCorrections[active.Id] or {}).Rig
+		if turretTour and not Equipment.hasPrimaryBarrel(values.Rig) then
+			return "첫 번째 포탑의 포신을 빨간색으로 지정한 뒤 저장하세요"
+		end
 		if active.Marker then
 			values.Seats = active.Changed
 		end
-		stopEditor()
+		if not turretTour then
+			stopEditor()
+		end
 		print("[CALIB] " .. active.Id .. " " .. HttpService:JSONEncode(values))
 		sessionValues[active.Id] = values
 		if index then
 			showTour()
-			api.stepTour(1)
-			return nil
+			return api.stepTour(1)
 		end
 		return "Output에 보정값을 출력했습니다"
 	end

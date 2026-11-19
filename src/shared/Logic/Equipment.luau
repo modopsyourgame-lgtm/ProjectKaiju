@@ -418,17 +418,16 @@ end
 
 export type CalibrationEntry = { Model: Entry, Uses: { string } }
 
-function Equipment.calibrationQueue(
+local function calibrationModels(
 	roster: { Entry },
 	appearances: { [string]: string },
-	autoYaw: any,
-	corrections: any,
-	grips: any?
+	needsWork: (Entry) -> boolean,
+	eligibleUse: ((Entry) -> boolean)?
 ): { CalibrationEntry }
 	local uses: { [string]: { string } } = {}
 	for _, entry in roster do
 		local modelId = appearances[entry.Id]
-		if modelId then
+		if modelId and (not eligibleUse or eligibleUse(entry)) then
 			local names = uses[modelId] or {}
 			table.insert(names, entry.Name)
 			uses[modelId] = names
@@ -437,13 +436,7 @@ function Equipment.calibrationQueue(
 	local queue = {}
 	for _, entry in roster do
 		local names = uses[entry.Id]
-		local correction = corrections[entry.Id]
-		local needsYaw = autoYaw[entry.Id] == nil and (not correction or correction.Yaw == nil)
-		local needsGrip = grips
-			and entry.Group == "Rifle"
-			and not (correction and correction.Grip)
-			and not (grips[entry.Id] and grips[entry.Id].Point)
-		if names and (needsYaw or needsGrip) then
+		if names and needsWork(entry) then
 			table.insert(queue, { Model = entry, Uses = names })
 		end
 	end
@@ -451,6 +444,40 @@ function Equipment.calibrationQueue(
 		return a.Model.Id < b.Model.Id
 	end)
 	return queue
+end
+
+function Equipment.calibrationQueue(
+	roster: { Entry },
+	appearances: { [string]: string },
+	autoYaw: any,
+	corrections: any,
+	grips: any?
+): { CalibrationEntry }
+	return calibrationModels(roster, appearances, function(entry)
+		local correction = corrections[entry.Id]
+		local needsYaw = autoYaw[entry.Id] == nil and (not correction or correction.Yaw == nil)
+		local needsGrip = grips ~= nil
+			and entry.Group == "Rifle"
+			and not (correction and correction.Grip)
+			and not (grips[entry.Id] and grips[entry.Id].Point)
+		return needsYaw or needsGrip
+	end)
+end
+
+function Equipment.hasPrimaryBarrel(rig: any): boolean
+	local primary = rig and rig.Groups and rig.Groups[1]
+	return primary ~= nil and primary.Barrel ~= nil and #primary.Barrel > 0
+end
+
+function Equipment.turretCalibrationQueue(
+	roster: { Entry },
+	appearances: { [string]: string },
+	eligibleUse: (Entry) -> boolean,
+	definition: (string) -> any
+): { CalibrationEntry }
+	return calibrationModels(roster, appearances, function(model)
+		return not Equipment.hasPrimaryBarrel(definition(model.Id))
+	end, eligibleUse)
 end
 
 export type DetailCandidate = { Key: any, Distance: number, Parts: number, Active: boolean }

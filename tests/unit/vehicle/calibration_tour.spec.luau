@@ -49,4 +49,37 @@ return function(t)
 			t.expect(row.Model.Id == "Eq_Apc_11" or auto[row.Model.Id] ~= nil).toBe(false)
 		end
 	end)
+
+	t.test("포탑 순회는 포신이 미지정된 실물 외형만 공용 모델당 한 번 보여 준다", function()
+		local rigs = t.load("shared/Data/EquipmentRigs")
+		local config = t.load("shared/Config/EquipmentRig")
+		local vehicles = t.load("shared/Data/Vehicles").Info
+		local calibrated = { Groups = { { Barrel = { "barrel" } } } }
+		local function eligible(entry)
+			return config.Groups[entry.Group] == true and vehicles[entry.Base].TurretPart ~= nil
+		end
+		local function definition(id)
+			if id == "Eq_Apc_11" or id == "Eq_Tank_11" or id == "Eq_Launcher_01" then
+				return { Groups = { { Barrel = {} } } }
+			end
+			return calibrated
+		end
+		local rows = equipment.turretCalibrationQueue(roster, appearances, eligible, definition)
+		local ids = {}
+		for _, row in rows do
+			table.insert(ids, row.Model.Id)
+			t.expect(rigs[row.Model.Id].Size ~= nil).toBe(true)
+			if row.Model.Id == "Eq_Apc_11" then
+				t.expect(row.Uses).toEqual({ "LAV-25", "Stryker" })
+			end
+		end
+		t.expect(ids).toEqual({ "Eq_Apc_11", "Eq_Tank_11" })
+
+		local saved = rows[1].Model.Id
+		local reopened = equipment.turretCalibrationQueue(roster, appearances, eligible, function(id)
+			return if id == saved then calibrated else definition(id)
+		end)
+		t.expect(#reopened).toBe(#rows - 1)
+		t.expect(reopened[1].Model.Id).toBe(rows[2].Model.Id)
+	end)
 end

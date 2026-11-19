@@ -79,6 +79,16 @@ return function(t)
 		expect(world.logCount("Warn", "")).toBe(0)
 	end
 
+	t.test("F8에서 이전 장비 키 B를 눌러도 스폰 선택창이 열리지 않는다", function()
+		local world = buildWorld()
+		world.player:SetAttribute(Names.Attr.DevToolsInputActive, true)
+		world.key("B")
+		expect(backdrop(world).Visible).toBe(false)
+		world.player:SetAttribute(Names.Attr.DevToolsInputActive, nil)
+		world.key("B")
+		expect(backdrop(world).Visible).toBe(true)
+	end)
+
 	local function rowNames(world)
 		local names = {}
 		for _, child in world.get(GUI, "Scroll"):GetChildren() do

@@ -576,6 +576,152 @@ return function(t)
 		end)
 	end)
 
+	t.describe("연기 궤적(D-383): 미사일·로켓만, 상한·거리·품질 단계", function()
+		local ROCKET = "VWpn_RocketPod_T1"
+		local SMOKE = ProjectileConfig.Smoke
+
+		local function trailOf(part)
+			return part:FindFirstChild("Smoke")
+		end
+
+		local function emitterOf(part)
+			return part:FindFirstChild("SmokePuff", true)
+		end
+
+		t.test(
+			"미사일·로켓은 연기 장치를 달고, 첫 Move 뒤에 켜진다(순간 이동 줄을 지운다). 포탄·총탄은 없다",
+			function()
+				local world = newWorld()
+				world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
+				world.sendProjectileSpawned({ Id = 2, WeaponId = ROCKET, Origin = Vector3.new(0, 5, 0) })
+				world.sendProjectileSpawned({ Id = 3, WeaponId = TANK, Origin = Vector3.new(0, 5, 0) })
+				local parts = partsNamed(world, "Projectile")
+				local missile, rocket, shell = parts[1], parts[2], parts[3]
+				expect(trailOf(missile)).never.toBeNil()
+				expect(trailOf(rocket)).never.toBeNil()
+				expect(trailOf(shell)).toBeNil()
+				expect(emitterOf(shell)).toBeNil()
+				expect(trailOf(missile).Enabled).toBe(true)
+				expect(world.clearCount(trailOf(missile))).toBe(1)
+				expect(emitterOf(missile).Enabled).toBe(true)
+				-- 로켓 연기는 미사일보다 짧다(2~3초 vs 더 짧게)
+				expect(trailOf(missile).Lifetime).toBe(ProjectileConfig.Look.Ammo.GuidedMissile.Smoke.Seconds)
+				expect(trailOf(rocket).Lifetime < trailOf(missile).Lifetime).toBe(true)
+				expect(trailOf(missile).Lifetime >= 2 and trailOf(missile).Lifetime <= 3).toBe(true)
+				noProblems(world)
+			end
+		)
+
+		t.test(
+			"Ended 뒤에도 연기 흔적은 Seconds 동안 남았다가 풀로 돌아간다(새 연기는 멈춤)",
+			function()
+				local world = newWorld()
+				local fx = world.controllers.ProjectileController.getFx()
+				world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
+				local missile = partsNamed(world, "Projectile")[1]
+				world.sendProjectileEnded({ Id = 1, WeaponId = MISSILE, Position = Vector3.new(0, 5, 0), Radius = 5 })
+				expect(world.controllers.ProjectileController.getLiveCount()).toBe(0)
+				expect(fx:LingeringSmoke()).toBe(1)
+				expect(missile.Parent).never.toBeNil() -- 제자리에 남아 흔적이 사라지길 기다린다
+				expect(trailOf(missile).Enabled).toBe(false)
+				expect(emitterOf(missile).Enabled).toBe(false)
+				world.step(ProjectileConfig.Look.Ammo.GuidedMissile.Smoke.Seconds - 0.5, 0.1)
+				expect(fx:LingeringSmoke()).toBe(1)
+				world.step(1, 0.1)
+				expect(fx:LingeringSmoke()).toBe(0)
+				expect(missile.Parent).toBeNil()
+				expect(fx:Pooled()).toBe(1)
+				noProblems(world)
+			end
+		)
+
+		t.test("같은 풀의 탄을 다시 쓰면 연기도 새로 시작한다(Trail:Clear)", function()
+			local world = newWorld()
+			world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
+			local first = partsNamed(world, "Projectile")[1]
+			world.sendProjectileEnded({ Id = 1, WeaponId = MISSILE, Position = Vector3.new(0, 5, 0), Radius = 5 })
+			world.step(4, 0.1)
+			world.sendProjectileSpawned({ Id = 2, WeaponId = MISSILE, Origin = Vector3.new(50, 5, 0) })
+			expect(partsNamed(world, "Projectile")[1]).toBe(first)
+			expect(trailOf(first).Enabled).toBe(true)
+			expect(world.clearCount(trailOf(first))).toBe(2)
+		end)
+
+		t.test(
+			"동시 연기 상한(MaxActive): 미사일 40발을 동시에 쏴도 연기는 상한까지만, 나머지는 연기 없이 난다",
+			function()
+				local world = newWorld(function(config)
+					config.Projectile.Client.MaxLiveProjectiles = 64
+					config.Projectile.Smoke.MaxActive = 10
+				end)
+				local fx = world.controllers.ProjectileController.getFx()
+				for id = 1, 40 do
+					world.sendProjectileSpawned({ Id = id, WeaponId = MISSILE, Origin = Vector3.new(id, 5, 0) })
+				end
+				local enabled = 0
+				for _, part in partsNamed(world, "Projectile") do
+					if trailOf(part).Enabled then
+						enabled += 1
+					end
+				end
+				expect(enabled).toBe(10)
+				expect(fx:SmokeEmitting()).toBe(10)
+				noProblems(world)
+			end
+		)
+
+		t.test("상한이 찼을 때 새 연기가 오면 가장 오래된 흔적부터 정리한다", function()
+			local world = newWorld(function(config)
+				config.Projectile.Smoke.MaxActive = 2
+			end)
+			local fx = world.controllers.ProjectileController.getFx()
+			world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(1, 5, 0) })
+			world.sendProjectileSpawned({ Id = 2, WeaponId = MISSILE, Origin = Vector3.new(2, 5, 0) })
+			world.sendProjectileEnded({ Id = 1, WeaponId = MISSILE, Position = Vector3.new(1, 5, 0), Radius = 5 })
+			expect(fx:LingeringSmoke()).toBe(1)
+			world.sendProjectileSpawned({ Id = 3, WeaponId = MISSILE, Origin = Vector3.new(3, 5, 0) })
+			expect(fx:LingeringSmoke()).toBe(0) -- 1번 흔적이 정리되고 3번이 연기를 낸다
+			expect(fx:SmokeEmitting()).toBe(2)
+		end)
+
+		t.test("거리별 생략: 카메라에서 LodDistance 보다 멀면 연기를 끈다", function()
+			local world = newWorld(function(config)
+				config.Projectile.Smoke.LodDistance = 0.001
+			end)
+			world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 500, 0) })
+			local missile = partsNamed(world, "Projectile")[1]
+			expect(trailOf(missile).Enabled).toBe(false)
+			expect(emitterOf(missile).Enabled).toBe(false)
+			noProblems(world)
+		end)
+
+		t.test(
+			"품질 단계: EffectCapScale 이 ParticleMinScale 미만이면 입자는 끄고 Trail 만 켠다",
+			function()
+				local world = newWorld(function(config)
+					config.Projectile.Smoke.ParticleMinScale = 1.5 -- 기본 품질(1.0)도 "낮은 품질"로 취급
+				end)
+				world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
+				local missile = partsNamed(world, "Projectile")[1]
+				expect(trailOf(missile).Enabled).toBe(true)
+				expect(emitterOf(missile).Enabled).toBe(false)
+			end
+		)
+
+		t.test("Enabled = false 면 연기 장치를 켜지 않는다", function()
+			local world = newWorld(function(config)
+				config.Projectile.Smoke.Enabled = false
+			end)
+			world.sendProjectileSpawned({ Id = 1, WeaponId = MISSILE, Origin = Vector3.new(0, 5, 0) })
+			expect(trailOf(partsNamed(world, "Projectile")[1]).Enabled).toBe(false)
+		end)
+
+		t.test("연기 설정 기본값이 사양 범위다(상한 > 0, 연기 시간 2~3초 미사일)", function()
+			expect(SMOKE.MaxActive > 0).toBe(true)
+			expect(SMOKE.LodDistance > 0).toBe(true)
+		end)
+	end)
+
 	t.describe("상한과 수명", function()
 		t.test(
 			"동시 투사체는 MaxLiveProjectiles 까지이고 넘으면 가장 오래된 것부터 지운다",

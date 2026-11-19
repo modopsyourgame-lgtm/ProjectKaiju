@@ -506,6 +506,13 @@ function ClientWorld.new(opts)
 			return data({ XScale = x, XOffset = 0, YScale = y, YOffset = 0 })
 		end,
 	}
+	-- D-383: 연기(Trail·ParticleEmitter) 값. 값을 그대로 담는 가짜(시험이 읽는다)
+	local function sequence(...)
+		return data({ Args = { ... } })
+	end
+	local fakeNumberSequence = { new = sequence }
+	local fakeColorSequence = { new = sequence }
+	local fakeNumberRange = { new = sequence }
 	local fakeColor3 = {
 		fromRGB = function(r, g, b)
 			return data({ R = r, G = g, B = b })
@@ -667,6 +674,16 @@ function ClientWorld.new(opts)
 		if old ~= value and info.propSignals[key] ~= nil then
 			info.propSignals[key]:Fire()
 		end
+	end
+
+	-- Trail:Clear() 가짜: 부른 횟수를 센다(world.clearCount(instance))
+	function instanceMethods.Clear(self)
+		local info = instanceData[self]
+		info.clears = (info.clears or 0) + 1
+	end
+
+	function world.clearCount(instance)
+		return instanceData[instance].clears or 0
 	end
 
 	function instanceMethods.Destroy(self)
@@ -1295,6 +1312,9 @@ function ClientWorld.new(opts)
 			UDim2 = fakeUDim2,
 			Vector2 = fakeVector2,
 			Color3 = fakeColor3,
+			NumberSequence = fakeNumberSequence,
+			ColorSequence = fakeColorSequence,
+			NumberRange = fakeNumberRange,
 			Vector3 = MapWorld.Vector3,
 			Vector3int16 = MapWorld.Vector3int16,
 			CFrame = MapWorld.CFrame,

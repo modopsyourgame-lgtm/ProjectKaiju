@@ -234,6 +234,31 @@ return function(t)
 		end)
 	end)
 
+	t.describe("연기 계획(D-383)", function()
+		t.test("연기는 미사일·로켓에만 있고 총탄·포탄·폭탄에는 없다", function()
+			for _, id in allWeaponIds() do
+				local plan = planOf(id)
+				if plan.Ammo == "GuidedMissile" or plan.Ammo == "Rocket" then
+					expect(plan.Smoke).never.toBeNil()
+					expect(plan.Smoke.Seconds > 0).toBe(true)
+					expect(plan.Smoke.AnchorZ > plan.Length / 2).toBe(true) -- 꼬리(불꽃 안쪽)
+					expect(plan.Smoke.Width > 0 and plan.Smoke.EndWidthScale > 1).toBe(true) -- 퍼지며 사라진다
+				else
+					expect(plan.Smoke).toBeNil()
+				end
+			end
+		end)
+
+		t.test("미사일 연기는 2~3초, 로켓 연기는 더 짧다(Config)", function()
+			local missile = planOf("VWpn_AirMissile_T1").Smoke
+			local rocket = planOf("VWpn_RocketPod_T1").Smoke
+			expect(missile.Seconds >= 2 and missile.Seconds <= 3).toBe(true)
+			expect(rocket.Seconds < missile.Seconds).toBe(true)
+			-- 흰회색
+			expect(missile.Color[1] > 190 and missile.Color[2] > 190 and missile.Color[3] > 190).toBe(true)
+		end)
+	end)
+
 	t.describe("크기", function()
 		t.test(
 			"지름은 구경에 비례하고(최소 지름 이상), 같은 종류에서 구경이 클수록 크다",

@@ -177,7 +177,7 @@ end
 
 -- 투사체·폭발이 있는 동안만 Heartbeat 하나를 둔다.
 local function syncHeartbeat(s: State)
-	local needed = not s.destroyed and (s.count > 0 or s.fx:LiveExplosions() > 0)
+	local needed = not s.destroyed and (s.count > 0 or s.fx:LiveExplosions() > 0 or s.fx:LingeringSmoke() > 0)
 	if needed and s.heartbeat == nil then
 		s.heartbeat = RunService.Heartbeat:Connect(function(dt: number)
 			if s.destroyed then

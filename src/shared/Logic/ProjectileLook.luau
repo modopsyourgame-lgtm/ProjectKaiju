@@ -30,12 +30,23 @@ export type PartSpec = {
 	Transparency: number,
 }
 
+export type SmokeSpec = {
+	Seconds: number, -- 연기 흔적이 사라지는 데 걸리는 시간
+	AnchorZ: number, -- 꼬리 연기가 시작되는 z(탄 중심 기준, 불꽃 안쪽)
+	Width: number, -- 연기 줄의 처음 폭(studs)
+	EndWidthScale: number, -- 끝에서의 폭 배율
+	Color: { number },
+	StartTransparency: number,
+	Particle: { Rate: number, Size: number, Lifetime: number, Transparency: number },
+}
+
 export type Plan = {
 	Ammo: string,
 	Kind: string,
 	Diameter: number, -- 몸통 지름(studs)
 	Length: number, -- 전체 길이(앞 끝 ~ 뒤 끝, 불꽃 제외)
 	Parts: { PartSpec },
+	Smoke: SmokeSpec?, -- 미사일·로켓의 연기 꼬리(없으면 연기 없음)
 }
 
 local ZERO_ROT = { 0, 0, 0 }
@@ -202,7 +213,25 @@ builders = {
 				def.Flame.Transparency
 			)
 		)
-		return { Ammo = "", Kind = "Missile", Diameter = d, Length = total, Parts = parts }
+		local smoke: SmokeSpec? = nil
+		local sm = def.Smoke
+		if sm ~= nil then
+			smoke = {
+				Seconds = sm.Seconds,
+				AnchorZ = back + flameLength * 0.6,
+				Width = d * sm.WidthRatio,
+				EndWidthScale = sm.EndWidthRatio / sm.WidthRatio,
+				Color = sm.Color,
+				StartTransparency = sm.StartTransparency,
+				Particle = {
+					Rate = sm.Particle.Rate,
+					Size = d * sm.Particle.SizeRatio,
+					Lifetime = sm.Particle.Lifetime,
+					Transparency = sm.Particle.Transparency,
+				},
+			}
+		end
+		return { Ammo = "", Kind = "Missile", Diameter = d, Length = total, Parts = parts, Smoke = smoke }
 	end,
 
 	-- 폭탄: 올리브·짙은 녹색 통 + 짧은 쐐기 코 + 가는 꼬리통 + 십자 꼬리 날개

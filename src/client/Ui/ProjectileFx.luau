@@ -4,6 +4,8 @@
 -- 디자인을 추측하지 않는다: 투사체 = 탄 종류별 기본 파트 조합(D-382: Data/VehicleWeapons.Info[무기].Ammo → Logic/ProjectileLook 계획, 수치는 Config.Projectile.Look),
 --   탄 종류가 없는 무기는 예전처럼 회색 상자(Config.VehicleWeapons[무기].VisualSize/VisualColor, 모르는 무기는 섬광 크기·색으로 대신), 폭발 = 밝은 구(Ball), 섬광 = 밝은 작은 상자.
 -- 탄 모양은 풀(pool)로 재사용한다: Remove 하면 파괴하지 않고 무기별 보관함에 되돌리고(Look.PoolMax 까지), 다음 Spawn 이 꺼내 쓴다. 발사마다 Instance 를 새로 만들지 않는다.
+-- 연기(D-383): 미사일·로켓은 Trail + 약한 ParticleEmitter 를 단다. 동시 상한(Config.Projectile.Smoke.MaxActive × 품질 배율, 넘으면 오래된 흔적부터 정리)·거리 생략(LodDistance)·낮은 품질에서는 입자 없이 Trail 만.
+--   Remove 된 연기 탄은 Smoke 초 동안 제자리에 남았다가(Step 이 거둠) 풀로 돌아간다. 연기는 첫 Move 뒤에 켜진다(Trail:Clear 로 순간 이동 줄 방지).
 -- 탄 모양은 눈에 안 보이는 작은 뿌리 파트(이름 Projectile, Anchored) 하나에 나머지 파트를 WeldConstraint 로 붙인 것이고, Move 는 뿌리 파트만 옮긴다.
 -- 전부 로컬 파트(Anchored, CanCollide/CanQuery/CanTouch = false: 조준 레이·카메라·투사체 선분을 막지 않는다)이고 폴더 Workspace/<Names.Folder.ProjectileFx> 에 둔다(복제되지 않는다).
 -- 수명: 투사체 = 호출한 쪽이 Remove 한다. 폭발 = Fx:Step(dt) 로 나이를 먹여 ExplosionLifetime 이 지나면 거둔다(Logic/Projectile.explosionVisual). 섬광 = task.delay 한 번(FlashLifetime).
@@ -31,6 +33,18 @@ type Explosion = {
 	Age: number,
 }
 
+type SmokeRig = {
+	Trail: Trail,
+	Emitter: ParticleEmitter,
+	Seconds: number,
+}
+
+type Lingering = {
+	Root: BasePart,
+	Age: number,
+	Seconds: number,
+}
+
 type Flash = {
 	Part: BasePart,
 	Thread: thread?,
@@ -43,6 +57,11 @@ type FxFields = {
 	_plans: { [string]: any }, -- 무기 ID → ProjectileLook.Plan 또는 false(탄 종류 없음)
 	_pool: { [string]: { BasePart } }, -- 무기 ID → 반납된 탄 모양(뿌리 파트)
 	_handleWeapon: { [BasePart]: string }, -- 뿌리 파트 → 무기 ID(풀 키)
+	_smoke: any, -- Config.Projectile.Smoke
+	_rigs: { [BasePart]: SmokeRig }, -- 연기 장치가 있는 뿌리 파트
+	_smokeState: { [BasePart]: string }, -- "pending"(첫 Move 전) | "on" | "far"(LOD 로 꺼짐) | "lingering"(사라지는 중)
+	_smokeEmitting: number, -- pending·on·far 인 연기 수
+	_lingering: { Lingering }, -- 사라지는 연기 흔적(오래된 것이 앞)
 	_projectiles: { [BasePart]: boolean },
 	_projectileCount: number,
 	_explosions: { Explosion }, -- 오래된 것이 앞
@@ -165,6 +184,7 @@ function ProjectileFx.new(options: Options): Fx
 	assert(type(client) == "table", "ProjectileFx: Config.Projectile.Client 가 없다")
 	assert(type(config.VehicleWeapons) == "table", "ProjectileFx: Config.VehicleWeapons 가 없다")
 	assert(type(projectileConfig.Look) == "table", "ProjectileFx: Config.Projectile.Look 이 없다")
+	assert(type(projectileConfig.Smoke) == "table", "ProjectileFx: Config.Projectile.Smoke 가 없다")
 
 	local maxExplosions = numberOf(client, "MaxLiveExplosions", 1)
 	assert(
@@ -182,6 +202,11 @@ function ProjectileFx.new(options: Options): Fx
 		_plans = {},
 		_pool = {},
 		_handleWeapon = {},
+		_smoke = projectileConfig.Smoke,
+		_rigs = {},
+		_smokeState = {},
+		_smokeEmitting = 0,
+		_lingering = {},
 		_projectiles = {},
 		_projectileCount = 0,
 		_explosions = {},
@@ -229,8 +254,46 @@ local SHAPES = {
 	Block = Enum.PartType.Block,
 }
 
--- 탄 모양 하나를 만든다: 눈에 안 보이는 뿌리 파트 + 계획의 파트들(WeldConstraint 로 붙임). 풀에서 꺼낼 게 없을 때만 부른다.
-local function buildRoot(plan: any): BasePart
+-- 연기 장치(Trail + ParticleEmitter)를 뿌리 파트에 붙인다. 꺼 둔 채로 만든다(Spawn/Move 가 켠다).
+local function buildSmoke(root: BasePart, smoke: any): SmokeRig
+	local half = smoke.Width / 2
+	local top = Instance.new("Attachment")
+	top.Name = "SmokeTop"
+	top.Position = Vector3.new(0, half, smoke.AnchorZ)
+	top.Parent = root
+	local bottom = Instance.new("Attachment")
+	bottom.Name = "SmokeBottom"
+	bottom.Position = Vector3.new(0, -half, smoke.AnchorZ)
+	bottom.Parent = root
+	local trail = Instance.new("Trail")
+	trail.Name = "Smoke"
+	trail.Attachment0 = top
+	trail.Attachment1 = bottom
+	trail.Lifetime = smoke.Seconds
+	trail.MinLength = 0.05
+	trail.FaceCamera = true
+	trail.LightEmission = 0
+	trail.Color = ColorSequence.new(Color3.fromRGB(smoke.Color[1], smoke.Color[2], smoke.Color[3]))
+	trail.Transparency = NumberSequence.new(smoke.StartTransparency, 1)
+	trail.WidthScale = NumberSequence.new(1, smoke.EndWidthScale)
+	trail.Enabled = false
+	trail.Parent = root
+	local emitter = Instance.new("ParticleEmitter")
+	emitter.Name = "SmokePuff"
+	emitter.Rate = smoke.Particle.Rate
+	emitter.Lifetime = NumberRange.new(smoke.Particle.Lifetime * 0.7, smoke.Particle.Lifetime)
+	emitter.Speed = NumberRange.new(0, 0)
+	emitter.Size = NumberSequence.new(smoke.Particle.Size, smoke.Particle.Size * 2.2)
+	emitter.Transparency = NumberSequence.new(smoke.Particle.Transparency, 1)
+	emitter.Color = ColorSequence.new(Color3.fromRGB(smoke.Color[1], smoke.Color[2], smoke.Color[3]))
+	emitter.LightEmission = 0
+	emitter.Enabled = false
+	emitter.Parent = top
+	return { Trail = trail, Emitter = emitter, Seconds = smoke.Seconds }
+end
+
+-- 탄 모양 하나를 만든다: 눈에 안 보이는 뿌리 파트 + 계획의 파트들(WeldConstraint 로 붙임) + 연기 장치. 풀에서 꺼낼 게 없을 때만 부른다.
+local function buildRoot(plan: any): (BasePart, SmokeRig?)
 	local root = newPart("Projectile")
 	root.Size = Vector3.new(0.2, 0.2, 0.2)
 	root.Transparency = 1
@@ -263,11 +326,84 @@ local function buildRoot(plan: any): BasePart
 		weld.Parent = part
 		part.Parent = root
 	end
-	return root
+	local rig: SmokeRig? = nil
+	if plan.Smoke ~= nil then
+		rig = buildSmoke(root, plan.Smoke)
+	end
+	return root, rig
+end
+
+-- 연기 동시 상한(품질 프리셋 배율 적용) · 입자 허용 여부(품질이 낮으면 Trail 만)
+local function smokeCap(self: Fx): number
+	local base = self._smoke.MaxActive
+	local provider = self._effectCap
+	if provider ~= nil then
+		local scaled = provider(base)
+		if type(scaled) == "number" and scaled == scaled then
+			base = scaled
+		end
+	end
+	return math.max(1, math.floor(base))
+end
+
+local function particlesAllowed(self: Fx): boolean
+	local provider = self._effectCap
+	if provider == nil then
+		return true
+	end
+	local scaled = provider(100)
+	return type(scaled) ~= "number" or scaled ~= scaled or scaled >= 100 * self._smoke.ParticleMinScale
+end
+
+local function smokeSwitch(self: Fx, root: BasePart, on: boolean)
+	local rig = self._rigs[root]
+	if rig == nil then
+		return
+	end
+	if on then
+		rig.Trail:Clear() -- 순간 이동한 자리에서 긴 줄이 그어지지 않게
+		rig.Trail.Enabled = true
+		rig.Emitter.Enabled = particlesAllowed(self)
+	else
+		rig.Trail.Enabled = false
+		rig.Emitter.Enabled = false
+	end
+end
+
+-- 거둔 탄 모양을 보관함에 되돌린다(PoolMax 를 넘으면 파괴). 연기 상태도 초기화한다.
+local function returnToPool(self: Fx, handle: BasePart)
+	local weaponId = self._handleWeapon[handle]
+	self._smokeState[handle] = nil
+	if weaponId ~= nil and not self._destroyed then
+		local pool = self._pool[weaponId]
+		if pool == nil then
+			pool = {}
+			self._pool[weaponId] = pool
+		end
+		if #pool < self._look.PoolMax and table.find(pool, handle) == nil then
+			smokeSwitch(self, handle, false)
+			handle.Parent = nil
+			table.insert(pool, handle)
+			return
+		end
+	end
+	self._handleWeapon[handle] = nil
+	self._rigs[handle] = nil
+	handle:Destroy()
+end
+
+-- 가장 오래 남은 연기 흔적을 지운다(상한일 때 새 연기를 위해 자리를 만든다). 지울 흔적이 없으면 false.
+local function evictLingering(self: Fx): boolean
+	local oldest = table.remove(self._lingering, 1)
+	if oldest == nil then
+		return false
+	end
+	returnToPool(self, oldest.Root)
+	return true
 end
 
 -- 투사체 하나를 내보낸다. 탄 종류가 있는 무기는 풀에서 꺼낸(없으면 만든) 탄 모양, 없으면 예전 회색 상자(모르는 무기는 섬광 크기·색).
--- 돌려준 파트(뿌리)가 handle 이다.
+-- 돌려준 파트(뿌리)가 handle 이다. 연기가 있는 탄(미사일·로켓)은 상한 안에서만 연기를 켠다(첫 Move 때 켜져서 순간 이동 줄이 안 생긴다).
 function ProjectileFx.Spawn(self: Fx, weaponId: string): BasePart
 	local plan = planOf(self, weaponId)
 	local part: BasePart
@@ -276,7 +412,9 @@ function ProjectileFx.Spawn(self: Fx, weaponId: string): BasePart
 		if pool ~= nil and #pool > 0 then
 			part = table.remove(pool) :: BasePart
 		else
-			part = buildRoot(plan)
+			local rig
+			part, rig = buildRoot(plan)
+			self._rigs[part] = rig
 		end
 		self._handleWeapon[part] = weaponId
 	else
@@ -294,10 +432,30 @@ function ProjectileFx.Spawn(self: Fx, weaponId: string): BasePart
 	if self._destroyed then
 		return part -- 정리된 뒤에는 폴더에 붙이지 않는다(호출한 쪽이 곧바로 Remove 한다)
 	end
+	if self._rigs[part] ~= nil and self._smoke.Enabled then
+		local cap = smokeCap(self)
+		while self._smokeEmitting + #self._lingering >= cap do
+			if not evictLingering(self) then
+				break -- 정리할 흔적이 없다: 이 탄은 연기 없이 난다
+			end
+		end
+		if self._smokeEmitting + #self._lingering < cap then
+			self._smokeState[part] = "pending"
+			self._smokeEmitting += 1
+		end
+	end
 	part.Parent = self._folder
 	self._projectiles[part] = true
 	self._projectileCount += 1
 	return part
+end
+
+local function nearCamera(self: Fx, position: Vector3): boolean
+	local camera = workspace.CurrentCamera
+	if camera == nil then
+		return true
+	end
+	return (camera.CFrame.Position - position).Magnitude <= self._smoke.LodDistance
 end
 
 function ProjectileFx.Move(self: Fx, handle: BasePart, cframe: CFrame)
@@ -305,29 +463,43 @@ function ProjectileFx.Move(self: Fx, handle: BasePart, cframe: CFrame)
 		return
 	end
 	handle.CFrame = cframe
+	local state = self._smokeState[handle]
+	if state ~= nil then
+		-- 거리별 생략(LOD): 멀면 연기를 끄고(자리는 계속 센다), 가까워지면 다시 켠다
+		local near = nearCamera(self, cframe.Position)
+		if near and state ~= "on" then
+			self._smokeState[handle] = "on"
+			smokeSwitch(self, handle, true)
+		elseif not near and state == "on" then
+			self._smokeState[handle] = "far"
+			smokeSwitch(self, handle, false)
+		elseif not near and state == "pending" then
+			self._smokeState[handle] = "far"
+		end
+	end
 end
 
--- 투사체를 거둔다. 탄 모양(풀에서 온 것)은 파괴하지 않고 보관함에 되돌린다(PoolMax 를 넘으면 파괴).
+-- 투사체를 거둔다. 연기가 켜져 있던 탄은 연기가 사라질 때까지(Seconds) 그 자리에 두었다가(Step 이 거둠) 보관함에 돌려보낸다.
 function ProjectileFx.Remove(self: Fx, handle: BasePart)
 	if self._projectiles[handle] == true then
 		self._projectiles[handle] = nil
 		self._projectileCount -= 1
 	end
-	local weaponId = self._handleWeapon[handle]
-	if weaponId ~= nil and not self._destroyed then
-		local pool = self._pool[weaponId]
-		if pool == nil then
-			pool = {}
-			self._pool[weaponId] = pool
-		end
-		if #pool < self._look.PoolMax and table.find(pool, handle) == nil then
-			handle.Parent = nil
-			table.insert(pool, handle)
+	local state = self._smokeState[handle]
+	if state == "lingering" then
+		return -- 이미 사라지는 중이다(Step 이 거둔다)
+	end
+	if state ~= nil then
+		self._smokeEmitting -= 1
+		if state == "on" and not self._destroyed then
+			smokeSwitch(self, handle, false) -- 새 연기는 멈추고 이미 그려진 줄은 천천히 사라진다
+			table.insert(self._lingering, { Root = handle, Age = 0, Seconds = self._rigs[handle].Seconds })
+			self._smokeState[handle] = "lingering"
 			return
 		end
+		self._smokeState[handle] = nil
 	end
-	self._handleWeapon[handle] = nil
-	handle:Destroy()
+	returnToPool(self, handle)
 end
 
 -- 지금 보관함에 있는 탄 모양 수(시험·측정용)
@@ -337,6 +509,15 @@ function ProjectileFx.Pooled(self: Fx): number
 		total += #pool
 	end
 	return total
+end
+
+-- 연기를 내는 중인 투사체 수 / 사라지는 중인 연기 흔적 수(시험·측정용)
+function ProjectileFx.SmokeEmitting(self: Fx): number
+	return self._smokeEmitting
+end
+
+function ProjectileFx.LingeringSmoke(self: Fx): number
+	return #self._lingering
 end
 
 -- 폭발 구(밝은 공): position 에서 반경 radius 까지 커지며 투명해진다. 나이는 Step 이 먹인다. 좌표·반경이 비정상이면 무시.
@@ -371,6 +552,14 @@ function ProjectileFx.Step(self: Fx, dt: number): boolean
 	if self._destroyed or type(dt) ~= "number" or dt ~= dt or dt < 0 then
 		return false
 	end
+	for index = #self._lingering, 1, -1 do
+		local entry = self._lingering[index]
+		entry.Age += dt
+		if entry.Age >= entry.Seconds + 0.1 then
+			table.remove(self._lingering, index)
+			returnToPool(self, entry.Root)
+		end
+	end
 	local explosions = self._explosions
 	for index = #explosions, 1, -1 do
 		local entry = explosions[index]
@@ -380,7 +569,7 @@ function ProjectileFx.Step(self: Fx, dt: number): boolean
 			entry.Part:Destroy()
 		end
 	end
-	return #explosions > 0
+	return #explosions > 0 or #self._lingering > 0
 end
 
 -- 포구 섬광(position 에 FlashSize 짜리 밝은 상자, FlashLifetime 초). 좌표가 비정상이면 무시.
@@ -445,6 +634,10 @@ function ProjectileFx.Destroy(self: Fx)
 	end
 	table.clear(self._pool)
 	table.clear(self._handleWeapon)
+	table.clear(self._lingering)
+	table.clear(self._smokeState)
+	table.clear(self._rigs)
+	self._smokeEmitting = 0
 	self._folder:Destroy()
 end
 

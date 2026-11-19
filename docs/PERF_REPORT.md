@@ -159,6 +159,20 @@ Studio 에서 `Config.Debug.Perf.ServerLog`·`ClientLog` 를 `true` 로 켜고 �
 
 <!-- PERF-PASTE-BEGIN -->
 
+#### 미사일 연기 궤적 부하 (2026-11-19, D-383)
+
+**측정 구분**: 아래 상한·인스턴스 수는 Config 와 코드에서 계산한 값이고 Lune 시험(`client_projectile_sim` 연기 시험 9개)이 상한이 지켜지는 것을 확인한다. 실제 **프레임 시간(FPS)** 은 Studio 가 필요해서 측정하지 못했고 "Studio 필요 항목"(PROGRESS.md)에 남겼다. 측정 방법: Studio 플레이에서 미사일 차량 여러 대로 40발을 동시에 쏘거나 `Projectile.Spawned` 를 40개 보내고 `[PERF] client` 의 프레임 시간을 연기 켬/끔(`Config.Projectile.Smoke.Enabled`)으로 비교한다.
+
+| 항목 | 값 | 근거 |
+| --- | --- | --- |
+| 미사일 한 발의 인스턴스 | 파트 8 + 용접 8 + 어태치먼트 2 + Trail 1 + 입자 1 = 20개 | `Logic/ProjectileLook` 유도 미사일 계획 |
+| 미사일 40발 동시 발사 | 처음 한 번만 풀에 20 x 40 = 800개를 만든다. 다음 발사부터는 새로 만들지 않고 풀에서 꺼낸다 | `Look.PoolMax` 24 이므로 반납 때 24개만 보관하고 초과분은 지운다 |
+| 동시 연기(Trail + 입자) | 최대 24개(`Smoke.MaxActive` 24 x 품질 배율: 높음 1.0 = 24, 보통 0.75 = 18, 낮음 0.5 = 12). 나머지 16발은 연기 없이 난다 | `Config.Projectile.Smoke`, `Config.Platform.Quality` |
+| 입자(낮은 품질 제외) | 한 발당 초당 18개 x 수명 1.4초 = 동시 약 25개, 24발이면 최대 약 600개 | 품질 배율이 `ParticleMinScale` 0.75 미만이면(낮음 0.5) 입자를 끄고 Trail 만 쓴다 |
+| 거리 생략 | 카메라에서 900 studs 보다 멀면 연기를 끈다 | `Smoke.LodDistance` |
+| 매 프레임 비용 | Move 1회 = 뿌리 파트 CFrame 대입 1번(용접된 파트는 엔진이 따라감) + 카메라 거리 계산 1번 | `ProjectileFx.Move` |
+| 흔적 정리 | 연기 흔적은 2.5초(미사일)·1.2초(로켓) 뒤 풀로 돌아간다. 상한이 차면 가장 오래된 흔적부터 정리 | `ProjectileFx.Step` |
+
 #### 깊이 60 → 40 비교 (2026-11-18, D-381)
 
 | 항목 | 깊이 60 | 깊이 40 | 변화 |

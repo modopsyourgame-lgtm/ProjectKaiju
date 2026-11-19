@@ -98,6 +98,14 @@ return {
 	-- 무기 → 탄 종류 연결은 Data/VehicleWeapons.Info[무기].Ammo, 구경(mm)은 Config.VehicleWeapons[무기].Caliber. 길이 studs, 비율은 몸통 지름 기준. 색은 { r, g, b }.
 	-- 기본 파트(원통·쐐기·얇은 판)만 쓰고 이 표에 없는 모양은 만들지 않는다. 어뢰는 게임에 아직 없어 정의하지 않았다.
 	----------------------------------------------------------------------
+	-- 연기 공통(D-383, 클라이언트 표시 전용). 연기가 있는 탄 종류는 Look.Ammo[종류].Smoke 에 정의한다(미사일 GuidedMissile 2.5초·로켓 Rocket 1.2초, 총탄·포탄은 연기 없음).
+	Smoke = {
+		Enabled = true, -- 임시값(불리언): 끄면 연기 장치를 켜지 않는다
+		MaxActive = 24, -- 임시값 (개): 동시에 연기를 내거나 흔적이 남아 있는 탄 수 상한(품질 프리셋 EffectCapScale 을 곱한다. 넘으면 가장 오래된 흔적부터 정리하고, 정리할 흔적이 없으면 새 탄은 연기 없이 난다)
+		LodDistance = 900, -- 임시값 (studs): 카메라에서 이보다 멀면 연기를 끈다(거리별 생략)
+		ParticleMinScale = 0.75, -- 임시값 (비율): 품질 프리셋 EffectCapScale 이 이 값 미만이면 입자는 끄고 Trail 만 쓴다(모바일 저사양)
+	},
+
 	Look = {
 		StudsPerMm = 0.0036, -- 임시값 (studs/mm): 1 stud 를 약 280 mm 로 본다(구경 120 mm 전차포탄 = 지름 약 0.43 studs)
 		MinDiameter = 0.3, -- 임시값 (studs): 화면에서 보이도록 하는 몸통 지름 최소값
@@ -128,6 +136,14 @@ return {
 				FinChordRatio = 1.8, -- 임시값: 날개 앞뒤 길이 / 지름
 				FinThickRatio = 0.08, -- 임시값
 				Flame = { Color = { 255, 140, 40 }, LengthRatio = 2, DiameterRatio = 0.6, Transparency = 0.15 }, -- 임시값
+				Smoke = { -- 임시값: 흰회색 연기 꼬리(Trail + 약한 입자). Seconds = 서서히 사라지는 시간
+					Seconds = 2.5, -- 임시값
+					WidthRatio = 0.9, -- 임시값: 처음 폭 / 지름
+					EndWidthRatio = 3, -- 임시값: 끝 폭 / 지름
+					Color = { 222, 222, 226 }, -- 임시값
+					StartTransparency = 0.35, -- 임시값
+					Particle = { Rate = 18, SizeRatio = 1.6, Lifetime = 1.4, Transparency = 0.65 }, -- 임시값
+				},
 			},
 			Rocket = {
 				Kind = "Missile", -- 무유도 로켓: 올리브색 원통 + 쐐기 코 + 작은 날개 + 꼬리 불꽃
@@ -140,6 +156,14 @@ return {
 				FinChordRatio = 1.2, -- 임시값
 				FinThickRatio = 0.1, -- 임시값
 				Flame = { Color = { 255, 150, 50 }, LengthRatio = 1.4, DiameterRatio = 0.55, Transparency = 0.2 }, -- 임시값
+				Smoke = { -- 임시값: 로켓은 미사일보다 짧은 연기
+					Seconds = 1.2, -- 임시값
+					WidthRatio = 0.8, -- 임시값
+					EndWidthRatio = 2.2, -- 임시값
+					Color = { 208, 208, 204 }, -- 임시값
+					StartTransparency = 0.45, -- 임시값
+					Particle = { Rate = 8, SizeRatio = 1.3, Lifetime = 0.8, Transparency = 0.72 }, -- 임시값
+				},
 			},
 			Bomb = {
 				Kind = "Bomb", -- 폭탄: 올리브/짙은 녹색 통 + 짧은 코 + 가는 꼬리통 + 십자 꼬리 날개

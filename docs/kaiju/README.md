@@ -33,6 +33,23 @@
 2. **Studio 에서 조각난 GLB 를 업로드(3D 가져오기)하고** `lune run scripts/import_kaiju <Studio.rbxl>` 로 `models/*.rbxm` 에 등록합니다 — 계정 권한이 필요해 이번에는 하지 못했습니다(PROGRESS "Studio 필요 항목").
 3. F8 → "괴수 관절 보정" 으로 관절 위치를 눈으로 조정하고 저장하면 `[JOINT]` 로그가 남습니다. "관절 반영해" 라고 요청하면 `lune run tools/equipment/collectJoints --apply` 로 반영합니다.
 
+## 2026-11-19 Studio 등록 결과
+
+14종을 Roblox에 업로드하고 `build/KaijuImport.rbxl`에서 등록했다. `kaiju_imported_pieces.spec`이 RBXM의 조각 이름·개수, 메시·텍스처 ID와 시각 전용 설정을 `Data/KaijuPieces`에 대조한다. 프리즘의 고리·본체 이름을 바꾸는 기존 등록 규칙도 반영한다.
+
+| 외형 | T1 조각 | T2 조각 | 누락 |
+| --- | ---: | ---: | --- |
+| Bio_Land | 14 | 14 | 없음 |
+| Bio_Sea | 10 | 10 | 없음 |
+| Bio_Air | 9 | 9 | 없음 |
+| Mech_Land | 13 | 13 | 없음 |
+| Mech_Sea | 1 | 1 | 없음 |
+| Mech_Air | 6 | 7 | 없음 |
+| Bio_Mimic | 10 | 해당 없음 | 없음 |
+| Mech_Veil | 2 | 해당 없음 | 없음 |
+
+합계 129개다. Mech_Sea는 준비 결과부터 Body 한 조각이며, Mech_Air·Mech_Veil의 미지정 조각과 Mech_Land·Bio_Mimic의 관절 위치는 화면 확인이 필요하다.
+
 ## 모션·스킬 이펙트 (D-385·D-386)
 
 | 상태 | 설명 | 코드 |

@@ -2,9 +2,10 @@
 -- 분리가 확인된 외형 부품만 움직인다. 통짜 메시 차체는 절대로 회전시키지 않는다.
 local Shared = script.Parent.Parent
 local Config = require(Shared:WaitForChild("Config"))
+local Launcher = require(script.Parent:WaitForChild("EquipmentLauncher"))
 local Module = {}
 function Module.attach(skin: Model, anchor: BasePart, id: string): any
-	local spec = Config.FirePreparation.Visuals[id]
+	local spec = Launcher.spec(id)
 	if not spec then
 		return nil
 	end

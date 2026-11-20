@@ -108,6 +108,8 @@ for id, entry in latest do
 		Seats = entry.Record.Seats,
 		Grip = entry.Record.Grip or (previous and previous.Grip),
 		Rig = entry.Record.Rig or (previous and previous.Rig),
+		Launcher = entry.Record.Launcher or (previous and previous.Launcher),
+		LauncherPitch = entry.Record.LauncherPitch or (previous and previous.LauncherPitch),
 		SavedAt = entry.Time,
 	}
 	table.insert(updated, id)
@@ -174,6 +176,14 @@ for _, id in ids do
 			table.insert(lines, "\t\t\t},")
 		end
 		table.insert(lines, "\t\t} },")
+	end
+	if record.Launcher then
+		local partIds = {}
+		for _, part in record.Launcher do
+			table.insert(partIds, string.format("%q", part))
+		end
+		table.insert(lines, "\t\tLauncher = {" .. table.concat(partIds, ",") .. "},")
+		table.insert(lines, string.format("\t\tLauncherPitch = %d, -- 고정값(수동 보정)", record.LauncherPitch))
 	end
 	if record.Grip then
 		table.insert(

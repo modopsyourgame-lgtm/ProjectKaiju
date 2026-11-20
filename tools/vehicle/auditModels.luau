@@ -18,6 +18,9 @@ local Roster = world.load("Shared/Data/EquipmentRoster")
 local Dimensions = Config.EquipmentDimensions
 
 local TURRET_GROUPS = { Tank = true, Artillery = true, Apc = true, Ship = true, Launcher = true }
+local function hasTurret(id)
+	return not table.find(Config.EquipmentRig.NoTurret, id)
+end
 local Rigs = world.load("Shared/Data/EquipmentRigs")
 local TurretAudit = require("./lib/TurretAudit")
 local MergedBarrel = require("./lib/MergedBarrel")
@@ -81,7 +84,7 @@ for _, entry in Roster do
 						row[stage .. "Diff"] = worstDifference(sortedRatios(glb), sortedRatios(source))
 					end
 				end
-				if TURRET_GROUPS[entry.Group] then
+				if TURRET_GROUPS[entry.Group] and hasTurret(entry.Id) then
 					row.Turret = turretAudit(entry.Group, modelId, yaw, roll, pitch)
 					if row.Turret.Status == "미지정" then
 						local merged = Config.EquipmentRig.Barrel.Merged

@@ -185,7 +185,7 @@ return function(t)
 	-- 포탑이 있는 그룹(Config.EquipmentRig.Groups)의 모든 외형을 센다
 	local checked, undesignated, missing = {}, {}, {}
 	for _, entry in roster do
-		if config.EquipmentRig.Groups[entry.Group] then
+		if config.EquipmentRig.Groups[entry.Group] and not table.find(config.EquipmentRig.NoTurret, entry.Id) then
 			-- 게임(ModelFactory)과 같은 규칙: 자기 모델이 없으면 같은 그룹·단계의 다른 모델을 외형으로 쓴다
 			local appearance = rules.appearance(roster, entry, function(candidate)
 				return models[candidate.Id] == true

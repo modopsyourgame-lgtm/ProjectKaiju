@@ -5,6 +5,7 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Rig = require(script.Parent:WaitForChild("EquipmentRig"))
 local Visual = require(script.Parent:WaitForChild("EquipmentVisual"))
+local Launcher = require(script.Parent:WaitForChild("EquipmentLauncher"))
 
 local EquipmentMuzzle = {}
 
@@ -32,7 +33,7 @@ function EquipmentMuzzle.apply(
 	if not primary then
 		return
 	end
-	local launcher = if group == "Launcher" then Config.FirePreparation.Visuals[id] else nil
+	local launcher = if group == "Launcher" then Launcher.spec(id) else nil
 	local definition = if group ~= "Launcher" then Rig.definition(id) else nil
 	local turret = if definition and definition.Groups then definition.Groups[1] else nil
 	local parts = if launcher then launcher.Launcher elseif turret then turret.Barrel else nil

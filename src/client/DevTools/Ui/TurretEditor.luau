@@ -18,7 +18,7 @@ local function copy(value)
 	end
 	return result
 end
-function Editor.new(template, original, follow, id, length, yaw, initial, roll, pitch)
+function Editor.new(template, original, follow, id, length, yaw, initial, roll, pitch, launcherMode)
 	local janitor = Janitor.new()
 	local holder = Instance.new("Model")
 	holder.Name = "TurretCalibrationPreview"
@@ -60,7 +60,10 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 			end
 		end
 	end)
-	local definition = copy(initial or Rig.definition(id) or { Groups = {} })
+	-- 발사관 모드(D-391): 포신처럼 부품을 눌러 발사관을 지정한다(빨강). 포탑·회전축은 없다.
+	local definition =
+		copy(initial or (if launcherMode then { Groups = {} } else Rig.definition(id)) or { Groups = {} })
+	local launcher = definition.Launcher or {}
 	definition = { Groups = definition.Groups or {} }
 	local parts = {}
 	for _, p in skin:GetDescendants() do
@@ -70,7 +73,7 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 		end
 	end
 	local markers = {}
-	for _, kind in { "Yaw", "Pitch" } do
+	for _, kind in if launcherMode then {} else { "Yaw", "Pitch" } do
 		local marker = Instance.new("Part")
 		marker.Name = kind .. "Pivot"
 		marker.Shape = Enum.PartType.Ball
@@ -95,6 +98,14 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 		for _, p in parts do
 			Selection.paint(p, Color3.fromRGB(table.unpack(settings.BodyColor)))
 		end
+		if launcherMode then
+			for _, partId in launcher do
+				if parts[partId] then
+					Selection.paint(parts[partId], Color3.fromRGB(table.unpack(settings.BarrelColor)))
+				end
+			end
+			return
+		end
 		local g = group()
 		for _, field in { "Turret", "Barrel" } do
 			for _, partId in g[field] do
@@ -106,6 +117,12 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 	end
 	local api = {}
 	function api:Status()
+		if launcherMode then
+			return string.format(
+				"발사관 %d개 · 부품 클릭: 빨강=발사관 / 회색=차체(다시 누르면 해제)",
+				#launcher
+			)
+		end
 		return string.format(
 			"포탑 %d · %s · 파랑=포탑 / 빨강=포신 / 회색=차체",
 			groupIndex,
@@ -127,6 +144,16 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 			return false
 		end
 		stopRotation()
+		if launcherMode then
+			local found = table.find(launcher, partId)
+			if found then
+				table.remove(launcher, found)
+			else
+				table.insert(launcher, partId)
+			end
+			draw()
+			return true
+		end
 		local g = group()
 		if mode == "Parts" then
 			Selection.cycle(definition.Groups, groupIndex, partId)
@@ -155,11 +182,17 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 		end
 	end
 	function api:NextMode()
+		if launcherMode then
+			return "발사관은 부품만 지정합니다"
+		end
 		stopRotation()
 		mode = if mode == "Parts" then "YawPivot" elseif mode == "YawPivot" then "PitchPivot" else "Parts"
 		return self:Status()
 	end
 	function api:NextGroup()
+		if launcherMode then
+			return "발사관은 하나만 지정합니다"
+		end
 		stopRotation()
 		groupIndex = groupIndex % Config.EquipmentRig.MaxGroups + 1
 		mode = "Parts"
@@ -167,6 +200,9 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 		return self:Status()
 	end
 	function api:Preview()
+		if launcherMode then
+			return "발사관은 회전 보기가 없습니다(게임에서 H 로 전개를 확인하세요)"
+		end
 		stopRotation()
 		liveRig = Rig.attach(skin, anchor, id, length, yaw, self:Values(), roll, pitch)
 		if liveRig then
@@ -175,6 +211,9 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 		return "회전 미리보기 · 다음 클릭으로 원위치"
 	end
 	function api:Values()
+		if launcherMode then
+			return { Groups = {}, Launcher = copy(launcher) }
+		end
 		local result = { Groups = {} }
 		for _, g in definition.Groups do
 			if #g.Turret + #g.Barrel > 0 then
@@ -197,6 +236,9 @@ function Editor.new(template, original, follow, id, length, yaw, initial, roll, 
 			return
 		end
 		anchor.CFrame = follow.CFrame
+		if launcherMode then
+			return
+		end
 		local g = group()
 		local rotation = Visual.rotation(yaw, roll, pitch)
 		for kind, marker in markers do

@@ -120,6 +120,9 @@ return {
 	},
 	PartAttribute = "EquipmentPartId",
 	Groups = { Tank = true, Apc = true, Artillery = true, Ship = true },
+	-- D-391: 무장이 없는 장비(항모: 장비 데이터 Weapons 가 비어 있고 TurretPart 도 없다)는 포탑 지정 대상이 아니다. F8 포탑 지정·검사·미지정 목록에서 뺀다.
+	-- 장비 데이터와 맞는지는 tests/unit/vehicle/turret_barrel_parts.spec 이 확인한다.
+	NoTurret = { "Eq_Ship_11", "Eq_Ship_13", "Eq_Ship_14", "Eq_Ship_15" }, -- 임시값(목록)
 	MaxGroups = 16, -- 임시값: 외형 하나의 독립 회전 중심 수
 	MaxParts = 300, -- 임시값: 저장 검증 한도
 	MaxPivotOffset = 2, -- 임시값: 원본 최대 수평 길이에 대한 비율

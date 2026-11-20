@@ -15,6 +15,7 @@ local Grip = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentGrip"))
 local GripData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentGrips"))
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
 local CalibrationLog = require(Shared:WaitForChild("Logic"):WaitForChild("CalibrationLog"))
+local Launcher = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentLauncher"))
 local TurretEditor = require(script.Parent:WaitForChild("TurretEditor"))
 local TourStage = require(script.Parent:WaitForChild("TourStage"))
 local settings = Config.Debug.DevTools.Calibration
@@ -24,7 +25,25 @@ local Calibration = {}
 
 local function supportsTurret(id)
 	local entry = EquipmentData.ById[id]
-	return entry ~= nil and Config.EquipmentRig.Groups[entry.Group] == true
+	return entry ~= nil
+		and Config.EquipmentRig.Groups[entry.Group] == true
+		and not table.find(Config.EquipmentRig.NoTurret, id)
+end
+
+-- D-391: 미사일 발사 차량은 포탑 대신 발사관을 지정한다(포신처럼 부품을 눌러 빨강으로 표시).
+local function isLauncher(id)
+	local entry = EquipmentData.ById[id]
+	return entry ~= nil and entry.Group == "Launcher"
+end
+
+-- 발사관 편집기의 처음 값: 이번 플레이에서 저장한 값 → 저장된 보정 → 기존 고정 설정
+local function savedLauncher(id, sessionValues)
+	local saved = (sessionValues[id] or {}).Launcher or (Config.EquipmentCorrections[id] or {}).Launcher
+	if saved then
+		return saved
+	end
+	local fixed = Config.FirePreparation.Visuals[id]
+	return fixed and fixed.Launcher or nil
 end
 
 function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
@@ -33,6 +52,12 @@ function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
 	local queue = directionQueue
 	local turretTour = false
 	local sessionValues = {}
+	local function launcherInitial(id)
+		if not isLauncher(id) then
+			return nil
+		end
+		return { Groups = {}, Launcher = savedLauncher(id, sessionValues) }
+	end
 	local index
 	local active
 	local function angles()
@@ -533,14 +558,13 @@ function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
 			stopEditor()
 			return "포탑 지정 종료"
 		end
-		if not active or not supportsTurret(active.Id) then
-			local entry = if active then EquipmentData.ById[active.Id] else nil
-			if entry and entry.Group == "Launcher" then
-				return "미사일 발사관은 포탑 지정 메뉴에서 보정할 수 없습니다"
-			end
-			local vehicle = selectVehicle(supportsTurret)
+		local function supported(id)
+			return supportsTurret(id) or isLauncher(id)
+		end
+		if not active or not supported(active.Id) then
+			local vehicle = selectVehicle(supported)
 			if not vehicle then
-				return "외형이 있는 전차·장갑차·자주포·함선을 소환하고 가까이 가세요"
+				return "외형이 있는 전차·장갑차·자주포·함선·미사일 발사 차량을 소환하고 가까이 가세요"
 			end
 			stop()
 			local message = begin(vehicle)
@@ -580,9 +604,10 @@ function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
 			active.Id,
 			active.Length * active.Scale,
 			active.Yaw,
-			active.EditedRig or (sessionValues[active.Id] or {}).Rig,
+			active.EditedRig or (sessionValues[active.Id] or {}).Rig or launcherInitial(active.Id),
 			active.Roll,
-			active.Pitch
+			active.Pitch,
+			isLauncher(active.Id)
 		)
 		return editor:Status()
 	end
@@ -652,6 +677,18 @@ function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
 		values.Rig = if editor
 			then editor:Values()
 			else active.EditedRig or (sessionValues[active.Id] or Config.EquipmentCorrections[active.Id] or {}).Rig
+		if isLauncher(active.Id) then
+			-- 발사관 지정: Rig 대신 Launcher(부품 ID 목록)와 전개 각도를 저장한다
+			local edited = values.Rig
+			values.Rig = nil
+			values.Launcher = edited and edited.Launcher or savedLauncher(active.Id, sessionValues)
+			if not values.Launcher or #values.Launcher == 0 then
+				local reason = "발사관 부품을 눌러 빨간색으로 지정한 뒤 저장하세요"
+				print(CalibrationLog.skipLine(active.Id, reason))
+				return CalibrationLog.refusedMessage(reason)
+			end
+			values.LauncherPitch = Launcher.pitchFor(active.Id)
+		end
 		if turretTour and not Equipment.hasPrimaryBarrel(values.Rig) then
 			-- D-390: 거부된 저장은 화면에서 곧 사라지는 문구뿐이라 '저장했는데 기록이 없다'로 보였다. Output 에도 남긴다.
 			local reason =

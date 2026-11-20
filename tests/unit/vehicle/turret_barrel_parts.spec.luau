@@ -26,7 +26,7 @@ return function(t)
 	local function audited()
 		local result, undesignated, seen = {}, {}, {}
 		for _, entry in roster do
-			if not rigConfig.Groups[entry.Group] then
+			if not rigConfig.Groups[entry.Group] or table.find(rigConfig.NoTurret, entry.Id) then
 				continue
 			end
 			local appearance = rules.appearance(roster, entry, function(candidate)
@@ -144,4 +144,31 @@ return function(t)
 			expect(check(model(sideways), good)).toBe("앞으로 길쭉하지 않음")
 		end)
 	end)
+
+	t.test(
+		"포탑 지정 대상에서 뺀 장비(NoTurret)는 장비 데이터에서 무장·포탑 부품이 실제로 없다",
+		function()
+			local ServiceWorld = require("../../support/ServiceWorld")
+			local world =
+				ServiceWorld.new({ services = {}, vehicle = true, config = { EquipmentDimensions = function() end } })
+			local data = world.load("Shared/EquipmentData")
+			local excluded = {}
+			for _, id in rigConfig.NoTurret do
+				excluded[id] = true
+				local info = data.Vehicles.Info[id]
+				expect(info ~= nil).toBe(true)
+				expect(info.TurretPart).toBeNil()
+				expect(info.Weapons == nil or #info.Weapons == 0).toBe(true)
+			end
+			-- 반대로, 포탑 그룹의 장비 중 무장이 없는 것은 모두 목록에 있다(빠뜨리면 지정할 수 없는 장비를 계속 지정하라고 한다)
+			for _, entry in roster do
+				if rigConfig.Groups[entry.Group] then
+					local info = data.Vehicles.Info[entry.Id]
+					if info.Weapons == nil or #info.Weapons == 0 then
+						expect(excluded[entry.Id]).toBe(true)
+					end
+				end
+			end
+		end
+	)
 end

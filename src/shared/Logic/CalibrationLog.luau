@@ -10,6 +10,8 @@ export type Record = {
 	Seats: { [string]: { number } }?,
 	Rig: any?,
 	Grip: { number }?,
+	Launcher: { string }?,
+	LauncherPitch: number?,
 }
 
 local function numberIn(value: any, low: number, high: number): boolean
@@ -81,7 +83,23 @@ function CalibrationLog.parse(
 			end
 		end
 	end
+	local launcher = nil
+	if raw.Launcher ~= nil then
+		-- D-391: 미사일 발사관 지정 = 발사관 부품 ID 목록(pNNN)과 전개 각도
+		if type(raw.Launcher) ~= "table" or #raw.Launcher == 0 or not numberIn(raw.LauncherPitch, 1, 90) then
+			return nil
+		end
+		launcher = {}
+		for _, partId in raw.Launcher do
+			if type(partId) ~= "string" or not partId:match("^p%d+$") then
+				return nil
+			end
+			table.insert(launcher, partId)
+		end
+	end
 	return {
+		Launcher = launcher,
+		LauncherPitch = if launcher then raw.LauncherPitch else nil,
 		Grip = raw.Grip,
 		Model = id,
 		Yaw = raw.Yaw,

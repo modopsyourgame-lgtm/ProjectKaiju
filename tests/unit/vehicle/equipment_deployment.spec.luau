@@ -21,7 +21,7 @@ return function(t)
 			return skin,anchor,part("p001",Vector3.zero),part("p006",Vector3.new(0,3,0))
 		]])
 		local original = launcher.CFrame
-		t.expect(deployment.attach(skin, anchor, "Eq_Launcher_06")).toBeNil()
+		t.expect(deployment.attach(skin, anchor, "Eq_Launcher_99")).toBeNil()
 		local rig = deployment.attach(skin, anchor, "Eq_Launcher_10")
 		local motor = launcher:FindFirstChild("LauncherDeployment")
 		t.expect(hull:FindFirstChildOfClass("WeldConstraint") ~= nil).toBe(true)

@@ -107,4 +107,21 @@ return function(t)
 		t.expect(result.Accepted).toBe(0)
 		t.expect(#result.Skipped).toBe(1)
 	end)
+
+	t.test(
+		"발사관 지정([CALIB] Launcher·LauncherPitch)을 읽고 형식이 틀리면 버린다(D-391)",
+		function()
+			local function parse(payload)
+				return parser.parse("[CALIB] Eq_Tank_03 " .. serde.encode("json", payload), models, settings, decode)
+			end
+			local ok = parse({ Yaw = 0, Scale = 1, Launcher = { "p006", "p007" }, LauncherPitch = 45 })
+			t.expect(ok.Launcher).toEqual({ "p006", "p007" })
+			t.expect(ok.LauncherPitch).toBe(45)
+			t.expect(parse({ Yaw = 0, Scale = 1 }).Launcher).toBeNil()
+			t.expect(parse({ Yaw = 0, Scale = 1, Launcher = {}, LauncherPitch = 45 })).toBeNil()
+			t.expect(parse({ Yaw = 0, Scale = 1, Launcher = { "abc" }, LauncherPitch = 45 })).toBeNil()
+			t.expect(parse({ Yaw = 0, Scale = 1, Launcher = { "p001" } })).toBeNil() -- 전개 각도 없음
+			t.expect(parse({ Yaw = 0, Scale = 1, Launcher = { "p001" }, LauncherPitch = 120 })).toBeNil()
+		end
+	)
 end

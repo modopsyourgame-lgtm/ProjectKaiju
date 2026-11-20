@@ -52,6 +52,7 @@ function HudCtx.new(t, options)
 		FirePreparation = t.load("shared/Config/FirePreparation"),
 		GunReticle = t.load("shared/Config/GunReticle"),
 		Flare = t.load("shared/Config/Flare"),
+		AircraftWarning = t.load("shared/Config/AircraftWarning"),
 		Quality = t.load("shared/Config/Quality"),
 		Combat = t.load("shared/Config/Combat"),
 		Base = t.load("shared/Config/Base"),

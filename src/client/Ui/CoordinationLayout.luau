@@ -30,7 +30,7 @@ function Helper.new(config: any, player: Player): any
 	end
 	local context = Layout.contextFor(config, mods)
 	local cache, rectangles = "", {}
-	return function(buttons: { [string]: TextButton })
+	return function(buttons: { [string]: GuiObject })
 		local camera = workspace.CurrentCamera
 		if not camera then
 			return

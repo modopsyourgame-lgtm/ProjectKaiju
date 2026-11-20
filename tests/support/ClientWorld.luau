@@ -287,6 +287,7 @@ function ClientWorld.new(opts)
 		clientEvents = {}, -- 서버→클라이언트 이벤트: 리모트 이름 → 가짜 시그널
 		screen = screen, -- ScreenGui.AbsoluteSize 기본값
 		controllers = {}, -- 이름 → 컨트롤러 모듈
+		soundEvents = {}, -- 가짜 Sound:Play/Stop 기록 { Action = "Play"|"Stop", Sound, SoundId, Time }(D-395 항공기 경고 소리 시험)
 	}
 	local sleepers = {} -- { co, wake, args }
 	local deferred = {} -- task.defer 로 예약된 함수(프레임 끝에 실행)
@@ -570,6 +571,10 @@ function ClientWorld.new(opts)
 		TextBox = function()
 			return { Visible = true, LayoutOrder = 0, Text = "" }
 		end,
+		-- D-395: 소리. Play/Stop 은 아래 instanceMethods 가 world.soundEvents 에 기록하고 IsPlaying 을 바꾼다(재생이 끝나는 것은 흉내 내지 않는다)
+		Sound = function()
+			return { IsPlaying = false, TimePosition = 0, Looped = false, Volume = 0.5, SoundId = "" }
+		end,
 	}
 
 	local function setParent(instance, newParent)
@@ -684,6 +689,36 @@ function ClientWorld.new(opts)
 
 	function world.clearCount(instance)
 		return instanceData[instance].clears or 0
+	end
+
+	-- Sound:Play()/Stop() 가짜(D-395): 기록하고 IsPlaying 을 바꾼다. 소리가 아닌 인스턴스에서 부르면 실제 엔진처럼 오류다.
+	local function soundCall(self, action)
+		local info = instanceData[self]
+		if info.ClassName ~= "Sound" then
+			error("attempt to call a nil value (" .. action .. " 는 Sound 에만 있다)", 3)
+		end
+		info.props.IsPlaying = action == "Play"
+		table.insert(
+			world.soundEvents,
+			{ Action = action, Sound = self, SoundId = info.props.SoundId, Time = world.now }
+		)
+	end
+	function instanceMethods.Play(self)
+		soundCall(self, "Play")
+	end
+	function instanceMethods.Stop(self)
+		soundCall(self, "Stop")
+	end
+
+	-- 소리 기록(Action 이 있으면 그 동작만). 시험이 읽는다.
+	function world.soundLog(action)
+		local out = {}
+		for _, event in world.soundEvents do
+			if action == nil or event.Action == action then
+				table.insert(out, event)
+			end
+		end
+		return out
 	end
 
 	function instanceMethods.Destroy(self)
@@ -1350,6 +1385,14 @@ function ClientWorld.new(opts)
 	if opts.overrides ~= nil then
 		for name, value in opts.overrides(world) do
 			overrides[SHARED_PREFIX .. name] = value
+		end
+	end
+
+	-- D-395: 클라이언트 모듈 대신 쓸 값(이름 = src/client 아래 경로, 확장자 없이). 예) clientOverrides = function(world) return { ["Ui/CoordinationLayout"] = stub } end
+	-- HUD 빈자리 탐색(CoordinationLayout)은 세계마다 처음 쓸 때 약 9초가 걸려서, 배치가 시험 대상이 아닌 스펙은 가짜 배치로 바꿔 시간을 줄인다.
+	if opts.clientOverrides ~= nil then
+		for name, value in opts.clientOverrides(world) do
+			overrides[CLIENT_PREFIX .. name] = value
 		end
 	end
 

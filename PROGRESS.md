@@ -5,6 +5,14 @@
 
 ## 현재 상태
 
+### 2026-11-21 항공기 경고 (D-395)
+- **경고 4가지(항공기 운전석 본인에게만 보이고 들림, 키·모바일 버튼 없음)**: ① **미사일 접근!**(서버가 센 쫓는 유도탄이 반경 2500 studs 안, 모든 항공기) ② **지형! 상승**(지금 속도로 4초 안에 지면에 다가감, 고정익만 — 기체 앞쪽 **실제 지면 높이**를 레이캐스트로 읽어 판단, 하드코딩 고도 없음) ③ **기체 손상**(내구도 35% 이하, 모든 항공기) ④ **플레어 소진**(소진 순간 4초만, 군 전투기·폭격기). 빨간 문구는 한 줄에 `Order` 순서로 모두 나오고 소리는 우선순위 가장 높은 경고 하나만 난다. 수치·소리 ID 칸·문구 키는 `Config/AircraftWarning`, 순수 규칙 `Logic/AircraftWarning`, 서버 `Services/AircraftWarningService`(새 리모트 `AircraftWarning.Missile`, 서버 → 운전자 본인만), 클라이언트 `Controllers/AircraftWarningController`·`Ui/AircraftWarningView`. 자세한 조사·표는 `docs/AIRCRAFT_WARNINGS.md`.
+- **제외한 경고(지금 게임에 없는 시스템)**: **락온**(항공기를 표적으로 잠그는 상태 없음 — 레이더 락은 괴수만), **실속**(공중 최저 속도 `MinFlightSpeed` 아래로 안 내려가는 아케이드 비행이라 실속 없음; 시험이 이 근거를 고정해 실속이 생기면 실패한다). `Config.Radar.RadarWarning`('레이더에 포착됨')은 괴수 진영용이라 항공기 경고와 무관해 통합하지 않았다.
+- **지금 실전에서 켜지는 것**: 지형·손상·플레어 소진. **미사일 접근은 게임 안에서 볼 수 없다** — 기체를 쫓는 유도 미사일이 없다(D-394 와 같다). 서버 경로·화면은 직접 만든 추적탄으로 시험했다.
+- **소리**: 사인파·사각파 단순 비프 4개를 Lune 도구(`lune run tools/sounds/generateWarnings`)가 합성해 `assets_raw/sounds/warnings/{MissileApproach,TerrainPullUp,HullDamage,FlareEmpty}.wav`(22050 Hz 16-bit 모노 0.4~0.8초, 사람 목소리 없음)에 두었다(저장소 파일 = 생성기 결과를 시험이 비교). **Roblox 업로드는 하지 않았다** — 사용자가 올린 뒤 숫자 ID 를 `Config.AircraftWarning.Kinds.<경고>.SoundId` 에 붙여 넣는다(**비어 있으면 문구만 나오고 오류 없음**, 시험이 고정). 방법은 `docs/AIRCRAFT_WARNINGS.md` §5.
+- **HUD**: 묶음 `AircraftWarning`(장면 `MilitaryAircraft`·`MilitaryHelicopter`, `Kind = "Label"`) 5개 화면 겹침 0. 여러 줄이 아니라 **한 줄**(폭 270)인 이유: 터치 640x300 의 빈자리가 나침반 아래 한 줄뿐이었다. 키·모바일 버튼 없음(입력이 없는 글자·소리).
+- **검증**: `lune run scripts/check` 7단계 통과(850.8초, `build/check-d395.log`; 출시 구성 복사본 시험은 12,094개 통과). 새 시험 `aircraft_warning.spec`(47)·`aircraftwarning_service_sim.spec`(17)·`client_aircraft_warning_sim.spec`(11, 약 70초)·`tools/warning_sounds.spec`(14), `hud_scenes` 새 묶음. 변이 시험 18가지(순수 7·서버 6·클라이언트 5) 모두 실패로 잡힘(DECISIONS D-395). Studio 는 쓰지 않았다. 사람이 할 일은 아래 체크리스트 맨 위(항공기 경고).
+
 ### 2026-11-20 전투기·폭격기 플레어 (D-394)
 - **키·버튼·표시**: PC **C** 키 하나(모바일은 같은 자리의 '플레어' 버튼, PC 에서는 알약)로 쏜다. 기체당 개수 `Config.Flare.Counts`(전투기 10·폭격기 14)·재사용 대기 `Cooldown` 1.5초(임시값)이고 남은 개수·대기가 `[C] 플레어 9 · 1.2초` 문구와 색(쏠 수 있음·대기·없음)으로 보인다. 대상은 `Mil_Fighter_T1`·`Mil_Bomber_T1`(장비는 `EquipmentBase`) 운전석의 군인뿐이다(초계기·헬기·민간 제외). 순수 `Logic/Flare`, 서버 `Services/FlareService`(새 리모트 `Flare.Launch` 는 인자 없음 — 목표·확률을 보낼 수 없다), 화면 `Ui/FlareView`·`Ui/FlareFx`, 연결 `Controllers/FlareController`.
 - **재소환·재보급**: 개수는 차량 Model 에 붙어 새로 소환된 기체는 가득 찬다. 이 게임에는 탄약 재보급 지점이 따로 없어(차량 무기 탄약도 재소환 때만 채워진다) 같은 규칙을 따랐고, 나중 재보급 지점용 `FlareService.refill` 만 열어 두었다.
@@ -557,6 +565,15 @@
 - 진영 전환 연타는 요청 제한(초당 1회, 버스트 3)으로만 막는다(D-026). 악용이 보이면 쿨다운 키를 추가한다. 진영·스폰 상태는 서버 메모리에만 있어 접속할 때마다 다시 고른다.
 
 ## 사용자 직접 확인 목록 (누적 — 로그/테스트로 확인 가능한 것은 넣지 않는다)
+
+항공기 경고 (2026-11-21, D-395) — Studio·사람이 눈과 귀로 확인할 것
+
+- [ ] **소리 업로드 → ID 넣기**: `assets_raw/sounds/warnings/` 의 wav 4개를 Roblox(Creator Hub 또는 Studio)에 오디오로 올린다(화면에 안내되는 대로 — 검토·비용·한도는 이 저장소에서 확인한 사실이 아니다). 받은 숫자 ID 를 `src/shared/Config/AircraftWarning.luau` 의 `Kinds.<MissileApproach|TerrainPullUp|HullDamage|FlareEmpty>.SoundId` 에 붙여 넣는다. 올리기 전(지금)에는 문구만 나오고 소리는 없어야 한다. 올린 뒤 소리가 들리는지, 볼륨(`Volume`)·반복 간격(`RepeatSeconds`)이 귀에 거슬리지 않는지, 경고가 겹칠 때 소리가 하나만 나는지 본다.
+- [ ] **문구**: 전투기에 타고 내구도를 많이 깎으면(또는 `Config.AircraftWarning.Hull.HealthFraction` 을 높여) 화면 위쪽 가운데에 빨간 `기체 손상` 한 줄이 뜨는지, 위치·글자 크기·색이 보기 좋은지, 다른 HUD 와 겹치지 않는지(PC·모바일 에뮬레이터) 본다. 플레어를 다 쏘면 `플레어 소진` 이 4초만 뜨고 알약은 `[C] 플레어 없음` 으로 남는지 본다.
+- [ ] **지형! 상승**: 전투기로 산이나 높은 건물 쪽으로 곧장 날아가면 부딪치기 몇 초 전에 `지형! 상승` 이 뜨는지, 기수를 올려 피하면 꺼지는지 본다. 너무 일찍/늦게 뜨면 `Config.AircraftWarning.Terrain` 의 `LookAheadSeconds`(4)·`MinClearance`(15)·`MinClosure`(8)를 조정한다. 평지 저공 비행·이륙·**활주로 착륙 접근(G 로 착륙장치를 내린 뒤)** 에 거짓 경고가 안 뜨는지(기어를 안 내리고 접근하면 뜰 수 있다 — 의도), 헬기에서는 안 뜨는지 본다. 실제 산·건물·나무 위에서 지면 높이를 제대로 읽는지(스트리밍 경계·투명 파트 포함)도 본다.
+- [ ] 경고 네 개가 한꺼번에 켜졌을 때(손상 + 플레어 소진 + 지형 …) 글자가 너무 작아지지 않는지 본다(줄 폭 270 에 맞춰 줄어든다 — `Ui.Width`·`MinTextSize`).
+- [ ] **미사일 접근은 게임 안에서 볼 수 없다**: 지금 기체를 쫓는 유도 미사일이 없다(군 유도 미사일은 괴수만 쫓는다). 항공기를 겨누는 유도 무기를 만들게 되면 그때 확인한다.
+- [ ] 락온·실속 경고는 만들지 않았다(그런 시스템이 없다). 필요하면 알려 준다.
 
 전투기·폭격기 플레어 (2026-11-20, D-394) — Studio·사람이 눈으로 확인할 것
 

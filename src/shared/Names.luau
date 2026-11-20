@@ -186,6 +186,7 @@ return {
 		VehiclePrepare = "Vehicle.Prepare", -- RemoteEvent: H 누름/뗌, 준비 시간은 서버가 측정
 		FlareLaunch = "Flare.Launch", -- RemoteEvent, 클라이언트→서버: 플레어 발사 요청(D-394). 인자 없음(개수·재사용 대기·효과는 서버가 정한다)
 		FlareLaunched = "Flare.Launched", -- RemoteEvent, 서버→기체 주변 클라이언트: 플레어 연출 ({ Position: Vector3, Velocity: Vector3, ServerTime: number }, D-394). 표시 전용
+		AircraftWarningMissile = "AircraftWarning.Missile", -- RemoteEvent, 서버→그 항공기 운전자 본인만: 기체를 쫓는 유도 미사일 경고 ({ Count: number(0 = 해제), Nearest: number?, ServerTime: number }, D-395). 표시 전용
 		ClanPosition = "Clan.Position", -- RemoteEvent: 같은 활성 클랜의 위치 표시
 		RadioState = "Radio.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무전 스냅샷 갱신(Snapshot, Seq 로 순서 보장)
 		RadarState = "Radar.State", -- RemoteEvent, 서버→진영별 레이더 화면

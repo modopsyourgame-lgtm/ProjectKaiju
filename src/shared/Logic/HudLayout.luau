@@ -79,6 +79,7 @@ export type Context = {
 	FirePreparation: any?,
 	GunReticle: any?,
 	Flare: any?,
+	AircraftWarning: any?,
 	FactionCount: number, -- Data/Factions.List 길이(MapLoadingState.otherHudRects 인자)
 	SlotCount: number, -- 전투 HUD 슬롯 바 칸 수(Config.Combat.MaxSlots)
 	ToastSlots: { Base: number, Build: number, Farm: number }, -- 토스트 동시 줄 수(Config.Base/Build/Farm.Client.MaxVisible)
@@ -111,6 +112,7 @@ HudLayout.GROUPS = {
 	FirePreparation = { SafeInset = false },
 	GunFreeLook = { SafeInset = false }, -- 전차·자주포 모바일 '자유 시점' 버튼(터치 전용, D-393)
 	AircraftFlare = { SafeInset = false }, -- 전투기·폭격기 플레어 알약(PC)·버튼(터치): 남은 개수·재사용 대기를 글자로 보인다(D-394)
+	AircraftWarning = { SafeInset = false }, -- 항공기 경고 문구 목록(빨간 글자 줄 묶음, 입력 없음 — PC·터치 공통, D-395)
 	BaseToast = { SafeInset = true },
 	BuildToast = { SafeInset = true },
 	FarmToast = { SafeInset = true },
@@ -150,6 +152,7 @@ function HudLayout.contextFor(config: any, mods: any): any
 		FirePreparation = config.FirePreparation,
 		GunReticle = config.GunReticle,
 		Flare = config.Flare,
+		AircraftWarning = config.AircraftWarning,
 		FactionCount = 1, -- 진영 선택 패널(FactionPanel)의 크기에만 영향 — 고정 HUD 목록은 FactionPanel 을 쓰지 않는다
 		SlotCount = if type(combat) == "table" and type(combat.MaxSlots) == "number" then combat.MaxSlots else 0,
 		ToastSlots = toastSlots,
@@ -936,7 +939,8 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 		table.insert(avoid, element.Rect)
 	end
 	local empty = { x = 0, y = 0, w = 0, h = 0 }
-	local function control(group, name, settings, width)
+	-- kind 를 안 주면 Button(누르는 조작). 글자만 있는 묶음(항공기 경고)은 "Label" 로 넣는다(44px 최소 크기 검사 대상이 아니다).
+	local function control(group, name, settings, width, kind)
 		local options = {
 			PcButtonSize = { width / scale, settings.Height / scale },
 			TouchButtonSize = { width / scale, settings.Height / scale },
@@ -946,7 +950,7 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 			PreferredAnchorTouch = settings.Anchor,
 		}
 		local rect = mods.RadioUiState.buttonRect(options, screen, touch, avoid, { Jump = empty, Thumbstick = empty })
-		add(builder, group, name, "Button", rect)
+		add(builder, group, name, kind or "Button", rect)
 		table.insert(avoid, rect)
 	end
 	if want.ClanCoordination and ctx.ClanCoordination then
@@ -966,6 +970,11 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	if want.AircraftFlare and ctx.Flare then
 		local c = ctx.Flare.Ui -- PC 는 알약(남은 개수·대기 글자 + 클릭), 터치는 버튼: 같은 요소가 두 환경에서 빈자리를 차지한다
 		control("AircraftFlare", "Flare", c, if touch then c.TouchWidth else c.Width)
+	end
+	if want.AircraftWarning and ctx.AircraftWarning then
+		-- 항공기 경고(D-395): 켜진 경고 문구를 한 줄에 모두 보이는 빨간 글자 줄 하나. 입력이 없는 글자라 Label 이고 PC·터치 모두 같은 자리 탐색이다
+		local c = ctx.AircraftWarning.Ui
+		control("AircraftWarning", "Text", c, c.Width, "Label")
 	end
 	return builder.elements
 end

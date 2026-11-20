@@ -48,6 +48,7 @@ return function(t)
 		FirePreparation = t.load("shared/Config/FirePreparation"),
 		GunReticle = t.load("shared/Config/GunReticle"),
 		Flare = t.load("shared/Config/Flare"),
+		AircraftWarning = t.load("shared/Config/AircraftWarning"),
 		Mods = mods,
 		Ui = Ui,
 		Hud = Hud,

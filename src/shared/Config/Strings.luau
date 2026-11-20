@@ -387,6 +387,14 @@ return {
 		TouchEmpty = "플레어\n없음",
 	},
 
+	-- 항공기 경고 문구(D-395, Logic/AircraftWarning). 키 = Config.AircraftWarning.Kinds[종류].TextId. 빨간 글자로 경고마다 한 줄씩 보인다(조종석 본인에게만).
+	AircraftWarning = {
+		MissileApproach = "미사일 접근!", -- 기체를 쫓는 유도 미사일이 가까이 있다
+		TerrainPullUp = "지형! 상승", -- 지금 방향·속도로 계속 날면 곧 지면에 닿는다(여러 경고가 한 줄에 붙으므로 문구를 짧게 한다)
+		HullDamage = "기체 손상", -- 내구도가 낮다
+		FlareEmpty = "플레어 소진", -- 플레어가 다 떨어졌다
+	},
+
 	-- 6c단계 항공 HUD(docs/stages/stage-6c.md §3.4, Logic/AircraftHudState). 6a 운전 HUD(역할·속도·내구도·하차)·6b 무기 HUD(탄약·조준선)와 별개로 고도·기종별 조종 힌트·상승/하강/무기 전환 버튼을 더한다.
 	Aircraft = {
 		Status = "고도 %d · 대기 속도 %d", -- %d = 지면 대비 고도(반올림 정수), %d = 3차원 속력(반올림 정수, Config.Vehicle.Client.SpeedDisplayScale 적용)

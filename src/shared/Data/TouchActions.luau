@@ -440,6 +440,18 @@ TouchActions.List = {
 			Marker = "FreeLookButton",
 		},
 	},
+	-- 전투기·폭격기 플레어(D-394): PC 키 Config.Flare.Key(C) = 모바일 '플레어' 버튼(남은 개수·재사용 대기 글자 포함, 같은 요소가 PC 에서는 알약)
+	{
+		Id = "Aircraft.Flare",
+		Context = "Aircraft",
+		Pc = { Kind = "Key", ConfigPath = "Flare.Key" },
+		Touch = {
+			Kind = "Button",
+			Element = "AircraftFlare.Flare",
+			Source = "src/client/Ui/FlareView.luau",
+			Marker = "FlareButton",
+		},
+	},
 	-- 항공(6c)
 	{
 		Id = "Aircraft.Ascend",

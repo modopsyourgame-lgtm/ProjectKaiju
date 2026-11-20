@@ -377,6 +377,16 @@ return {
 		FreeLookLabel = "자유 시점", -- 자유 시점 중 큰 원 아래에 뜨는 문구(PC·모바일 공통)
 	},
 
+	-- 전투기·폭격기 플레어 알약·버튼 문구(D-394, Logic/Flare.label). PC 는 첫 %s 가 키 이름, 뒤는 남은 개수(%d)·대기 초(%.1f). 터치 문구에는 키 이름이 없다.
+	Flare = {
+		PcReady = "[%s] 플레어 %d", -- 쏠 수 있음
+		PcCooling = "[%s] 플레어 %d · %.1f초", -- 재사용 대기 중
+		PcEmpty = "[%s] 플레어 없음", -- 남은 개수 0
+		TouchReady = "플레어\n%d",
+		TouchCooling = "플레어\n%d · %.1f",
+		TouchEmpty = "플레어\n없음",
+	},
+
 	-- 6c단계 항공 HUD(docs/stages/stage-6c.md §3.4, Logic/AircraftHudState). 6a 운전 HUD(역할·속도·내구도·하차)·6b 무기 HUD(탄약·조준선)와 별개로 고도·기종별 조종 힌트·상승/하강/무기 전환 버튼을 더한다.
 	Aircraft = {
 		Status = "고도 %d · 대기 속도 %d", -- %d = 지면 대비 고도(반올림 정수), %d = 3차원 속력(반올림 정수, Config.Vehicle.Client.SpeedDisplayScale 적용)

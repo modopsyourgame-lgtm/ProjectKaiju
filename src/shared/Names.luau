@@ -74,6 +74,8 @@ return {
 		VehicleDriver = "VehicleDriver", -- 차량 Model: 지금 운전석에 앉은 플레이어의 UserId(number). 운전자가 없으면 설정되지 않는다(nil)
 		VehicleSpeedScale = "VehicleSpeedScale", -- 차량 Model: 최고 속도 배율(number, 없으면 1). 서버 속도 점검·클라이언트 주행이 곱한다. 10단계 속도 개조가 VehicleService.setSpeedScale 로 바꾼다
 		VehicleSeatRole = "VehicleSeatRole", -- 좌석 파트(Seat/VehicleSeat): 역할(string "Driver" | "Passenger"). VehicleService 가 차량을 만들 때 설정
+		FlareCount = "FlareCount", -- 차량 Model: 남은 플레어 개수(number, D-394). FlareService 만 쓴다(운전자가 앉을 때·쏠 때·재보급 때). 대상 기종이 아니면 설정되지 않는다(nil)
+		FlareReadyAt = "FlareReadyAt", -- 차량 Model: 다음 플레어를 쏠 수 있는 서버 시각(number, workspace:GetServerTimeNow 기준, D-394). FlareCount 와 함께 쓰인다
 		-- 6b단계 차량 무기(docs/stages/stage-6b.md §5). 차량 Model 의 포탑 방향(시각 전용, VehicleWeaponService 만 쓴다, 모든 클라이언트가 읽는다). 차체 기준 도(degree)
 		TurretYaw = "TurretYaw", -- 차량 Model: 포탑 방위(number, 0 = 차체 앞, 양수 = 오른쪽). 포탑이 없는 차량에는 설정되지 않는다(nil)
 		TurretPitch = "TurretPitch", -- 차량 Model: 포탑 고각(number, 0 = 수평, 양수 = 위쪽). TurretYaw 와 함께 설정된다
@@ -182,6 +184,8 @@ return {
 		RadioGetState = "Radio.GetState", -- RemoteFunction, 클라이언트→서버: 무전 스냅샷(내 주파수·클랜 채널 목록·대상·음성 자격·송신 중) 조회 → Snapshot?. 괴수·진영 미선택이면 nil. 인자 없음(있어도 무시)
 		ClanPing = "Clan.Ping", -- RemoteFunction: 좌표 X,Y,Z 또는 인자 없이 내 위치 공유
 		VehiclePrepare = "Vehicle.Prepare", -- RemoteEvent: H 누름/뗌, 준비 시간은 서버가 측정
+		FlareLaunch = "Flare.Launch", -- RemoteEvent, 클라이언트→서버: 플레어 발사 요청(D-394). 인자 없음(개수·재사용 대기·효과는 서버가 정한다)
+		FlareLaunched = "Flare.Launched", -- RemoteEvent, 서버→기체 주변 클라이언트: 플레어 연출 ({ Position: Vector3, Velocity: Vector3, ServerTime: number }, D-394). 표시 전용
 		ClanPosition = "Clan.Position", -- RemoteEvent: 같은 활성 클랜의 위치 표시
 		RadioState = "Radio.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무전 스냅샷 갱신(Snapshot, Seq 로 순서 보장)
 		RadarState = "Radar.State", -- RemoteEvent, 서버→진영별 레이더 화면
@@ -207,6 +211,7 @@ return {
 		CombatFx = "CombatFx", -- Workspace: 클라이언트가 로컬로 만드는 총구 섬광·탄도 선 파트 폴더(복제되지 않는다, 4단계 CombatFx)
 		Vehicles = "Vehicles", -- Workspace: 모든 차량 Model(소환·맵 기본)의 부모 폴더(6a VehicleService 가 처음 필요할 때 만든다)
 		ProjectileFx = "ProjectileFx", -- Workspace: 클라이언트가 로컬로 만드는 투사체·폭발 표시 파트 폴더(복제되지 않는다, 6b ProjectileFx)
+		FlareFx = "FlareFx", -- Workspace: 클라이언트가 로컬로 만드는 플레어 빛 점 파트 폴더(복제되지 않는다, D-394 FlareFx)
 		DebrisFx = "DebrisFx", -- Workspace: 클라이언트가 로컬로 만드는 건물 잔해 연출 파트 폴더(복제되지 않는다, 9a DebrisFx)
 		BuildingPieces = "BuildingPieces", -- Workspace: 분할된 건물·기지 구조물의 조각 폴더들의 부모(9a DestructionService 가 만든다. 건물마다 하위 폴더 = 건물 Id/구조물 Id. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)
 		PlayerBuilds = "PlayerBuilds", -- Workspace: 민간인 건설물 Model 들의 부모 폴더(10b BuildService 가 처음 필요할 때 만든다. Workspace.Map 밖이라 MapBuilder.clear 에 지워지지 않는다)

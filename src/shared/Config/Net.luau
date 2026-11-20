@@ -70,6 +70,7 @@ return {
 		["Radio.SendGrid"] = { PerSecond = 0.5, Burst = 1 }, -- 임시값: 망원경 좌표 전송
 		["Clan.Ping"] = { PerSecond = 0.5, Burst = 1 }, -- 임시값: 클랜 위치 공유
 		["Vehicle.Prepare"] = { PerSecond = 4, Burst = 6 }, -- 임시값
+		["Flare.Launch"] = { PerSecond = 3, Burst = 4 }, -- 임시값: 플레어 발사 요청(실제 간격은 Config.Flare.Cooldown 이 서버에서 막는다. 호출 제한은 연타 방지용이며 1/Cooldown 보다 커야 한다)
 		["Radio.Tune"] = { PerSecond = 2, Burst = 6 }, -- 임시값: 주파수 맞추기(+/- 버튼을 빠르게 눌러도 서버는 마지막 값만 의미 있게 처리)
 		["Radio.JoinClanChannel"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 클랜 하위 채널 참가·나가기
 		["Radio.SetTarget"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 송신 대상 바꾸기

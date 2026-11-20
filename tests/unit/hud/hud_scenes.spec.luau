@@ -47,6 +47,7 @@ return function(t)
 		ClanCoordination = t.load("shared/Config/ClanCoordination"),
 		FirePreparation = t.load("shared/Config/FirePreparation"),
 		GunReticle = t.load("shared/Config/GunReticle"),
+		Flare = t.load("shared/Config/Flare"),
 		Mods = mods,
 		Ui = Ui,
 		Hud = Hud,

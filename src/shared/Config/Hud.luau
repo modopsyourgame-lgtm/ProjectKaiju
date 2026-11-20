@@ -104,6 +104,7 @@ return {
 				"VehicleHud",
 				"VehicleWeaponHud",
 				"AircraftHud",
+				"AircraftFlare",
 				"VehicleSummonOpen",
 				"SpawnChoiceOpen",
 				"ClanCoordination",

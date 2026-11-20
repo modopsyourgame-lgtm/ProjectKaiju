@@ -11,6 +11,7 @@
 --   - 클라이언트 값은 받지 않는다: spawn 은 서버 서비스(VehicleWeaponService·6c 이후의 무장·8단계 포탑)만 부른다. Projectile.Spawned/Ended 는 표시용일 뿐이다.
 --   - 서비스끼리 require 하지 않는다(ctx.Services). CombatService 가 없으면(시험 세계) 폭발 피해만 건너뛴다.
 --   - Heartbeat 연결은 하나다. 프레임당 처리하는 투사체·폭발 수에 상한이 있고 넘는 것은 다음 프레임으로 미룬다.
+--   - (D-394 플레어) 유도탄의 Guidance.Target 은 괴수 캐릭터뿐 아니라 살아 있는 차량 Model(VehicleHealth > 0)도 쫓는다. getChasers(targets)·diverge(id, goal)는 FlareService 가 쓰는 창구다: 추적 끊기 = Target 비움 + Goal = 플레어 지점(판단은 Logic/Flare).
 --   - (8단계, D-211) 요청에 선택 필드 TargetFactions 가 있으면 그 진영의 대상만 맞힌다: 선분 충돌(classifyHit)은 그 밖의 대상을 "데미지 불가 → 통과"로, 폭발 후보(blastTargetOf)는 후보에서 뺀다.
 --     진영을 모르는 대상(nil)은 맞히지 않는다. TargetFactions 가 없는 요청(6b·6c·7a 의 모든 기존 호출)은 동작이 그대로다. 계약: docs/stages/stage-8.md §3.7.
 
@@ -890,6 +891,12 @@ local function advanceRecord(
 		and services.FactionService.getFaction(player) == Names.Faction.Monster
 	then
 		targetPoint = target.Position
+	elseif target == nil and model ~= nil and model.Parent ~= nil and model.PrimaryPart ~= nil then
+		-- D-394: 차량 Model(항공기 등)을 쫓는 유도탄. 살아 있는 차량의 차체 위치를 따라간다(파괴되면 그 자리에서 직진). 플레어가 Target 을 비우면(diverge) 이 줄은 건너뛴다.
+		local health = model:GetAttribute(Names.Attr.VehicleHealth)
+		if type(health) == "number" and health > 0 then
+			targetPoint = model.PrimaryPart.Position
+		end
 	end
 	local previous = record.State
 	local duration = math.min(dt, maxStep)
@@ -1035,6 +1042,53 @@ local function onHeartbeat(deltaTime: number)
 			explosionsLeft = stepRecord(record, explosionsLeft)
 		end
 	end
+end
+
+----------------------------------------------------------------------
+-- 유도 대응책(D-394 플레어): 쫓는 미사일 찾기·추적 끊기. 판단(반경·확률·탐색기 종류)은 순수 모듈 Logic/Flare 가 하고 여기는 기록을 읽고 고치기만 한다.
+----------------------------------------------------------------------
+
+export type Chaser = { Id: number, Position: Vector3, WeaponId: string }
+
+-- 아직 날아가는 유도 투사체 중 Guidance.Target 이 targets(Model 목록: 기체와 탑승자 캐릭터) 중 하나인 것. 입력 순서(Id 오름차순)대로.
+-- 폭발이 정해졌거나 표시가 끝난 투사체는 제외한다(이미 끝난 미사일은 속일 이유가 없다).
+function ProjectileService.getChasers(targets: { Model }): { Chaser }
+	local list: { Chaser } = {}
+	if #targets == 0 then
+		return list
+	end
+	for _, record in order do
+		local guidance = record.Guidance
+		if
+			guidance ~= nil
+			and guidance.Target ~= nil
+			and record.Blast == nil
+			and not record.VisualEnded
+			and table.find(targets, guidance.Target) ~= nil
+		then
+			table.insert(list, { Id = record.Id, Position = fromVec(guidance.Position), WeaponId = record.WeaponId })
+		end
+	end
+	return list
+end
+
+-- 한 발의 추적을 끊고 goal 지점을 향하게 한다(그 뒤로는 좌표 유도탄처럼 goal 로 휘다가 도착하면 거기서 터진다).
+-- 살아 있고 아직 쫓는 중인 유도탄일 때만 true. 탄도(Ballistic)·순항(Cruise) 경로 정보는 지운다(플레어를 향해 직접 휜다).
+function ProjectileService.diverge(id: number, goal: Vector3): boolean
+	local record = live[id]
+	local guidance = if record ~= nil then record.Guidance else nil
+	if record == nil or guidance == nil or guidance.Target == nil or record.Blast ~= nil or record.VisualEnded then
+		return false
+	end
+	if not Validate.vector3(goal) then
+		return false
+	end
+	guidance.Target = nil
+	guidance.Goal = goal
+	guidance.PathGoal = goal
+	guidance.Path = nil
+	guidance.Vertical = nil
+	return true
 end
 
 ----------------------------------------------------------------------

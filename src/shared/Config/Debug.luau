@@ -46,6 +46,7 @@ return {
 			AxisMisalignmentDegrees = 10, -- 고정값(사양): 자동 축 조사 기준
 
 			MaxGripOffset = 1, -- 임시값: 원본 모델 길이로 정규화
+			LogDays = 14, -- 임시값 (일): tools/equipment/collectCalibration 이 읽는 Studio·플레이어 로그의 기간(파일 이름 시각 기준)
 			Turret = {
 				BodyColor = { 120, 120, 120 }, -- 임시값
 				TurretColor = { 60, 160, 255 }, -- 임시값

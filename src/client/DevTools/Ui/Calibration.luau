@@ -14,6 +14,7 @@ local AutoYaw = EquipmentData.VisualYaws
 local Grip = require(Shared:WaitForChild("Util"):WaitForChild("EquipmentGrip"))
 local GripData = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentGrips"))
 local Equipment = require(Shared:WaitForChild("Logic"):WaitForChild("Equipment"))
+local CalibrationLog = require(Shared:WaitForChild("Logic"):WaitForChild("CalibrationLog"))
 local TurretEditor = require(script.Parent:WaitForChild("TurretEditor"))
 local TourStage = require(script.Parent:WaitForChild("TourStage"))
 local settings = Config.Debug.DevTools.Calibration
@@ -639,7 +640,7 @@ function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
 	end
 	function api.save()
 		if not active then
-			return "장비 보정을 먼저 여세요"
+			return CalibrationLog.refusedMessage("장비 보정을 먼저 여세요")
 		end
 		local values = {
 			Grip = active.Grip,
@@ -652,7 +653,11 @@ function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
 			then editor:Values()
 			else active.EditedRig or (sessionValues[active.Id] or Config.EquipmentCorrections[active.Id] or {}).Rig
 		if turretTour and not Equipment.hasPrimaryBarrel(values.Rig) then
-			return "첫 번째 포탑의 포신을 빨간색으로 지정한 뒤 저장하세요"
+			-- D-390: 거부된 저장은 화면에서 곧 사라지는 문구뿐이라 '저장했는데 기록이 없다'로 보였다. Output 에도 남긴다.
+			local reason =
+				"첫 번째 포탑의 포신을 빨간색으로 지정한 뒤 저장하세요(포신이 없는 장비는 다음 장비로 넘어가세요)"
+			print(CalibrationLog.skipLine(active.Id, reason))
+			return CalibrationLog.refusedMessage(reason)
 		end
 		if active.Marker then
 			values.Seats = active.Changed
@@ -662,11 +667,12 @@ function Calibration.new(player, updateTour, tourHudHeight, onTurretTourEnded)
 		end
 		print("[CALIB] " .. active.Id .. " " .. HttpService:JSONEncode(values))
 		sessionValues[active.Id] = values
+		local saved = CalibrationLog.savedMessage(active.Id, values)
 		if index then
 			showTour()
-			return api.stepTour(1)
+			return saved .. "\n" .. api.stepTour(1)
 		end
-		return "Output에 보정값을 출력했습니다"
+		return saved
 	end
 	return api
 end

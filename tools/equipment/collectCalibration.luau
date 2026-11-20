@@ -28,20 +28,63 @@ local latest = {}
 local function decode(raw)
 	return serde.decode("json", raw)
 end
+-- D-390: 최근 LogDays 일 안의 모든 Studio·플레이어 로그(모든 세션, 서버·클라이언트 출력 모두)를 읽고 모델마다 가장 최근 저장을 쓴다.
+-- 폴더를 직접 지정하면 기간 제한 없이 그 폴더의 로그 전부를 읽는다. 읽은 파일별 요약과 버려진 줄·저장 거부 기록을 출력한다.
+local cutoff = if source then "00000000T000000Z" else os.date("!%Y%m%dT%H%M%SZ", os.time() - settings.LogDays * 86400)
+local logFiles = {}
 for _, file in fs.readDir(directory) do
-	if not file:match("_Studio_.+%.log$") then
-		continue
+	if logParser.isRecent(file, cutoff) then
+		table.insert(logFiles, file)
 	end
+end
+table.sort(logFiles)
+local unreadable, rejected, skipped = {}, {}, {}
+print(string.format("읽을 로그 %d개 (기간 %s 이후)", #logFiles, cutoff))
+for _, file in logFiles do
 	local path = directory .. "/" .. file
 	local readable, contents = pcall(fs.readFile, path)
 	if not readable then
-		warn("읽지 못한 Studio 로그 " .. file)
+		table.insert(unreadable, file)
+		warn("읽지 못한 로그 " .. file)
 		continue
 	end
 	if (contents:find(fixture, 1, true) ~= nil) ~= includeFixtures then
 		continue
 	end
 	logParser.latest(contents, models, settings, decode, latest, file, validateRig)
+	local summary = logParser.scan(contents, models, settings, decode, validateRig)
+	if summary.Accepted + #summary.Rejected + #summary.Skipped > 0 then
+		print(
+			string.format(
+				"  %s: 저장 %d · 형식 오류 %d · 저장 거부 %d",
+				file,
+				summary.Accepted,
+				#summary.Rejected,
+				#summary.Skipped
+			)
+		)
+	end
+	for _, item in summary.Rejected do
+		table.insert(rejected, item.Id .. " " .. item.Time .. " (" .. file .. ")")
+	end
+	for _, item in summary.Skipped do
+		table.insert(skipped, item.Id .. " " .. item.Time .. " " .. item.Reason)
+	end
+end
+if #unreadable > 0 then
+	warn(
+		string.format(
+			"읽지 못한 로그 %d개(Studio 가 쓰는 중일 수 있음): %s",
+			#unreadable,
+			table.concat(unreadable, ", ")
+		)
+	)
+end
+for _, item in rejected do
+	warn("형식이 맞지 않아 버려진 저장 기록: " .. item)
+end
+for _, item in skipped do
+	print("저장 거부 기록: " .. item)
 end
 
 local merged = table.clone(old)

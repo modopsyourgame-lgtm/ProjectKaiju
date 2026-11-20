@@ -55,4 +55,56 @@ return function(t)
 			).Seats.SeatDriver[3]
 		).toBe(3)
 	end)
+	-- D-390: 저장 기록이 '사라지는' 문제 — 모든 세션·모든 로그 종류를 읽고, 버려진/거부된 저장을 보이게 한다.
+	t.test("Studio·플레이어 로그는 모두 읽고 크래시 핸들러·다른 로그는 뺀다", function()
+		local studio = "0.748.0.7481526_20261120T092614Z_Studio_5B12D_last.log"
+		local player = "0.748.0.7481526_20261119T003423Z_Player_32974_last.log"
+		t.expect(parser.fileStamp(studio)).toBe("20261120T092614Z")
+		t.expect(parser.fileStamp(player)).toBe("20261119T003423Z")
+		t.expect(parser.fileStamp("0.748.0.7481526_20261119T003424Z_Player_5F05A_CrashHandler_last.log")).toBeNil()
+		t.expect(parser.fileStamp("README.txt")).toBeNil()
+		t.expect(parser.isRecent(studio, "20261120T000000Z")).toBe(true)
+		t.expect(parser.isRecent(player, "20261120T000000Z")).toBe(false) -- 기간 밖
+		t.expect(parser.isRecent(player, "20261101T000000Z")).toBe(true)
+	end)
+	t.test("여러 파일(세션)에서 모델마다 가장 최근 저장이 이긴다", function()
+		local latest = {}
+		parser.latest(line(10, "Eq_Tank_03", 90, 1), models, settings, decode, latest, "a_Studio.log")
+		parser.latest(line(20, "Eq_Tank_03", 180, 1), models, settings, decode, latest, "b_Player.log")
+		parser.latest(line(5, "Eq_Tank_03", 270, 1), models, settings, decode, latest, "c_Studio.log") -- 더 오래된 기록
+		t.expect(latest.Eq_Tank_03.Record.Yaw).toBe(180)
+		t.expect(latest.Eq_Tank_03.File).toBe("b_Player.log")
+	end)
+	t.test("형식이 틀려 버려진 저장과 저장 거부 기록을 센다", function()
+		local text = table.concat({
+			line(1, "Eq_Tank_03", 90, 1),
+			line(2, "Eq_Tank_03", 0, 5), -- 배율이 범위 밖 → 버려짐
+			"2026-11-13T03:30:03.121Z,0,0,6,Info [FLog::CreatorOutput] [CALIB-SKIP] Eq_Tank_03 첫 번째 포탑의 포신을 지정하세요",
+			"2026-11-13T03:30:04.121Z,0,0,6,Info [FLog::CreatorOutput] 관계없는 줄",
+		}, "\n")
+		local result = parser.scan(text, models, settings, decode)
+		t.expect(result.Accepted).toBe(1)
+		t.expect(#result.Rejected).toBe(1)
+		t.expect(result.Rejected[1].Id).toBe("Eq_Tank_03")
+		t.expect(#result.Skipped).toBe(1)
+		t.expect(result.Skipped[1].Reason:find("포신", 1, true) ~= nil).toBe(true)
+	end)
+	t.test("F8 저장 문구는 저장됨/저장 안 됨과 거부 로그 줄을 분명히 낸다", function()
+		local saved = parser.savedMessage("Eq_Tank_05", { Rig = { Groups = { {}, {} } } })
+		t.expect(saved:find("저장됨: Eq_Tank_05", 1, true) ~= nil).toBe(true)
+		t.expect(saved:find("포탑 2개", 1, true) ~= nil).toBe(true)
+		t.expect(parser.savedMessage("Eq_Tank_05", {}):find("포탑 0개", 1, true) ~= nil).toBe(true)
+		t.expect(parser.refusedMessage("이유")).toBe("저장 안 됨: 이유")
+		local skip = parser.skipLine("Eq_Ship_11", "이유")
+		t.expect(skip).toBe("[CALIB-SKIP] Eq_Ship_11 이유")
+		-- 거부 줄은 scan 이 거부로 읽는다(저장으로 오인하지 않는다)
+		local result = parser.scan(
+			"2026-11-13T03:30:03.121Z,0,0,6,Info [FLog::CreatorOutput] " .. skip,
+			{ Eq_Ship_11 = true },
+			settings,
+			decode
+		)
+		t.expect(result.Accepted).toBe(0)
+		t.expect(#result.Skipped).toBe(1)
+	end)
 end

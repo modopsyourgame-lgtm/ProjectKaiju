@@ -2,9 +2,9 @@
 -- 클랜 공유/발사 준비 버튼은 기존 HUD와 같은 빈자리 계산을 사용한다.
 local Shared = game:GetService("ReplicatedStorage"):WaitForChild("Shared")
 local Input = game:GetService("UserInputService")
-local Layout = require(Shared.Logic.HudLayout)
-local Names = require(Shared.Names)
-local Vehicles = require(Shared.EquipmentData).Vehicles
+local Layout = require(Shared:WaitForChild("Logic"):WaitForChild("HudLayout"))
+local Names = require(Shared:WaitForChild("Names"))
+local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local Helper = {}
 function Helper.new(config: any, player: Player): any
 	local mods = {}
@@ -26,7 +26,7 @@ function Helper.new(config: any, player: Player): any
 			"RadioUiState",
 		}
 	do
-		mods[name] = require(Shared.Logic:WaitForChild(name)) -- requires:ignore 고정 HUD 모듈 목록
+		mods[name] = require(Shared:WaitForChild("Logic"):WaitForChild(name)) -- requires:ignore 고정 HUD 모듈 목록
 	end
 	local context = Layout.contextFor(config, mods)
 	local cache, rectangles = "", {}

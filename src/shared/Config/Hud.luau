@@ -86,6 +86,7 @@ return {
 				"RadarHuman",
 				"Core",
 				"FirePreparation",
+				"GunFreeLook",
 				"VehicleHud",
 				"VehicleWeaponHud",
 				"VehicleSummonOpen",

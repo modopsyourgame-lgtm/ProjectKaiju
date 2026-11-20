@@ -428,6 +428,18 @@ TouchActions.List = {
 		Pc = { Kind = "Mouse", Note = "마우스 이동 = 조준" },
 		Touch = { Kind = "Auto", Note = "카메라 방향이 조준점(화면 드래그로 카메라 이동)" },
 	},
+	-- 전차·자주포 자유 시점(D-393): PC 우클릭을 누르는 동안 = 모바일 '자유 시점' 버튼을 누르는 동안(카메라만 돌고 포탑·포신은 마지막 목표 방향 유지). 정밀 조준(확대)은 PC Shift(Desktop.Scope)
+	{
+		Id = "VehicleWeapon.FreeLook",
+		Context = "Vehicle",
+		Pc = { Kind = "Mouse", Note = "우클릭을 누르는 동안 자유 시점(전차·자주포)" },
+		Touch = {
+			Kind = "Button",
+			Element = "GunFreeLook.FreeLook",
+			Source = "src/client/Ui/GunReticleView.luau",
+			Marker = "FreeLookButton",
+		},
+	},
 	-- 항공(6c)
 	{
 		Id = "Aircraft.Ascend",

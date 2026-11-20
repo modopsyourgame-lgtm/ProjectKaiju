@@ -84,6 +84,7 @@ return function(t)
 						"Vehicle.Drive",
 						"Vehicle.Exit",
 						"VehicleWeapon.Fire",
+						"VehicleWeapon.FreeLook",
 						"Aircraft.Ascend",
 						"Aircraft.Descend",
 						"Ship.SlotSelect",

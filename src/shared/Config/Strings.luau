@@ -371,6 +371,12 @@ return {
 		KeyNames = { MouseButton1 = "좌클릭", R = "R" }, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
 	},
 
+	-- 전차·자주포 포신 방향 표시와 자유 시점(D-393, Logic/GunReticle · Ui/GunReticleView)
+	GunReticle = {
+		FreeLookButton = "자유 시점", -- 모바일 버튼(누르는 동안 카메라만 돈다)
+		FreeLookLabel = "자유 시점", -- 자유 시점 중 큰 원 아래에 뜨는 문구(PC·모바일 공통)
+	},
+
 	-- 6c단계 항공 HUD(docs/stages/stage-6c.md §3.4, Logic/AircraftHudState). 6a 운전 HUD(역할·속도·내구도·하차)·6b 무기 HUD(탄약·조준선)와 별개로 고도·기종별 조종 힌트·상승/하강/무기 전환 버튼을 더한다.
 	Aircraft = {
 		Status = "고도 %d · 대기 속도 %d", -- %d = 지면 대비 고도(반올림 정수), %d = 3차원 속력(반올림 정수, Config.Vehicle.Client.SpeedDisplayScale 적용)

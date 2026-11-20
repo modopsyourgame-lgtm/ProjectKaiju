@@ -463,7 +463,8 @@ return function(t)
 	----------------------------------------------------------------------
 	local function buildWeapon(finds, config)
 		local world = newWorld({}, { config = config })
-		local weapon = loadSource(world, WEAPON_FILE, finds, { "VehicleWeaponHudView", "VehicleTurretRig" })
+		local weapon =
+			loadSource(world, WEAPON_FILE, finds, { "VehicleWeaponHudView", "VehicleTurretRig", "GunReticleView" })
 		world.controllers.VehicleWeaponController = weapon
 		startController(world, weapon)
 		world.addLocalHuman({ faction = "Military", position = Vector3.new(0, 104, 0) })

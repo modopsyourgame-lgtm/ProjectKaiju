@@ -50,6 +50,7 @@ function HudCtx.new(t, options)
 		Platform = t.load("shared/Config/Platform"),
 		ClanCoordination = t.load("shared/Config/ClanCoordination"),
 		FirePreparation = t.load("shared/Config/FirePreparation"),
+		GunReticle = t.load("shared/Config/GunReticle"),
 		Quality = t.load("shared/Config/Quality"),
 		Combat = t.load("shared/Config/Combat"),
 		Base = t.load("shared/Config/Base"),

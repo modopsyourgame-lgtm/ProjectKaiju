@@ -46,6 +46,7 @@ return function(t)
 	local ctx = {
 		ClanCoordination = t.load("shared/Config/ClanCoordination"),
 		FirePreparation = t.load("shared/Config/FirePreparation"),
+		GunReticle = t.load("shared/Config/GunReticle"),
 		Mods = mods,
 		Ui = Ui,
 		Hud = Hud,

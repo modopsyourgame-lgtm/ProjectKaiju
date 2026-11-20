@@ -1242,6 +1242,21 @@ function CombatWorld.installClient(world, hooks)
 		return ray
 	end
 	camera.ScreenPointToRay = camera.ViewportPointToRay
+	-- ViewportPointToRay 의 역: 월드 점 → (화면 x, 화면 y, 깊이 = 카메라 앞쪽 거리), 화면 안에 있는지. 카메라 뒤(깊이 <= 0)의 점은 실제 Roblox 처럼 가운데를 중심으로 뒤집힌 좌표가 나온다(D-393 포신 표시 시험용).
+	camera.WorldToViewportPoint = function(self, point)
+		local size = self.ViewportSize
+		local aspect = size.X / size.Y
+		local tanHalf = math.tan(math.rad(self.FieldOfView) / 2)
+		local relative = self.CFrame:PointToObjectSpace(point)
+		local depth = -relative.Z
+		local scale = if math.abs(depth) < 1e-9 then 1e-9 else depth
+		local nx = relative.X / (scale * tanHalf * aspect)
+		local ny = relative.Y / (scale * tanHalf)
+		local x = (nx + 1) / 2 * size.X
+		local y = (1 - ny) / 2 * size.Y
+		local onScreen = depth > 0 and x >= 0 and x <= size.X and y >= 0 and y <= size.Y
+		return Vector3.new(x, y, depth), onScreen
+	end
 	camera.Parent = workspaceInstance
 	workspaceInstance.CurrentCamera = camera
 	world.camera = camera

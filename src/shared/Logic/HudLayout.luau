@@ -77,6 +77,7 @@ export type Context = {
 	Quality: any, -- Config.Quality
 	ClanCoordination: any?,
 	FirePreparation: any?,
+	GunReticle: any?,
 	FactionCount: number, -- Data/Factions.List 길이(MapLoadingState.otherHudRects 인자)
 	SlotCount: number, -- 전투 HUD 슬롯 바 칸 수(Config.Combat.MaxSlots)
 	ToastSlots: { Base: number, Build: number, Farm: number }, -- 토스트 동시 줄 수(Config.Base/Build/Farm.Client.MaxVisible)
@@ -107,6 +108,7 @@ HudLayout.GROUPS = {
 	Radio = { SafeInset = true },
 	ClanCoordination = { SafeInset = false },
 	FirePreparation = { SafeInset = false },
+	GunFreeLook = { SafeInset = false }, -- 전차·자주포 모바일 '자유 시점' 버튼(터치 전용, D-393)
 	BaseToast = { SafeInset = true },
 	BuildToast = { SafeInset = true },
 	FarmToast = { SafeInset = true },
@@ -144,6 +146,7 @@ function HudLayout.contextFor(config: any, mods: any): any
 		Quality = config.Quality,
 		ClanCoordination = config.ClanCoordination,
 		FirePreparation = config.FirePreparation,
+		GunReticle = config.GunReticle,
 		FactionCount = 1, -- 진영 선택 패널(FactionPanel)의 크기에만 영향 — 고정 HUD 목록은 FactionPanel 을 쓰지 않는다
 		SlotCount = if type(combat) == "table" and type(combat.MaxSlots) == "number" then combat.MaxSlots else 0,
 		ToastSlots = toastSlots,
@@ -952,6 +955,10 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	if want.FirePreparation and ctx.FirePreparation then
 		local c = ctx.FirePreparation.Ui
 		control("FirePreparation", "Prepare", c, if touch then c.TouchWidth else c.Width)
+	end
+	if want.GunFreeLook and ctx.GunReticle and touch then
+		local c = ctx.GunReticle.Ui -- 터치 전용 버튼(PC 는 우클릭): 빈자리 탐색이 앞선 HUD 와 겹치지 않게 놓는다
+		control("GunFreeLook", "FreeLook", c, c.TouchWidth)
 	end
 	return builder.elements
 end

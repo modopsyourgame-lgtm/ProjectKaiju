@@ -88,7 +88,8 @@ return function(t)
 	local function buildWeapon(finds, config)
 		local world = baseWorld(config)
 		local projectile = loadSource(world, PROJECTILE_FILE, nil, { "ProjectileFx" })
-		local weapon = loadSource(world, WEAPON_FILE, finds, { "VehicleWeaponHudView", "VehicleTurretRig" })
+		local weapon =
+			loadSource(world, WEAPON_FILE, finds, { "VehicleWeaponHudView", "VehicleTurretRig", "GunReticleView" })
 		world.controllers.ProjectileController = projectile
 		world.controllers.VehicleWeaponController = weapon
 		startController(world, projectile)

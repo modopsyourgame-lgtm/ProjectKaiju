@@ -13,6 +13,12 @@
 -- (10b 추가 — 동작 보존. 계약: docs/stages/stage-10b.md §3.9, 결정 D-274) 거치 무기: 정적 무기가 없는 민간 차량은 차량 Model 의 Attr MountedWeapon 이 슬롯 1 이다.
 --   슬롯 정의·활성 맥락의 무기 조회만 VehicleWeapon.weaponsOfMounted/weaponAtMounted 로 바꿨다(새 입력·리모트·포탑 회전 없음 — 거치대는 고정 박스).
 --
+-- (D-393 추가 — 전차·자주포 포신 방향 표시와 자유 시점. 순수 규칙 Logic/GunReticle, 화면 Ui/GunReticleView, 설정 Config.GunReticle) 대상 = Config.GunReticle.Bases(전차·자주포)의 포탑 무기 좌석.
+--   (1) 조준을 "시선"(computeSight: 카메라 레이·맞은 점)과 "조준"(aimFromSight: 포구·고각 보정·포탑 한계 자르기)으로 나눴다. 계산식은 그대로다.
+--   (2) 자유 시점(PC 우클릭을 누르는 동안 / 모바일 '자유 시점' 버튼을 누르는 동안)에는 누른 순간 직전 프레임의 시선을 얼려 그것으로 조준을 만든다: 카메라가 돌아도 포탑·포신 목표(Vehicle.Aim)와 발사 방향(Vehicle.Fire)은
+--       마지막 목표 방향 그대로다(아직 못 닿은 포탑은 그 목표로 계속 돈다). 떼면 다시 카메라 시선을 따른다. 서버는 이 기능을 모른다 — 얼린 방향도 기존 Aim·Fire 검사를 그대로 지난다.
+--   (3) 두 원: 큰 원 = 조준 좌표(AimPointer.position), 작은 원 = 포신(회전 장치의 현재 각도, 없으면 서버 Attribute)이 향한 곳을 포구에서 탄도로 쏜 레이캐스트의 첫 충돌점을 화면에 옮긴 것.
+--
 -- 입력 규칙(canAct 한 곳): 활성이고, gameProcessed 가 아니고, 채팅 같은 텍스트 칸에 포커스가 없을 때만. 뗌(마우스·버튼)은 막지 않는다(연사가 멈춰야 한다).
 -- 수명주기: Init 에서 Humanoid·SeatPart·태그 구독, 입력, View 를 만든다(대기 금지. PlayerGui 가 없으면 Start 가 기다려서 만든다). Start 에서 Net.onClientEvent(Vehicle.WeaponState)를 연결하고
 --   이미 활성이면 첫 상태 조회를 시작한다. 활성이 되면 Vehicle.WeaponGetState 를 조회하고 실패하면(서버 미준비·호출 제한) StateRetrySeconds 뒤 다시 묻는다. 비활성이 되면 입력·HUD·조회를 끈다.
@@ -40,6 +46,7 @@ local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile
 local VehicleGeometry = require(Shared:WaitForChild("Util"):WaitForChild("VehicleGeometry"))
 local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
+local GunReticle = require(Shared:WaitForChild("Logic"):WaitForChild("GunReticle"))
 local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
@@ -47,6 +54,7 @@ local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
 
 local VehicleWeaponHudView = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("VehicleWeaponHudView"))
+local GunReticleView = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("GunReticleView"))
 local VehicleDynamics = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDynamics"))
 local VehicleTurretRig = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("VehicleTurretRig"))
 
@@ -71,6 +79,9 @@ type SlotDef = { WeaponId: string, Cfg: any, IsTurret: boolean }
 -- 조준 결과(월드 좌표). Dir = 포탑 가동 범위(고정 무기는 조준 원뿔) 안으로 자른 단위 방향, Yaw/Pitch = 차체 기준 도
 type Aim = { Dir: Vector3, Yaw: number, Pitch: number, Clamped: boolean, Muzzle: Vector3, Target: Vector3 }
 
+-- 조준 시선(월드 좌표): 화면 조준 좌표의 카메라 레이 방향(단위)·그 레이가 맞은 점(없으면 최대 거리의 점)·맞았는가. 자유 시점은 이것을 얼린다.
+type Sight = { Direction: Vector3, Target: Vector3, Hit: boolean }
+
 -- 포탑이 있는 차량 하나(Tag.Vehicle)의 시각 상태
 type VehicleEntry = {
 	Vehicle: Model,
@@ -91,6 +102,14 @@ type State = {
 	controllers: { [string]: any },
 	reloadKey: any, -- Enum.KeyCode
 	view: VehicleWeaponHudView.View?,
+	reticleCfg: any?, -- Config.GunReticle(없으면 포신 표시·자유 시점 없음)
+	reticleView: GunReticleView.View?,
+	reticleShown: boolean, -- 두 원을 그리고 있는가(숨길 때 한 번만 Render)
+	freeLookInput: any?, -- Enum.UserInputType(Config.GunReticle.FreeLookMouseButton)
+	freeLook: GunReticle.FreeLook, -- 자유 시점 상태(얼린 시선)
+	touchFreeLook: boolean, -- 모바일 '자유 시점' 버튼을 누르고 있다
+	rayFresh: boolean, -- 이번 프레임 조준 레이 제외 목록을 이미 만들었다
+	probeCache: { Yaw: number, Pitch: number, Frame: CFrame, Gravity: number, At: number, Point: Vector3 }?, -- 포신 탄도 검사 결과(입력이 같으면 잠시 재사용)
 	-- 활성 상태(운전석 + 무기 있는 차량)
 	active: boolean,
 	token: number, -- 활성 구간마다 바뀌는 번호(낡은 조회 스레드를 멈춘다)
@@ -697,8 +716,16 @@ local function aimExclusions(s: State, vehicle: Model): { Instance }
 	return excluded
 end
 
--- 화면 가운데 레이로 목표 지점을 찾고, 포구 추정 → 고각 보정 → 포탑 한계 자르기로 월드 방향을 만든다. 카메라·차체가 없으면 nil.
-local function computeAim(s: State): Aim?
+-- 조준 레이 제외 목록·물 무시를 s.rayParams 에 맞춘다(카메라 시선과 포신 탄도 검사가 같은 것을 쓴다). 한 프레임에 한 번이면 충분해서 onHeartbeat 가 rayFresh 를 비운다.
+local function prepareRayParams(s: State, vehicle: Model)
+	s.rayParams.FilterType = Enum.RaycastFilterType.Exclude
+	s.rayParams.FilterDescendantsInstances = aimExclusions(s, vehicle)
+	s.rayParams.IgnoreWater = s.projectile.Collision.IgnoreWater == true
+	s.rayFresh = true
+end
+
+-- 카메라 시선: 화면 조준 좌표(AimPointer)의 레이를 쏴서 맞은 점을 찾는다. 카메라·차체·무기가 없으면 nil.
+local function computeSight(s: State): Sight?
 	local camera = workspace.CurrentCamera
 	local vehicle = s.vehicle
 	local body = if vehicle ~= nil then vehicle.PrimaryPart else nil
@@ -709,14 +736,24 @@ local function computeAim(s: State): Aim?
 	local ray = AimPointer.ray(camera, s.config.DesktopControls, s.mobile)
 	local rayDirection = ray.Direction.Unit
 
-	s.rayParams.FilterType = Enum.RaycastFilterType.Exclude
-	s.rayParams.FilterDescendantsInstances = aimExclusions(s, vehicle)
-	s.rayParams.IgnoreWater = s.projectile.Collision.IgnoreWater == true
+	prepareRayParams(s, vehicle)
 	local maxDistance = if cfg.Targeting
 		then math.max(cfg.Targeting.Range, s.client.AimMaxDistance)
 		else s.client.AimMaxDistance
 	local result = workspace:Raycast(ray.Origin, rayDirection * maxDistance, s.rayParams)
 	local target = if result ~= nil then result.Position else ray.Origin + rayDirection * maxDistance
+	return { Direction = rayDirection, Target = target, Hit = result ~= nil }
+end
+
+-- 시선으로 조준을 만든다: 포구 추정 → 고각 보정 → 포탑 한계 자르기로 월드 방향. 차체·무기가 없으면 nil.
+local function aimFromSight(s: State, sight: Sight): Aim?
+	local vehicle = s.vehicle
+	local body = if vehicle ~= nil then vehicle.PrimaryPart else nil
+	local cfg = s.wcfg
+	if vehicle == nil or body == nil or cfg == nil then
+		return nil
+	end
+	local rayDirection, target = sight.Direction, sight.Target
 
 	local mount = cfg.Mount
 	local speed, gravity = cfg.Projectile.Speed, cfg.Projectile.Gravity
@@ -741,7 +778,7 @@ local function computeAim(s: State): Aim?
 			end
 		end
 		local clamped = VehicleWeapon.clamp(s.isTurret, mount, toVec(frame:VectorToObjectSpace(direction)))
-		if artillery and (result == nil or not clamped or clamped.Clamped) then
+		if artillery and (not sight.Hit or not clamped or clamped.Clamped) then
 			local localRay = frame:VectorToObjectSpace(rayDirection)
 			clamped = VehicleWeapon.clamp(true, mount, { x = localRay.X, y = 0, z = localRay.Z })
 			if clamped then
@@ -769,6 +806,181 @@ local function computeAim(s: State): Aim?
 		}
 	end
 	return aim
+end
+
+----------------------------------------------------------------------
+-- 포신 방향 표시와 자유 시점(D-393)
+----------------------------------------------------------------------
+
+-- 지금 좌석이 포신 표시·자유 시점 대상인가: 활성 + 포탑 무기 + Config.GunReticle.Bases(전차·자주포. 장비는 EquipmentBase 로 본다). 함선·헬기·항공기·장갑차는 false.
+local function reticleApplies(s: State): boolean
+	local cfg = s.reticleCfg
+	local vehicleId = s.vehicleId
+	if cfg == nil or not s.active or not s.isTurret or vehicleId == nil then
+		return false
+	end
+	local info = VehiclesData.Info[vehicleId]
+	return GunReticle.supports(cfg, vehicleId, if info ~= nil then info.EquipmentBase else nil)
+end
+
+-- 자유 시점 입력을 누르고 있는가(PC 우클릭 · 모바일 버튼). 대상 좌석이 아니거나 F8 도구·채팅이 입력을 쓰는 중이면 false.
+local function freeLookHeld(s: State): boolean
+	if not reticleApplies(s) or s.player:GetAttribute(Names.Attr.DevToolsInputActive) or textBoxFocused() then
+		return false
+	end
+	if s.touchFreeLook then
+		return true
+	end
+	local input = s.freeLookInput
+	return input ~= nil and UserInputService:IsMouseButtonPressed(input)
+end
+
+-- 지금 쓸 조준. 반환 (조준, 얼려 있는가). 자유 시점 중이면 누른 순간 직전의 시선(얼린 시선)으로 조준을 만든다 — 카메라가 돌아도 목표·발사 방향이 그대로다. 아니면 카메라 시선.
+local function computeAim(s: State): (Aim?, boolean)
+	if not reticleApplies(s) then
+		GunReticle.resetFreeLook(s.freeLook)
+		local sight = computeSight(s)
+		if sight == nil then
+			return nil, false
+		end
+		return aimFromSight(s, sight), false
+	end
+	local held = freeLookHeld(s)
+	local fresh = if GunReticle.needsFresh(s.freeLook, held) then computeSight(s) else nil
+	local sight, frozen = GunReticle.stepFreeLook(s.freeLook, held, fresh)
+	if sight == nil then
+		return nil, false
+	end
+	return aimFromSight(s, sight :: Sight), frozen
+end
+
+-- 포신이 지금 향한 각도(도): 회전 장치(포탑 파트)가 있으면 그것의 현재 각도(눈에 보이는 포신), 없으면 서버가 쓴 Attribute.
+local function barrelAngles(s: State, vehicle: Model): (number, number)
+	local entry = s.entries[vehicle]
+	local rig = if entry ~= nil then entry.Rig else nil
+	if rig ~= nil and rig:IsBound() then
+		return rig:Current()
+	end
+	return readNumber(vehicle, Names.Attr.TurretYaw, 0), readNumber(vehicle, Names.Attr.TurretPitch, 0)
+end
+
+-- 포신이 향한 곳: 포구에서 포신 방향으로 탄도(중력 포함)를 따라 쏜 레이캐스트의 첫 충돌점(없으면 비행이 끝난 점). 탄도라야 고각 보정한 조준과 두 원이 겹친다.
+local function probeBarrel(
+	s: State,
+	vehicle: Model,
+	body: BasePart,
+	yaw: number,
+	pitch: number,
+	target: Vector3
+): Vector3?
+	local cfg = s.wcfg
+	local reticle = s.reticleCfg
+	if cfg == nil or reticle == nil then
+		return nil
+	end
+	local mount = cfg.Mount
+	local frame = body.CFrame
+	local gravity = cfg.Projectile.Gravity
+	if cfg.Targeting ~= nil and cfg.Targeting.HighArc == true then
+		-- 곡사포는 가까운 목표(StraightRange 안)를 직선으로 쏜다: 조준 계산과 같은 중력을 쓴다
+		gravity = Projectile.artilleryGravity(gravity, toVec(body.Position), toVec(target), cfg.Targeting.StraightRange)
+	end
+	local now = serverNow()
+	local cache = s.probeCache
+	if
+		cache ~= nil
+		and cache.Yaw == yaw
+		and cache.Pitch == pitch
+		and cache.Gravity == gravity
+		and cache.Frame == frame
+		and now - cache.At < reticle.ProbeRefreshSeconds
+	then
+		return cache.Point -- 포신·차체가 그대로다: 몇 십 번의 레이캐스트를 다시 하지 않는다
+	end
+	local localDirection = VehicleWeapon.dirOf(yaw, pitch)
+	local worldDirection = frame:VectorToWorldSpace(fromVec(localDirection))
+	local pivot, localMuzzle = VehicleGeometry.muzzle(
+		vehicle,
+		pivotOf(mount),
+		fromVec(VehicleWeapon.muzzleLocal(mount, localDirection)),
+		yaw,
+		pitch
+	)
+	if not s.rayFresh then
+		prepareRayParams(s, vehicle)
+	end
+	local muzzle =
+		VehicleGeometry.clearMuzzle(frame:PointToWorldSpace(pivot), frame:PointToWorldSpace(localMuzzle), s.rayParams)
+	local spec = VehicleWeapon.projectileSpec(cfg, toVec(muzzle), toVec(worldDirection), nil)
+	if spec == nil then
+		return nil
+	end
+	spec.Gravity = gravity
+	local params = s.rayParams
+	local point = GunReticle.impactPoint(
+		Projectile,
+		spec,
+		reticle.ProbeStep,
+		reticle.ProbeMaxSegments,
+		reticle.ProbeRefine,
+		function(start, finish)
+			local from = fromVec(start)
+			local offset = fromVec(finish) - from
+			local result = if offset.Magnitude > 0 then workspace:Raycast(from, offset, params) else nil
+			return if result ~= nil then toVec(result.Position) else nil
+		end
+	)
+	local result = fromVec(point)
+	s.probeCache = { Yaw = yaw, Pitch = pitch, Frame = frame, Gravity = gravity, At = now, Point = result }
+	return result
+end
+
+local function hideReticle(s: State)
+	local view = s.reticleView
+	if view ~= nil and s.reticleShown then
+		s.reticleShown = false
+		view:Render(GunReticle.blank(), s.mobile)
+	end
+end
+
+-- 두 원을 갱신한다(매 프레임, 활성인 동안). 대상 좌석이 아니거나 조준을 못 만들면 숨긴다.
+local function updateReticle(s: State, aim: Aim?, frozen: boolean)
+	local view, cfg = s.reticleView, s.reticleCfg
+	local camera = workspace.CurrentCamera
+	local vehicle = s.vehicle
+	local body = if vehicle ~= nil then vehicle.PrimaryPart else nil
+	if
+		view == nil
+		or cfg == nil
+		or camera == nil
+		or vehicle == nil
+		or body == nil
+		or aim == nil
+		or not reticleApplies(s)
+	then
+		hideReticle(s)
+		return
+	end
+	local size = camera.ViewportSize
+	local pointer = AimPointer.position(camera, s.config.DesktopControls, s.mobile)
+	local yaw, pitch = barrelAngles(s, vehicle)
+	local barrel = nil
+	local point = probeBarrel(s, vehicle, body, yaw, pitch, aim.Target)
+	if point ~= nil then
+		local screen = camera:WorldToViewportPoint(point)
+		barrel = { x = screen.X, y = screen.Y, Behind = screen.Z <= 0 }
+	end
+	local vm = GunReticle.compute({
+		Active = true,
+		Target = { x = pointer.X, y = pointer.Y },
+		Barrel = barrel,
+		Screen = { w = size.X, h = size.Y },
+		Limited = GunReticle.limited(aim.Clamped, yaw, pitch, aim.Yaw, aim.Pitch, cfg.LimitTolerance),
+		FreeLook = frozen,
+		Cfg = cfg,
+	})
+	s.reticleShown = vm.Visible
+	view:Render(vm, s.mobile)
 end
 
 -- 조준 결과를 반영한다. 포탑이 조준점에 닿을 때까지 Vehicle.Aim 을 정해진 간격으로 전송한다.
@@ -1130,6 +1342,10 @@ local function deactivate(s: State)
 	s.token += 1
 	cancelRetry(s)
 	s.firing = false
+	hideReticle(s)
+	GunReticle.resetFreeLook(s.freeLook)
+	s.touchFreeLook = false
+	s.probeCache = nil
 	s.slots = {}
 	s.gotState = false
 	s.reloadAsked = {}
@@ -1157,6 +1373,9 @@ local function activate(s: State, context: ActiveContext)
 	s.defs = context.Defs
 	selectSlot(s, PRIMARY_SLOT) -- 차량이 바뀌면 활성 슬롯은 1 에서 시작한다
 	s.slots, s.gotState, s.reloadAsked, s.firing = {}, false, {}, false
+	GunReticle.resetFreeLook(s.freeLook)
+	s.touchFreeLook = false
+	s.probeCache = nil
 	s.aimLimited = false
 	s.aimSentAt = -math.huge
 	s.aimSentYaw, s.aimSentPitch = nil, nil
@@ -1262,11 +1481,13 @@ function onHeartbeat(s: State, dt: number)
 		end
 
 		-- 매 프레임 조준한다(HUD 한계 표시. 포탑 무기는 Vehicle.Aim 도 — applyAim 이 포탑 무기만 처리한다)
+		s.rayFresh = false
 		if s.active and not updateBombImpact(s, now) then
-			local aim = computeAim(s)
+			local aim, frozen = computeAim(s)
 			if aim ~= nil then
 				applyAim(s, aim, now)
 			end
+			updateReticle(s, aim, frozen) -- 전차·자주포: 큰 원(조준)·작은 원(포신)·자유 시점 문구
 		end
 
 		if isMobile() ~= s.mobile then
@@ -1313,6 +1534,18 @@ local function setupView(s: State, playerGui: Instance)
 			requestReload(s)
 		end
 	end))
+	if s.reticleCfg ~= nil then
+		-- 전차·자주포의 두 원과 모바일 '자유 시점' 버튼(내 PlayerGui 에만 있다 = 해당 좌석 플레이어에게만 보인다)
+		local reticleView = GunReticleView.new({ Parent = playerGui, Config = s.config })
+		s.reticleView = reticleView
+		s.janitor:Add(reticleView)
+		s.janitor:Add(reticleView.FreeLookPressed:Connect(function()
+			s.touchFreeLook = true
+		end))
+		s.janitor:Add(reticleView.FreeLookReleased:Connect(function()
+			s.touchFreeLook = false
+		end))
+	end
 	watchCamera(s)
 	render(s, serverNow()) -- 접속 직후: 숨김 상태(또는 이미 탄 상태)
 end
@@ -1337,6 +1570,7 @@ local function teardown(s: State)
 	s.characterJanitor:Cleanup()
 	s.janitor:Cleanup()
 	s.view = nil
+	s.reticleView = nil
 	if state == s then
 		state = nil
 	end
@@ -1397,6 +1631,26 @@ function VehicleWeaponController.Init(ctx: Context)
 		"VehicleWeaponController: Strings.VehicleWeapon.ReloadKey 가 Enum.KeyCode 이름이 아니다"
 	)
 
+	-- 전차·자주포 포신 방향 표시(D-393): 설정이 없으면 이 기능만 없다. 자유 시점 마우스 버튼 이름은 Enum.UserInputType 이름이어야 한다.
+	local reticleCfg: any = if type(config.GunReticle) == "table" and config.GunReticle.Enabled == true
+		then config.GunReticle
+		else nil
+	local freeLookInput: any = nil
+	if reticleCfg ~= nil then
+		local foundInput, inputType = pcall(function()
+			return (Enum.UserInputType :: any)[reticleCfg.FreeLookMouseButton]
+		end)
+		assert(
+			foundInput and inputType ~= nil,
+			"VehicleWeaponController: Config.GunReticle.FreeLookMouseButton 이 Enum.UserInputType 이름이 아니다"
+		)
+		freeLookInput = inputType
+		assert(
+			type(config.Strings.GunReticle) == "table",
+			"VehicleWeaponController: Config.Strings.GunReticle 이 없다"
+		)
+	end
+
 	local s: State = {
 		player = player,
 		janitor = Janitor.new(),
@@ -1410,6 +1664,14 @@ function VehicleWeaponController.Init(ctx: Context)
 		controllers = ctx.Controllers,
 		reloadKey = reloadKey,
 		view = nil,
+		reticleCfg = reticleCfg,
+		reticleView = nil,
+		reticleShown = false,
+		freeLookInput = freeLookInput,
+		freeLook = GunReticle.newFreeLook(),
+		touchFreeLook = false,
+		rayFresh = false,
+		probeCache = nil,
 		active = false,
 		token = 0,
 		vehicle = nil,
@@ -1538,6 +1800,8 @@ function VehicleWeaponController.getState(): {
 	MovingRigs: number,
 	ActiveSlot: number,
 	SlotCount: number,
+	FreeLook: boolean,
+	Reticle: boolean,
 }?
 	local s = state
 	if s == nil then
@@ -1566,6 +1830,8 @@ function VehicleWeaponController.getState(): {
 		MovingRigs = movingRigs,
 		ActiveSlot = s.activeSlot,
 		SlotCount = #s.defs,
+		FreeLook = GunReticle.isFrozen(s.freeLook),
+		Reticle = s.reticleShown,
 	}
 end
 

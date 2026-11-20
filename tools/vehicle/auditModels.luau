@@ -20,6 +20,7 @@ local Dimensions = Config.EquipmentDimensions
 local TURRET_GROUPS = { Tank = true, Artillery = true, Apc = true, Ship = true, Launcher = true }
 local Rigs = world.load("Shared/Data/EquipmentRigs")
 local TurretAudit = require("./lib/TurretAudit")
+local MergedBarrel = require("./lib/MergedBarrel")
 
 local function rigOf(modelId)
 	local correction = Config.EquipmentCorrections[modelId]
@@ -82,6 +83,23 @@ for _, entry in Roster do
 				end
 				if TURRET_GROUPS[entry.Group] then
 					row.Turret = turretAudit(entry.Group, modelId, yaw, roll, pitch)
+					if row.Turret.Status == "미지정" then
+						local merged = Config.EquipmentRig.Barrel.Merged
+						row.Merged = MergedBarrel.scan(
+							"assets/equipment/" .. entry.Group .. "/" .. modelId .. ".rbxm",
+							yaw,
+							roll,
+							pitch,
+							{
+								PartAttribute = Config.EquipmentRig.PartAttribute,
+								MinRatio = merged.MinRatio,
+								MaxRatio = merged.MaxRatio,
+								MinHullFraction = merged.MinHullFraction,
+								MinHeightFraction = merged.MinHeightFraction,
+								HullVolumeFraction = merged.HullVolumeFraction,
+							}
+						)
+					end
 				end
 			else
 				row.Note = "게임 모델 파일 없음(플레이스홀더 외형)"
@@ -231,6 +249,97 @@ for status, count in turretCounts do
 end
 table.sort(summary)
 table.insert(lines, "포탑 검사 집계: " .. table.concat(summary, " · "))
+table.insert(lines, "")
+table.insert(lines, "## 3. 포탑·포신이 한 메시로 붙은 의심 (포탑 지정이 없는 외형)")
+table.insert(lines, "")
+table.insert(
+	lines,
+	"메시 안쪽은 읽을 수 없어 부품 경계 상자로만 본다: 차체가 아닌 위쪽 부품이 앞으로 길게(길이 ÷ 굵기 Merged.MinRatio~MaxRatio) 튀어나오면 의심. 확정은 OBJ 로 내려받아 `lune run scripts/split_barrel` 로 자를 때 나온다. 포탑 지정이 있는 외형은 포신이 따로 있어(2절 '정상') 제외했다."
+)
+table.insert(lines, "")
+table.insert(lines, "| 외형 | 쓰는 장비 | 의심 부품 | 자르기 등록 |")
+table.insert(lines, "| --- | --- | --- | --- |")
+local byModel, modelOrder = {}, {}
+for _, row in rows do
+	if row.Merged and #row.Merged.Suspects > 0 then
+		if not byModel[row.Model] then
+			byModel[row.Model] = { Users = {}, Merged = row.Merged }
+			table.insert(modelOrder, row.Model)
+		end
+		table.insert(byModel[row.Model].Users, row.Id)
+	end
+end
+table.sort(modelOrder)
+for _, model in modelOrder do
+	local item = byModel[model]
+	table.sort(item.Users)
+	local parts = {}
+	for _, suspect in item.Merged.Suspects do
+		table.insert(
+			parts,
+			string.format(
+				"%s %s %.1f×%.1f×%.1f (길이/굵기 %.1f, 차체 길이의 %.0f%%)",
+				tostring(suspect.PartId),
+				suspect.Class,
+				suspect.Extent[1],
+				suspect.Extent[2],
+				suspect.Extent[3],
+				suspect.Ratio,
+				suspect.HullFraction * 100
+			)
+		)
+	end
+	local registered = Config.EquipmentMeshyPreparation.BarrelSplit[model]
+	table.insert(
+		lines,
+		string.format(
+			"| %s | %s | %s | %s |",
+			model,
+			table.concat(item.Users, " "),
+			table.concat(parts, "<br>"),
+			if registered then "등록(" .. registered.Part .. ")" else "-"
+		)
+	)
+end
+table.insert(lines, "")
+table.insert(lines, "### 참고: 포신이 따로 지정돼 있지만 포탑 부품 자체가 앞뒤로 긴 외형")
+table.insert(lines, "")
+table.insert(
+	lines,
+	"포탑 부품들의 경계 상자 길이/굵기가 Merged.TurretRatio 이상이다. 포신은 따로 있으므로(2절 '정상') 같은 문제는 아니지만, 포탑 안에 포신 밑동·덮개가 같이 들어 있을 수 있어 눈으로 볼 후보다. Meshy 7종은 Blender 로 메시 안쪽까지 확인했다(`MESHY_BARREL_DRY=1 lune run scripts/prepare_meshy`: 남은 포신 없음)."
+)
+table.insert(lines, "")
+table.insert(lines, "| 외형 | 포탑 크기(폭·높이·길이) | 길이/굵기 |")
+table.insert(lines, "| --- | --- | --- |")
+local longTurrets, seenTurret = {}, {}
+for _, row in rows do
+	local result = row.Turret
+	if result and result.TurretExtent and not seenTurret[row.Model] then
+		seenTurret[row.Model] = true
+		local extent = result.TurretExtent
+		local ratio = extent[3] / math.max(extent[1], extent[2], 1e-9)
+		if ratio >= Config.EquipmentRig.Barrel.Merged.TurretRatio then
+			table.insert(longTurrets, { Model = row.Model, Extent = extent, Ratio = ratio })
+		end
+	end
+end
+table.sort(longTurrets, function(a, b)
+	return a.Model < b.Model
+end)
+for _, item in longTurrets do
+	table.insert(
+		lines,
+		string.format(
+			"| %s | %.1f · %.1f · %.1f | %.2f |",
+			item.Model,
+			item.Extent[1],
+			item.Extent[2],
+			item.Extent[3],
+			item.Ratio
+		)
+	)
+end
+table.insert(lines, "")
 local text = table.concat(lines, "\n")
 local out = process.args[1]
 if out then

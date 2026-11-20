@@ -5,6 +5,12 @@ return {
 	StudioYaw = 180, -- 임시값: Studio 3D Importer는 GLB의 -Z 전방을 +Z로 가져온다.
 	-- Blender에서 원본을 위·옆에서 확인한 전방과 포탑 경계. 경계는 차체 크기 대비 비율.
 	ForwardPositiveX = {}, -- 임시값: 이번 입력 파일의 앞은 Blender -X
+	-- D-389: 포탑과 포신이 한 메시로 붙은 기존 부품(원본 파일이 없어 Studio 에서 OBJ 로 내려받아 자른다, docs/BARREL_SPLIT.md). 키 = 외형 모델 ID.
+	BarrelSplit = {
+		Eq_Apc_09 = { Group = "Apc", Part = "p006" }, -- 임시값: BTR-80 포탑(MeshPart)
+		Eq_Apc_11 = { Group = "Apc", Part = "p002" }, -- 임시값: LAV-25 포탑(MeshPart), Stryker 도 같은 외형
+	},
+	BarrelSplitSizeTolerance = 0.05, -- 임시값: OBJ·올린 메시 크기가 부품·보고와 다를 수 있는 최대 비율(회전·배율이 달라졌는지 확인)
 	-- D-388: 포탑 면 묶음 안에 같이 들어 있는 포신(앞으로 길게 튀어나온 가는 부분)을 포탑 앞면에서 잘라 포신으로 보낸다. 자르기만 하고 형상을 새로 만들지 않는다.
 	BarrelCut = {
 		Bins = 40, -- 임시값: 포탑 앞뒤를 쪼개는 구간 수

@@ -5,6 +5,13 @@
 
 ## 현재 상태
 
+### 2026-11-20 포탑 재지정 반영·BTR-80/LAV-25 포신 분리 준비 (D-389)
+- **1단계 `5c7b098`**: F8 로그 3건(Eq_Tank_05·Eq_Apc_05·Eq_Ship_05) 반영. Eq_Ship_11·15, Eq_Launcher_01·02·06·07 은 로그에 없음. **Eq_Apc_05**(발사 방향 25.0도)·**Eq_Ship_05**(포신 끝이 뒤쪽)는 지정대로 반영하되 `Config.EquipmentRig.Barrel.ReviewNeeded` 로 시험에서 빼고 목록 출력 — 눈으로 확인 필요.
+- **2단계**: BTR-80 = `Eq_Apc_09`(합쳐진 부품 `p006`), LAV-25 = `Eq_Apc_11`(`p002`, Stryker `Eq_Apc_12` 도 같은 외형). Roblox 에 올라간 기존 메시라 **원본 파일이 저장소에 없다** → `docs/BARREL_SPLIT.md` 에 Studio 에서 OBJ 로 내려받는 절차(사람)와 받은 뒤 절차를 적었다.
+- 만들어 둔 도구: `lune run scripts/split_barrel`(OBJ→포신 자르기→`assets_raw/meshy/reupload/*.glb`·`split_report.json`), `--selftest`(Blender 자체 시험 통과), `--register <Studio.rbxl>`(올린 Turret·Barrel 메시로 외형 모델 등록). 아직 OBJ 가 없어 **메시 변경·재업로드 GLB 없음**.
+- **같은 문제 검사**: 포탑 지정 없는 외형 중 의심은 BTR-80·LAV-25 뿐(`auditModels` 3절). Meshy 포탑 7종은 Blender 로 확인(남은 포신 없음). 비 Meshy MeshPart 는 경계 상자 수준의 의심 검사만 가능.
+- **검증**: `lune run scripts/check` 통과(`build/check-d389a.log` 1단계, `-d389b.log` 2단계).
+
 ### 2026-11-19 차량 외형 비율 복원·포탑/포신 검사 (D-388)
 - **검사(고치기 전)**: `lune run tools/vehicle/auditModels build/vehicle-audit-before.md` 로 89대의 게임 안 외형 비율을 모델 원본·원본 GLB(20종)와 비교했다. **59대가 비균일**(최대 5.89배, 헬기 9/9·전차 11/12·장갑차 9/14·폭격기 8/11·자주포 7/9·전투기 9/16·미사일 차량 2/6·함선 2/8). **원인은 '실제 크기 맞춤' 단계**(D-362 가 폭·높이·길이를 제원으로 축마다 따로 늘림). 가져오기(GLB→모델 0~4%)·준비·보정 데이터에서는 비율이 안 변했다.
 - **수정**: `Logic/Equipment.fitFactor` 로 제원이 있는 축의 (제원÷모델) 기하평균 **한 배율**만 쓴다. 헬기 폭(회전날개 지름)은 `Config.EquipmentDimensions.FitIgnoreAxes` 로 뺀다. 수정 후 비균일 0/89. 재발 방지 `equipment_proportions.spec`(모든 차량 ±2%, GLB 가 있으면 ±5%; 옛 코드로는 실패 확인). 차체·충돌·좌석은 외형 크기를 따라가 크기가 바뀐 차량이 많다.
@@ -517,6 +524,15 @@
 - 진영 전환 연타는 요청 제한(초당 1회, 버스트 3)으로만 막는다(D-026). 악용이 보이면 쿨다운 키를 추가한다. 진영·스폰 상태는 서버 메모리에만 있어 접속할 때마다 다시 고른다.
 
 ## 사용자 직접 확인 목록 (누적 — 로그/테스트로 확인 가능한 것은 넣지 않는다)
+
+포탑 재지정·포신 분리 (2026-11-20, D-389) — Studio·사람이 눈으로 확인할 것
+
+- [ ] **BTR-80·LAV-25 OBJ 내려받기**(`docs/BARREL_SPLIT.md` A): Studio 에서 `Eq_Apc_09` 의 `p006`, `Eq_Apc_11` 의 `p002` 를 복사·Orientation 0 으로 놓고 Export Selection → OBJ 로 `assets_raw\meshy\obj\Eq_Apc_09_p006.obj`, `Eq_Apc_11_p002.obj` 저장 → Claude 에게 "OBJ 받았어".
+- [ ] 자른 GLB(`assets_raw/meshy/reupload/`)를 Studio 3D Importer 로 올리고(계정 권한) 가져온 모델 이름을 파일 이름 그대로 두고 `build/BarrelSplitImport.rbxl` 로 저장 → "등록해". 등록 뒤 F8 포탑 지정에서 `Turret_1`·`Barrel_1` 을 다시 지정하고 저장.
+- [ ] **Eq_Apc_05**: 포탑이 앞을 보는데도 포신 방향이 25도 어긋난다(모델 안 포탑이 45도 틀어져 있고 Yaw 180). 게임에서 포탑을 돌려 쏴 보고 포신 끝에서 나가는지 확인한다. 어색하면 알려 준다.
+- [ ] **Eq_Ship_05**: 포탑이 선체 +Z 끝에 있고 포신이 +Z 로 뻗는 것으로 나온다(앞 -Z 기준 포신 끝이 뒤쪽). 게임에서 함포가 배의 앞쪽으로 쏘는지, 선체가 앞뒤 거꾸로 보이지 않는지 본다(다른 작업자의 외형 기준축 변경과 맞물릴 수 있음).
+- [ ] 포탑 지정이 아직 없는 차량(Eq_Ship_11·15, Eq_Launcher_01·02·06·07, Eq_Apc_09·11)을 지정한다(함선 11·15 는 함포가 없으면 건너뛰어도 됨, 발사 차량은 별도 설정).
+- [ ] F8 포탑 지정에서 Tiger I(Eq_Tank_05)의 포신이 파랗게·빨갛게 칠해지는지 본다(D-388 `UsePartColor` 수정이 실제로 먹는지).
 
 차량 외형·포탑 (2026-11-19, D-388) — Studio·사람이 눈으로 확인할 것
 

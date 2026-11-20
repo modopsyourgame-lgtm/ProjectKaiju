@@ -27,6 +27,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local MonsterSelectState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterSelectState"))
+local ItemDetailView = require(script.Parent:WaitForChild("ItemDetailView"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
@@ -65,6 +66,8 @@ type ViewFields = {
 	_backdrop: TextButton,
 	_panel: Frame,
 	_scroll: ScrollingFrame,
+	_detail: ItemDetailView.View, -- 괴수 카드를 누르면 카드 목록 칸을 대신 차지하는 상세 페이지(D-396)
+	_config: any, -- 집계 Config
 	_title: TextLabel,
 	_countdown: TextLabel,
 	_message: TextLabel,
@@ -349,6 +352,12 @@ local function createCard(self: View, monsterId: string): CardView
 	status.Size = UDim2.new(CARD_RIGHT_WIDTH, -inner, 1, -(2 * inner + descRow))
 	status.Parent = button
 
+	-- 상세 안내: 카드 오른쪽 아래
+	local hint = ItemDetailView.newHint(self._config, "DetailHint")
+	hint.AnchorPoint = Vector2.new(1, 1)
+	hint.Position = UDim2.new(1, -inner, 1, -inner)
+	hint.Parent = button
+
 	local view: CardView = {
 		MonsterId = monsterId,
 		Button = button,
@@ -360,10 +369,15 @@ local function createCard(self: View, monsterId: string): CardView
 		Active = false,
 	}
 	self._janitor:Add(button.Activated:Connect(function()
-		-- 비활성(잠김·스냅샷 전)이면 아무 일도 없다. 서버가 어차피 다시 검증하므로 이 검사는 편의다.
-		if view.Active and not self._destroyed then
+		if self._destroyed then
+			return
+		end
+		-- 비활성(잠김·스냅샷 전)이면 선택은 아무 일도 없다. 서버가 어차피 다시 검증하므로 이 검사는 편의다.
+		if view.Active then
 			self.CardPressed:Fire(monsterId)
 		end
+		-- 카드를 누르면 상세 페이지가 열린다(잠긴 괴수도 볼 수 있다: 사기 전에 보는 것이 목적이다). 확인·닫기 버튼은 아래 줄에 그대로 있다.
+		self._detail:Show("Monster", monsterId, nil)
 	end))
 	button.Parent = self._scroll
 	return view
@@ -527,6 +541,10 @@ function MonsterSelectView.new(options: Options): View
 	scroll.ScrollBarThickness = numberOf(ui, "ScrollBarThickness")
 	scroll.Parent = content
 
+	-- 상세 페이지(D-396): 괴수 카드를 누르면 이 카드 목록 칸(같은 LayoutOrder)을 대신 차지한다.
+	local detail = ItemDetailView.new({ Slot = scroll, Config = config })
+	janitor:Add(detail)
+
 	local cardList = Instance.new("UIListLayout")
 	cardList.SortOrder = Enum.SortOrder.LayoutOrder
 	cardList.Padding = UDim.new(0, numberOf(ui, "CardGap"))
@@ -606,6 +624,8 @@ function MonsterSelectView.new(options: Options): View
 		_backdrop = backdrop,
 		_panel = panel,
 		_scroll = scroll,
+		_detail = detail,
+		_config = config,
 		_title = title,
 		_countdown = countdown,
 		_message = message,
@@ -715,6 +735,7 @@ function MonsterSelectView.Render(self: View, viewModel: ViewModel)
 	else
 		self._closeVisible = false
 		self._confirmEnabled = false
+		self._detail:Hide() -- 선택 창이 닫히면 상세 페이지도 닫는다
 	end
 
 	setText(self._openButton, viewModel.OpenButtonText)

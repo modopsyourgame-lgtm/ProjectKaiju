@@ -31,6 +31,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ShopUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ShopUiState"))
 local EquipmentCredits = require(Shared:WaitForChild("Data"):WaitForChild("EquipmentCredits"))
 local MapLoadingState = require(Shared:WaitForChild("Logic"):WaitForChild("MapLoadingState"))
+local ItemDetailView = require(script.Parent:WaitForChild("ItemDetailView"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
@@ -59,13 +60,15 @@ type Palette = {
 type RowView = {
 	Frame: Frame,
 	Layout: UIListLayout, -- 정보와 버튼의 배치 방향(가로/세로)
-	Info: Frame,
+	Info: GuiObject, -- 상품 줄은 눌러서 상세를 여는 TextButton(D-396), 업그레이드 줄은 Frame
 	NameText: TextLabel,
 	DescText: TextLabel,
 	Meta: Frame,
 	MetaA: TextLabel,
 	MetaB: TextLabel,
+	Hint: TextLabel?, -- 상품 줄의 '상세 ▸' 안내
 	Button: TextButton,
+	Press: () -> (), -- 활성 버튼을 눌렀을 때 하는 일(상세 페이지의 행동 버튼도 같은 일을 한다)
 	Active: boolean, -- 지금 눌러도 되는가(요청 중이면 잠긴다)
 	Compact: boolean, -- 지금의 배치 방향(true = 세로)
 }
@@ -91,12 +94,14 @@ type ViewFields = {
 	_creditsButton: TextButton?,
 	_message: TextLabel,
 	_scroll: ScrollingFrame,
+	_detail: ItemDetailView.View, -- 상품 줄을 누르면 목록 칸을 대신 차지하는 상세 페이지(D-396)
 	_list: UIListLayout,
 	_loading: TextLabel, -- '불러오는 중...' (프로필 보기를 아직 못 받았을 때만 보인다)
 	_hud: Frame, -- 열기 버튼이 들어 있는 투명한 틀(화면 크기에 정확히 맞춘다)
 	_openButton: TextButton,
 	_rows: { [string]: RowView }, -- Instance 이름(키) → 행
 	_labels: { [string]: TextLabel }, -- Instance 이름(키) → 구역 제목·괴수 이름
+	_config: any, -- 집계 Config(상세 정보 안내 글자·상세 페이지가 읽는다)
 	_ui: any, -- Config.Ui.Shop
 	_platform: any, -- Config.Platform
 	_palette: Palette,
@@ -381,7 +386,7 @@ end
 
 -- 행 하나를 만든다. onPress 는 활성 버튼을 눌렀을 때 호출된다(행의 상품·괴수 ID 를 담은 클로저).
 -- 버튼의 Activated 연결은 버튼 Instance 가 갖는다: 행을 Destroy 하면 연결도 함께 끊긴다.
-local function createRow(self: View, key: string, isItem: boolean, onPress: () -> ()): RowView
+local function createRow(self: View, key: string, isItem: boolean, onPress: () -> (), onSelect: (() -> ())?): RowView
 	local palette = self._palette
 	local padding = self._padding
 
@@ -401,7 +406,17 @@ local function createRow(self: View, key: string, isItem: boolean, onPress: () -
 	layout.Parent = frame
 
 	-- 정보 칸: 이름 / 설명 / 작은 글자 줄(가로로 늘어선 두 칸)
-	local info = newFrame("Info")
+	-- 상품 줄의 정보 칸은 눌러서 상세를 여는 버튼이다(D-396). 안쪽 글자는 입력을 받지 않고 이 버튼이 받는다. 업그레이드 줄은 그냥 틀이다.
+	local info: GuiObject
+	if isItem then
+		local button = newTextButton("Info", FONT_REGULAR, self._descTextSize, palette.Row, palette.Text)
+		button.BackgroundTransparency = 1
+		button.AutoButtonColor = false
+		button.Selectable = false
+		info = button
+	else
+		info = newFrame("Info")
+	end
 	info.LayoutOrder = ORDER_FIRST
 	info.AutomaticSize = Enum.AutomaticSize.Y
 	info.Size = UDim2.fromScale(1, 0) -- 가로 크기는 applyRowMode 가 정한다
@@ -438,6 +453,12 @@ local function createRow(self: View, key: string, isItem: boolean, onPress: () -
 		label.AutomaticSize = Enum.AutomaticSize.XY
 		label.Parent = meta
 	end
+	local hint: TextLabel? = nil
+	if isItem then
+		hint = ItemDetailView.newHint(self._config, "DetailHint")
+		hint.LayoutOrder = ORDER_THIRD
+		hint.Parent = meta
+	end
 	meta.Parent = info
 	info.Parent = frame
 
@@ -457,7 +478,9 @@ local function createRow(self: View, key: string, isItem: boolean, onPress: () -
 		Meta = meta,
 		MetaA = metaA,
 		MetaB = metaB,
+		Hint = hint,
 		Button = button,
+		Press = onPress,
 		Active = false,
 		Compact = not self._compact, -- 아래 applyRowMode 가 처음 한 번 모든 크기를 정하게 한다
 	}
@@ -467,9 +490,62 @@ local function createRow(self: View, key: string, isItem: boolean, onPress: () -
 			onPress()
 		end
 	end)
+	if onSelect ~= nil then
+		-- 정보 칸을 누르면 상세 페이지가 열린다(비활성 상품도 열린다: 사기 전에 보는 것이 목적이다)
+		(info :: any).Activated:Connect(function()
+			if not self._destroyed then
+				onSelect()
+			end
+		end)
+	end
 	frame.Parent = self._scroll
 	applyRowMode(self, row)
 	return row
+end
+
+-- 상품 줄의 행동 버튼(구매·소환·장착)을 상세 페이지에 비춘다: 글자·활성·누르면 하는 일이 줄 버튼과 같다.
+local function actionOf(self: View, key: string): ItemDetailView.Action?
+	local row = self._rows[key]
+	if row == nil then
+		return nil
+	end
+	return {
+		Text = row.Button.Text,
+		Enabled = row.Active,
+		Press = function()
+			if row.Active and not self._destroyed then
+				row.Press()
+			end
+		end,
+	}
+end
+
+-- 상품 줄을 눌렀다: 그 상품의 상세 페이지를 연다(종류는 ViewModel 행의 카탈로그 Kind).
+local function showDetail(self: View, itemId: string)
+	local kind: string? = nil
+	local model = self._model
+	local entries = if model ~= nil then model.Items else {}
+	for _, entry in entries do
+		if entry.ItemId == itemId then
+			kind = entry.Kind
+			break
+		end
+	end
+	self._detail:Show(kind, itemId, actionOf(self, KEY_ITEM_ROW .. itemId))
+end
+
+-- 목록이 다시 그려졌다: 열려 있는 상세 페이지의 행동 버튼을 줄 버튼과 맞추고, 그 상품이 사라졌으면 닫는다.
+local function refreshDetail(self: View)
+	local id = self._detail:SelectedId()
+	if id == nil then
+		return
+	end
+	local key = KEY_ITEM_ROW .. id
+	if self._rows[key] == nil then
+		self._detail:Hide()
+	else
+		self._detail:SetAction(actionOf(self, key))
+	end
 end
 
 -- 행 오른쪽 버튼의 글자·색·잠금을 맞춘다. 요청 중에는 눌러도 되는 버튼도 잠근다(중복 클릭 방지).
@@ -679,6 +755,8 @@ local function syncContent(self: View, model: ViewModel)
 						return
 					end
 				end
+			end, function()
+				showDetail(self, itemId)
 			end)
 			if item.Preview then
 				local preview =
@@ -719,7 +797,7 @@ local function syncContent(self: View, model: ViewModel)
 					local upgradeId = upgrade.UpgradeId
 					row = createRow(self, key, false, function()
 						self.UpgradeRequested:Fire(monsterId, upgradeId)
-					end)
+					end, nil)
 					self._rows[key] = row
 				end
 				applyUpgradeRow(self, row, upgrade)
@@ -741,6 +819,7 @@ local function syncContent(self: View, model: ViewModel)
 			self._labels[key] = nil
 		end
 	end
+	refreshDetail(self)
 end
 
 -- 열기 버튼은 진영을 고른 뒤(허용)이고 패널이 닫혀 있을 때만 보인다.
@@ -897,6 +976,10 @@ function ShopView.new(options: Options): View
 	scroll.ScrollBarThickness = numberOf(ui, "ScrollBarThickness")
 	scroll.Parent = panel
 
+	-- 상세 페이지(D-396): 상품 줄의 정보 칸을 누르면 이 목록 칸을 같은 자리·같은 크기로 대신 차지한다(창의 다른 부분은 그대로).
+	local detail = ItemDetailView.new({ Slot = scroll, Config = config })
+	janitor:Add(detail)
+
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Padding = UDim.new(0, padding)
@@ -943,12 +1026,14 @@ function ShopView.new(options: Options): View
 		_creditsButton = creditsButton,
 		_message = message,
 		_scroll = scroll,
+		_detail = detail,
 		_list = list,
 		_loading = loading,
 		_hud = hud,
 		_openButton = openButton,
 		_rows = {},
 		_labels = {},
+		_config = config,
 		_ui = ui,
 		_platform = platform,
 		_palette = palette,
@@ -1071,6 +1156,7 @@ function ShopView.SelectGroup(self: View, group: string)
 		self._preview:Destroy()
 		self._preview = nil
 	end
+	self._detail:Hide() -- 다른 탭으로 가면 상세 페이지를 닫는다
 	self._group = group
 	self._scroll.CanvasPosition = Vector2.zero
 	if self._open and self._model then
@@ -1096,6 +1182,9 @@ function ShopView.SetOpen(self: View, open: boolean)
 		return
 	end
 	self._open = open
+	if not open then
+		self._detail:Hide() -- 창을 닫으면 상세 페이지도 닫는다(다시 열면 목록부터)
+	end
 	self._gui.DisplayOrder = numberOf(self._ui, if open then "ModalDisplayOrder" else "DisplayOrder")
 	if not open and self._preview then
 		self._preview:Destroy()

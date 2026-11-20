@@ -27,6 +27,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
+local ItemDetailView = require(script.Parent:WaitForChild("ItemDetailView"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 
@@ -40,10 +41,10 @@ export type Options = {
 
 export type ScreenSize = { w: number, h: number }
 
--- 차량 줄 하나(Frame + 안쪽 글자 3개 + 소환 버튼 + 외곽선)
+-- 차량 줄 하나(눌러서 상세를 여는 TextButton 틀(D-396) + 안쪽 글자 3개 + 소환 버튼 + 외곽선)
 type RowView = {
 	VehicleId: string,
-	Frame: Frame,
+	Frame: GuiObject,
 	Name: TextLabel,
 	Desc: TextLabel,
 	Status: TextLabel,
@@ -63,6 +64,8 @@ type ViewFields = {
 	_backdrop: TextButton,
 	_panel: Frame,
 	_scroll: ScrollingFrame,
+	_detail: ItemDetailView.View, -- 차량 줄을 누르면 목록 칸을 대신 차지하는 상세 페이지(D-396)
+	_config: any, -- 집계 Config
 	_title: TextLabel,
 	_message: TextLabel,
 	_empty: TextLabel,
@@ -316,10 +319,10 @@ local function createRow(self: View, vehicleId: string): RowView
 	local buttonWidth, buttonHeight = pairOf(ui, "SummonButtonSize")
 	local textWidth = UDim.new(1, -(buttonWidth + 3 * ROW_INNER)) -- 줄 너비에서 소환 버튼 칸을 뺀 글자 칸
 
-	local frame = Instance.new("Frame")
-	frame.Name = "Row_" .. vehicleId
-	frame.BorderSizePixel = 0
-	frame.BackgroundColor3 = palette.Row
+	-- 줄 전체가 버튼이다: 누르면 상세 페이지가 열린다(안쪽 소환 버튼은 그 위에서 따로 입력을 받는다)
+	local frame = newTextButton("Row_" .. vehicleId, FONT_REGULAR, descSize, palette.Row, palette.Text)
+	frame.AutoButtonColor = false
+	frame.Selectable = false
 	frame.Size = UDim2.new(1, -numberOf(ui, "ScrollBarThickness"), 0, numberOf(ui, "RowHeight"))
 	addCorner(frame, numberOf(ui, "CornerRadius"))
 
@@ -359,6 +362,12 @@ local function createRow(self: View, vehicleId: string): RowView
 	addCorner(button, numberOf(ui, "CornerRadius"))
 	button.Parent = frame
 
+	-- '상세 ▸' 안내: 줄 오른쪽 위(소환 버튼 위쪽 여백)
+	local hint = ItemDetailView.newHint(self._config, "DetailHint")
+	hint.AnchorPoint = Vector2.new(1, 0)
+	hint.Position = UDim2.new(1, -ROW_INNER, 0, 0)
+	hint.Parent = frame
+
 	local view: RowView = {
 		VehicleId = vehicleId,
 		Frame = frame,
@@ -375,8 +384,44 @@ local function createRow(self: View, vehicleId: string): RowView
 			self.SummonPressed:Fire(vehicleId)
 		end
 	end))
+	self._janitor:Add(frame.Activated:Connect(function()
+		-- 잠긴 차량도 상세는 볼 수 있다(해금하기 전에 보는 것이 목적이다)
+		if not self._destroyed then
+			self._detail:Show(nil, vehicleId, {
+				Text = button.Text,
+				Enabled = view.CanSummon,
+				Press = function()
+					if view.CanSummon and not self._destroyed then
+						self.SummonPressed:Fire(vehicleId)
+					end
+				end,
+			})
+		end
+	end))
 	frame.Parent = self._scroll
 	return view
+end
+
+-- 목록이 다시 그려졌다: 열려 있는 상세 페이지의 소환 버튼을 줄 버튼과 맞추고, 그 차량 줄이 사라졌으면 닫는다.
+local function refreshDetail(self: View)
+	local id = self._detail:SelectedId()
+	if id == nil then
+		return
+	end
+	local view = self._rows[id]
+	if view == nil then
+		self._detail:Hide()
+		return
+	end
+	self._detail:SetAction({
+		Text = view.Button.Text,
+		Enabled = view.CanSummon,
+		Press = function()
+			if view.CanSummon and not self._destroyed then
+				self.SummonPressed:Fire(id)
+			end
+		end,
+	})
 end
 
 local function applyRow(self: View, view: RowView, row: Row)
@@ -422,6 +467,7 @@ local function syncRows(self: View, rows: { Row })
 			self._rows[vehicleId] = nil
 		end
 	end
+	refreshDetail(self)
 end
 
 -- 열려 있을 때 창 안쪽(제목·메시지·줄·안내)을 ViewModel 대로 채운다.
@@ -553,6 +599,10 @@ function VehicleSummonView.new(options: Options): View
 	scroll.ScrollBarThickness = numberOf(ui, "ScrollBarThickness")
 	scroll.Parent = content
 
+	-- 상세 페이지(D-396): 차량 줄을 누르면 이 줄 목록 칸(같은 LayoutOrder)을 대신 차지한다.
+	local detail = ItemDetailView.new({ Slot = scroll, Config = config })
+	janitor:Add(detail)
+
 	local rowList = Instance.new("UIListLayout")
 	rowList.SortOrder = Enum.SortOrder.LayoutOrder
 	rowList.Padding = UDim.new(0, numberOf(ui, "RowGap"))
@@ -626,6 +676,8 @@ function VehicleSummonView.new(options: Options): View
 		_backdrop = backdrop,
 		_panel = panel,
 		_scroll = scroll,
+		_detail = detail,
+		_config = config,
 		_title = title,
 		_message = message,
 		_empty = empty,
@@ -722,6 +774,9 @@ function VehicleSummonView.SetOpen(self: View, open: boolean)
 		return
 	end
 	self._open = open
+	if not open then
+		self._detail:Hide() -- 창을 닫으면 상세 페이지도 닫는다
+	end
 	setVisible(self._backdrop, open)
 	if open and self._vm ~= nil then
 		applyPanel(self, self._vm)

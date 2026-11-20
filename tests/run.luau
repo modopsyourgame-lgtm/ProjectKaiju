@@ -28,6 +28,8 @@ local ShardPlan = require("./lib/ShardPlan")
 local COST_HINTS = {
 	-- 13-다 실측(12-13단계 통합 전, 단독 실행이 아니라 3개 동시 실행·다른 작업과 겹친 측정이라 실제 단독 시간보다 크다). 3초 이상인 스펙만 적는다.
 	["aircraft/aircraft_client_mutation.spec"] = 49, -- 항공 클라이언트 변이 시험
+	["shop/itemdetail_mutation.spec"] = 17, -- 상점 상세 정보 변이 시험(D-396)
+	["shop/client_itemdetail_sim.spec"] = 5,
 	["aircraft/client_aircraft_hud_sim.spec"] = 39,
 	["ship/ship_client_mutation.spec"] = 38,
 	["build/build_server_mutation.spec"] = 31,

@@ -748,6 +748,73 @@ return {
 		OkTarget = "송신 대상을 바꿨습니다",
 	},
 
+	-- 상점·소환·해금·괴수 선택 화면의 상세 정보(D-396, Logic/ItemDetail · Ui/ItemDetailView). 수치·무장 이름·기능 개수는 전부 데이터와 Config 에서 읽고 여기에는 라벨·단위·문장 틀만 둔다.
+	-- %s 자리에는 Logic/ItemDetail 이 이미 쉼표·소수 자리를 맞춘 글자가 들어간다.
+	ItemDetail = {
+		Back = "← 목록", -- 상세 페이지 맨 위 왼쪽 버튼(목록으로 돌아간다)
+		RowHint = "상세 ▸", -- 목록 줄 안내(줄을 누르면 상세 페이지가 열린다)
+		Unavailable = "이 항목의 상세 정보가 없습니다",
+		Sections = {
+			Basic = "기본",
+			Speed = "이동 속도",
+			Weapons = "무장",
+			Effects = "효과",
+			Features = "기능",
+		},
+		Units = { Kmh = "km/h", Meter = "m" },
+		Values = {
+			WithUnit = "%s %s", -- 숫자, 단위
+			Ammo = "%s발 (탄창 %s + 예비 %s)", -- 합계, 탄창, 예비
+			Pellets = "%s (%s발 × %s)", -- 한 번에 나가는 총 피해, 펠릿 수, 펠릿 하나의 피해
+			PercentUp = "+%s%%",
+			PercentDown = "-%s%%",
+			ListSeparator = ", ",
+		},
+		Labels = {
+			Health = "체력",
+			HealthWater = "체력 (물)",
+			HealthLand = "체력 (육지)",
+			MaxSpeed = "최대 이동 속도",
+			MinFlightSpeed = "최소 비행 속도",
+			SpeedGround = "지상 속도",
+			SpeedWater = "물 속도",
+			SpeedAir = "공중 속도",
+			WeaponRange = "최대 사거리",
+			WeaponDamage = "1발 피해",
+			WeaponAmmo = "탑재량",
+			WeaponSeat = "좌석",
+			MeleeName = "근접 공격",
+			MeleeDamage = "1회 피해",
+			EffectHealth = "최대 체력",
+			EffectSpeed = "최고 속도",
+			EffectDetection = "괴수 감지 거리",
+		},
+		FireModes = { Auto = "자동 연사", Semi = "단발" },
+		-- 기능 문구. 키 = Logic/ItemDetail.Features 의 기능 ID. Label = 줄 이름, Value = 값 틀(%s 자리는 기능 표가 정한다)
+		Features = {
+			Passengers = { Label = "승객석", Value = "%s석" },
+			Flare = { Label = "플레어", Value = "%s발" },
+			Radar = { Label = "레이더", Value = "탐지 반경 %s m" },
+			DeckSummon = { Label = "항모 갑판 소환", Value = "항공기 소환 패드 %s곳" },
+			DeckSpawn = { Label = "갑판 스폰 지점", Value = "%s곳" },
+			CarrierRepair = {
+				Label = "아군 함선 수리",
+				Value = "반경 %s m · %s초마다 최대 체력의 %s%%",
+			},
+			GunReticle = { Label = "포신 방향 표시", Value = "있음 (자유 시점 포함)" },
+			CoordinateFire = { Label = "좌표 사격", Value = "%s · 최대 %s m" },
+			GuidedLock = { Label = "유도 미사일 락온", Value = "%s" },
+			Flight = { Label = "비행", Value = "비행·착륙 전환" },
+			WaterBound = { Label = "수생", Value = "육지에서 %s초마다 최대 체력의 %s%% 감소" },
+			Ability = { Label = "특수 능력", Value = "%s · 재사용 %s초" },
+			FireMode = { Label = "발사 방식", Value = "%s" },
+			Zoom = { Label = "확대 조준", Value = "최대 %s배" },
+			CoordinateShare = { Label = "좌표 공유", Value = "XYZ 좌표 확인 · 클랜 공유" },
+			Camo = { Label = "위장막", Value = "있음" },
+			WeaponMount = { Label = "무기 거치", Value = "%s" },
+		},
+	},
+
 	-- 12단계 품질 설정(Logic/QualityUiState·Ui/QualitySettingsView). 버튼·패널 문구.
 	Quality = {
 		ButtonText = "설정", -- 설정 버튼 글자(터치·PC 공통)

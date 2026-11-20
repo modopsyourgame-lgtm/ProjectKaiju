@@ -31,6 +31,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FarmUiState = require(Shared:WaitForChild("Logic"):WaitForChild("FarmUiState"))
+local ItemDetailView = require(script.Parent:WaitForChild("ItemDetailView"))
 local ModUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ModUiState"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
@@ -53,7 +54,7 @@ export type ScreenSize = { w: number, h: number }
 -- 차량 줄 하나(Frame + 안쪽 글자 3개 + 꺼내기 버튼 + 외곽선)
 type RowView = {
 	VehicleId: string,
-	Frame: Frame,
+	Frame: GuiObject, -- 눌러서 상세를 여는 TextButton 틀(D-396)
 	Name: TextLabel,
 	Desc: TextLabel,
 	Status: TextLabel,
@@ -64,14 +65,14 @@ type RowView = {
 
 -- 부품 줄 하나(읽기 전용)
 type ModView = {
-	Frame: Frame,
+	Frame: GuiObject, -- 눌러서 상세를 여는 TextButton 틀(D-396)
 	Label: TextLabel,
 }
 
 -- 개조 탭의 개조 줄 하나(Frame + 안쪽 글자 3개 + 설치 버튼)
 type ModsRowView = {
 	ModId: string,
-	Frame: Frame,
+	Frame: GuiObject, -- 눌러서 상세를 여는 TextButton 틀(D-396)
 	Name: TextLabel,
 	Desc: TextLabel,
 	Status: TextLabel,
@@ -100,6 +101,9 @@ type ViewFields = {
 	_backdrop: TextButton,
 	_panel: Frame,
 	_scroll: ScrollingFrame,
+	_detail: ItemDetailView.View, -- 차량·부품 줄을 누르면 차고 탭 목록 칸을 대신 차지하는 상세 페이지(D-396)
+	_modsDetail: ItemDetailView.View, -- 개조 줄을 누르면 개조 탭 목록 칸을 대신 차지하는 상세 페이지(D-396)
+	_config: any, -- 집계 Config
 	_title: TextLabel,
 	_message: TextLabel,
 	_vehiclesHeader: TextLabel,
@@ -421,10 +425,10 @@ local function createRow(self: View, vehicleId: string): RowView
 	local buttonWidth, buttonHeight = pairOf(ui, "SummonButtonSize")
 	local textWidth = UDim.new(1, -(buttonWidth + 3 * ROW_INNER)) -- 줄 너비에서 꺼내기 버튼 칸을 뺀 글자 칸
 
-	local frame = Instance.new("Frame")
-	frame.Name = "Row_" .. vehicleId
-	frame.BorderSizePixel = 0
-	frame.BackgroundColor3 = palette.Row
+	-- 줄 전체가 버튼이다: 누르면 상세 페이지가 열린다(안쪽 꺼내기 버튼은 그 위에서 따로 입력을 받는다)
+	local frame = newTextButton("Row_" .. vehicleId, FONT_REGULAR, descSize, palette.Row, palette.Text)
+	frame.AutoButtonColor = false
+	frame.Selectable = false
 	frame.Size = UDim2.new(1, -numberOf(ui, "ScrollBarThickness"), 0, numberOf(ui, "RowHeight"))
 	addCorner(frame, numberOf(ui, "CornerRadius"))
 
@@ -464,6 +468,12 @@ local function createRow(self: View, vehicleId: string): RowView
 	addCorner(button, numberOf(ui, "CornerRadius"))
 	button.Parent = frame
 
+	-- '상세 ▸' 안내: 줄 오른쪽 위(꺼내기 버튼 위쪽 여백)
+	local hint = ItemDetailView.newHint(self._config, "DetailHint")
+	hint.AnchorPoint = Vector2.new(1, 0)
+	hint.Position = UDim2.new(1, -ROW_INNER, 0, 0)
+	hint.Parent = frame
+
 	local view: RowView = {
 		VehicleId = vehicleId,
 		Frame = frame,
@@ -478,6 +488,20 @@ local function createRow(self: View, vehicleId: string): RowView
 		-- 비활성(미보유·쿨다운·상태 전)이면 아무 일도 없다. 서버가 어차피 다시 검증하므로 이 검사는 편의다.
 		if view.CanSummon and not self._destroyed then
 			self.SummonPressed:Fire(vehicleId)
+		end
+	end))
+	self._janitor:Add(frame.Activated:Connect(function()
+		-- 꺼낼 수 없는 차량도 상세는 볼 수 있다
+		if not self._destroyed then
+			self._detail:Show(nil, vehicleId, {
+				Text = button.Text,
+				Enabled = view.CanSummon,
+				Press = function()
+					if view.CanSummon and not self._destroyed then
+						self.SummonPressed:Fire(vehicleId)
+					end
+				end,
+			})
 		end
 	end))
 	frame.Parent = self._vehicleList
@@ -529,14 +553,36 @@ local function syncRows(self: View, rows: { Row })
 	end
 end
 
+-- 열려 있는 차고 탭 상세 페이지를 다시 그린 목록과 맞춘다: 차량이면 꺼내기 버튼을 줄 버튼과 맞추고, 차량도 부품도 사라졌으면 닫는다.
+local function refreshGarageDetail(self: View)
+	local id = self._detail:SelectedId()
+	if id == nil then
+		return
+	end
+	local view = self._rows[id]
+	if view ~= nil then
+		self._detail:SetAction({
+			Text = view.Button.Text,
+			Enabled = view.CanSummon,
+			Press = function()
+				if view.CanSummon and not self._destroyed then
+					self.SummonPressed:Fire(id)
+				end
+			end,
+		})
+	elseif self._mods[id] == nil then
+		self._detail:Hide()
+	end
+end
+
 -- 부품 줄 하나를 만든다(읽기 전용 글자 한 줄).
 local function createMod(self: View, itemId: string): ModView
 	local ui = self._ui
 	local palette = self._palette
-	local frame = Instance.new("Frame")
-	frame.Name = "Mod_" .. itemId
-	frame.BorderSizePixel = 0
-	frame.BackgroundColor3 = palette.Row
+	-- 부품 줄도 누르면 그 부품의 상세 페이지가 열린다(D-396)
+	local frame = newTextButton("Mod_" .. itemId, FONT_REGULAR, numberOf(ui, "DescTextSize"), palette.Row, palette.Text)
+	frame.AutoButtonColor = false
+	frame.Selectable = false
 	frame.Size = UDim2.new(1, -numberOf(ui, "ScrollBarThickness"), 0, numberOf(ui, "ModRowHeight"))
 	addCorner(frame, numberOf(ui, "CornerRadius"))
 
@@ -547,6 +593,11 @@ local function createMod(self: View, itemId: string): ModView
 	label.Size = UDim2.new(1, -2 * ROW_INNER, 1, 0)
 	label.Parent = frame
 
+	self._janitor:Add(frame.Activated:Connect(function()
+		if not self._destroyed then
+			self._detail:Show("Mod", itemId, nil)
+		end
+	end))
 	frame.Parent = self._modList
 	return { Frame = frame, Label = label }
 end
@@ -600,6 +651,7 @@ local function applyPanel(self: View, vm: ViewModel)
 	setVisible(self._emptyVehicles, vm.EmptyVehiclesText ~= nil)
 	setText(self._emptyMods, vm.EmptyModsText or "")
 	setVisible(self._emptyMods, vm.EmptyModsText ~= nil)
+	refreshGarageDetail(self)
 end
 
 ----------------------------------------------------------------------
@@ -639,10 +691,10 @@ local function createModsRow(self: View, modId: string): ModsRowView
 	local buttonWidth, buttonHeight = modPair(modUi, "InstallButtonSize")
 	local textWidth = UDim.new(1, -(buttonWidth + 3 * ROW_INNER)) -- 줄 너비에서 설치 버튼 칸을 뺀 글자 칸
 
-	local frame = Instance.new("Frame")
-	frame.Name = "ModRow_" .. modId
-	frame.BorderSizePixel = 0
-	frame.BackgroundColor3 = palette.Row
+	-- 줄 전체가 버튼이다: 누르면 그 개조 부품의 상세 페이지가 열린다(안쪽 설치 버튼은 그 위에서 따로 입력을 받는다)
+	local frame = newTextButton("ModRow_" .. modId, FONT_REGULAR, descSize, palette.Row, palette.Text)
+	frame.AutoButtonColor = false
+	frame.Selectable = false
 	frame.Size = UDim2.new(1, -numberOf(ui, "ScrollBarThickness"), 0, modNumber(modUi, "RowHeight"))
 	addCorner(frame, numberOf(ui, "CornerRadius"))
 
@@ -675,6 +727,12 @@ local function createModsRow(self: View, modId: string): ModsRowView
 	addCorner(button, numberOf(ui, "CornerRadius"))
 	button.Parent = frame
 
+	-- '상세 ▸' 안내: 줄 오른쪽 위(설치 버튼 위쪽 여백)
+	local hint = ItemDetailView.newHint(self._config, "DetailHint")
+	hint.AnchorPoint = Vector2.new(1, 0)
+	hint.Position = UDim2.new(1, -ROW_INNER, 0, 0)
+	hint.Parent = frame
+
 	local view: ModsRowView = {
 		ModId = modId,
 		Frame = frame,
@@ -688,6 +746,19 @@ local function createModsRow(self: View, modId: string): ModsRowView
 		-- 비활성(대상 없음·부품 없음·쿨다운·무기 미선택·이미 설치)이면 아무 일도 없다. 서버가 어차피 다시 검증하므로 이 검사는 편의다.
 		if view.CanInstall and not self._destroyed then
 			self.InstallPressed:Fire(modId)
+		end
+	end))
+	self._janitor:Add(frame.Activated:Connect(function()
+		if not self._destroyed then
+			self._modsDetail:Show("Mod", modId, {
+				Text = button.Text,
+				Enabled = view.CanInstall,
+				Press = function()
+					if view.CanInstall and not self._destroyed then
+						self.InstallPressed:Fire(modId)
+					end
+				end,
+			})
 		end
 	end))
 	frame.Parent = self._modRowList
@@ -744,6 +815,24 @@ local function syncModsRows(self: View, rows: { ModsRow })
 		if not seen[modId] then
 			view.Frame:Destroy()
 			self._modsRows[modId] = nil
+		end
+	end
+	-- 열려 있는 개조 상세 페이지의 설치 버튼을 줄 버튼과 맞추고, 그 개조 줄이 사라졌으면 닫는다
+	local id = self._modsDetail:SelectedId()
+	if id ~= nil then
+		local view = self._modsRows[id]
+		if view == nil then
+			self._modsDetail:Hide()
+		else
+			self._modsDetail:SetAction({
+				Text = view.Button.Text,
+				Enabled = view.CanInstall,
+				Press = function()
+					if view.CanInstall and not self._destroyed then
+						self.InstallPressed:Fire(id)
+					end
+				end,
+			})
 		end
 	end
 end
@@ -821,6 +910,8 @@ end
 local function applyTab(self: View)
 	local palette = self._palette
 	local garage = self._tab == TAB_GARAGE
+	self._detail:Hide() -- 탭을 바꾸면 상세 페이지는 닫는다
+	self._modsDetail:Hide()
 	setVisible(self._scroll, garage)
 	setVisible(self._modsScroll, not garage)
 	setColor(self._tabGarage, if garage then palette.TabActive else palette.TabInactive)
@@ -1034,6 +1125,12 @@ function FarmGarageView.new(options: Options): View
 	modsScroll.ScrollBarThickness = numberOf(ui, "ScrollBarThickness")
 	modsScroll.Parent = content
 
+	-- 상세 페이지 둘(D-396): 차고 탭 목록 칸용과 개조 탭 목록 칸용. 각각 자기 칸을 같은 자리·같은 크기로 대신 차지한다.
+	local detail = ItemDetailView.new({ Slot = scroll, Config = config })
+	janitor:Add(detail)
+	local modsDetail = ItemDetailView.new({ Slot = modsScroll, Config = config, Name = "ModsItemDetail" })
+	janitor:Add(modsDetail)
+
 	local modsLayout = Instance.new("UIListLayout")
 	modsLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	modsLayout.Padding = UDim.new(0, padding) -- ModUiState.panelRect 의 항목 사이 간격(대상 줄 → 개조 줄 → 무기 선택)
@@ -1128,6 +1225,9 @@ function FarmGarageView.new(options: Options): View
 		_backdrop = backdrop,
 		_panel = panel,
 		_scroll = scroll,
+		_detail = detail,
+		_modsDetail = modsDetail,
+		_config = config,
 		_title = title,
 		_message = message,
 		_vehiclesHeader = vehiclesHeader,
@@ -1287,6 +1387,10 @@ function FarmGarageView.SetOpen(self: View, open: boolean)
 		return
 	end
 	self._open = open
+	if not open then
+		self._detail:Hide() -- 창을 닫으면 상세 페이지도 닫는다
+		self._modsDetail:Hide()
+	end
 	setVisible(self._backdrop, open)
 	if open then
 		if self._tab == TAB_GARAGE and self._vm ~= nil then

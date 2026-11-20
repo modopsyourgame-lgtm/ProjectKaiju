@@ -16,8 +16,13 @@ local rigConfig = require("../src/shared/Config/EquipmentRig")
 
 local mode = process.args[1]
 assert(
-	mode == nil or mode == "--selftest" or mode == "--register",
-	"사용법: lune run scripts/split_barrel [--selftest | --register <Studio.rbxl> [--dry-run]]"
+	mode == nil
+		or mode == "--selftest"
+		or mode == "--register"
+		or mode == "--launcher"
+		or mode == "--selftest-launcher"
+		or mode == "--register-launcher",
+	"사용법: lune run scripts/split_barrel [--selftest | --register <Studio.rbxl> [--dry-run] | --launcher | --register-launcher <Studio.rbxl> [--dry-run]]"
 )
 
 local CFrame, Vector3 = rb.CFrame, rb.Vector3
@@ -74,6 +79,75 @@ local function runBlender(script)
 	if not result.ok then
 		error(result.stderr)
 	end
+end
+
+-- 발사관 분리 등록(D-391 후속): 올린 Body·Launcher 메시로 통짜 외형 부품(p001)을 바꾼다.
+if mode == "--register-launcher" then
+	local file = process.args[2]
+	local dryRun = process.args[3] == "--dry-run"
+	assert(file and fs.isFile(file), "lune run scripts/split_barrel --register-launcher <Studio.rbxl> [--dry-run]")
+	local report = serde.decode("json", fs.readFile("assets_raw/meshy/reupload/launcher_report.json"))
+	local workspace = rb.deserializePlace(fs.readFile(file)):GetService("Workspace")
+	local done = 0
+	for model in settings.LauncherSplit do
+		local found = workspace:FindFirstChild(model)
+		if not found then
+			print(model .. ": Studio 사본의 Workspace 에 '" .. model .. "' 모델이 없어 건너뜀")
+			continue
+		end
+		local uploaded = {}
+		for _, item in found:GetDescendants() do
+			if item:IsA("MeshPart") and (item.Name == "Body" or item.Name == "Launcher") then
+				uploaded[item.Name] = item
+			end
+		end
+		local path = "assets/equipment/Launcher/" .. model .. ".rbxm"
+		local root = rb.deserializeModel(fs.readFile(path))[1]
+		local newId = SplitBarrel.applyScaled(root, "p001", uploaded, report[model], {
+			PartAttribute = rigConfig.PartAttribute,
+			SizeTolerance = settings.BarrelSplitSizeTolerance,
+			Names = { "Body", "Launcher" },
+			CopyMesh = function(dst, src)
+				dst.MeshContent = src.MeshContent
+			end,
+		})
+		if not dryRun then
+			fs.writeFile(path, rb.serializeModel({ root }))
+		end
+		done += 1
+		print(
+			string.format(
+				"%s: 차체 p001 · 발사관 %s 로 등록%s. F8 포탑 지정(발사관 모드)으로 Launcher_1 을 지정하세요.",
+				model,
+				newId,
+				if dryRun then "(저장 안 함)" else ""
+			)
+		)
+	end
+	assert(done > 0, "등록할 모델이 없습니다")
+	return
+end
+
+if mode == "--launcher" or mode == "--selftest-launcher" then
+	local zones = {}
+	for model, zone in settings.LauncherSplit do
+		zones[model] = {
+			H0 = zone.H0,
+			Slope = zone.Slope,
+			FMax = zone.FMax,
+			MinFraction = settings.LauncherSplitLimits.MinFraction,
+			MaxFraction = settings.LauncherSplitLimits.MaxFraction,
+			MaxSeamFraction = settings.LauncherSplitLimits.MaxSeamFraction,
+		}
+	end
+	fs.writeDir("build")
+	fs.writeFile("build/split-launcher.json", serde.encode("json", { Zones = zones }))
+	runBlender(
+		if mode == "--launcher"
+			then "tools/equipment/split_launcher.py"
+			else "tools/equipment/split_launcher_selftest.py"
+	)
+	return
 end
 
 if mode == "--register" then

@@ -193,4 +193,78 @@ return function(t)
 			expect(ok).toBe(false)
 		end)
 	end)
+
+	t.describe("발사관 분리 등록(통짜 메시, applyScaled)", function()
+		local function original()
+			local root = rb.Instance.new("Model")
+			root:SetAttribute("EquipmentPartCount", 1)
+			local body = rb.Instance.new("MeshPart")
+			body.Size = rb.Vector3.new(6, 8, 18)
+			body.CFrame = rb.CFrame.new(0, 4, 0)
+			body:SetAttribute(attribute, "p001")
+			body.Parent = root
+			return root
+		end
+		-- 보고: 원본 GLB 단위(배율 20 = 6 / 0.3)
+		local report = {
+			Size = { 0.3, 0.4, 0.9 },
+			Pieces = {
+				Body = { Offset = { 0, -0.05, 0.02 }, Size = { 0.3, 0.3, 0.88 } },
+				Launcher = { Offset = { 0, 0.13, -0.09 }, Size = { 0.3, 0.14, 0.78 } },
+			},
+		}
+		local options = {
+			PartAttribute = attribute,
+			SizeTolerance = preparation.BarrelSplitSizeTolerance,
+			Names = { "Body", "Launcher" },
+			CopyMesh = function(destination)
+				destination:SetAttribute("Meshed", true)
+			end,
+		}
+		local function uploaded(k)
+			return {
+				Body = { Size = rb.Vector3.new(0.3 * k, 0.3 * k, 0.88 * k) },
+				Launcher = { Size = rb.Vector3.new(0.3 * k, 0.14 * k, 0.78 * k) },
+			}
+		end
+
+		t.test(
+			"차체는 원래 ID 를 지키고 발사관은 새 ID, 크기·위치는 원래 부품 크기에 맞춘 한 배율",
+			function()
+				local root = original()
+				local newId = SplitBarrel.applyScaled(root, "p001", uploaded(1), report, options)
+				expect(newId).toBe("p002")
+				local byId = {}
+				for _, part in root:GetDescendants() do
+					if part:IsA("BasePart") then
+						byId[part:GetAttribute(attribute)] = part
+					end
+				end
+				expect(byId.p001.Name).toBe("Body_1")
+				expect(byId.p002.Name).toBe("Launcher_1")
+				expect(root:GetAttribute("EquipmentPartCount")).toBe(2)
+				expect(byId.p002.Size.Z).toBeNear(0.78 * 20, 1e-3)
+				expect(byId.p002.CFrame.Position.Y).toBeNear(4 + 0.13 * 20, 1e-3)
+				expect(byId.p002.CFrame.Position.Z).toBeNear(-0.09 * 20, 1e-3)
+				expect(byId.p001:GetAttribute("Meshed")).toBe(true)
+			end
+		)
+
+		t.test("올린 메시의 크기 단위가 달라도(배율 무관) 비율이 같으면 등록한다", function()
+			local root = original()
+			expect(SplitBarrel.applyScaled(root, "p001", uploaded(100), report, options)).toBe("p002")
+		end)
+
+		t.test(
+			"올린 메시 비율이 보고와 다르거나 원래 부품과 보고의 배율이 축마다 다르면 등록하지 않는다",
+			function()
+				local wrong = uploaded(1)
+				wrong.Launcher.Size = rb.Vector3.new(0.3, 0.3, 0.78)
+				expect(pcall(SplitBarrel.applyScaled, original(), "p001", wrong, report, options)).toBe(false)
+				local skewed = table.clone(report)
+				skewed.Size = { 0.3, 0.2, 0.9 }
+				expect(pcall(SplitBarrel.applyScaled, original(), "p001", uploaded(1), skewed, options)).toBe(false)
+			end
+		)
+	end)
 end

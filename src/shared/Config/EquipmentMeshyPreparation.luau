@@ -10,6 +10,17 @@ return {
 		Eq_Apc_09 = { Group = "Apc", Part = "p006" }, -- 임시값: BTR-80 포탑(MeshPart)
 		Eq_Apc_11 = { Group = "Apc", Part = "p002" }, -- 임시값: LAV-25 포탑(MeshPart), Stryker 도 같은 외형
 	},
+	-- D-391 후속: 통짜 메시 발사 차량(원본 GLB 있음)에서 발사관을 차체에서 자른다(`lune run scripts/split_barrel --launcher`). 구역 = 앞뒤 비율 f <= FMax 이고
+	-- 높이 비율 h >= H0 + Slope * f 인 경사 평면 위(원본 GLB 를 옆에서 보고 정한 값). 애매하면(면 비율·경계 걸침) 자르지 않고 보고한다.
+	LauncherSplit = {
+		Eq_Launcher_01 = { H0 = 0.66, Slope = 0.33, FMax = 1.0 }, -- 임시값: BM-13 발사 레일 묶음
+		Eq_Launcher_02 = { H0 = 0.54, Slope = 0.63, FMax = 0.45 }, -- 임시값: BM-21 발사관 묶음(운전석 제외)
+	},
+	LauncherSplitLimits = {
+		MinFraction = 0.05, -- 임시값: 발사관 면 / 전체 면의 최소 비율
+		MaxFraction = 0.3, -- 임시값: 최대 비율
+		MaxSeamFraction = 0.2, -- 임시값: 경계를 가로지르는 면 / 발사관 면 의 최대 비율
+	},
 	BarrelSplitSizeTolerance = 0.05, -- 임시값: OBJ·올린 메시 크기가 부품·보고와 다를 수 있는 최대 비율(회전·배율이 달라졌는지 확인)
 	-- D-388: 포탑 면 묶음 안에 같이 들어 있는 포신(앞으로 길게 튀어나온 가는 부분)을 포탑 앞면에서 잘라 포신으로 보낸다. 자르기만 하고 형상을 새로 만들지 않는다.
 	BarrelCut = {

@@ -5,6 +5,12 @@
 
 ## 현재 상태
 
+### 2026-11-20 Eq_Launcher_01·02 발사관 분리 준비 (D-392)
+- 두 모델은 통짜 메시 1개(`p001`)지만 `assets_raw/meshy/prepared/*.glb` 원본이 있어 **OBJ 내보내기 없이** Blender 로 자른다: `lune run scripts/split_barrel --launcher`(경사 평면 위의 면 = Launcher, 자르기만). **결과**: Eq_Launcher_01 발사관 면 2,687개(18.5%, 경계 걸침 13.6%), Eq_Launcher_02 1,431개(9.8%, 걸침 14.9% — 허용 20% 이내지만 경계가 많이 걸려 눈으로 확인 필요). 둘 다 옆에서 본 미리보기로 레일·발사관 묶음만 잡힘을 확인했다(운전석·차체 제외).
+- **다시 업로드할 파일**: `assets_raw/meshy/reupload/Eq_Launcher_01.glb`, `Eq_Launcher_02.glb`(Body·Launcher 메시), 보고 `launcher_report.json`. 업로드 뒤 `lune run scripts/split_barrel --register-launcher build/LauncherSplitImport.rbxl`(`--dry-run` 먼저). 절차 `docs/BARREL_SPLIT.md` D.
+- 도구: `tools/equipment/split_launcher.py`(+`--selftest-launcher` Blender 자체 시험 통과), `SplitBarrel.applyScaled`(Lune 시험). 아직 업로드 전이라 `assets/equipment` 는 바뀌지 않았다.
+- **검증**: `lune run scripts/check` 통과(`build/check-d392.log`).
+
 ### 2026-11-20 미사일 발사관 F8 지정·항모 제외·Codex 변경 확인 (D-391)
 - **발사관은 포탑 지정과 다른 설정**(`Config.FirePreparation.Visuals`, 지금은 Eq_Launcher_10 만)이었고 F8 이 거절했다. 이제 F8 포탑 지정이 발사 차량에서 발사관 모드로 열려 부품을 눌러 지정·저장한다(`저장됨`·`[CALIB]` `Launcher`·`LauncherPitch`). 전개 동작·서버 포구가 같은 지정을 읽고(`Util/EquipmentLauncher`), `launcher_muzzle.spec` 이 서버 포구 = 전개된 외형 발사관 끝을 확인한다. README 에 단계별 사용법. **Eq_Launcher_01·02 는 외형이 통짜 메시 1개라 지정 불가**(분리 필요).
 - **항모 Eq_Ship_11·13·14·15 는 무장·TurretPart 없음** → 포탑 지정 대상·미지정 목록에서 제외(`Config.EquipmentRig.NoTurret`, 시험이 장비 데이터와 일치 확인).
@@ -535,6 +541,12 @@
 - 진영 전환 연타는 요청 제한(초당 1회, 버스트 3)으로만 막는다(D-026). 악용이 보이면 쿨다운 키를 추가한다. 진영·스폰 상태는 서버 메모리에만 있어 접속할 때마다 다시 고른다.
 
 ## 사용자 직접 확인 목록 (누적 — 로그/테스트로 확인 가능한 것은 넣지 않는다)
+
+Eq_Launcher_01·02 발사관 분리 (2026-11-20, D-392) — 사람이 할 일
+
+- [ ] `assets_raw/meshy/reupload/Eq_Launcher_01.glb`, `Eq_Launcher_02.glb` 를 Studio 3D Importer 로 올리고(계정 권한) 모델 이름을 파일 이름 그대로 `Workspace` 에 둔 채 `build/LauncherSplitImport.rbxl` 로 저장 → "등록해"(`docs/BARREL_SPLIT.md` D).
+- [ ] 등록 뒤 F8 포탑 지정(발사관 모드)에서 `Launcher_1` 을 빨갛게 지정·저장 → "포탑 반영해". BM-21(02)은 경계 걸침이 많으니 레일·발사관 묶음이 깔끔히 나뉘었는지 눈으로 본다.
+- [ ] 두 모델은 발사관이 이미 들린 채 모델링돼 있다. H 길게로 전개했을 때 발사관이 과하게 더 돌아가면 알려 준다.
 
 미사일 발사관 지정 (2026-11-20, D-391) — Studio·사람이 눈으로 확인할 것
 

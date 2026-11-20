@@ -50,3 +50,24 @@ lune run scripts/check
 - Studio 3D Importer 가 GLB 를 `Config.EquipmentMeshyPreparation.StudioYaw`(180°)만큼 돌려 가져온다는 기존 Meshy 규칙을 그대로 쓴다. 등록 뒤 F8 미리보기에서 포탑·포신이 원래 자리에 보이는지 눈으로 확인한다. 뒤집혀 있으면 `StudioYaw` 를 0 으로 바꿔 다시 등록한다.
 - 합쳐진 부품이 하나뿐이고 포신이 앞(부품 좌표 +Z)으로 곧게 뻗은 모델만 자동으로 자른다. 포신이 비스듬하거나 경계가 흐리면 자르지 않는다.
 - 다른 차량의 같은 문제는 `lune run tools/vehicle/auditModels` 3절("포탑·포신 한 메시 의심")이 목록으로 낸다. 메시 안쪽은 offline 으로 읽을 수 없어 경계 상자로만 판정한 '의심'이다.
+
+## D. 발사 차량(Eq_Launcher_01·02)의 발사관 분리 — 원본 GLB 로 (OBJ 내보내기 없음)
+
+BM-13(`Eq_Launcher_01`)·BM-21(`Eq_Launcher_02`)은 외형이 통짜 메시 1개(`p001`)라 F8 에서 발사관만 지정할 수 없다. 이 둘은 `assets_raw/meshy/prepared/<ID>.glb` 원본이 있어 Studio 에서 내려받을 필요가 없다.
+
+1. **자르기(Claude)**: `lune run scripts/split_barrel --launcher` — 준비 GLB 에서 발사관 구역(`Config.EquipmentMeshyPreparation.LauncherSplit`: 앞뒤 비율 f ≤ FMax 이고 높이 비율 h ≥ H0 + Slope·f 인 경사 평면 위)의 면을 `Launcher`, 나머지를 `Body` 로 나눈다. 자르기만 하고 정점·면은 새로 만들지 않는다. 발사관 면 비율·경계를 가로지르는 면 비율이 허용(`LauncherSplitLimits`) 밖이면 자르지 않고 '애매'로 보고한다. 결과: `assets_raw/meshy/reupload/Eq_Launcher_01.glb`, `Eq_Launcher_02.glb`(Body·Launcher 두 메시)와 `launcher_report.json`.
+   - 자체 시험: `lune run scripts/split_barrel --selftest-launcher`(Blender).
+2. **업로드(사람)**: Studio 3D Importer 로 두 GLB 를 올린다(계정 권한). 가져온 모델 이름은 파일 이름 그대로(`Eq_Launcher_01`, `Eq_Launcher_02`)로 두고 `Workspace` 에 둔 채 `build/LauncherSplitImport.rbxl` 로 저장 → "등록해".
+3. **등록(Claude)**:
+
+```powershell
+lune run scripts/split_barrel --register-launcher build/LauncherSplitImport.rbxl --dry-run   # 먼저 확인(저장 안 함)
+lune run scripts/split_barrel --register-launcher build/LauncherSplitImport.rbxl
+lune run scripts/check
+```
+
+   차체는 `Body_1`(부품 `p001` 유지), 발사관은 `Launcher_1`(새 부품 ID `p002`)이 된다. 크기는 원래 부품 크기에 맞춘 한 배율이고, 올린 메시의 크기 비율이 보고와 다르면 등록하지 않는다.
+4. **지정(사람)**: F8 → 포탑 지정(발사관 모드)에서 `Launcher_1`(`p002`)을 빨갛게 지정하고 저장 → "포탑 반영해".
+
+주의: 이 두 외형은 레일·발사관 묶음이 **이미 위로 들린 채**(BM-13 약 6°, BM-21 약 30°)로 모델링되어 있다. 발사관만 분리하면 전개 동작(H 길게, 경사 발사대 45°)이 그 위에 45° 를 더 돌린다 — 눈으로 확인하고 어색하면 알려 달라(전개 각도는 `Config.FirePreparation`·F8 저장값 `LauncherPitch` 한 곳).
+

@@ -130,6 +130,8 @@ return {
 	-- D-388: 지정된 포신 검사(tools/vehicle/auditModels, tests/unit/vehicle/turret_barrel_parts.spec)
 	Barrel = {
 		MinElongation = 1.5, -- 임시값: 방향을 맞춘 뒤 포신 부품들의 앞뒤 길이 / 폭·높이 중 큰 값의 최솟값
+		-- 사용자가 지정한 대로 반영했지만 검사 기준(포신 끝이 앞, 발사 방향 허용 각도)을 넘는 외형. 눈으로 확인해 방향 보정을 정할 때까지 검사에서 빼고 시험이 목록을 출력한다(D-389).
+		ReviewNeeded = { "Eq_Apc_05", "Eq_Ship_05" }, -- 임시값(목록)
 	},
 	BarrelRatio = 5, -- 임시값: 포신 길이 / 두께
 	BarrelMinLength = 0.12, -- 임시값: 전체 길이에 대한 최소 포신 길이

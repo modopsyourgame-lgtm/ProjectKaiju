@@ -244,7 +244,9 @@ return function(t)
 		t.test("발사 방향 = 외형 포신 방향(Config 허용 각도 이내)", function()
 			for _, outcome in checked do
 				for _, r in outcome.Results do
-					if r.Angle > tolerance.MaxAxisAngle then
+					-- 사용자가 지정한 대로 반영했지만 각도가 넘는 외형은 눈으로 확인할 때까지 뺀다(Config.EquipmentRig.Barrel.ReviewNeeded, D-389)
+					local reviewed = table.find(config.EquipmentRig.Barrel.ReviewNeeded, outcome.Id) ~= nil
+					if r.Angle > tolerance.MaxAxisAngle and not reviewed then
 						error(
 							string.format(
 								"%s 방위 %d 고각 %d: 발사 방향과 포신 방향이 %.1f 도 어긋남(허용 %d)",

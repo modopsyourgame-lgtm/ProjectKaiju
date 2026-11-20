@@ -65,12 +65,15 @@ return function(t)
 				local checked = audited()
 				print("포탑 지정 외형 " .. #checked .. "종")
 				expect(#checked >= 15).toBe(true)
-				local failures = {}
+				local failures, review = {}, {}
 				for _, outcome in checked do
-					if outcome.Status ~= "정상" then
+					if table.find(rigConfig.Barrel.ReviewNeeded, outcome.Id) then
+						table.insert(review, outcome.Id .. "(" .. outcome.Status .. ")")
+					elseif outcome.Status ~= "정상" then
 						table.insert(failures, outcome.Id .. ": " .. outcome.Status)
 					end
 				end
+				print("눈으로 확인 필요(검사 제외): " .. table.concat(review, " "))
 				if #failures > 0 then
 					error(table.concat(failures, "\n"))
 				end

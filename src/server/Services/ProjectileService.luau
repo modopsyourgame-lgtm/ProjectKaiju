@@ -957,17 +957,24 @@ local function advanceRecord(
 	segment.Origin = guidance.Position
 	segment.Velocity = guidance.Velocity
 	segment.Lifetime -= previous.Age
+	-- D-397: 유도 미사일도 포물선 규칙의 중력을 받는다(spec.Gravity = VehicleWeaponService 가 Logic/BallisticRules.gravityFor 로 정한 값). 한 스텝은 해석적 호로 나아가고, 스텝이 끝나면
+	-- Projectile.droop 으로 속도가 처지며 다음 스텝의 steer(선회 한도 그대로)가 표적 쪽으로 되돌린다. 발사 프로필 경로(Cruise·Ballistic)의 유도탄은 spec.Gravity 가 0 이라 그대로다.
 	if targetPoint and guidance.Path ~= "Ballistic" and duration > 0 then
 		local velocity = fromVec(guidance.Velocity)
 		local offset = targetPoint - fromPoint
 		if offset.Magnitude <= velocity.Magnitude * duration and velocity:Dot(offset) > 0 then
 			segment.Velocity = toVec(offset / duration)
 			segment.Lifetime = math.min(segment.Lifetime, duration)
+			segment.Gravity = 0 -- 표적에 닿는 마지막 스텝은 표적을 향해 곧장
 		end
 	end
 	local step, from, to, ended = Projectile.advance(segment, { Age = 0, Travelled = previous.Travelled }, dt, maxStep)
+	local flown = step.Age
 	step.Age += previous.Age
 	guidance.Position = to
+	if segment.Gravity > 0 and flown > 0 then
+		guidance.Velocity = Projectile.droop(guidance.Velocity, segment.Gravity, flown)
+	end
 	if ended == nil and step.Age - guidance.LastUpdate >= Config.Projectile.Fx.GuidanceUpdateInterval then
 		guidance.LastUpdate = step.Age
 		Net.fireClients(Names.Remote.ProjectileSpawned, record.Recipients, {
@@ -975,7 +982,7 @@ local function advanceRecord(
 			WeaponId = record.WeaponId,
 			Origin = fromVec(to),
 			Velocity = fromVec(guidance.Velocity),
-			Gravity = 0,
+			Gravity = segment.Gravity,
 			Lifetime = record.Spec.Lifetime - step.Age,
 			ServerTime = serverNow(),
 			Update = true,

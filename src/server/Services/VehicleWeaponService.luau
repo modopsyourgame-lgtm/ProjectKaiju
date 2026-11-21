@@ -27,6 +27,7 @@ local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
 local Preparation = require(Shared:WaitForChild("Logic"):WaitForChild("FirePreparation"))
 local Logic = Shared:WaitForChild("Logic")
 local Ballistics = require(Logic:WaitForChild("Ballistics"))
+local BallisticRules = require(Logic:WaitForChild("BallisticRules"))
 local VehicleWeapon = require(Logic:WaitForChild("VehicleWeapon"))
 local VehicleDynamics = require(Logic:WaitForChild("VehicleDynamics"))
 local WeaponRules = require(Logic:WaitForChild("WeaponRules"))
@@ -147,6 +148,13 @@ end
 
 local function weaponCfg(weaponId: string): any
 	return (Config.VehicleWeapons :: any)[weaponId]
+end
+
+-- D-397 탄도 규칙: 이 무기가 발사에 쓰는 중력. 클라이언트(VehicleWeaponController.shotGravityOf)가 같은 함수(Logic/BallisticRules.gravityFor)·같은 규칙표(Config.Ballistics)로 조준 고각과 포신 탄도를 정한다.
+-- 직선 군(총탄·기관포·전차포·보병 로켓)은 설정 값과 상관없이 0, 포물선 군(미사일·자주포·함포)과 규칙에 없는 군은 Config.VehicleWeapons[무기].Projectile.Gravity. 클라이언트가 보낸 값은 쓰지 않는다.
+local function gravityOf(weaponId: string, wcfg: any): number
+	local info = (VehicleWeaponsData.Info :: any)[weaponId]
+	return BallisticRules.gravityFor(Config.Ballistics, info, wcfg.Projectile.Gravity)
 end
 
 -- 전체 차량 중 가장 많은 무기 슬롯 수(리모트 인자 검증 상한). 최소 1.
@@ -517,7 +525,13 @@ local function targetOf(mode: string, first: number?, second: number?, height: n
 	return if height ~= nil then Vector3.new(x, height, z) else coordinateGround(x, z), nil
 end
 
-local function coordinateAim(vehicle: Model, cfg: any, target: Vector3, direct: boolean?): (VehicleWeapon.Aim?, number?)
+local function coordinateAim(
+	vehicle: Model,
+	weaponId: string,
+	cfg: any,
+	target: Vector3,
+	direct: boolean?
+): (VehicleWeapon.Aim?, number?)
 	local root = vehicle.PrimaryPart
 	if not root then
 		return nil
@@ -525,7 +539,7 @@ local function coordinateAim(vehicle: Model, cfg: any, target: Vector3, direct: 
 	local origin = root.CFrame:PointToWorldSpace(VehicleGeometry.point(vehicle, pivotLocal(cfg.Mount)))
 	local result: any = nil
 	local gravity = Projectile.artilleryGravity(
-		cfg.Projectile.Gravity,
+		gravityOf(weaponId, cfg),
 		toVec(root.Position),
 		toVec(target),
 		cfg.Targeting.StraightRange
@@ -727,9 +741,9 @@ local function onFire(
 		else toVec(bodyFrame:VectorToObjectSpace(fromVec(unit)))
 	local turret = isTurretWeapon(weaponId)
 	local aim = VehicleWeapon.clamp(turret, wcfg.Mount, localDirection)
-	local shotGravity = wcfg.Projectile.Gravity
+	local shotGravity = gravityOf(weaponId, wcfg)
 	if target and targeting and targeting.HighArc then
-		local targetAim, gravity = coordinateAim(vehicle, wcfg, target, mode == "Pointer")
+		local targetAim, gravity = coordinateAim(vehicle, weaponId, wcfg, target, mode == "Pointer")
 		aim = targetAim
 		shotGravity = gravity or shotGravity
 	end
@@ -802,14 +816,18 @@ local function onFire(
 	local launchSpeed = wcfg.Projectile.Speed
 	local guidedPosition = if target and targeting and targeting.TurnRate and not homingTarget then target else nil
 	if target ~= nil then
-		local gravity = if homingTarget or guidedPosition then 0 else shotGravity
-		local targeted = Projectile.launchDirection(
+		-- D-397: 유도 미사일도 포물선 규칙이라 중력을 준다(낮은 호로 발사 → ProjectileService 가 중력으로 처지게 하고 steer 가 표적으로 되돌린다). 호가 닿지 못하는 거리면 표적으로 곧장 겨눈다.
+		local gravity = shotGravity
+		local targeted, reachable = Projectile.launchDirection(
 			launchSpeed,
 			gravity,
 			toVec(origin),
 			toVec(target),
 			targeting.HighArc and mode ~= "Pointer"
 		)
+		if (homingTarget or guidedPosition) and not reachable then
+			targeted = Projectile.launchDirection(launchSpeed, 0, toVec(origin), toVec(target), false)
+		end
 		if targeted == nil then
 			vehicleRecord.Slots[slot] = settledBefore
 			vehicleRecord.Dirty = true
@@ -857,7 +875,8 @@ local function onFire(
 		Kind = wcfg.Kind,
 		Origin = origin,
 		Velocity = fromVec(spec.Velocity),
-		Gravity = if homingTarget or guidedPosition then 0 else shotGravity,
+		-- 발사 프로필 경로(Cruise 순항·Ballistic 탄도)의 유도탄은 자체 경로식이 있다: Ballistic 은 베지어 호(Projectile.loftedPosition)가 이미 포물선이고 Cruise 는 지형을 따라 난다 → 중력을 또 주지 않는다(D-397 예외, 현행 유지).
+		Gravity = if (homingTarget or guidedPosition) and launchProfile ~= nil then 0 else shotGravity,
 		Lifetime = targetedLifetime or spec.Lifetime,
 		MaxRange = if target then targeting.PathRange else spec.MaxRange,
 		ServerVisual = waitForAlignment or target ~= nil or launchProfile ~= nil or release == "Drop",
@@ -1020,7 +1039,7 @@ local function onHeartbeat(deltaTime: number)
 			elseif shot.Mode == "Pointer" then shot.First
 			else nil
 		local aim = if cfg and target
-			then coordinateAim(vehicle, cfg, target, shot.Mode == "Pointer")
+			then coordinateAim(vehicle, weapon :: string, cfg, target, shot.Mode == "Pointer")
 			elseif
 				cfg
 				and root

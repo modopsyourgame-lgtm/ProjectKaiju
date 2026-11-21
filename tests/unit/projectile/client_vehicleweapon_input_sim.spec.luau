@@ -227,7 +227,7 @@ return function(t)
 		)
 
 		t.test(
-			"방향 = 고각 보정: 보낸 방향으로 쏘면 해석 궤적이 화면 가운데가 가리킨 바닥 점에 닿는다",
+			"방향 = 직선(D-397 전차포): 보낸 방향이 화면 가운데가 가리킨 바닥 점으로 곧장 향하고(고각 보정 없음) 중력 낙하가 없다",
 			function()
 				local world = newWorld({ withProjectile = true })
 				local body = board(world).PrimaryPart
@@ -236,6 +236,7 @@ return function(t)
 				local direction = fires(world)[1].args[2]
 				local p = VehicleWeapons[CANNON].Projectile
 				local mount = VehicleWeapons[CANNON].Mount
+				expect(p.Gravity).toBe(0) -- 전차포는 직선 군(Config.Ballistics): 낙하를 고각 보정으로 메우지 않는다
 				-- 포구 = 차체 + (PivotOffset + 방향 × MuzzleLength) (차체가 회전하지 않았다)
 				local muzzle = body.CFrame.Position
 					+ Vector3.new(mount.PivotOffset[1], mount.PivotOffset[2], mount.PivotOffset[3])
@@ -245,7 +246,7 @@ return function(t)
 				local spec = {
 					Origin = { x = muzzle.X, y = muzzle.Y, z = muzzle.Z },
 					Velocity = { x = direction.X * p.Speed, y = direction.Y * p.Speed, z = direction.Z * p.Speed },
-					Gravity = p.Gravity,
+					Gravity = 0,
 					Lifetime = p.Lifetime,
 					MaxRange = p.MaxRange,
 					Explosion = { Radius = 0, FullRadius = 0, EdgeRatio = 0, Damage = 0 },
@@ -253,9 +254,11 @@ return function(t)
 				local landing = Projectile.positionAt(spec, flightSeconds)
 				expect(landing.y).toBeNear(target.Y, 0.01)
 				expect(landing.x).toBeNear(target.X, 0.01)
-				-- 곧은 방향(보정 없음)이었다면 포탄이 처지므로 방향이 위로 들려 있다
-				local flat = (target - muzzle).Unit
-				expect(direction.Y).toBeGreaterThan(flat.Y)
+				-- 곧장 겨눈다: 보낸 방향 = 포구에서 조준점까지의 단위 방향(위아래 각도 포함)
+				local straight = (target - muzzle).Unit
+				expect(direction.X).toBeNear(straight.X, 1e-6)
+				expect(direction.Y).toBeNear(straight.Y, 1e-6)
+				expect(direction.Z).toBeNear(straight.Z, 1e-6)
 			end
 		)
 

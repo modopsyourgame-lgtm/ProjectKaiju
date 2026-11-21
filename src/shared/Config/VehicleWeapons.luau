@@ -16,7 +16,7 @@
 --   Kind                   Names.DamageKind 값. 폭발이 applyDamage 로 넘기는 종류("Heavy" = 건물 파괴 가능 중화기, 9단계)
 --   [Projectile — 투사체 하나의 물리·폭발]
 --   Speed                  발사 속도(studs/초). 방향 단위벡터 × Speed 가 처음 속도
---   Gravity                중력 가속(studs/초², 양수 = 아래로). 0 이면 직진
+--   Gravity                중력 가속(studs/초², 양수 = 아래로). 0 이면 직진. 탄도 규칙(Config.Ballistics 의 군 규칙)을 따라야 한다: 직선 군 = 0, 포물선 군 = MinArcGravity 이상(D-397, ballistics_rules.spec 이 모든 무기에서 검사). 실제 발사에는 Logic/BallisticRules.gravityFor 를 거친 값을 서버·클라이언트가 같이 쓴다(직선 군은 여기 값과 상관없이 0)
 --   Lifetime               수명(초). 넘으면 그 자리에서 폭발
 --   MaxRange               최대 사거리(studs, 지나온 거리 합). 넘으면 그 자리에서 폭발
 --   ExplosionRadius        폭발 반경(studs). 이 안의 대상만 피해
@@ -169,7 +169,7 @@ return {
 		Kind = "Heavy",
 		Projectile = {
 			Speed = 300, -- 임시값 (studs/초)
-			Gravity = 50, -- 임시값 (studs/초²): 중력 있음. 사거리 800 에서 약 2.7초 날아 낙하 약 180 → 클라이언트가 Logic/Projectile.launchDirection 으로 고각을 보정해 보낸다
+			Gravity = 0, -- 임시값 (studs/초²): 전차포는 직선(D-397 탄도 규칙, Config.Ballistics 군 TankGun = Straight). 전에는 50 이었다(낙하를 고각 보정으로 메웠다). 직선이라 클라이언트는 화면 조준점으로 곧장 겨눈다
 			Lifetime = 6, -- 임시값 (초)
 			MaxRange = 900, -- 임시값 (studs)
 			ExplosionRadius = 16, -- 임시값 (studs): 큰 폭발
@@ -205,7 +205,7 @@ return {
 		Kind = "Heavy",
 		Projectile = {
 			Speed = 220, -- 임시값 (studs/초)
-			Gravity = 8, -- 임시값 (studs/초²): 직진 위주
+			Gravity = 8, -- 임시값 (studs/초²): 미사일은 포물선(D-397, 군 Missile = Arc). 직접 발사는 이 값으로 처지고(클라이언트가 고각을 보정), 유도·좌표 발사는 낮은 호로 쏘며 steer 가 표적으로 되돌린다(발사 프로필 경로 Cruise·Ballistic 은 자체 경로식이라 중력 0)
 			Lifetime = 5, -- 임시값 (초)
 			MaxRange = 800, -- 임시값 (studs)
 			ExplosionRadius = 10, -- 임시값 (studs): 중간 폭발
@@ -282,7 +282,7 @@ return {
 		Kind = "Heavy",
 		Projectile = {
 			Speed = 340, -- 임시값 (studs/초)
-			Gravity = 0, -- 임시값 (studs/초²): 직진
+			Gravity = 8, -- 임시값 (studs/초²): 미사일은 포물선(D-397, 군 Missile = Arc). 전에는 0(직진)이었다. 지상 미사일 발사차(8)·함대지(6)와 같은 크기. 유도 중에는 steer 가 표적으로 되돌린다
 			Lifetime = 4, -- 임시값 (초)
 			MaxRange = 1300, -- 임시값 (studs)
 			ExplosionRadius = 14, -- 임시값 (studs): 큰 폭발
@@ -320,7 +320,7 @@ return {
 		Kind = "Heavy",
 		Projectile = {
 			Speed = 230, -- 임시값 (studs/초): 헬기 최고 속도 95 의 2배 이상
-			Gravity = 12, -- 임시값 (studs/초²): 직진 위주
+			Gravity = 12, -- 임시값 (studs/초²): 직진 위주. 무유도 로켓은 탄도 규칙에 없다(D-397 군 Rocket = Unruled — 현행 유지)
 			Lifetime = 4, -- 임시값 (초)
 			MaxRange = 800, -- 임시값 (studs)
 			ExplosionRadius = 9, -- 임시값 (studs): 중간 폭발
@@ -471,7 +471,7 @@ return {
 		Kind = "Heavy",
 		Projectile = {
 			Speed = 260, -- 임시값 (studs/초)
-			Gravity = 6, -- 임시값 (studs/초²): 직진 위주
+			Gravity = 6, -- 임시값 (studs/초²): 함대지 미사일은 포물선(D-397, 군 Missile = Arc). 유도 중에는 steer 가 표적으로 되돌린다
 			Lifetime = 6, -- 임시값 (초)
 			MaxRange = 1500, -- 임시값 (studs)
 			ExplosionRadius = 12, -- 임시값 (studs): 중간 폭발

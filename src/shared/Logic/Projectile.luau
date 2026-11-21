@@ -21,6 +21,7 @@
 -- ■ fxRecipients(spec, positions, radius, samples): 궤적을 flightTime 안에서 samples 개 점(t_i = T × i / (samples - 1), samples 가 1 이하면 원점 하나)으로 나눠, 그 점 중 하나라도 반경 radius 이하인 positions 의 인덱스(오름차순)를 돌려준다. nearPoint 는 한 점 기준.
 -- ■ launchDirection(speed, gravity, origin, target): 속도 speed 로 쏴서 target 에 닿는 낮은 곡선(low arc)의 단위 방향. 수평 거리 d, 높이 차 h 일 때 tan θ = (v² - sqrt(v⁴ - g(g d² + 2 h v²))) / (g d). 닿을 수 없으면(판별식 < 0)
 --   목표 방위 쪽 45° 고각의 단위 방향과 reachable = false. gravity <= 0 이거나 d 가 거의 0 이면 목표로 곧장(reachable = true, d 가 0 이고 h 가 0 이면 위쪽 (0,1,0)). 결과는 항상 단위 벡터. 비정상 입력이면 nil.
+-- ■ droop(velocity, gravity, seconds) (D-397): 유도 미사일이 한 스텝 동안 중력으로 처지는 것 — 속도를 아래로 기울이고 속력은 유지한다. steer(선회 한도 안에서 표적으로 되돌림)와 짝이다. gravity·seconds 가 0 이하·비정상이면 그대로.
 -- ■ explosionVisual(vcfg, age): 폭발 구 표시. age 가 [0, Lifetime) 이면 (scale, transparency) — scale = StartScale 에서 1 로, transparency = Transparency 에서 1 로 선형. 그 밖은 nil.
 -- ■ victimAllowed(allowedFactions, victimFaction) (8단계 추가): 아군 오사 필터. allowedFactions 가 nil 이면 항상 true(6b 동작 불변 — 필터를 요청하지 않은 발사). 표이면 victimFaction 이 문자열이고 allowedFactions 의 원소 중 하나일 때만 true
 --   (victimFaction 이 nil·비문자열이면 false — 진영을 알 수 없는 대상은 맞히지 않는다, 닫는 쪽으로 실패). 빈 표는 아무도 허용하지 않는다. 계약: docs/stages/stage-8.md §3.7, 결정 D-211.
@@ -474,6 +475,22 @@ function Projectile.steer(velocity: Vec3, origin: Vec3, target: Vec3, maxDegrees
 	end
 	local forward, side = speed * math.cos(step), speed * math.sin(step) / length
 	return { x = vx * forward + px * side, y = vy * forward + py * side, z = vz * forward + pz * side }
+end
+
+-- 유도 미사일의 중력(D-397, 포물선 규칙). seconds 동안 중력만큼 속도를 아래로 기울이되 속력은 그대로 둔다(로켓 모터가 속력을 유지한다고 본다 — 도달 시간이 달라지지 않는다).
+-- steer 가 이어서 표적 쪽으로 되돌리므로 유도 미사일은 '낮은 호로 발사 → 중력으로 처지며 → 선회 한도 안에서 표적으로 보정'하는 포물선을 그린다. 비정상 입력이면 속도 그대로.
+function Projectile.droop(velocity: Vec3, gravity: number, seconds: number): Vec3
+	if not finiteVec(velocity) or not isFinite(gravity) or not isFinite(seconds) or gravity <= 0 or seconds <= 0 then
+		return velocity
+	end
+	local speed = math.sqrt(velocity.x ^ 2 + velocity.y ^ 2 + velocity.z ^ 2)
+	local y = velocity.y - gravity * seconds
+	local length = math.sqrt(velocity.x ^ 2 + y ^ 2 + velocity.z ^ 2)
+	if speed < EPSILON or length < EPSILON then
+		return velocity
+	end
+	local scale = speed / length
+	return { x = velocity.x * scale, y = y * scale, z = velocity.z * scale }
 end
 
 -- 폭발 구 시각(머리말)

@@ -239,17 +239,17 @@ return {
 		MachineGun = "VWpn_MachineGun_T1",
 		Artillery = "VWpn_Artillery_T1",
 		Bomb = "VWpn_Bomb_T1",
-		TankCannon = "VWpn_TankCannon_T1", -- 전차 포: 느린 단발 고피해 포탄, 중력 있음, 큰 폭발 반경
-		MissileLauncher = "VWpn_Missile_T1", -- 미사일 발사기: 로켓 연발, 직진 위주, 중간 폭발 반경
+		TankCannon = "VWpn_TankCannon_T1", -- 전차 포: 느린 단발 고피해 포탄, 직선(중력 0, D-397), 큰 폭발 반경
+		MissileLauncher = "VWpn_Missile_T1", -- 미사일 발사기: 로켓 연발, 포물선(D-397), 중간 폭발 반경
 		-- 6c 항공 무장(고정 무기)
 		AutoCannon = "VWpn_AutoCannon_T1", -- 전투기 기관포: 빠른 직진 연발, 작은 폭발
-		AirMissile = "VWpn_AirMissile_T1", -- 전투기 미사일: 장약 큰 로켓, 느린 연사
+		AirMissile = "VWpn_AirMissile_T1", -- 전투기 미사일: 장약 큰 로켓, 느린 연사, 포물선(D-397)
 		RocketPod = "VWpn_RocketPod_T1", -- 헬기 로켓 포드: 로켓 연발
 		ChainGun = "VWpn_ChainGun_T1", -- 헬기 기관포: 아래로 기울어진 넓은 조준 원뿔
 		-- 7a 함포(포탑 무기)
 		NavalGun = "VWpn_NavalGun_T1", -- 함포: 중력 있는 연발 포탄, 중간 폭발 반경(구축함 슬롯 1·전함 슬롯 2)
 		HeavyNavalGun = "VWpn_HeavyNavalGun_T1", -- 주포: 느린 대구경 단발, 큰 폭발 반경(전함 슬롯 1)
-		ShipMissile = "VWpn_ShipMissile_T1", -- 함대지 미사일: 직진 위주 로켓(구축함 슬롯 2)
+		ShipMissile = "VWpn_ShipMissile_T1", -- 함대지 미사일: 포물선 로켓(D-397, 구축함 슬롯 2)
 		-- 10b 민간 차량 거치 무기(Mod_WeaponMount, 차량 인스턴스에만 붙는다 — Data/Vehicles 의 슬롯 목록에는 없다). Kind Explosion(ProjectileService 가 Bullet 을 받지 않고, Heavy 는 건물을 부순다)
 		MountPistol = "VWpn_MountPistol_T1", -- 거치 권총
 		MountSmg = "VWpn_MountSmg_T1", -- 거치 기관단총

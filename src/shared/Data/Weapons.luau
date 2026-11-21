@@ -6,6 +6,7 @@
 --
 -- 필드:
 --   Class     "Pistol" | "Smg" | "Shotgun" | "Rifle" (표시·구분용 종류)
+--   Family    탄도 군(D-397, Config.Ballistics.Families 의 키). 휴대 총기는 모두 "Bullet"(총탄 = 직선, 즉시 명중 hitscan). 보병 로켓 같은 새 무기는 군만 고르면 탄도 표(docs/BALLISTICS.md)에 한 줄이 늘고 시험이 규칙을 검사한다
 --   AssetId   Assets 의 에셋 ID(회색 박스 플레이스홀더, 이름표 없음)
 --   ItemId    상점 상품 ID(Data/Unlocks 의 키, Kind = "Weapon"). 상점에서 팔지 않는 무기면 nil
 --   Faction   상점 상품의 진영(= Data/Unlocks 항목의 Faction, combat_config.spec 가 일치를 검사). 이 진영만 해금한 무기를 로드아웃으로 받는다. ItemId 가 nil 이면 nil
@@ -18,6 +19,7 @@ return {
 	Info = {
 		Wpn_Pistol_T1 = {
 			Class = "Pistol",
+			Family = "Bullet",
 			AssetId = "Wpn_Pistol_T1",
 			ItemId = "Wpn_Pistol_T1",
 			Faction = "Civilian",
@@ -26,6 +28,7 @@ return {
 		},
 		Wpn_Smg_T1 = {
 			Class = "Smg",
+			Family = "Bullet",
 			AssetId = "Wpn_Smg_T1",
 			ItemId = "Wpn_Smg_T1",
 			Faction = "Civilian",
@@ -34,6 +37,7 @@ return {
 		},
 		Wpn_Shotgun_T1 = {
 			Class = "Shotgun",
+			Family = "Bullet",
 			AssetId = "Wpn_Shotgun_T1",
 			ItemId = "Wpn_Shotgun_T1",
 			Faction = "Civilian",
@@ -42,6 +46,7 @@ return {
 		},
 		Wpn_Rifle_T1 = {
 			Class = "Rifle",
+			Family = "Bullet",
 			AssetId = "Wpn_Rifle_T1",
 			ItemId = "Wpn_Rifle_T1",
 			Faction = "Civilian",

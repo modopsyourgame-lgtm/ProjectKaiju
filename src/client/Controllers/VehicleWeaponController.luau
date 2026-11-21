@@ -46,6 +46,7 @@ local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile
 local VehicleGeometry = require(Shared:WaitForChild("Util"):WaitForChild("VehicleGeometry"))
 local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
+local BallisticRules = require(Shared:WaitForChild("Logic"):WaitForChild("BallisticRules"))
 local GunReticle = require(Shared:WaitForChild("Logic"):WaitForChild("GunReticle"))
 local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
@@ -261,6 +262,13 @@ local function weaponConfig(s: State, weaponId: string): any?
 		return cfg
 	end
 	return nil
+end
+
+-- D-397 탄도 규칙: 이 무기가 발사에 쓰는 중력. 서버(VehicleWeaponService.gravityOf)와 같은 함수(Logic/BallisticRules.gravityFor)·같은 규칙표(Config.Ballistics)를 쓴다.
+-- 직선 군은 0(화면 조준점으로 곧장 겨눈다), 포물선 군은 설정 중력(낮은 호로 고각을 더한다).
+local function shotGravityOf(s: State, weaponId: string?, cfg: any): number
+	local info = if weaponId ~= nil then (VehicleWeaponsData.Info :: any)[weaponId] else nil
+	return BallisticRules.gravityFor(s.config.Ballistics, info, cfg.Projectile.Gravity)
 end
 
 -- 활성 슬롯의 예측 상태(아직 서버 상태를 못 받았으면 nil)
@@ -756,7 +764,7 @@ local function aimFromSight(s: State, sight: Sight): Aim?
 	local rayDirection, target = sight.Direction, sight.Target
 
 	local mount = cfg.Mount
-	local speed, gravity = cfg.Projectile.Speed, cfg.Projectile.Gravity
+	local speed, gravity = cfg.Projectile.Speed, shotGravityOf(s, s.weaponId, cfg)
 	local artillery = cfg.Targeting ~= nil and cfg.Targeting.HighArc == true
 	if artillery then
 		gravity = Projectile.artilleryGravity(gravity, toVec(body.Position), toVec(target), cfg.Targeting.StraightRange)
@@ -880,7 +888,7 @@ local function probeBarrel(
 	end
 	local mount = cfg.Mount
 	local frame = body.CFrame
-	local gravity = cfg.Projectile.Gravity
+	local gravity = shotGravityOf(s, s.weaponId, cfg)
 	if cfg.Targeting ~= nil and cfg.Targeting.HighArc == true then
 		-- 곡사포는 가까운 목표(StraightRange 안)를 직선으로 쏜다: 조준 계산과 같은 중력을 쓴다
 		gravity = Projectile.artilleryGravity(gravity, toVec(body.Position), toVec(target), cfg.Targeting.StraightRange)
@@ -1180,7 +1188,7 @@ local function tryShoot(s: State, now: number): boolean
 			WeaponId = s.weaponId,
 			Origin = muzzle,
 			Velocity = direction * p.Speed,
-			Gravity = p.Gravity,
+			Gravity = shotGravityOf(s, s.weaponId, cfg),
 			Lifetime = p.Lifetime,
 		})
 		local fx = if type(projectileController.getFx) == "function" then projectileController.getFx() else nil

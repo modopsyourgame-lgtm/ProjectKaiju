@@ -263,6 +263,8 @@ return function(t)
 
 	t.describe("포신이 향한 곳(탄도 레이캐스트)", function()
 		local CANNON = VehicleWeapons.VWpn_TankCannon_T1
+		-- D-397: 전차포는 직선(중력 0)이 됐다. 이 구역의 탄도 시험은 '중력이 있는 탄'이 필요해서 함포(포물선 군)의 중력을 쓴다(탄속·수명·사거리는 전차포 값 그대로).
+		local GRAVITY = VehicleWeapons.VWpn_NavalGun_T1.Projectile.Gravity
 		local STEP = Cfg.ProbeStep
 		local SEGMENTS = Cfg.ProbeMaxSegments
 		local REFINE = Cfg.ProbeRefine
@@ -310,12 +312,12 @@ return function(t)
 
 		t.test("중력이 있으면 탄도를 따라 떨어져 직선보다 앞의 땅에 닿는다", function()
 			local cast = ground(nil)
-			local spec = specFor({ x = 0, y = 5, z = 0 }, { x = 0, y = 0, z = -1 }, CANNON.Projectile.Gravity)
+			local spec = specFor({ x = 0, y = 5, z = 0 }, { x = 0, y = 0, z = -1 }, GRAVITY)
 			local point, hit = GunReticle.impactPoint(Projectile, spec, STEP, SEGMENTS, REFINE, cast)
 			expect(hit).toBe(true)
 			expect(point.y).toBeNear(0, 1e-6)
 			-- 해석식: 5 = g t^2 / 2 → t = sqrt(10 / g), 앞으로 간 거리 = speed * t
-			local expected = CANNON.Projectile.Speed * math.sqrt(10 / CANNON.Projectile.Gravity)
+			local expected = CANNON.Projectile.Speed * math.sqrt(10 / GRAVITY)
 			expect(math.abs(point.z + expected)).toBeLessThan(0.2) -- 큰 시간 간격의 현이 아니라 곡선 위의 점
 		end)
 
@@ -326,10 +328,9 @@ return function(t)
 					{ { x = 0, y = 0, z = -80 }, { x = 25, y = 0, z = -400 }, { x = -60, y = 0, z = -700 } }
 				do
 					local origin = { x = 0, y = 5.5, z = -8.5 }
-					local dir =
-						Projectile.launchDirection(CANNON.Projectile.Speed, CANNON.Projectile.Gravity, origin, target)
+					local dir = Projectile.launchDirection(CANNON.Projectile.Speed, GRAVITY, origin, target)
 					local cast = ground(nil)
-					local spec = specFor(origin, dir, CANNON.Projectile.Gravity)
+					local spec = specFor(origin, dir, GRAVITY)
 					local point, hit = GunReticle.impactPoint(Projectile, spec, STEP, SEGMENTS, REFINE, cast)
 					expect(hit).toBe(true)
 					local error3 = math.sqrt((point.x - target.x) ^ 2 + (point.z - target.z) ^ 2)
@@ -343,9 +344,8 @@ return function(t)
 			function()
 				local origin = { x = 0, y = 5.5, z = -8.5 }
 				local target = { x = 0, y = 0, z = -400 }
-				local dir =
-					Projectile.launchDirection(CANNON.Projectile.Speed, CANNON.Projectile.Gravity, origin, target)
-				local spec = specFor(origin, dir, CANNON.Projectile.Gravity)
+				local dir = Projectile.launchDirection(CANNON.Projectile.Speed, GRAVITY, origin, target)
+				local spec = specFor(origin, dir, GRAVITY)
 				local coarse = GunReticle.impactPoint(Projectile, spec, STEP, SEGMENTS, 1, (ground(nil)))
 				local fine = GunReticle.impactPoint(Projectile, spec, STEP, SEGMENTS, REFINE, (ground(nil)))
 				expect(math.abs(fine.z - target.z)).toBeLessThan(0.3)

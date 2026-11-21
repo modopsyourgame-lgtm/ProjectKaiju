@@ -178,14 +178,15 @@ return function(t)
 		end)
 
 		t.test(
-			"전차 포는 단발·느림·큰 폭발·중력 있음, 미사일은 연발·직진 위주·중간 폭발이다(결정 3)",
+			"전차 포는 단발·느림·큰 폭발·직선(중력 0, D-397), 미사일은 연발·포물선(중력 있음)·중간 폭발이다(결정 3)",
 			function()
 				local tank = VehicleWeapons[Names.VehicleWeapon.TankCannon]
 				local missile = VehicleWeapons[Names.VehicleWeapon.MissileLauncher]
 				t.expect(tank.FireMode).toBe("Semi")
 				t.expect(missile.FireMode).toBe("Auto")
 				t.expect(tank.RoundsPerMinute < missile.RoundsPerMinute).toBe(true)
-				t.expect(tank.Projectile.Speed > 0 and tank.Projectile.Gravity > missile.Projectile.Gravity).toBe(true)
+				t.expect(tank.Projectile.Speed > 0 and tank.Projectile.Gravity == 0 and missile.Projectile.Gravity > 0)
+					.toBe(true)
 				t.expect(tank.Projectile.ExplosionRadius > missile.Projectile.ExplosionRadius).toBe(true)
 				t.expect(tank.Projectile.ExplosionDamage > missile.Projectile.ExplosionDamage).toBe(true)
 			end

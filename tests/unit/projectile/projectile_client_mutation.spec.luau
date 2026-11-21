@@ -184,9 +184,28 @@ return function(t)
 			end,
 		},
 		{
-			"중력 있는 포탄은 고각을 보정해서 보낸다(곧은 방향보다 위로 든다)",
+			"포물선 무기(미사일 발사대)는 고각을 보정해서 보낸다(곧은 방향보다 위로 든다)",
 			function(make)
 				local world = make()
+				local model = board(world, LAUNCHER_ID)
+				world.step(EQUIP_WAIT)
+				click(world)
+				local direction = fires(world)[1].args[2]
+				local mount = VehicleWeapons[MISSILE].Mount
+				local muzzle = model.PrimaryPart.CFrame.Position
+					+ Vector3.new(mount.PivotOffset[1], mount.PivotOffset[2], mount.PivotOffset[3])
+					+ direction * mount.MuzzleLength
+				local flat = (Vector3.new(0, 0, -80) - muzzle).Unit
+				return direction.Y > flat.Y + 1e-3
+			end,
+		},
+		{
+			"직선 무기(전차포)는 설정 중력이 남아 있어도 고각 보정 없이 화면 조준점으로 곧장 겨눈다",
+			function(make)
+				-- 규칙(Config.Ballistics: 전차포 = 직선)이 설정 중력보다 우선한다: 일부러 중력을 남겨 두고 방향이 직선인지 본다
+				local world = make(function(config)
+					config.VehicleWeapons[Names.VehicleWeapon.TankCannon].Projectile.Gravity = 50
+				end)
 				local model = board(world)
 				world.step(EQUIP_WAIT)
 				click(world)
@@ -195,8 +214,8 @@ return function(t)
 				local muzzle = model.PrimaryPart.CFrame.Position
 					+ Vector3.new(mount.PivotOffset[1], mount.PivotOffset[2], mount.PivotOffset[3])
 					+ direction * mount.MuzzleLength
-				local flat = (Vector3.new(0, 0, -80) - muzzle).Unit
-				return direction.Y > flat.Y + 1e-3
+				local straight = (Vector3.new(0, 0, -80) - muzzle).Unit
+				return (direction - straight).Magnitude < 1e-6
 			end,
 		},
 		{
@@ -338,7 +357,22 @@ return function(t)
 				{
 					"고각 보정 삭제",
 					{ { "if gravity > 0 then", "if false then" } },
-					"중력 있는 포탄은 고각을 보정해서 보낸다(곧은 방향보다 위로 든다)",
+					"포물선 무기(미사일 발사대)는 고각을 보정해서 보낸다(곧은 방향보다 위로 든다)",
+				},
+				{
+					"직선 규칙 삭제",
+					{
+						{
+							"return BallisticRules.gravityFor(s.config.Ballistics, info, cfg.Projectile.Gravity)",
+							"return cfg.Projectile.Gravity",
+						},
+					},
+					"직선 무기(전차포)는 설정 중력이 남아 있어도 고각 보정 없이 화면 조준점으로 곧장 겨눈다",
+				},
+				{
+					"직선 조준의 고각 무시(D-397)",
+					{ { "direction = offset.Unit", "direction = Vector3.new(offset.X, 0, offset.Z).Unit" } },
+					"직선 무기(전차포)는 설정 중력이 남아 있어도 고각 보정 없이 화면 조준점으로 곧장 겨눈다",
 				},
 				{
 					"조준 자르기 삭제",

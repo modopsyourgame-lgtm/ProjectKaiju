@@ -22,6 +22,8 @@
 -- ■ launchDirection(speed, gravity, origin, target): 속도 speed 로 쏴서 target 에 닿는 낮은 곡선(low arc)의 단위 방향. 수평 거리 d, 높이 차 h 일 때 tan θ = (v² - sqrt(v⁴ - g(g d² + 2 h v²))) / (g d). 닿을 수 없으면(판별식 < 0)
 --   목표 방위 쪽 45° 고각의 단위 방향과 reachable = false. gravity <= 0 이거나 d 가 거의 0 이면 목표로 곧장(reachable = true, d 가 0 이고 h 가 0 이면 위쪽 (0,1,0)). 결과는 항상 단위 벡터. 비정상 입력이면 nil.
 -- ■ droop(velocity, gravity, seconds) (D-397): 유도 미사일이 한 스텝 동안 중력으로 처지는 것 — 속도를 아래로 기울이고 속력은 유지한다. steer(선회 한도 안에서 표적으로 되돌림)와 짝이다. gravity·seconds 가 0 이하·비정상이면 그대로.
+-- ■ arcPeak(distance, cfg) · arcPosition(origin, goal, peak, t) · arcStartDirection(origin, goal, peak) (D-398): 유도·좌표 미사일의 눈에 보이는 호. peak = clamp(distance x cfg.PeakFraction, cfg.MinPeak, cfg.MaxPeak). arcPosition 은 origin→goal 직선을 t(0~1)만큼 가고 그 위로
+--   4 x peak x t x (1 - t) 솟는 점(t = 1 이면 정확히 goal). arcStartDirection 은 t = 0 접선의 단위 방향(길이 0·비정상이면 nil). 서버 ProjectileService 가 스텝마다 부르고 VehicleWeaponService 가 처음 방향을 정한다.
 -- ■ explosionVisual(vcfg, age): 폭발 구 표시. age 가 [0, Lifetime) 이면 (scale, transparency) — scale = StartScale 에서 1 로, transparency = Transparency 에서 1 로 선형. 그 밖은 nil.
 -- ■ victimAllowed(allowedFactions, victimFaction) (8단계 추가): 아군 오사 필터. allowedFactions 가 nil 이면 항상 true(6b 동작 불변 — 필터를 요청하지 않은 발사). 표이면 victimFaction 이 문자열이고 allowedFactions 의 원소 중 하나일 때만 true
 --   (victimFaction 이 nil·비문자열이면 false — 진영을 알 수 없는 대상은 맞히지 않는다, 닫는 쪽으로 실패). 빈 표는 아무도 허용하지 않는다. 계약: docs/stages/stage-8.md §3.7, 결정 D-211.
@@ -237,6 +239,38 @@ function Projectile.loftedPosition(origin: Vec3, forward: Vec3, goal: Vec3, dist
 		y = (a + b) * origin.y + b * boost * forward.y + (c + d) * goal.y + c * lift,
 		z = (a + b) * origin.z + b * boost * forward.z + (c + d) * goal.z,
 	}
+end
+
+-- 눈에 보이는 호(D-398). 표적 직선 위로 솟는 포물선 모양 호의 꼭대기 높이 = 거리 x PeakFraction 을 [MinPeak, MaxPeak] 로 자른 값. 거리가 비정상이면 MinPeak.
+function Projectile.arcPeak(distance: number, cfg: any): number
+	if not isFinite(distance) or distance < 0 then
+		return cfg.MinPeak
+	end
+	return math.clamp(distance * cfg.PeakFraction, cfg.MinPeak, cfg.MaxPeak)
+end
+
+-- 호 위의 점: origin 에서 goal 로 가는 직선을 t(0~1, 범위 밖은 잘린다)만큼 가고, 그 위로 4 x peak x t x (1 - t) 만큼 솟는다(t = 0.5 에서 peak). t = 1 이면 정확히 goal.
+function Projectile.arcPosition(origin: Vec3, goal: Vec3, peak: number, t: number): Vec3
+	local s = math.clamp(t, 0, 1)
+	local lift = 4 * peak * s * (1 - s)
+	return {
+		x = origin.x + (goal.x - origin.x) * s,
+		y = origin.y + (goal.y - origin.y) * s + lift,
+		z = origin.z + (goal.z - origin.z) * s,
+	}
+end
+
+-- 호의 출발 방향(단위): t = 0 에서의 접선 = (goal - origin) + 위쪽 x 4 x peak. 비정상 입력이거나 길이가 0 이면 nil.
+function Projectile.arcStartDirection(origin: Vec3, goal: Vec3, peak: number): Vec3?
+	if not finiteVec(origin) or not finiteVec(goal) or not isFinite(peak) then
+		return nil
+	end
+	local x, y, z = goal.x - origin.x, goal.y - origin.y + 4 * peak, goal.z - origin.z
+	local length = math.sqrt(x * x + y * y + z * z)
+	if length < EPSILON then
+		return nil
+	end
+	return { x = x / length, y = y / length, z = z / length }
 end
 
 function Projectile.firstContact(spec: Spec, maxStep: number, cast: (Vec3, Vec3) -> Vec3?): Vec3?

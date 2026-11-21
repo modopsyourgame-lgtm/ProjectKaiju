@@ -33,6 +33,7 @@
 --   ConeAxisPitch          원뿔 축의 고각(도, 0 = 차체 정면, 음수 = 아래로 기울어짐). 방위는 항상 차체 정면
 --   고정 무기의 YawMin/YawMax/PitchMin/PitchMax 는 원뿔을 감싸는 상자 값이다(서버·클라이언트는 쓰지 않는다. 6b 정합 시험의 Mount 검사를 통과시키는 용도이며 aircraft_config.spec 이 원뿔과 맞는지 본다).
 --   PivotOffset 은 포구 기준점(기수 앞)이고 MuzzleLength 는 그 점에서 조준 방향으로 포구까지의 거리다. 탄속은 기체 최고 속도(Config.Aircraft.Stats)보다 충분히 빠르게(투사체는 기체 속도를 물려받지 않는다, D-166).
+--   Targeting.LaunchPath   유도·좌표 발사(차량의 발사 프로필이 없을 때)가 따르는 경로 이름(D-398): "Lofted" = 거리 비례 높이의 눈에 보이는 호(Config.FirePreparation.LaunchPaths.Lofted). 없으면 중력·선회만(전투기 미사일). 장비 확장 무기는 기본 무기의 Targeting 을 그대로 쓴다
 --   [Visual — 클라이언트 투사체 표시(회색·밝은색 단순 파트, 디자인 추측 금지)]
 --   VisualSize             { 너비, 높이, 길이 } 투사체 파트 크기
 --   VisualColor            { r, g, b }
@@ -190,7 +191,7 @@ return {
 		Caliber = 120, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_Missile_T1 = {
-		Targeting = { Range = 2800, Lifetime = 17, PathRange = 4200, TurnRate = 95 }, -- 임시값 (studs, 초, 도/초)
+		Targeting = { Range = 2800, Lifetime = 17, PathRange = 4200, TurnRate = 95, LaunchPath = "Lofted" }, -- 임시값 (studs, 초, 도/초). LaunchPath: 프로필 없는 유도·좌표 발사의 경로(D-398 눈에 보이는 호, Config.FirePreparation.LaunchPaths.Lofted)
 		FireMode = "Auto",
 		RoundsPerMinute = 72, -- 임시값 (연발: 약 0.83초 간격)
 		MagazineSize = 12, -- 임시값
@@ -456,7 +457,7 @@ return {
 		Caliber = 406, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_ShipMissile_T1 = {
-		Targeting = { Range = 3600, Lifetime = 18, PathRange = 4600, TurnRate = 85 }, -- 임시값 (studs, 초, 도/초)
+		Targeting = { Range = 3600, Lifetime = 18, PathRange = 4600, TurnRate = 85, LaunchPath = "Lofted" }, -- 임시값 (studs, 초, 도/초). LaunchPath: 유도·좌표 발사의 경로(D-398 눈에 보이는 호)
 		FireMode = "Auto",
 		RoundsPerMinute = 30, -- 임시값 (2초 간격)
 		MagazineSize = 4, -- 임시값

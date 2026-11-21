@@ -8,6 +8,7 @@
 --   5 유도 미사일 중력 0 강제(D-397 이전 동작)     → 유도·좌표 미사일이 직선이다
 --   6 유도 미사일 처짐(droop) 삭제                 → 중력이 있어도 속도가 처지지 않는다
 --   7 Projectile.droop 순수 함수 변이 4가지(부호·속력 보존·0 입력·비정상 입력)
+--   8 눈에 보이는 호(D-398): 발사 요청의 경로 이름 삭제 / ProjectileService 호 경로 삭제 / 호 출발 방향 삭제
 local ServiceWorld = require("../../support/ServiceWorld")
 local Mutate = require("../../support/Mutate")
 local MapWorld = require("../../support/MapWorld")
@@ -141,6 +142,75 @@ return function(t)
 			)
 			return world.spy.calls[1].Gravity
 		end,
+		-- 좌표 유도 미사일의 발사 요청 경로 이름(D-398: Lofted)
+		loftedPath = function(world)
+			local scene = driven(world, "Mil_MissileLauncher_T1")
+			local height = world.Config.Map.GroundY + 20
+			world.fireEvent(
+				scene.Player,
+				"VehicleFire",
+				1,
+				Vector3.new(0, 0, -1),
+				world.serverTime,
+				1,
+				"Coordinate",
+				500,
+				300,
+				height
+			)
+			return world.spy.calls[1].LaunchPath
+		end,
+		-- 좌표 유도 미사일이 표적 직선 위로 솟은 높이(100 studs 단위 반올림). 호가 없으면 0
+		loftedRise = function(world)
+			local scene = driven(world, "Mil_MissileLauncher_T1")
+			local height = world.Config.Map.GroundY + 20
+			world.fireEvent(
+				scene.Player,
+				"VehicleFire",
+				1,
+				Vector3.new(0, 0, -1),
+				world.serverTime,
+				1,
+				"Coordinate",
+				500,
+				300,
+				height
+			)
+			local req = world.spy.calls[1]
+			local x, z = t.load("shared/Logic/Radar")
+				.cellCenter(world.Config.Map.Size, world.Config.Radar.GridScale, 500, 300)
+			local goal = Vector3.new(x, height, z)
+			local line = goal - req.Origin
+			local unit = line.Unit
+			world.stepFrames(600, DT)
+			local highest = 0
+			for _, segment in world.raycastSegments() do
+				local offset = segment.To - req.Origin
+				local along = offset:Dot(unit)
+				if along > 0 and along < line.Magnitude then
+					highest = math.max(highest, segment.To.Y - (req.Origin.Y + unit.Y * along))
+				end
+			end
+			return math.floor(highest / 100 + 0.5)
+		end,
+		-- 좌표 유도 미사일의 첫 방향 고각(10도 단위): 호의 출발 접선이면 위로 크게 든다
+		loftedStart = function(world)
+			local scene = driven(world, "Mil_MissileLauncher_T1")
+			local height = world.Config.Map.GroundY + 20
+			world.fireEvent(
+				scene.Player,
+				"VehicleFire",
+				1,
+				Vector3.new(0, 0, -1),
+				world.serverTime,
+				1,
+				"Coordinate",
+				500,
+				300,
+				height
+			)
+			return math.floor(pitchOf(world.spy.calls[1].Velocity) / 10)
+		end,
 		-- 선회 한도가 거의 없는 유도탄이 1초 날면 중력만큼 속도가 아래로 처진다: 마지막 갱신 속도의 고각(정수)
 		droopPitch = function(world)
 			local player = world.addPlayer("Watcher")
@@ -246,13 +316,18 @@ return function(t)
 			Name = "유도 미사일 중력 0 강제(D-397 이전 동작) — 유도·좌표 미사일이 직선이다",
 			Scenario = "guidedGravity",
 			Expected = 8,
+			Config = {
+				VehicleWeapons = function(section)
+					section.VWpn_Missile_T1.Targeting.LaunchPath = nil -- 눈에 보이는 호(D-398)가 없는 유도 미사일 = 전투기 미사일과 같은 설정
+				end,
+			},
 			Mutations = {
 				{
 					Service = "VehicleWeaponService",
 					Edits = {
 						{
-							"if (homingTarget or guidedPosition) and launchProfile ~= nil then 0 else shotGravity,",
-							"if homingTarget or guidedPosition then 0 else shotGravity,",
+							"Gravity = if guided and launchPath ~= nil then 0 else shotGravity,",
+							"Gravity = if guided then 0 else shotGravity,",
 						},
 					},
 				},
@@ -275,6 +350,55 @@ return function(t)
 			},
 		},
 	}
+
+	table.insert(CASES, {
+		Name = "유도 발사 요청의 경로 이름 삭제(D-398 이전 동작) — 호 경로가 요청에 실리지 않는다",
+		Scenario = "loftedPath",
+		Expected = "Lofted",
+		Mutations = {
+			{
+				Service = "VehicleWeaponService",
+				Edits = {
+					{
+						"LaunchPath = if guided then launchPath else nil,",
+						"LaunchPath = if launchProfile then launchProfile.Path else nil,",
+					},
+				},
+			},
+		},
+	})
+	table.insert(CASES, {
+		Name = "ProjectileService 호 경로 삭제 — 호 없이 곧장 날아간다",
+		Scenario = "loftedRise",
+		Expected = 3,
+		Mutations = {
+			{
+				Service = "ProjectileService",
+				Edits = {
+					{
+						'guidance.Path == "Lofted" and duration > 0 then',
+						'guidance.Path == "NoLoftedPath" and duration > 0 then',
+					},
+				},
+			},
+		},
+	})
+	table.insert(CASES, {
+		Name = "호 출발 방향 삭제 — 처음 방향이 표적 직선 쪽으로만 향한다",
+		Scenario = "loftedStart",
+		Expected = 3,
+		Mutations = {
+			{
+				Service = "VehicleWeaponService",
+				Edits = {
+					{
+						"targeted, reachable = Projectile.arcStartDirection(toVec(origin), toVec(target), peak), true",
+						"targeted, reachable = Projectile.launchDirection(launchSpeed, 0, toVec(origin), toVec(target), false)",
+					},
+				},
+			},
+		},
+	})
 
 	t.describe("서버 변이 시험(VehicleWeaponService·ProjectileService)", function()
 		for _, case in CASES do

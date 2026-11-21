@@ -29,6 +29,7 @@ export type Row = {
 	PitchMin: number?,
 	PitchMax: number?,
 	TurnRate: number?, -- 유도(Targeting.TurnRate, 도/초). nil 이면 무유도
+	LaunchPath: string?, -- 유도·좌표 발사의 경로 이름(Targeting.LaunchPath, D-398 "Lofted" = 눈에 보이는 호). nil 이면 중력·선회만
 	Targeted: boolean, -- 좌표·락온 발사(Config.VehicleWeapons[무기].Targeting)가 있다
 	HighArc: boolean?, -- Targeting.HighArc
 	StraightRange: number?, -- Targeting.StraightRange(그 안의 직접 조준은 중력 0 — 자주포의 기존 설계)
@@ -153,6 +154,7 @@ local function vehicleRow(env: Env, id: string): Row
 		PitchMin = pitchMin,
 		PitchMax = pitchMax,
 		TurnRate = if targeting ~= nil then targeting.TurnRate else nil,
+		LaunchPath = if targeting ~= nil then targeting.LaunchPath else nil,
 		Targeted = targeting ~= nil,
 		HighArc = if targeting ~= nil then targeting.HighArc else nil,
 		StraightRange = if targeting ~= nil then targeting.StraightRange else nil,

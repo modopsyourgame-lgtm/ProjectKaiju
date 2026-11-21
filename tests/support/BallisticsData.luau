@@ -46,6 +46,7 @@ function BallisticsData.new(t, options)
 		else t.load("shared/Logic/BallisticRules")
 	local detail = ItemDetailData.new(t)
 	local config = detail.Config
+	local cfgLofted = config.FirePreparation.LaunchPaths.Lofted
 	local registry = detail.Registry
 
 	local function env(vehicle, infantry)
@@ -114,6 +115,12 @@ function BallisticsData.new(t, options)
 		end
 		if row.Targeted then
 			table.insert(parts, if row.HighArc then "좌표 사격(곡사)" else "좌표 사격")
+		end
+		if row.LaunchPath ~= nil then
+			table.insert(
+				parts,
+				"호 " .. row.LaunchPath .. "(꼭대기 = 거리의 " .. number(cfgLofted.PeakFraction * 100) .. "%)"
+			)
 		end
 		if #parts == 0 then
 			return "무유도"

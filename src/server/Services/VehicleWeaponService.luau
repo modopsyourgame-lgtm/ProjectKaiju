@@ -815,18 +815,32 @@ local function onFire(
 	local targetedLifetime: number? = nil
 	local launchSpeed = wcfg.Projectile.Speed
 	local guidedPosition = if target and targeting and targeting.TurnRate and not homingTarget then target else nil
+	-- D-398: 유도·좌표 발사의 경로 = 발사 프로필(순항·탄도)이 있으면 그것, 없으면 무기의 Targeting.LaunchPath("Lofted" = 거리 비례 높이의 눈에 보이는 호). 경로가 있으면 위치는 경로식이 정하므로 중력을 주지 않는다.
+	local guided = homingTarget ~= nil or guidedPosition ~= nil
+	local launchPath: string? = if launchProfile
+		then launchProfile.Path
+		elseif guided and targeting ~= nil then targeting.LaunchPath
+		else nil
+	local lofted = guided and launchPath == "Lofted"
 	if target ~= nil then
 		-- D-397: 유도 미사일도 포물선 규칙이라 중력을 준다(낮은 호로 발사 → ProjectileService 가 중력으로 처지게 하고 steer 가 표적으로 되돌린다). 호가 닿지 못하는 거리면 표적으로 곧장 겨눈다.
 		local gravity = shotGravity
-		local targeted, reachable = Projectile.launchDirection(
-			launchSpeed,
-			gravity,
-			toVec(origin),
-			toVec(target),
-			targeting.HighArc and mode ~= "Pointer"
-		)
-		if (homingTarget or guidedPosition) and not reachable then
-			targeted = Projectile.launchDirection(launchSpeed, 0, toVec(origin), toVec(target), false)
+		local targeted, reachable
+		if lofted then
+			-- 눈에 보이는 호: 처음 방향 = 호의 출발 접선(Projectile.arcStartDirection). 이후 위치는 ProjectileService 가 Projectile.arcPosition 으로 정한다.
+			local peak = Projectile.arcPeak((target - origin).Magnitude, Config.FirePreparation.LaunchPaths.Lofted)
+			targeted, reachable = Projectile.arcStartDirection(toVec(origin), toVec(target), peak), true
+		else
+			targeted, reachable = Projectile.launchDirection(
+				launchSpeed,
+				gravity,
+				toVec(origin),
+				toVec(target),
+				targeting.HighArc and mode ~= "Pointer"
+			)
+			if (homingTarget or guidedPosition) and not reachable then
+				targeted = Projectile.launchDirection(launchSpeed, 0, toVec(origin), toVec(target), false)
+			end
 		end
 		if targeted == nil then
 			vehicleRecord.Slots[slot] = settledBefore
@@ -848,7 +862,7 @@ local function onFire(
 			targetedLifetime = flight
 		end
 	end
-	if launchProfile then
+	if launchProfile and not lofted then
 		shotDir = worldDir
 	end
 
@@ -875,15 +889,15 @@ local function onFire(
 		Kind = wcfg.Kind,
 		Origin = origin,
 		Velocity = fromVec(spec.Velocity),
-		-- 발사 프로필 경로(Cruise 순항·Ballistic 탄도)의 유도탄은 자체 경로식이 있다: Ballistic 은 베지어 호(Projectile.loftedPosition)가 이미 포물선이고 Cruise 는 지형을 따라 난다 → 중력을 또 주지 않는다(D-397 예외, 현행 유지).
-		Gravity = if (homingTarget or guidedPosition) and launchProfile ~= nil then 0 else shotGravity,
+		-- 경로가 있는 유도탄(Cruise 순항·Ballistic 탄도 프로필, Lofted 눈에 보이는 호)은 자체 경로식이 위치를 정한다: 중력을 또 주지 않는다(D-397 예외·D-398).
+		Gravity = if guided and launchPath ~= nil then 0 else shotGravity,
 		Lifetime = targetedLifetime or spec.Lifetime,
 		MaxRange = if target then targeting.PathRange else spec.MaxRange,
 		ServerVisual = waitForAlignment or target ~= nil or launchProfile ~= nil or release == "Drop",
 		HomingTarget = homingTarget,
 		HomingPosition = guidedPosition,
 		HomingTurnRate = if homingTarget or guidedPosition then targeting.TurnRate else nil,
-		LaunchPath = if launchProfile then launchProfile.Path else nil,
+		LaunchPath = if guided then launchPath else nil,
 		VerticalLaunch = if launchProfile then launchProfile.Mode == "Vertical" else nil,
 		Explosion = spec.Explosion,
 		IgnoreInstances = ignore,

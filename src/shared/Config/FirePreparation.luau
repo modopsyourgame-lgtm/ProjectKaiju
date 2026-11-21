@@ -23,6 +23,14 @@ return {
 			MaxArcHeight = 550, -- 임시값 (studs)
 			DurationFactor = 1.35, -- 임시값 (비율)
 		},
+		-- D-398: 눈에 보이는 호. 유도·좌표 미사일(지상 발사차·함대지)이 위로 솟았다가 표적으로 내려온다. 꼭대기 높이 = 직선 거리 x PeakFraction 을 [MinPeak, MaxPeak] 안으로 자른 값(표적 직선 위로 얼마나 솟는가).
+		-- 한 호는 포물선 s(1-s) 모양이고 표적이 움직이면 매 스텝 현재 표적 위치로 끝점이 따라간다. 차량의 FirePreparation.Vehicles[].Path = "Lofted" 로 프로필 차량에도 쓸 수 있다.
+		Lofted = {
+			PeakFraction = 0.15, -- 임시값 (비율): 꼭대기 높이 = 거리의 15%
+			MinPeak = 20, -- 임시값 (studs)
+			MaxPeak = 450, -- 임시값 (studs)
+			DurationFactor = 1.08, -- 임시값 (비율): 호가 직선보다 길어서(약 6%) 평균 속도가 탄속과 비슷하도록 비행 시간을 늘린다
+		},
 	},
 	AimTolerance = 0.5, -- 임시값 (도)
 	AimSettleSeconds = 0.12, -- 임시값 (초): 외형이 목표 각도에 닿는 시간

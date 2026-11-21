@@ -75,6 +75,7 @@ type ProjectileRecord = {
 		TurnRate: number,
 		LastUpdate: number,
 		Path: string?,
+		PathDistance: number?, -- D-398: Lofted 경로의 처음 직선 거리(꼭대기 높이·비행 시간을 이 값으로 고정한다)
 		Vertical: boolean?,
 		PathGoal: Vector3?,
 	}?,
@@ -920,6 +921,22 @@ local function advanceRecord(
 		end
 		spec = table.clone(spec)
 		spec.Lifetime = flight
+	elseif targetPoint ~= nil and guidance.Path == "Lofted" and duration > 0 then
+		-- D-398 눈에 보이는 호: 처음 직선 거리의 15%(Config.FirePreparation.LaunchPaths.Lofted) 높이로 솟았다가 표적으로 내려온다. 표적이 움직이면(레이더 락온 괴수·차량) 끝점이 매 스텝 현재 표적 위치를 따라가
+		-- 정확히 도달한다. 위치는 Projectile.arcPosition(클라이언트가 그리는 것도 서버가 보낸 이 위치·속도)이라 중력·선회 한도가 개입하지 않는다(spec.Gravity 는 0).
+		local lofted = launch.Lofted
+		guidance.PathDistance = guidance.PathDistance or (targetPoint - start).Magnitude
+		local speed = fromVec(spec.Velocity).Magnitude
+		local flight = math.clamp(guidance.PathDistance / speed * lofted.DurationFactor, maxStep, spec.Lifetime)
+		local pathStep = math.min(duration, math.max(0, flight - previous.Age))
+		local t = (previous.Age + pathStep) / flight
+		local peak = Projectile.arcPeak(guidance.PathDistance, lofted)
+		local nextPoint = Projectile.arcPosition(spec.Origin, toVec(targetPoint), peak, t)
+		if pathStep > 0 then
+			guidance.Velocity = toVec((fromVec(nextPoint) - fromPoint) / pathStep)
+		end
+		spec = table.clone(spec)
+		spec.Lifetime = flight
 	elseif targetPoint ~= nil then
 		local cruise = if guidance.Path == "Cruise" then launch.Cruise else nil
 		local ascending = cruise
@@ -959,7 +976,7 @@ local function advanceRecord(
 	segment.Lifetime -= previous.Age
 	-- D-397: 유도 미사일도 포물선 규칙의 중력을 받는다(spec.Gravity = VehicleWeaponService 가 Logic/BallisticRules.gravityFor 로 정한 값). 한 스텝은 해석적 호로 나아가고, 스텝이 끝나면
 	-- Projectile.droop 으로 속도가 처지며 다음 스텝의 steer(선회 한도 그대로)가 표적 쪽으로 되돌린다. 발사 프로필 경로(Cruise·Ballistic)의 유도탄은 spec.Gravity 가 0 이라 그대로다.
-	if targetPoint and guidance.Path ~= "Ballistic" and duration > 0 then
+	if targetPoint and guidance.Path ~= "Ballistic" and guidance.Path ~= "Lofted" and duration > 0 then
 		local velocity = fromVec(guidance.Velocity)
 		local offset = targetPoint - fromPoint
 		if offset.Magnitude <= velocity.Magnitude * duration and velocity:Dot(offset) > 0 then
@@ -1094,6 +1111,7 @@ function ProjectileService.diverge(id: number, goal: Vector3): boolean
 	guidance.Goal = goal
 	guidance.PathGoal = goal
 	guidance.Path = nil
+	guidance.PathDistance = nil
 	guidance.Vertical = nil
 	return true
 end

@@ -378,7 +378,7 @@ return function(t)
 	-- 유도 미사일: 낮은 호 + 중력 + steer 보정
 	----------------------------------------------------------------------
 	t.describe(
-		"유도 미사일은 포물선 규칙을 따른다(중력으로 처지고 steer 가 표적으로 되돌린다)",
+		"경로(LaunchPath)가 없는 유도 미사일(전투기 미사일 설정)은 포물선 규칙을 따른다(중력으로 처지고 steer 가 표적으로 되돌린다)",
 		function()
 			local GUIDED_SERVICES = {
 				"FactionService",
@@ -401,6 +401,7 @@ return function(t)
 							for _, cfg in section do
 								cfg.Spread, cfg.MovingSpreadAdd, cfg.SpreadPerShot, cfg.MaxSpread = 0, 0, 0, 0
 							end
+							section.VWpn_Missile_T1.Targeting.LaunchPath = nil -- 눈에 보이는 호(D-398)가 없는 유도 미사일 = 전투기 미사일과 같은 설정. 호가 있는 쪽은 missile_arc_sim.spec
 							if gravityOverride ~= nil then
 								section.VWpn_Missile_T1.Projectile.Gravity = gravityOverride
 							end

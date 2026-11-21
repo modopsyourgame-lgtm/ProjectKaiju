@@ -44,14 +44,14 @@
 | `VWpn_Artillery_T1` | 자주포(좌표 사격 곡사) | Shell | 포물선 | 34 (직접 조준 180 이내는 0) ← `Config.VehicleWeapons.VWpn_Artillery_T1.Projectile.Gravity` | 투사체 | 좌표 사격(곡사) | -12~78° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_Bomb_T1` | 폭탄 | Bomb | 규칙에 없음 — 현행 유지 | 100 (투하) ← `Config.VehicleWeapons.VWpn_Bomb_T1.Projectile.Gravity` | 투하 | 무유도 | -90° 고정 | 조준과 무관하게 아래로 투하(기체 속도를 물려받는다) | VehicleWeaponService → ProjectileService |
 | `VWpn_TankCannon_T1` | 전차포 | Shell | 직선 | 0 ← `Config.VehicleWeapons.VWpn_TankCannon_T1.Projectile.Gravity` | 투사체 | 무유도 | -8~35° (포탑) | 화면 조준점으로 곧장(위·아래 포함, 고각 보정 없음) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
-| `VWpn_Missile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_Missile_T1.Projectile.Gravity` | 투사체 | 유도 95°/초 · 좌표 사격 | -5~70° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
+| `VWpn_Missile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_Missile_T1.Projectile.Gravity` | 투사체 | 유도 95°/초 · 좌표 사격 · 호 Lofted(꼭대기 = 거리의 15%) | -5~70° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_AutoCannon_T1` | 기관포 | Tracer_Cannon | 직선 | 0 ← `Config.VehicleWeapons.VWpn_AutoCannon_T1.Projectile.Gravity` | 투사체 | 무유도 | -6~6° (원뿔) | 화면 조준점으로 곧장 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_AirMissile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_AirMissile_T1.Projectile.Gravity` | 투사체 | 유도 105°/초 · 좌표 사격 | -10~10° (원뿔) | 화면 조준점에 닿는 낮은 호의 고각 → 기수 원뿔 안으로 자름(고정 무장) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_RocketPod_T1` | 무유도 로켓 | Rocket | 규칙에 없음 — 현행 유지 | 12 ← `Config.VehicleWeapons.VWpn_RocketPod_T1.Projectile.Gravity` | 투사체 | 좌표 사격 | -32~8° (원뿔) | 화면 조준점 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_ChainGun_T1` | 기관포 | Tracer_Cannon | 직선 | 0 ← `Config.VehicleWeapons.VWpn_ChainGun_T1.Projectile.Gravity` | 투사체 | 무유도 | -28~8° (원뿔) | 화면 조준점으로 곧장 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_NavalGun_T1` | 함포(좌표 사격 무기 군 — 지금은 직접 조준만 있다) | Shell | 포물선 | 40 ← `Config.VehicleWeapons.VWpn_NavalGun_T1.Projectile.Gravity` | 투사체 | 무유도 | -5~40° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_HeavyNavalGun_T1` | 함포(좌표 사격 무기 군 — 지금은 직접 조준만 있다) | Shell | 포물선 | 45 ← `Config.VehicleWeapons.VWpn_HeavyNavalGun_T1.Projectile.Gravity` | 투사체 | 무유도 | -5~40° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
-| `VWpn_ShipMissile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 6 ← `Config.VehicleWeapons.VWpn_ShipMissile_T1.Projectile.Gravity` | 투사체 | 유도 85°/초 · 좌표 사격 | -5~40° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
+| `VWpn_ShipMissile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 6 ← `Config.VehicleWeapons.VWpn_ShipMissile_T1.Projectile.Gravity` | 투사체 | 유도 85°/초 · 좌표 사격 · 호 Lofted(꼭대기 = 거리의 15%) | -5~40° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_MountPistol_T1` | 총탄(소총·기관총·거치 총기) | Tracer_Rifle | 직선 | 0 ← `Config.VehicleWeapons.VWpn_MountPistol_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~45° (포탑) | 화면 조준점으로 곧장(위·아래 포함, 고각 보정 없음) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_MountSmg_T1` | 총탄(소총·기관총·거치 총기) | Tracer_Rifle | 직선 | 0 ← `Config.VehicleWeapons.VWpn_MountSmg_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~45° (포탑) | 화면 조준점으로 곧장(위·아래 포함, 고각 보정 없음) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_MountShotgun_T1` | 총탄(소총·기관총·거치 총기) | Tracer_Rifle | 직선 | 0 ← `Config.VehicleWeapons.VWpn_MountShotgun_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~45° (포탑) | 화면 조준점으로 곧장(위·아래 포함, 고각 보정 없음) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
@@ -78,8 +78,8 @@
 | `Wpn_Pistol/Smg/Shotgun/Rifle_T1` (휴대 총기, 즉시 명중) | 직선 | 낙하 없음 / 카메라 조준선(위아래 포함) | 같다 | 아니오 |
 | **`VWpn_TankCannon_T1`** (전차 포탄) | 직선 | **50** / 낙하를 메우려고 고각을 들었다(수평 조준 → +16.9°) | **0** / 조준점으로 곧장 | **예** |
 | **`VWpn_AirMissile_T1`** (전투기 미사일) | 포물선 | **0** / 직진(유도·좌표도 중력 0 강제) | **8** / 낮은 호 + 유도 중 처짐 | **예** |
-| **`VWpn_Missile_T1`** (지상 미사일 발사차) | 포물선 | 8 / 직접 발사만. **유도·좌표 발사는 중력 0 강제** | 8 / 유도·좌표 발사도 중력 적용 | **예**(유도·좌표) |
-| **`VWpn_ShipMissile_T1`** (함대지 미사일) | 포물선 | 6 / 직접 발사만. **유도·좌표 발사는 중력 0 강제** | 6 / 유도·좌표 발사도 중력 적용 | **예**(유도·좌표) |
+| **`VWpn_Missile_T1`** (지상 미사일 발사차) | 포물선 | 8 / 직접 발사만. **유도·좌표 발사는 중력 0 강제** | 8 / 유도·좌표 발사도 중력 적용 → **D-398: 호 `Lofted`**(§9) | **예**(유도·좌표) |
+| **`VWpn_ShipMissile_T1`** (함대지 미사일) | 포물선 | 6 / 직접 발사만. **유도·좌표 발사는 중력 0 강제** | 6 / 유도·좌표 발사도 중력 적용 → **D-398: 호 `Lofted`**(§9) | **예**(유도·좌표) |
 | `VWpn_Artillery_T1` (자주포) | 포물선 | 34 / 좌표 사격 낮은 호·`HighArc`·`StraightRange` 180 안은 직선 | 같다(확인) | 아니오 |
 | `VWpn_NavalGun_T1`·`VWpn_HeavyNavalGun_T1` (함포) | 포물선 | 40·45 / 고각 보정 | 같다(확인) | 아니오 |
 | `VWpn_RocketPod_T1` (헬기 로켓 포드, 무유도 로켓) | 규칙에 없음 | 12 / 원뿔 안 고각 보정 | 같다 | 아니오 — 규칙에 없음, 현행 유지 |
@@ -141,16 +141,43 @@
 | 전투기 미사일(직접 발사) | 중력 8 로 처진다. 클라이언트가 고각을 보정하므로(원뿔 ±10° 안) 조준점에 닿는다 | 1000 studs: 고각 +1.98°, 도달 시간 2.941 s → 2.943 s. 같은 고각으로 쏘면 1300 studs 에서 58 studs 낙하 |
 | 유도·좌표 미사일(지상 발사차 8·함대지 6·전투기 8) | 낮은 호로 쏘고 중력으로 처지며 선회 한도 안에서 표적으로 되돌아간다. **선회 한도(95·85·105°/초)는 그대로** | 지상 발사차 좌표 유도 약 2000 studs: 발사 고각 10.07°(표적 직선 0.43°), 표적 직선에서 최대 **1.54 studs** 벗어났다가 돌아옴, 도달 시간 9.08 s → 9.08 s(차이 없음), 표적에 정확히 도달 |
 
-> 유도 미사일의 호가 작은 이유: 선회 한도(95~105°/초)가 중력이 만드는 처짐(8/340 rad/초 ≈ 1.3°/초)보다 수십 배 커서 steer 가 곧바로 되돌린다. 호를 더 눈에 띄게 하려면 `Config.VehicleWeapons` 의 중력을 올리면 되지만, 낮은 호가 닿아야 하는 거리(`속도² / 중력 ≥ Targeting.Range`) 때문에 지상 미사일 발사차는 약 17, 함대지는 약 18, 전투기는 약 34 가 상한이다(시험이 이 조건을 검사한다). 선회 한도를 바꾸지 않는다는 요청대로 기존 값(8·6)을 유지했다.
+> (D-397 시점의 측정. **D-398 이후 지상·함대지 유도·좌표 미사일은 이 처짐 호가 아니라 §9 의 눈에 보이는 호를 쓴다. 전투기 미사일만 이 처짐 호 그대로.**) 유도 미사일의 호가 작은 이유: 선회 한도(95~105°/초)가 중력이 만드는 처짐(8/340 rad/초 ≈ 1.3°/초)보다 수십 배 커서 steer 가 곧바로 되돌린다. 호를 더 눈에 띄게 하려면 `Config.VehicleWeapons` 의 중력을 올리면 되지만, 낮은 호가 닿아야 하는 거리(`속도² / 중력 ≥ Targeting.Range`) 때문에 지상 미사일 발사차는 약 17, 함대지는 약 18, 전투기는 약 34 가 상한이다(시험이 이 조건을 검사한다). 선회 한도를 바꾸지 않는다는 요청대로 기존 값(8·6)을 유지했다.
 
 ## 7. 규칙의 예외·해석(보수적 기본값)
 
-- **발사 프로필 경로의 유도탄**(`Config.FirePreparation.Vehicles`: 순항 `Cruise`·탄도 `Ballistic` 발사 차량의 좌표·락온 발사)은 자체 경로식이 있어 **중력을 또 주지 않는다**(`Ballistic` 은 베지어 호 `loftedPosition` 이 이미 포물선, `Cruise` 는 지형을 따라 난다) — 현행 유지.
+- **경로가 있는 유도탄**(`Config.FirePreparation.Vehicles` 의 순항 `Cruise`·탄도 `Ballistic` 발사 차량, D-398 의 `Lofted` 호)은 자체 경로식이 위치를 정해 **중력을 또 주지 않는다**(`Ballistic` 은 베지어 호 `loftedPosition`, `Cruise` 는 지형 추적, `Lofted` 는 `Projectile.arcPosition`) — 현행 유지.
 - **자주포 `StraightRange`**(180 studs): 이 안의 직접 조준은 직선(중력 0)으로 쏜다 — 자주포의 기존 설계라 그대로 둔다(표의 "직접 조준 180 이내는 0").
 - **함포(`NavalGun`)**: 지금 좌표 사격 입력이 없고 직접 조준만 있다. 사용자 규칙("좌표 사격 무기, 자주포·함포 포함")대로 포물선 군이고 중력은 원래 있었다(40·45).
 - **고정 무장 원뿔·포탑 한계**: 바꾸지 않았다(§4).
 - **휴대 총기(즉시 명중)**: 중력 필드가 없고 낙하가 없다 — 직선. 서버가 카메라 조준선을 쏴 판정한다(`CombatService`).
 - **직사/곡사 전환 키·버튼**: 만들지 않았다(이전 요청 취소). 이번 단계는 입력이 바뀌지 않는다(조준 방식만 바뀜) — 새 키·모바일 버튼 없음.
+
+## 9. 눈에 보이는 미사일 호 (D-398, 2026-11-21)
+
+D-397 의 유도 미사일 호(중력 처짐)는 약 1.5 studs 라 눈에 안 보였다. 지상 발사차·함선에서 쏘는 **유도·좌표 미사일**이 위로 솟았다가 표적으로 내려오는 호를 그린다. **전투기 미사일(`VWpn_AirMissile_T1`)은 호 없이 D-397 그대로(거의 직선)**다.
+
+| 항목 | 값 |
+|---|---|
+| 설정 | `Config.FirePreparation.LaunchPaths.Lofted`: `PeakFraction` 0.15(거리의 15%)·`MinPeak` 20·`MaxPeak` 450 studs·`DurationFactor` 1.08(전부 임시값). 어느 무기가 쓰는가: `Config.VehicleWeapons[무기].Targeting.LaunchPath = "Lofted"`(지상 미사일 `VWpn_Missile_T1`·함대지 `VWpn_ShipMissile_T1`, 장비 확장 무기 ID 는 기본 무기 그대로) |
+| 꼭대기 높이 | `Projectile.arcPeak(거리) = clamp(거리 x 0.15, MinPeak, MaxPeak)`. 호는 표적 직선 위로 `4 x peak x t(1 - t)` 솟는다(t = 비행 비율) — `Projectile.arcPosition` |
+| 위치 | 서버 `ProjectileService.advanceRecord` 가 스텝마다 `arcPosition` 으로 정한다(중력·선회 한도 개입 없음, `Gravity` 0). 표적이 움직이면(레이더 락온 괴수·차량) 끝점이 매 스텝 현재 표적 위치를 따라간다. 처음 방향 = 호의 출발 접선(`arcStartDirection`) |
+| 비행 시간 | `거리 / 탄속 x DurationFactor`(호가 직선보다 약 6% 길어 1.08 배) — 수명·경로 길이 한도(`Targeting.Lifetime`·`PathRange`) 안 |
+| 경로 우선순위 | 발사 프로필(`FirePreparation.Vehicles`) 경로(순항·탄도)가 있는 차량은 그 경로. 없으면 무기의 `LaunchPath`. 둘 다 없으면 D-397 의 중력 처짐(전투기 미사일). 프로필 차량도 `Vehicles[차량].Path = "Lofted"` 한 줄이면 이 호를 쓴다 |
+| 플레어 | 플레어가 추적을 끊으면(`ProjectileService.diverge`) 경로 정보가 지워지고 플레어 지점으로 휜다(시험) |
+| 직접 발사(좌표·락온 없이) | 유도가 아니므로 D-397 그대로(중력 처짐, 클라이언트가 고각 보정) |
+
+**측정(시험 월드, 같은 높이 표적, 서버 선분 기록)** — 호 높이 = 표적 직선 위로 솟은 최대 높이:
+
+| 발사 | 경로 | 직선 거리 | 호 높이 | 비행 시간(직선 시간) | 표적 오차 |
+|---|---|---|---|---|---|
+| 지상 발사차(프로필 없음) | Lofted | 296 | 44.3 (15.0%) | 1.47 s (1.35 s) | 0.0 |
+| 지상 발사차(프로필 없음) | Lofted | 996 | 149.4 (15.0%) | 4.90 s (4.53 s) | 0.0 |
+| 지상 발사차(프로필 없음) | Lofted | 1996 | 299.4 (15.0%) | 9.80 s (9.07 s) | 0.0 |
+| 구축함 함대지 미사일 | Lofted | 2428 | 364.1 (15.0%) | 10.10 s (9.34 s) | 0.0 |
+| (참고) 순항 프로필 지상 발사차 | Cruise | 999 | 180.6 (18.1%) | 5.28 s (4.54 s) | 0.0 |
+| (참고) 탄도 프로필 지상 발사차 | Ballistic | 998 | 230.6 (23.1%) | 6.13 s (4.53 s) | 0.0 |
+
+**게임 안의 지상 발사 차량은 모두 발사 프로필(순항·탄도)을 가졌다**(`FirePreparation.Vehicles`: 기본 발사차·Patriot·S-400 = 순항, BM-13·BM-21·BM-30·HIMARS = 탄도). 그래서 이 차량들은 전부터 호가 눈에 보였고(위 참고 행: 순항 약 18%·탄도 약 23%) 이번 변경이 바꾼 것은 **프로필이 없는 유도·좌표 미사일 = 함선(함대지)과, 프로필 없이 설정한 지상 발사차**다. 프로필 차량을 15% 호로 바꾸려면 `Vehicles[차량].Path = "Lofted"` 한 줄이다(순항의 지형 추적·탄도의 높은 호는 사용자가 정한 기종 설정 D-365 라 바꾸지 않았다).
 
 ## 8. 시험·도구
 
@@ -160,5 +187,6 @@
 | `tests/unit/projectile/ballistics_server_sim.spec` | 서버: 직선 낙하 없음·고각 반영·한계 경계·위조 방향·포물선 중력·같은 궤적·유도 미사일 호 |
 | `tests/unit/projectile/ballistics_client_sim.spec` | 클라이언트: 직선 곧장·한계 경계·포물선 보정·서버와 같은 중력·방향 |
 | `tests/unit/projectile/ballistics_doc.spec` | 이 문서의 §2 표가 데이터와 같다 |
+| `tests/unit/projectile/missile_arc.spec`·`missile_arc_sim.spec` | D-398 호: 순수 함수(꼭대기·끝점·접선·변이)·서버(높이 15%·최소·최대·도달·시간·움직이는 표적·플레어·프로필 차량 그대로·함선) |
 | `tests/unit/projectile/ballistics_mutation.spec` | 핵심 줄을 깨뜨린 사본을 위 시험이 잡는다 |
 | `lune run tools/ballistics/printTable [--all \| --write]` | 표 출력 / 장비 확장 ID 까지 / 문서 갱신 |

@@ -503,6 +503,30 @@ end
 -- 이벤트 처리
 ----------------------------------------------------------------------
 
+-- D-399: 군인이 해금한 소총이 아닌 군 무기(로켓 발사기)를 소지품에 넣는다(이미 있는 것은 건너뛴다). 소총은 기본 지급 슬롯 하나를 선택으로 바꾸고(selectMilitaryRifle),
+-- 그 밖의 군 무기는 추가 슬롯으로 지급한다(Sort 순서: 소총 40 → 로켓 발사기 50). 해금 여부는 ShopService 가 정한다.
+local function giveMilitaryExtras(player: Player, record: Record, now: number)
+	if shopService == nil then
+		return
+	end
+	for _, weaponId in WeaponData.List do
+		local info = WeaponData.Info[weaponId]
+		if info.Faction == Names.Faction.Military and info.Class ~= "Rifle" and info.ItemId ~= nil then
+			local ok, unlocked = pcall(shopService.isUnlocked, player, info.ItemId)
+			if ok and unlocked == true then
+				Loadout.give(
+					Config.Combat,
+					WeaponData,
+					record.State,
+					weaponId,
+					Names.WeaponSource.Unlocked,
+					makeSlotFactory(now)
+				)
+			end
+		end
+	end
+end
+
 local function savedMilitaryRifle(player: Player): string?
 	if not dataService then
 		return nil
@@ -561,6 +585,9 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 	then
 		record.State.Entries[1].WeaponId = selected
 		record.State.Entries[1].Source = Names.WeaponSource.Unlocked
+	end
+	if faction == Names.Faction.Military then
+		giveMilitaryExtras(player, record, now)
 	end
 	applyOnEquip(record, now)
 	refreshHeld(record)
@@ -669,7 +696,11 @@ local function onUnlockChanged(player: Player, itemId: any)
 		return
 	end
 	if WeaponData.Info[weaponId].Faction == Names.Faction.Military then
-		selectMilitaryRifle(player, weaponId)
+		if WeaponData.Info[weaponId].Class == "Rifle" then
+			selectMilitaryRifle(player, weaponId)
+		else
+			WeaponService.giveWeapon(player, weaponId, Names.WeaponSource.Unlocked) -- D-399 로켓 발사기: 추가 슬롯
+		end
 		return
 	end
 	WeaponService.giveWeapon(player, weaponId, Names.WeaponSource.Unlocked)
@@ -686,6 +717,15 @@ local function onProfileLoaded(player: Player, _info: any)
 		record.MilitaryRifle = savedMilitaryRifle(player)
 		if record.MilitaryRifle ~= nil then
 			selectMilitaryRifle(player, record.MilitaryRifle)
+		end
+		for _, weaponId in WeaponData.List do -- D-399: 해금한 군 무기(로켓 발사기)도 보충한다(이미 가진 것은 Duplicate 로 건너뛴다)
+			local info = WeaponData.Info[weaponId]
+			if info.Faction == Names.Faction.Military and info.Class ~= "Rifle" and info.ItemId ~= nil then
+				local ok, unlocked = pcall(shopService.isUnlocked, player, info.ItemId)
+				if ok and unlocked == true then
+					WeaponService.giveWeapon(player, weaponId, Names.WeaponSource.Unlocked)
+				end
+			end
 		end
 		return
 	end

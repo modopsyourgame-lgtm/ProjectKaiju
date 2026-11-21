@@ -36,6 +36,7 @@ local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
 
 local CombatHudView = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("CombatHudView"))
 local CombatFx = require(script.Parent.Parent:WaitForChild("Ui"):WaitForChild("CombatFx"))
+local BallisticRules = require(Shared:WaitForChild("Logic"):WaitForChild("BallisticRules"))
 
 type Context = {
 	Config: any,
@@ -59,6 +60,7 @@ type State = {
 	combat: any, -- Config.Combat
 	client: any, -- Config.Combat.Client
 	weapons: any, -- Config.Weapons
+	controllers: { [string]: any }, -- D-399: 로켓 발사기의 로컬 투사체(ProjectileController.spawnLocal)를 찾는 데 쓴다
 	view: CombatHudView.View?,
 	fx: CombatFx.Fx?,
 	snapshot: Snap?, -- 마지막으로 채택한 서버 스냅샷
@@ -558,8 +560,28 @@ local function tryShoot(s: State, now: number): boolean
 	Net.fireServer(Names.Remote.CombatFire, index, aim.Direction, now, s.fireSeq)
 
 	-- 로컬 이펙트: 총구 섬광 + 탄도 선(목표가 사거리 안이면 목표까지, 아니면 사거리 끝까지)
+	-- D-399: 투사체 무기(로켓 발사기)는 탄도 선 대신 로컬 투사체(무유도 로켓 모양·연기 꼬리)를 날린다. 중력은 서버와 같은 규칙 함수(BallisticRules.gravityFor)가 정한다 — 직선 군이라 0.
 	local fx = s.fx
-	if fx ~= nil then
+	local projectile = cfg.Projectile
+	local projectileController: any = if type(projectile) == "table" then s.controllers.ProjectileController else nil
+	if
+		type(projectile) == "table"
+		and projectileController ~= nil
+		and type(projectileController.spawnLocal) == "function"
+	then
+		local slotInfo = WeaponRegistry.Info[(slot :: any).WeaponId]
+		projectileController.spawnLocal({
+			Seq = s.fireSeq,
+			WeaponId = (slot :: any).WeaponId,
+			Origin = aim.Muzzle,
+			Velocity = aim.Direction * projectile.Speed,
+			Gravity = BallisticRules.gravityFor(s.config.Ballistics, slotInfo, projectile.Gravity),
+			Lifetime = projectile.Lifetime,
+		})
+		if fx ~= nil then
+			fx:Flash(aim.Muzzle)
+		end
+	elseif fx ~= nil then
 		local range = Ballistics.effectiveRange(cfg, s.combat)
 		local toTarget = (aim.Target - aim.Muzzle).Magnitude
 		local finish = if toTarget <= range then aim.Target else aim.Muzzle + aim.Direction * range
@@ -909,6 +931,7 @@ function CombatController.Init(ctx: Context)
 		combat = combat,
 		client = client,
 		weapons = config.Weapons,
+		controllers = ctx.Controllers,
 		view = nil,
 		fx = nil,
 		snapshot = nil,

@@ -379,13 +379,16 @@ return function(t)
 				end)
 
 				t.test(
-					id .. ": 간격 × (1 − 허용 오차) 보다 빠르면 두 번째 발사는 TooSoon",
+					id
+						.. ": 간격 × (1 − 허용 오차) 보다 빠르면 두 번째 발사는 TooSoon(단발 장전 무기는 탄창이 비어 NoAmmo)",
 					function()
 						local slot = WeaponRules.newSlot(weapon, id, 0)
 						local interval = WeaponRules.interval(weapon)
 						local _, after = WeaponRules.tryFire(weapon, slot, 1, tolerance)
+						-- D-399: 탄창이 1발인 로켓 발사기는 한 발 쏘면 탄창이 비어 두 번째는 간격보다 먼저 탄이 없다(재장전 시간 안에는 Reloading/NoAmmo)
+						local expected = if weapon.MagazineSize > 1 then Code.TooSoon else Code.NoAmmo
 						expect((WeaponRules.tryFire(weapon, after, 1 + interval * (1 - tolerance) * 0.99, tolerance))).toBe(
-							Code.TooSoon
+							expected
 						)
 					end
 				)

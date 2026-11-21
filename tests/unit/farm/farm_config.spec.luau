@@ -82,7 +82,11 @@ return function(t)
 				t.expect(kinds.Vehicle).toBe(2)
 				t.expect(kinds.Mod).toBe(5)
 				for _, weaponId in Weapons.List do
-					t.expect(Farm.Loot.Weights[weaponId] ~= nil).toBe(true)
+					if Weapons.Info[weaponId].Faction == "Civilian" then -- 파밍은 민간 무기만(D-399 로켓 발사기는 군 상점 전용)
+						t.expect(Farm.Loot.Weights[weaponId] ~= nil).toBe(true)
+					else
+						t.expect(Farm.Loot.Weights[weaponId]).toBeNil()
+					end
 				end
 				t.expect(isPositiveInteger(Farm.Loot.MaxPerItem)).toBe(true)
 			end

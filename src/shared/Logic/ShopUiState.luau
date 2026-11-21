@@ -31,6 +31,7 @@ export type ItemRow = {
 	TierText: string?,
 	Summon: boolean?,
 	Preview: boolean?,
+	Equippable: boolean?, -- D-399: false 면 보유 중이어도 '장착' 버튼이 없다(소총이 아닌 군 무기 = 로켓 발사기는 추가 슬롯으로 지급되고 장착은 슬롯 키로 바꾼다). nil = 예전 규칙(소총 탭의 보유 무기는 장착)
 }
 
 export type UpgradeRow = {
@@ -77,6 +78,7 @@ export type Input = {
 	MyFaction: string?, -- 내 Player Attribute Faction
 	Equipment: any?,
 	Vehicles: any?,
+	Weapons: any?, -- D-399: 무기 레지스트리(EquipmentData.Rifles). 있으면 소총이 아닌 군 무기를 장착 불가 행으로 표시한다
 	FarmVehicles: { [string]: number }?,
 	SummonCost: ((number) -> number)?,
 	Alive: boolean?,
@@ -295,6 +297,7 @@ local function buildItemRow(input: Input, item: any, profile: any, loading: bool
 	local equipment = input.Equipment
 	local equipmentGroup = item.EquipmentGroup
 	local isVehicle = input.Vehicles ~= nil and input.Vehicles.Info[item.Id] ~= nil
+	local weaponInfo = if input.Weapons ~= nil and input.Weapons.Info ~= nil then input.Weapons.Info[item.Id] else nil
 	if equipment ~= nil and item.Faction == input.MyFaction then
 		if item.Faction == "Military" then
 			equipmentGroup = equipmentGroup
@@ -362,6 +365,11 @@ local function buildItemRow(input: Input, item: any, profile: any, loading: bool
 		TierText = tierText,
 		Summon = if summon then true else nil,
 		Preview = if equipmentGroup ~= nil and item.Kind ~= "Mod" then true else nil,
+		Equippable = if input.Weapons ~= nil
+				and item.Kind == "Weapon"
+				and weaponInfo ~= nil
+			then weaponInfo.Class == "Rifle"
+			else nil,
 	}
 end
 

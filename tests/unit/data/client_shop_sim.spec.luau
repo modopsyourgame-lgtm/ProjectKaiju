@@ -609,7 +609,7 @@ return function(t)
 				world.setAttr(Names.Attr.Faction, "Military") -- 진영이 바뀌면 행이 바뀌고 낡은 행은 지워진다
 				expect(world.isDestroyed(oldRow)).toBe(true)
 				expect(#namesWith(world, "UpgradeRow_")).toBe(0)
-				expect(#namesWith(world, "Row_")).toBe(1)
+				expect(#namesWith(world, "Row_")).toBe(2) -- 소총 탭: 망원경 + 로켓 발사기(D-399, 군 무기 상품도 소총 탭)
 				world.click(world.get(SHOP, "EquipmentTabs"):FindFirstChild("Tank"))
 				expect(row(world, TANK).Name).toBe("Row_" .. TANK)
 				noProblems(world)

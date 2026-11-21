@@ -2,7 +2,7 @@
 
 게임의 모든 발사체(차량 무기·방공포탄·휴대 총기)가 **직선**인지 **포물선**인지를 한 곳(`Config.Ballistics`)에서 정하고, 서버와 클라이언트가 같은 함수(`Logic/BallisticRules`)로 읽는다. 아래 §2 의 표는 코드에서 자동으로 만든다(`lune run tools/ballistics/printTable`). 새 무기를 데이터에 한 줄 더하면 표에 한 줄이 늘고 시험이 규칙을 검사한다.
 
-이번 단계는 **탄도 규칙 정리**다. 이전 요청의 직사/곡사 전환(키·버튼)은 만들지 않았다. 보병 로켓·대공 유도 미사일은 다음 단계(D-398·D-399)에서 이 규칙 위에 추가한다.
+이번 단계는 **탄도 규칙 정리**다. 이전 요청의 직사/곡사 전환(키·버튼)은 만들지 않았다. D-398 에서 지상·함선 미사일의 눈에 보이는 호(§9)를, D-399 에서 군인 로켓 발사기(`InfantryRocket` 군, §10)를 이 규칙 위에 추가했다. 대공 유도 미사일은 D-400 에서 추가한다.
 
 ## 1. 규칙
 
@@ -27,7 +27,7 @@
 | --- | --- | --- | --- |
 | `AutoCannon` | 직선 | 기관포 | `VWpn_AutoCannon_T1` `VWpn_ChainGun_T1` |
 | `Bullet` | 직선 | 총탄(소총·기관총·거치 총기) | `VWpn_MachineGun_T1` `VWpn_MountPistol_T1` `VWpn_MountSmg_T1` `VWpn_MountShotgun_T1` `VWpn_MountRifle_T1` `Wpn_Pistol_T1` `Wpn_Smg_T1` `Wpn_Shotgun_T1` `Wpn_Rifle_T1` |
-| `InfantryRocket` | 직선 | 보병 로켓(D-398 에서 무기가 추가된다 — 지금은 규칙 칸만) | (아직 없음) |
+| `InfantryRocket` | 직선 | 보병 로켓(군인 로켓 발사기, D-399) | `Wpn_Rocket_T1` |
 | `TankGun` | 직선 | 전차포 | `VWpn_TankCannon_T1` |
 | `Artillery` | 포물선 | 자주포(좌표 사격 곡사) | `VWpn_Artillery_T1` |
 | `Missile` | 포물선 | 미사일(유도·좌표 사격 포함) | `VWpn_Missile_T1` `VWpn_AirMissile_T1` `VWpn_ShipMissile_T1` |
@@ -36,7 +36,7 @@
 | `Bomb` | 규칙에 없음 — 현행 유지 | 폭탄 | `VWpn_Bomb_T1` |
 | `Rocket` | 규칙에 없음 — 현행 유지 | 무유도 로켓 | `VWpn_RocketPod_T1` |
 
-### 모든 발사체 (기본 무기 21개 — 장비 확장 ID 는 기본 무기와 같은 군이다)
+### 모든 발사체 (기본 무기 22개 — 장비 확장 ID 는 기본 무기와 같은 군이다)
 
 | 무기 ID | 군 | 탄 종류 | 탄도 | 중력 (실제 값 ← 설정 필드) | 방식 | 유도·좌표 | 고각 범위 | 방향 결정 (화면 조준점 반영) | 서버 계산 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -56,13 +56,12 @@
 | `VWpn_MountSmg_T1` | 총탄(소총·기관총·거치 총기) | Tracer_Rifle | 직선 | 0 ← `Config.VehicleWeapons.VWpn_MountSmg_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~45° (포탑) | 화면 조준점으로 곧장(위·아래 포함, 고각 보정 없음) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_MountShotgun_T1` | 총탄(소총·기관총·거치 총기) | Tracer_Rifle | 직선 | 0 ← `Config.VehicleWeapons.VWpn_MountShotgun_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~45° (포탑) | 화면 조준점으로 곧장(위·아래 포함, 고각 보정 없음) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_MountRifle_T1` | 총탄(소총·기관총·거치 총기) | Tracer_Rifle | 직선 | 0 ← `Config.VehicleWeapons.VWpn_MountRifle_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~45° (포탑) | 화면 조준점으로 곧장(위·아래 포함, 고각 보정 없음) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
-| `Wpn_Pistol_T1` | 총탄(소총·기관총·거치 총기) | Pistol | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중) |
-| `Wpn_Smg_T1` | 총탄(소총·기관총·거치 총기) | Smg | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중) |
-| `Wpn_Shotgun_T1` | 총탄(소총·기관총·거치 총기) | Shotgun | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중) |
-| `Wpn_Rifle_T1` | 총탄(소총·기관총·거치 총기) | Rifle | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중) |
+| `Wpn_Pistol_T1` | 총탄(소총·기관총·거치 총기) | Pistol | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중 · 로켓은 서버가 ProjectileService 투사체로 쏜다) |
+| `Wpn_Smg_T1` | 총탄(소총·기관총·거치 총기) | Smg | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중 · 로켓은 서버가 ProjectileService 투사체로 쏜다) |
+| `Wpn_Shotgun_T1` | 총탄(소총·기관총·거치 총기) | Shotgun | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중 · 로켓은 서버가 ProjectileService 투사체로 쏜다) |
+| `Wpn_Rifle_T1` | 총탄(소총·기관총·거치 총기) | Rifle | 직선 | 0 (즉시 명중 — 낙하 없음) | 즉시 명중 | 무유도 | — | 카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정 | CombatService(즉시 명중 · 로켓은 서버가 ProjectileService 투사체로 쏜다) |
+| `Wpn_Rocket_T1` | 보병 로켓(군인 로켓 발사기, D-399) | Launcher | 직선 | 0 ← `Config.Weapons.Wpn_Rocket_T1.Projectile.Gravity` | 투사체 | 무유도 | — | 화면 조준점으로 곧장(위·아래 포함) — 서버가 단위 방향을 받아 서버 원점에서 직선 투사체로 쏜다(CombatService) | CombatService(즉시 명중 · 로켓은 서버가 ProjectileService 투사체로 쏜다) |
 | `AntiAir_Shell_T1` | 방공포 | Tracer_Cannon | 규칙에 없음 — 현행 유지 | 40 ← `Config.AntiAir.Weapon.Gravity` | 투사체 | 무유도 | — | 서버가 괴수를 자동 조준(선행 조준 + 고각 보정) | AntiAirService → ProjectileService |
-
-- 무기가 아직 없는 군: `InfantryRocket` — 직선 · 보병 로켓(D-398 에서 무기가 추가된다 — 지금은 규칙 칸만)
 <!-- BALLISTICS-TABLE:END -->
 
 장비 확장 무기 ID 까지 한 줄씩 보려면 `lune run tools/ballistics/printTable --all`.
@@ -85,7 +84,7 @@
 | `VWpn_RocketPod_T1` (헬기 로켓 포드, 무유도 로켓) | 규칙에 없음 | 12 / 원뿔 안 고각 보정 | 같다 | 아니오 — 규칙에 없음, 현행 유지 |
 | `VWpn_Bomb_T1` (폭탄) | 규칙에 없음 | 100 / 투하(조준 무관) | 같다 | 아니오 — 규칙에 없음, 현행 유지 |
 | `AntiAir_Shell_T1` (방공포탄) | 규칙에 없음 | 40 / 서버 자동 조준(선행 + 고각) | 같다 | 아니오 — 규칙에 없음, 현행 유지 |
-| 보병 로켓 (`InfantryRocket` 군) | 직선 | 게임에 없음 | 규칙 칸만(무기 없음) | 다음 단계(D-398) |
+| 보병 로켓 (`InfantryRocket` 군) | 직선 | 게임에 없음 | 규칙 칸만(무기 없음) | **D-399 에서 `Wpn_Rocket_T1` 로 추가**(§10) |
 | 괴수 투사체 | — | 없음(투사체 발사처는 차량 무기·방공포뿐) | — | — |
 
 바뀐 곳은 **세 곳**이다: 전차포 중력 50 → 0(`Config.VehicleWeapons`), 공대공 미사일 중력 0 → 8(`Config.VehicleWeapons`), 지상·함대지 미사일의 **유도·좌표 발사** 중력 0 강제 해제(`VehicleWeaponService`·`ProjectileService`). 새로 정한 중력 수치는 없다 — 같은 미사일 군의 기존 값(8·6)을 공대공 미사일에도 같은 크기(8)로 썼다.
@@ -179,6 +178,25 @@ D-397 의 유도 미사일 호(중력 처짐)는 약 1.5 studs 라 눈에 안 �
 
 **게임 안의 지상 발사 차량은 모두 발사 프로필(순항·탄도)을 가졌다**(`FirePreparation.Vehicles`: 기본 발사차·Patriot·S-400 = 순항, BM-13·BM-21·BM-30·HIMARS = 탄도). 그래서 이 차량들은 전부터 호가 눈에 보였고(위 참고 행: 순항 약 18%·탄도 약 23%) 이번 변경이 바꾼 것은 **프로필이 없는 유도·좌표 미사일 = 함선(함대지)과, 프로필 없이 설정한 지상 발사차**다. 프로필 차량을 15% 호로 바꾸려면 `Vehicles[차량].Path = "Lofted"` 한 줄이다(순항의 지형 추적·탄도의 높은 호는 사용자가 정한 기종 설정 D-365 라 바꾸지 않았다).
 
+## 10. 군인 로켓 발사기 (D-399, 2026-11-21)
+
+`Wpn_Rocket_T1`: `InfantryRocket` 군(**직선**, 중력 0)의 첫 무기다. 군인 진영 보병이 상점에서 사서 소총 다음 슬롯에 들고 쏜다. 표 §2 에 한 줄로 자동으로 들어 있다(방식 = 투사체, 방향 = 화면 조준점으로 곧장).
+
+| 항목 | 값 |
+|---|---|
+| 발사 | 쏘면 서버가 서버 원점(눈 + `MuzzleOffset`)에서 직선 투사체를 만든다(`CombatService.onFire` → `ProjectileService.spawn`, `Kind = "Explosion"`, 건물은 부수지 않는다). 클라이언트는 방향만 보낸다(소총과 같은 4개 인자). 중력은 차량 무기와 같은 함수 `BallisticRules.gravityFor` 가 정한다(설정 중력이 남아도 0) |
+| 방향 | 화면 조준점을 향해 위아래 각도까지 그대로(PC 마우스 포인터·모바일 화면 가운데). 서버가 영벡터·길이 이상 방향을 거절하고 퍼짐(`Spread`)을 더한다 |
+| 수치(전부 임시값, `Config.Weapons.Wpn_Rocket_T1`) | 1발 피해 1200(폭발 중심, 반경 12·전량 반경 3·가장자리 25%), 탄속 150 studs/초, 수명 4초, 사거리(경로 길이) 500 studs, 발사 간격 3초(분당 20발), **탄창 1발 + 예비탄 4발**, 장전 3.2초(쏠 때마다 장전), 장착 대기 0.7초, 퍼짐 0.4°(이동 중 +1.6°) |
+| 균형(`docs/BALANCE_TTK.md` 기존 무기 사이) | 지상 미사일 600 < **로켓 1200** < 전차 포 2400. 전차(3000) 3발·장갑차(2200) 2발·헬기(1500) 2발·전투기(1200) 1발. 괴수(체력 3만~6만)에게는 한 발이 소총 한 발(26)의 46배 |
+| 가격 | 4500 포인트(군 소총 1단계 800·5단계 6500 사이) |
+| 지급 | 소총은 기본 지급 슬롯 하나를 선택으로 바꾸지만(`Equipment.SelectRifle`) 로켓 발사기는 **추가 슬롯**이다: 해금하고 스폰하거나 산 직후 슬롯 2에 들어온다. 민간인·괴수는 받지 못한다 |
+| 외형(임시) | `Assets/Combat.Wpn_Rocket_T1` = 앞뒤로 누운 원통 발사관(`Shape = "Cylinder"`, 새 `Axis = "Z"`) + 손잡이(`Grip`) + 조준기(`Sight`) + `Muzzle` 부착점뿐. **외형 ID 칸** = `Data/Weapons.Info.Wpn_Rocket_T1.AssetId` — 실제 모델은 `models/Wpn_Rocket_T1.rbxm` 으로 바꾼다(외형만 바뀌고 규칙은 그대로) |
+| 투사체 모양 | `Config.Projectile.Look.Others.Wpn_Rocket_T1 = { Ammo = "Rocket", Caliber = 90 }` — 무유도 로켓 모양과 연기 꼬리(D-382·D-383) |
+| 상점·해금 | `Data/Unlocks/Military.Wpn_Rocket_T1`(Kind `Weapon`) → 상점 군 무기 탭(소총 탭)에 자동으로 보이고 상세 정보(`ItemDetail`: 사거리·1발 피해·탑재량·발사 방식)·해금 저장이 같은 데이터에서 읽힌다. 보유 중인 로켓 행에는 '장착' 버튼이 없다(소총만 장착, 로켓은 슬롯 키) |
+| 키·모바일 | **새 키·버튼 없음**: 발사는 기존 발사 버튼, 무기 바꾸기는 기존 슬롯 키(2)·휠·모바일 무기 전환 버튼·슬롯 막대 |
+
+시험: `rocket_config.spec`(정합·균형·외형·상점 21)·`rocket_server_sim.spec`(서버 17)·`client_rocket_sim.spec`(클라이언트 7)·`rocket_mutation.spec`(변이 15).
+
 ## 8. 시험·도구
 
 | 파일 | 내용 |
@@ -187,6 +205,7 @@ D-397 의 유도 미사일 호(중력 처짐)는 약 1.5 studs 라 눈에 안 �
 | `tests/unit/projectile/ballistics_server_sim.spec` | 서버: 직선 낙하 없음·고각 반영·한계 경계·위조 방향·포물선 중력·같은 궤적·유도 미사일 호 |
 | `tests/unit/projectile/ballistics_client_sim.spec` | 클라이언트: 직선 곧장·한계 경계·포물선 보정·서버와 같은 중력·방향 |
 | `tests/unit/projectile/ballistics_doc.spec` | 이 문서의 §2 표가 데이터와 같다 |
+| `tests/unit/combat/rocket_*.spec`·`client_rocket_sim.spec` | D-399 로켓 발사기(§10) |
 | `tests/unit/projectile/missile_arc.spec`·`missile_arc_sim.spec` | D-398 호: 순수 함수(꼭대기·끝점·접선·변이)·서버(높이 15%·최소·최대·도달·시간·움직이는 표적·플레어·프로필 차량 그대로·함선) |
 | `tests/unit/projectile/ballistics_mutation.spec` | 핵심 줄을 깨뜨린 사본을 위 시험이 잡는다 |
 | `lune run tools/ballistics/printTable [--all \| --write]` | 표 출력 / 장비 확장 ID 까지 / 문서 갱신 |

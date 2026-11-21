@@ -33,6 +33,20 @@ return {
 		Parts = { { Name = "Muzzle", Kind = "Attachment", Offset = { 0, 0.2, -1.6 } } }, -- 임시값
 	},
 
+	-- D-399 로켓 발사기(군인 상점 상품): 임시 외형 = 앞뒤로 누운 원통 발사관 + 손잡이 + 조준기뿐(기본 파트, 디자인 추측 없음). 외형 ID 칸 = Data/Weapons.Info.Wpn_Rocket_T1.AssetId — 실제 모델은 models/Wpn_Rocket_T1.rbxm 으로 바꾼다.
+	Wpn_Rocket_T1 = {
+		Label = "Wpn_Rocket_T1 (로켓 발사기)",
+		ShowLabel = false,
+		Shape = "Cylinder",
+		Axis = "Z",
+		Size = { 0.5, 0.5, 3.4 }, -- 임시값 (지름, 지름, 길이): 원통 발사관
+		Parts = {
+			{ Name = "Grip", Kind = "Part", Offset = { 0, -0.55, 0.3 }, Size = { 0.25, 0.7, 0.35 } }, -- 임시값: 손잡이
+			{ Name = "Sight", Kind = "Part", Offset = { 0, 0.38, -0.5 }, Size = { 0.15, 0.25, 0.5 } }, -- 임시값: 조준기
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 0, -1.7 } }, -- 임시값
+		},
+	},
+
 	-- Studio 확인용 더미 표적(Config.Debug.CombatDummies). 몸통 Body 와 머리 Head(머리 배율 확인용). Humanoid 는 CombatDummyService 가 붙인다.
 	Combat_Dummy = {
 		Label = "Combat_Dummy (표적 더미)",

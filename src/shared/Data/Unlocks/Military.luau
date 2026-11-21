@@ -12,6 +12,14 @@ return {
 		StringKey = "Mil_Binoculars_T1",
 		Sort = 100,
 	},
+	Wpn_Rocket_T1 = { -- D-399 군인 로켓 발사기(무기 ID = 상품 ID, 수치는 Config.Weapons, 소총 탭에 보인다)
+		Kind = "Weapon",
+		Faction = "Military",
+		DefaultUnlocked = false,
+		PriceKey = "Wpn_Rocket_T1",
+		StringKey = "Wpn_Rocket_T1",
+		Sort = 105,
+	},
 	Mil_Tank_T1 = {
 		Kind = "Vehicle",
 		Faction = "Military",

@@ -286,7 +286,13 @@ return function(t)
 		t.test(
 			"무기 거치: 민간 무기 4종 전부 ↔ 거치 차량 무기 4종(MountList), 설정·이름이 있다",
 			function()
-				t.expect(sortedKeys(Mod.WeaponMount.Allowed)).toEqual(sortedCopy(WeaponData.List))
+				local civilianWeapons = {} -- 거치는 민간 무기 4종만(D-399 군 로켓 발사기는 거치하지 않는다)
+				for _, id in WeaponData.List do
+					if WeaponData.Info[id].Faction == Names.Faction.Civilian then
+						table.insert(civilianWeapons, id)
+					end
+				end
+				t.expect(sortedKeys(Mod.WeaponMount.Allowed)).toEqual(sortedCopy(civilianWeapons))
 				local mounts = {}
 				for item, mountId in Mod.WeaponMount.Allowed do
 					t.expect(Civilian[item].Kind).toBe("Weapon")

@@ -113,6 +113,7 @@ return {
 		PoolMax = 24, -- 임시값 (개): 무기마다 반납받아 재사용하는 탄 모양 최대 수(넘는 것은 지운다)
 		Others = { -- 차량 무기가 아닌 투사체의 탄 종류(무기 ID → { Ammo, Caliber(mm) })
 			AntiAir_Shell_T1 = { Ammo = "Tracer_Cannon", Caliber = 40 }, -- 임시값: 방공포탄(Config.AntiAir.Weapon.Id)은 기관포급(20~40mm) 예광으로 그린다
+			Wpn_Rocket_T1 = { Ammo = "Rocket", Caliber = 90 }, -- 임시값(D-399): 군인 로켓 발사기는 무유도 로켓 모양과 연기 꼬리(Ammo.Rocket)를 쓴다
 		},
 		Ammo = {
 			Tracer_Rifle = { Kind = "Tracer", Length = 3, Diameter = 0.12, Color = { 255, 190, 70 }, Transparency = 0 }, -- 임시값: 소총·기관총, 가늘고 짧은 주황빛 노랑 예광

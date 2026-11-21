@@ -61,7 +61,13 @@ local function makeBody(spec: Spec): Part
 	local body = Instance.new("Part")
 	body.Name = "Body"
 	styleBase(body, toColor3(spec.Color))
-	if spec.Shape == "Cylinder" then
+	if spec.Shape == "Cylinder" and spec.Axis == "Z" then
+		-- D-399: 앞뒤(-Z)로 누운 원통(무기 발사관). Roblox 원통은 X 가 길이라 Y 로 90도 돌려 길이를 Z 에 맞추고, 피벗은 돌리지 않은 좌표계로 되돌린다.
+		body.Shape = Enum.PartType.Cylinder
+		body.Size = Vector3.new(spec.Size[3], spec.Size[2], spec.Size[1])
+		body.CFrame = CFrame.Angles(0, math.rad(90), 0)
+		body.PivotOffset = CFrame.Angles(0, -math.rad(90), 0)
+	elseif spec.Shape == "Cylinder" then
 		body.Shape = Enum.PartType.Cylinder
 		body.Size = Vector3.new(spec.Size[2], spec.Size[1], spec.Size[3])
 		body.CFrame = CFrame.Angles(0, 0, math.rad(90))

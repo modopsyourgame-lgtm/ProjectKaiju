@@ -25,11 +25,12 @@ local AIM_TEXT = {
 	Drop = "조준과 무관하게 아래로 투하(기체 속도를 물려받는다)",
 	Hitscan = "카메라 조준선(위·아래 포함)을 서버가 쏴 즉시 명중 판정",
 	Auto = "서버가 괴수를 자동 조준(선행 조준 + 고각 보정)",
+	Camera = "화면 조준점으로 곧장(위·아래 포함) — 서버가 단위 방향을 받아 서버 원점에서 직선 투사체로 쏜다(CombatService)",
 }
 
 local SERVER_TEXT = {
 	Vehicle = "VehicleWeaponService → ProjectileService",
-	Infantry = "CombatService(즉시 명중)",
+	Infantry = "CombatService(즉시 명중 · 로켓은 서버가 ProjectileService 투사체로 쏜다)",
 	Other = "AntiAirService → ProjectileService",
 }
 
@@ -78,7 +79,7 @@ function BallisticsData.new(t, options)
 	end
 
 	local function gravityText(row)
-		if row.Source == "Infantry" then
+		if row.Source == "Infantry" and row.Delivery == "Hitscan" then
 			return "0 (즉시 명중 — 낙하 없음)"
 		end
 		local text = number(row.Effective)

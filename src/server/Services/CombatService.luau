@@ -22,12 +22,14 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local Ballistics = require(Shared:WaitForChild("Logic"):WaitForChild("Ballistics"))
+local BallisticRules = require(Shared:WaitForChild("Logic"):WaitForChild("BallisticRules"))
 local DamageRules = require(Shared:WaitForChild("Logic"):WaitForChild("DamageRules"))
 local VehicleDamage = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDamage"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
+local WeaponData = require(Shared:WaitForChild("EquipmentData")).Rifles
 
 type Context = {
 	Config: any,
@@ -841,6 +843,45 @@ local function broadcastFx(shooter: Player, root: BasePart, weaponId: string, or
 	end
 end
 
+-- D-399 투사체 무기(Config.Weapons[무기].Projectile, 군인 로켓 발사기): 즉시 명중 대신 서버 원점에서 직선 투사체를 쏜다. 속도·중력·수명·사거리·폭발은 전부 서버 설정이고(클라이언트는 방향만 보낸다)
+-- 중력은 차량 무기와 같은 규칙 함수(Logic/BallisticRules.gravityFor + Config.Ballistics: 군 InfantryRocket = 직선이라 0)로 정한다. 폭발 피해·킬 크레딧·건물/차량 판정은 ProjectileService 가 한다.
+-- 투사체를 만들지 못하면(동시 상한 등) false — 이미 소모된 탄은 돌려주지 않는다(드문 경우).
+local function fireProjectile(
+	player: Player,
+	character: Model,
+	weaponId: string,
+	cfg: any,
+	origin: Vector3,
+	direction: Vector3,
+	seq: number
+): (boolean, string)
+	local projectileService = services.ProjectileService
+	if projectileService == nil then
+		return false, "NotReady"
+	end
+	local p = cfg.Projectile
+	local gravity = BallisticRules.gravityFor(Config.Ballistics, (WeaponData.Info :: any)[weaponId], p.Gravity)
+	local id, code = projectileService.spawn({
+		Attacker = player,
+		WeaponId = weaponId,
+		Kind = p.Kind,
+		Origin = origin,
+		Velocity = direction * p.Speed,
+		Gravity = gravity,
+		Lifetime = p.Lifetime,
+		MaxRange = p.MaxRange,
+		Explosion = {
+			Radius = p.ExplosionRadius,
+			FullRadius = p.ExplosionFullRadius,
+			EdgeRatio = p.ExplosionEdgeRatio,
+			Damage = p.ExplosionDamage,
+		},
+		IgnoreInstances = { character },
+		FireSeq = seq,
+	})
+	return id ~= nil, code
+end
+
 -- Combat.Fire: (slot, direction, clientTime, seq). 한 동기 구간이고 순서가 계약이다(위 머리말, §3.7 1~9).
 local function onFire(player: Player, slot: number, direction: Vector3, clientTime: number, seq: number)
 	-- 1) 접속 중·record 있음
@@ -914,6 +955,16 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 	local pellets = Ballistics.pelletDirections(unit, spread, cfg.Pellets, function(): number
 		return rng:NextNumber()
 	end)
+
+	-- 6b) D-399: 투사체 무기(로켓 발사기)는 레이캐스트 대신 서버 원점에서 직선 투사체를 쏜다(첫 펠릿 방향 = 퍼짐이 더해진 방향)
+	if type(cfg.Projectile) == "table" then
+		local spawned, spawnCode =
+			fireProjectile(player, character, shot.WeaponId, cfg, origin, fromVec(pellets[1]), seq)
+		if not spawned then
+			reject(player, spawnCode, now)
+		end
+		return
+	end
 
 	-- 7) 펠릿마다 레이캐스트
 	local range = Ballistics.effectiveRange(cfg, Config.Combat)

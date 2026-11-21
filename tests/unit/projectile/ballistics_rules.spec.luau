@@ -37,6 +37,7 @@ return function(t)
 		Wpn_Smg_T1 = "Bullet",
 		Wpn_Shotgun_T1 = "Bullet",
 		Wpn_Rifle_T1 = "Bullet",
+		Wpn_Rocket_T1 = "InfantryRocket", -- D-399
 		VWpn_AutoCannon_T1 = "AutoCannon",
 		VWpn_ChainGun_T1 = "AutoCannon",
 		VWpn_TankCannon_T1 = "TankGun",
@@ -133,16 +134,51 @@ return function(t)
 			end
 		)
 
-		t.test("보병 로켓 군은 규칙 칸만 있고 직선이다(무기는 D-398 에서 더한다)", function()
-			expect(cfg.Families.InfantryRocket.Rule).toBe("Straight")
-			expect(byId(data.BaseRows())["Wpn_Rocket_T1"]).toBeNil() -- 아직 무기가 없다
-			expect(table.find(Rules.emptyFamilies(data.BaseEnv, data.BaseRows()), "InfantryRocket") ~= nil).toBe(true)
-		end)
+		t.test(
+			"보병 로켓 군은 직선이고 군인 로켓 발사기(D-399)가 이 군이다: 투사체로 쏘고 중력 0",
+			function()
+				expect(cfg.Families.InfantryRocket.Rule).toBe("Straight")
+				local row = byId(data.BaseRows())["Wpn_Rocket_T1"]
+				expect(row ~= nil).toBe(true)
+				expect(row.Family).toBe("InfantryRocket")
+				expect(row.Rule).toBe("Straight")
+				expect(row.Source).toBe("Infantry")
+				expect(row.Delivery).toBe("Projectile") -- 즉시 명중이 아니라 투사체
+				expect(row.Gravity).toBe(0)
+				expect(row.Effective).toBe(0)
+				expect(row.GravityField).toBe("Config.Weapons.Wpn_Rocket_T1.Projectile.Gravity")
+				expect(table.find(Rules.emptyFamilies(data.BaseEnv, data.BaseRows()), "InfantryRocket")).toBeNil()
+			end
+		)
+
+		t.test(
+			"휴대 무기에 Projectile 설정이 없으면 즉시 명중(낙하 없음), 있으면 투사체로 열거된다",
+			function()
+				local rows = byId(data.BaseRows())
+				for _, id in { "Wpn_Pistol_T1", "Wpn_Smg_T1", "Wpn_Shotgun_T1", "Wpn_Rifle_T1" } do
+					expect(rows[id].Delivery).toBe("Hitscan")
+				end
+				expect(rows.Wpn_Rocket_T1.Delivery).toBe("Projectile")
+				-- 설정 중력이 남아 있어도 직선 군의 발사 중력은 0
+				local base = data.BaseEnv
+				local config = table.clone(base.InfantryConfig)
+				local rocket = table.clone(config.Wpn_Rocket_T1)
+				rocket.Projectile = table.clone(rocket.Projectile)
+				rocket.Projectile.Gravity = 30
+				config.Wpn_Rocket_T1 = rocket
+				local env = table.clone(base)
+				env.InfantryConfig = config
+				local row = byId(Rules.rows(env)).Wpn_Rocket_T1
+				expect(row.Gravity).toBe(30)
+				expect(row.Effective).toBe(0)
+				expect((Rules.checkGravity(cfg, row.Rule, row.Gravity))).toBe(false) -- 설정 검사는 잡는다
+			end
+		)
 	end)
 
 	t.describe("모든 발사체 열거 — 군·규칙·중력 구조", function()
 		t.test(
-			"기본 무기 목록 = 사용자가 아는 21개이고 각자 기대한 군이다(하드코딩 목록이 아니라 데이터에서 열거)",
+			"기본 무기 목록 = 사용자가 아는 22개이고 각자 기대한 군이다(하드코딩 목록이 아니라 데이터에서 열거)",
 			function()
 				local rows = byId(data.BaseRows())
 				local count = 0
@@ -153,7 +189,7 @@ return function(t)
 				for id in WEAPON_FAMILY do
 					expect(rows[id] ~= nil).toBe(true)
 				end
-				expect(count).toBe(21)
+				expect(count).toBe(22)
 			end
 		)
 

@@ -86,10 +86,10 @@ return function(t)
 
 	t.describe("상품 ID·가격·문자열이 서로 맞는다", function()
 		t.test(
-			"Names.Item == 카탈로그 상품 ID 집합(키 = 값, 38종: 신규 괴수와 변이체 포함)",
+			"Names.Item == 카탈로그 상품 ID 집합(키 = 값, 39종: 신규 괴수와 변이체·로켓 발사기 포함)",
 			function()
 				t.expect(sortedValues(Names.Item)).toEqual(sortedKeys(catalog.Items))
-				t.expect(TableUtil.count(Names.Item)).toBe(38)
+				t.expect(TableUtil.count(Names.Item)).toBe(39)
 				for key, value in Names.Item do
 					t.expect(value).toBe(key)
 				end
@@ -196,7 +196,7 @@ return function(t)
 		end)
 
 		t.test(
-			"사양의 상품 수: 괴수 6(기본 3 + 구매 3)·군 13·민간 차량 2·개조 5·무기 4(4단계)",
+			"사양의 상품 수: 괴수 6(기본 3 + 구매 3)·군 14(차량 12 + 망원경 + 로켓 발사기)·민간 차량 2·개조 5·무기 4(4단계)",
 			function()
 				local counts = {}
 				for _, item in catalog.Items do
@@ -209,6 +209,7 @@ return function(t)
 					["Military/Aircraft"] = 4,
 					["Military/Ship"] = 3,
 					["Military/Tool"] = 1,
+					["Military/Weapon"] = 1, -- D-399 로켓 발사기
 					["Civilian/Vehicle"] = 2,
 					["Civilian/Mod"] = 5,
 					["Civilian/Weapon"] = 4,
@@ -597,7 +598,7 @@ return function(t)
 						Profile = viewOf(profile),
 						MyFaction = faction,
 					})
-					t.expect(#model.Items).toBe(38)
+					t.expect(#model.Items).toBe(39)
 					for _, row in model.Items do
 						local _, code = Shop.purchase(env, TableUtil.deepCopy(profile), faction, row.ItemId)
 						t.expect({ row.ItemId, row.ButtonEnabled }).toEqual({ row.ItemId, code == "Ok" })

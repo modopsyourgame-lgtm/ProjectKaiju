@@ -20,7 +20,8 @@ export type PartSpec = {
 export type Spec = {
 	Label: string, -- 이름표(BillboardGui)에 표시할 글자
 	ShowLabel: boolean?, -- false 면 이름표(BillboardGui)를 만들지 않는다(건물·나무처럼 수가 많은 것). 생략하면 true(3a단계 추가)
-	Shape: "Box" | "Cylinder", -- 몸체 모양. Cylinder 는 Size = {지름, 높이, 지름} 으로 세워서 만든다
+	Shape: "Box" | "Cylinder", -- 몸체 모양. Cylinder 는 Size = {지름, 높이, 지름} 으로 세워서 만든다(Axis = "Z" 면 앞뒤로 눕힌다)
+	Axis: ("Y" | "Z")?, -- (D-399) Cylinder 만: 원통의 긴 축. 생략·"Y" = 세운 원통(Size = {지름, 높이, 지름}). "Z" = 앞뒤(-Z 가 앞)로 누운 원통(Size = {지름, 지름, 길이}, 무기 발사관처럼 길쭉한 것)
 	Size: { number }, -- {x, y, z} 몸체 크기(studs)
 	Color: { number }?, -- {r, g, b} 0~255. 생략하면 회색
 	Parts: { PartSpec }?, -- 몸체 외 필수 하위 파트
@@ -78,6 +79,9 @@ function AssetSpec.validate(id: string, spec: any): (boolean, string?)
 	end
 	if not isVec3(spec.Size, true) then
 		return false, id .. ": Size 는 양수 3개 {x, y, z} 여야 한다"
+	end
+	if spec.Axis ~= nil and ((spec.Axis ~= "Y" and spec.Axis ~= "Z") or spec.Shape ~= "Cylinder") then
+		return false, id .. ": Axis 는 Cylinder 에서만 쓰고 Y 또는 Z 여야 한다"
 	end
 	if spec.Color ~= nil and not isColor(spec.Color) then
 		return false, id .. ": Color 는 0~255 정수 3개 {r, g, b} 여야 한다"

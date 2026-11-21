@@ -17,6 +17,7 @@ local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local UnlockCatalog = require(Shared:WaitForChild("UnlockCatalog"))
 local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
+local Weapons = require(Shared:WaitForChild("EquipmentData")).Rifles
 local Shop = require(Shared:WaitForChild("Logic"):WaitForChild("Shop"))
 local ShopUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ShopUiState"))
 local FarmUiState = require(Shared:WaitForChild("Logic"):WaitForChild("FarmUiState"))
@@ -114,6 +115,7 @@ local function refresh(s: State)
 		MyFaction = faction,
 		Equipment = s.config.Equipment,
 		Vehicles = Vehicles,
+		Weapons = Weapons,
 		FarmVehicles = if s.farm ~= nil then s.farm.Vehicles else nil,
 		SummonCost = function(price)
 			if disguised then

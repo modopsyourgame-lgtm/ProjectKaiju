@@ -112,4 +112,40 @@ return {
 		RecoilPitch = 0.14, -- 임시값 (도)
 		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
 	},
+	-- D-399 군인 로켓 발사기(Data/Weapons Class "Launcher", 군 상품). 쏘면 즉시 명중이 아니라 직선 투사체(Projectile)가 날아가 폭발한다(서버 CombatService.onFire → ProjectileService.spawn, 중력은 탄도 규칙
+	-- Config.Ballistics 군 InfantryRocket = 직선이라 0). 단발 장전: 탄창 1발 + 예비 4발, 쏠 때마다 장전. 균형은 docs/BALANCE_TTK.md(전차 한 발 피해 2400·미사일 600) 기준 — 전차 3000 을 3발,
+	-- 장갑차 2200·헬기 1500 을 2발, 전투기 1200 을 1발에 잡고 괴수에게는 한 발이 소총 46발급이다. 거리 감쇠·머리 배율 같은 총기 필드는 폭발 무기라 쓰이지 않는다(자리 채움).
+	Wpn_Rocket_T1 = {
+		FireMode = "Semi",
+		Damage = 1200, -- 임시값 (폭발 중심 한 발 피해. Projectile.ExplosionDamage 와 같다 — 상점 상세가 읽는 1발 피해)
+		Pellets = 1, -- 임시값
+		RoundsPerMinute = 20, -- 임시값 (발사 간격 3초)
+		MagazineSize = 1, -- 임시값 (단발 장전)
+		ReserveAmmo = 4, -- 임시값
+		ReloadTime = 3.2, -- 임시값 (초)
+		EquipTime = 0.7, -- 임시값 (초)
+		Range = 500, -- 임시값 (studs). Projectile.MaxRange 와 같다
+		Spread = 0.4, -- 임시값 (도)
+		MovingSpreadAdd = 1.6, -- 임시값 (도)
+		SpreadPerShot = 0, -- 임시값 (도)
+		SpreadRecoverPerSecond = 4, -- 임시값 (도/초)
+		MaxSpread = 3, -- 임시값 (도)
+		FalloffStart = 400, -- 임시값 (studs, 폭발 무기라 쓰이지 않음)
+		FalloffEnd = 500, -- 임시값 (studs, 폭발 무기라 쓰이지 않음)
+		MinDamageRatio = 1, -- 임시값 (폭발 무기라 거리 감쇠 없음 — 감쇠는 Projectile.Explosion*)
+		MuzzleOffset = { 0.5, 0.1, 1.0 }, -- 임시값 (studs)
+		RecoilPitch = 0.6, -- 임시값 (도)
+		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
+		Projectile = {
+			Kind = "Explosion", -- 고정값: Names.DamageKind. 건물은 부수지 않는다(Heavy 가 아니다 — 건물 파괴 균형은 D-209·9단계가 정한다)
+			Speed = 150, -- 임시값 (studs/초): 느린 로켓
+			Gravity = 0, -- 임시값 (studs/초²): 직선(Config.Ballistics 군 InfantryRocket = Straight — 설정이 달라도 발사 중력은 0)
+			Lifetime = 4, -- 임시값 (초)
+			MaxRange = 500, -- 임시값 (studs, 경로 길이 상한)
+			ExplosionRadius = 12, -- 임시값 (studs)
+			ExplosionFullRadius = 3, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 1200, -- 임시값 (폭발 중심 한 발 피해)
+		},
+	},
 }

@@ -20,10 +20,7 @@ return {
 		Bullet = { Rule = "Straight", Label = "총탄(소총·기관총·거치 총기)" },
 		AutoCannon = { Rule = "Straight", Label = "기관포" },
 		TankGun = { Rule = "Straight", Label = "전차포" },
-		InfantryRocket = {
-			Rule = "Straight",
-			Label = "보병 로켓(D-398 에서 무기가 추가된다 — 지금은 규칙 칸만)",
-		},
+		InfantryRocket = { Rule = "Straight", Label = "보병 로켓(군인 로켓 발사기, D-399)" },
 		Missile = { Rule = "Arc", Label = "미사일(유도·좌표 사격 포함)" },
 		Artillery = { Rule = "Arc", Label = "자주포(좌표 사격 곡사)" },
 		NavalGun = { Rule = "Arc", Label = "함포(좌표 사격 무기 군 — 지금은 직접 조준만 있다)" },

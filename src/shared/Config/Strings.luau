@@ -137,6 +137,10 @@ return {
 		Wpn_Smg_T1 = { Name = "기관단총", Desc = "가까운 거리에서 빠른 연사" },
 		Wpn_Shotgun_T1 = { Name = "산탄총", Desc = "근거리에서 강하다. 멀수록 약해진다" },
 		Wpn_Rifle_T1 = { Name = "소총", Desc = "군대 기본 지급. 중거리 연사" },
+		Wpn_Rocket_T1 = {
+			Name = "로켓 발사기",
+			Desc = "한 발씩 쏘는 직선 로켓. 전차·괴수에게 큰 피해",
+		},
 	},
 
 	-- 괴수 업그레이드 표시 이름. 키는 Names.Upgrade 전부.

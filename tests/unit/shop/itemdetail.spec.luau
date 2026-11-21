@@ -812,7 +812,7 @@ return function(t)
 					)
 				end
 			end
-			expect(count).toBe(19) -- 군 소총 15 + 민간 무기 4
+			expect(count).toBe(20) -- 군 소총 15 + 군 로켓 발사기 1(D-399) + 민간 무기 4
 		end)
 
 		t.test(

@@ -574,7 +574,10 @@ local function setMeta(row: RowView, textA: string, textB: string)
 end
 
 local function canEquip(item: ItemRow): boolean
-	return item.EquipmentGroup == "Rifle" and item.Kind == "Weapon" and item.State == "Owned"
+	return item.EquipmentGroup == "Rifle"
+		and item.Kind == "Weapon"
+		and item.State == "Owned"
+		and item.Equippable ~= false
 end
 
 local function applyItemRow(self: View, row: RowView, item: ItemRow)

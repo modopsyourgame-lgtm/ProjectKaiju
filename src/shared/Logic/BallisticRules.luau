@@ -25,7 +25,7 @@ export type Row = {
 	GravityField: string, -- 설정 중력이 적힌 곳(표시용 경로)
 	Effective: number, -- shotGravity(rule, Gravity)
 	Delivery: string, -- "Projectile" | "Drop" | "Hitscan"
-	Aim: string, -- "Turret" | "FixedCone" | "Drop" | "Hitscan" | "Auto"
+	Aim: string, -- "Turret" | "FixedCone" | "Drop" | "Hitscan" | "Camera"(D-399 휴대 투사체: 화면 조준점 방향) | "Auto"
 	PitchMin: number?,
 	PitchMax: number?,
 	TurnRate: number?, -- 유도(Targeting.TurnRate, 도/초). nil 이면 무유도
@@ -167,6 +167,31 @@ local function infantryRow(env: Env, id: string): Row
 	local info = env.Infantry.Info[id]
 	local wcfg = env.InfantryConfig[id]
 	local rule = BallisticRules.ruleOf(env.Cfg, info)
+	-- D-399: 휴대 무기에 Projectile 설정이 있으면(로켓 발사기) 즉시 명중이 아니라 투사체다 — 서버가 CombatService.onFire 에서 ProjectileService.spawn 으로 쏜다
+	local projectile = if type(wcfg) == "table" then wcfg.Projectile else nil
+	if type(projectile) == "table" then
+		return {
+			Id = id,
+			Source = "Infantry",
+			Family = info.Family,
+			Rule = rule,
+			Ammo = info.Class,
+			Gravity = projectile.Gravity,
+			GravityField = "Config.Weapons." .. id .. ".Projectile.Gravity",
+			Effective = BallisticRules.gravityFor(env.Cfg, info, projectile.Gravity),
+			Delivery = "Projectile",
+			Aim = "Camera",
+			PitchMin = nil,
+			PitchMax = nil,
+			TurnRate = nil,
+			LaunchPath = nil,
+			Targeted = false,
+			HighArc = nil,
+			StraightRange = nil,
+			Speed = projectile.Speed,
+			Range = projectile.MaxRange,
+		}
+	end
 	return {
 		Id = id,
 		Source = "Infantry",
@@ -181,6 +206,7 @@ local function infantryRow(env: Env, id: string): Row
 		PitchMin = nil,
 		PitchMax = nil,
 		TurnRate = nil,
+		LaunchPath = nil,
 		Targeted = false,
 		HighArc = nil,
 		StraightRange = nil,

@@ -43,7 +43,7 @@ HUD 겹침 감사: 상점 계열은 막 위에 뜨는 모달이라 겹침 대상
 | 괴수 체력·속도·근접 공격 | `MonsterStats.compute`(계열×단계×서식지×환경 배율, 업그레이드 0) + `Habitat.environment`·`environmentMultiplier` + `Flight.groundWalkSpeed`·`Flight.limits` + `Wading.speedFactor`(서버 `MonsterService` 가 쓰는 함수 그대로) |
 | 개조 효과 | `ModRules.effects(Config.Mod, Data/Mods, 부품)` |
 
-속도 환산: studs/초 × `Config.Game.MetersPerStud`(0.28) × 3600 ÷ 1000 → km/h. 소수 자리·천 단위 쉼표는 `Config.ItemDetail.Format`. 화면 글자는 `Config.Strings.ItemDetail`.
+속도 환산(D-383): **게임 속도(studs/초) ÷ 종류별 비율(`Config.Speed.Classes`)** → km/h. 실제 최고 속도 칸(`SpeedKmh`)이 있는 기종은 실제 값 그대로(라벨 "최대 이동 속도"), 칸이 비어 있는 기종은 환산 값이라 라벨에 "(환산)"이 붙는다. 괴수는 궤도 차량 비율로 되돌려 "(전차 환산)" 으로 보여 전차와 비교할 수 있다. 사거리 환산은 그대로 studs × `Config.Game.MetersPerStud`(0.28) → m. 소수 자리·천 단위 쉼표는 `Config.ItemDetail.Format`. 화면 글자는 `Config.Strings.ItemDetail`. 자세한 규칙·목록: `docs/SPEEDS.md`.
 
 괴수 속도(데이터로 실제 이동하는 서식만): **지상** = 걷기(바다형은 육지에서의 값), **물** = 바다형의 물 속도(`Environment.Sea.Water.WalkSpeed` 배율)와 육지형이 강·호수를 걸어 건널 때의 속도(`Wading.RiverSpeed` 배율), **공중** = `Data/Habitats.CanFly` 이고 `Config.Monster.Flight.Enabled` 인 괴수의 비행 수평 속도(`Flight.limits.Horizontal`). 체력은 바다형만 물·육지 두 줄이다.
 
@@ -96,7 +96,7 @@ Tiger I (Eq_Tank_05)
 [기본]
   체력: 2,520
 [이동 속도]
-  최대 이동 속도: 33.6 km/h
+  최대 이동 속도(환산): 47.6 km/h
 [무장]
   전차 포
     최대 사거리: 252 m
@@ -111,8 +111,8 @@ F-86 Sabre (Eq_Fighter_09)
 [기본]
   체력: 1,200
 [이동 속도]
-  최대 이동 속도: 181.8 km/h
-  최소 비행 속도: 57.9 km/h
+  최대 이동 속도(환산): 1,804 km/h
+  최소 비행 속도(환산): 574 km/h
 [무장]
   기관포
     최대 사거리: 179 m
@@ -134,8 +134,8 @@ F-86 Sabre (Eq_Fighter_09)
   체력 (물): 84,000
   체력 (육지): 60,000
 [이동 속도]
-  지상 속도: 36.3 km/h
-  물 속도: 54.4 km/h
+  지상 속도(전차 환산): 51.4 km/h
+  물 속도(전차 환산): 77.1 km/h
 [무장]
   근접 공격
     최대 사거리: 10 m

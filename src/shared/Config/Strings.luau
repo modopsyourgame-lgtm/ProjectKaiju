@@ -793,6 +793,12 @@ return {
 			SpeedGround = "지상 속도",
 			SpeedWater = "물 속도",
 			SpeedAir = "공중 속도",
+			-- D-383: 실제 최고 속도 칸(SpeedKmh)이 비어 있는 기종과 괴수는 게임 속도를 종류 비율로 되돌린 "환산" 값이다(괴수는 전차 기준). 실제 값과 구별하려고 라벨에 표시한다.
+			MaxSpeedEst = "최대 이동 속도(환산)",
+			MinFlightSpeedEst = "최소 비행 속도(환산)",
+			SpeedGroundEst = "지상 속도(전차 환산)",
+			SpeedWaterEst = "물 속도(전차 환산)",
+			SpeedAirEst = "공중 속도(전차 환산)",
 			WeaponRange = "최대 사거리",
 			WeaponDamage = "1발 피해",
 			WeaponAmmo = "탑재량",

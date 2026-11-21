@@ -1,5 +1,7 @@
 --!strict
 -- 장비 ID와 기본 차체는 고정한다. 같은 종류·단계의 수치는 Config.Equipment가 정한다.
+-- SpeedKmh(D-383, 선택): 그 기종의 실제 최고 속도(km/h). 장비 데이터의 칸일 뿐이고 지금은 **모든 항목이 비어 있다**(저장소 문서에 실제 최고 속도가 적힌 곳이 없고 값을 지어내지 않는다 — docs/SPEEDS.md 목록).
+--   값을 적으면 게임 속도 = SpeedKmh × Config.Speed 종류 비율이 되고(Logic/Equipment.extendConfig), 상점 상세가 그 값을 실제 km/h 로 보인다. 비어 있으면 기본 기체 × 단계 배율 그대로다.
 -- AirToAir(D-400, 전투기만, 선택): 그 기종이 싣는 공중 표적 유도탄(VWpn_AirToAir_T1) 수량(임시값). 없으면 싣지 않는다(무장 슬롯 3 없음). Logic/Equipment 가 슬롯과 탄창을 만든다.
 return {
 	-- Rifle

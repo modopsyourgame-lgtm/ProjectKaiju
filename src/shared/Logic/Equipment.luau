@@ -9,6 +9,7 @@ export type Entry = {
 	Name: string,
 	Appearance: string?,
 	AirToAir: number?, -- D-400: 전투기가 싣는 공중 표적 유도탄 수량(없으면 싣지 않는다)
+	SpeedKmh: number?, -- D-383: 그 기종의 실제 최고 속도(km/h). 없으면 기본 기체 속도 × 단계 배율(Config.Equipment.Speed·ShipSpeed)을 쓴다
 }
 export type Hull = {
 	Size: { number },
@@ -228,6 +229,29 @@ local speedFields = {
 	"VerticalAcceleration",
 }
 
+-- D-383: 속도 배율. 실제 최고 속도(SpeedKmh)가 있으면 (km/h × 종류 비율) ÷ 기본 기체 최고 속도, 없거나 올바르지 않으면 fallback(단계 배율).
+-- 종류 = ClassOverrides[ID] → BaseClass[ID] → GroupClass[묶음]. Logic/Speed.multiplier 와 같은 식이다(tests/unit/speed 가 모든 명부 기종에서 둘이 같음을 확인한다).
+local function speedMultiplier(speed: any, entry: Entry, baseMax: any, fallback: number): number
+	local kmh: any = entry.SpeedKmh
+	if
+		type(speed) ~= "table"
+		or type(kmh) ~= "number"
+		or not (kmh > 0 and kmh < math.huge)
+		or type(baseMax) ~= "number"
+		or not (baseMax > 0)
+	then
+		return fallback
+	end
+	local class: any = speed.ClassOverrides[entry.Id] or speed.BaseClass[entry.Id] or speed.GroupClass[entry.Group]
+	local ratio: any = if type(class) == "string" and type(speed.Classes[class]) == "table"
+		then speed.Classes[class].Ratio
+		else nil
+	if type(ratio) ~= "number" or not (ratio > 0) then
+		return fallback
+	end
+	return kmh * ratio / baseMax
+end
+
 local function scaledDrive(base: any, multiplier: number): any
 	local drive = table.clone(base)
 	for _, field in speedFields do
@@ -278,17 +302,23 @@ function Equipment.extendConfig(config: any, roster: { Entry }, vehicles: any)
 		end
 		local stats = table.clone(config.Vehicle.Stats[base])
 		stats.MaxHealth = math.floor(stats.MaxHealth * balance.Health[tier] + 0.5)
+		-- D-383: 실제 최고 속도(SpeedKmh)가 있는 기종은 그 값 × 종류 비율이 최고 속도가 되고, 최고 속도에 묶인 값(최소 비행 속도·이륙 속도·가속·상승 속도 …)이 같은 배율로 같이 변한다.
 		if stats.Drive then
-			stats.Drive = scaledDrive(stats.Drive, balance.Speed[tier])
+			stats.Drive = scaledDrive(
+				stats.Drive,
+				speedMultiplier(config.Speed, entry, stats.Drive.MaxSpeed, balance.Speed[tier])
+			)
 		end
 		config.Vehicle.Stats[id] = stats
 		local air = config.Aircraft.Stats[base]
 		if air then
-			config.Aircraft.Stats[id] = scaledDrive(air, balance.Speed[tier])
+			config.Aircraft.Stats[id] =
+				scaledDrive(air, speedMultiplier(config.Speed, entry, air.MaxSpeed, balance.Speed[tier]))
 		end
 		local ship = config.Ship.Stats[base]
 		if ship then
-			config.Ship.Stats[id] = scaledDrive(ship, balance.ShipSpeed[tier])
+			config.Ship.Stats[id] =
+				scaledDrive(ship, speedMultiplier(config.Speed, entry, ship.MaxSpeed, balance.ShipSpeed[tier]))
 		end
 		for _, slot in vehicles.Info[base].Weapons or {} do
 			local key = weaponKey(entry, slot.WeaponId)
@@ -387,6 +417,8 @@ function Equipment.registries(
 		local info = table.clone(base)
 		info.Sort = index
 		info.EquipmentBase = entry.Base
+		info.Group = entry.Group -- D-383: 속도 종류(Config.Speed.GroupClass)를 정한다
+		info.SpeedKmh = entry.SpeedKmh -- D-383: 상점 상세가 읽는 실제 최고 속도(없으면 nil)
 		local appearance = if models
 			then Equipment.appearance(roster, entry, function(candidate)
 				return models[candidate.Id] == true

@@ -38,6 +38,7 @@ local Rules = {
 	Flare = require(Logic:WaitForChild("Flare")),
 	ModRules = require(Logic:WaitForChild("ModRules")),
 	GunReticle = require(Logic:WaitForChild("GunReticle")),
+	Speed = require(Logic:WaitForChild("Speed")),
 }
 
 local ItemDetailSource = {}

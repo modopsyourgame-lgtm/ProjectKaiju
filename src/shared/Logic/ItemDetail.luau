@@ -103,6 +103,7 @@ local REQUIRED_CONFIG = {
 	"Mod",
 	"GunReticle",
 	"KaijuAbilities",
+	"Speed",
 }
 local REQUIRED_DATA = { "Catalog", "Vehicles", "Weapons", "Habitats", "Mods", "KaijuDesign" }
 local REQUIRED_RULES = {
@@ -120,6 +121,7 @@ local REQUIRED_RULES = {
 	"Flare",
 	"ModRules",
 	"GunReticle",
+	"Speed",
 }
 
 -- env 가 가져야 하는 조각 이름(시험이 실제 연결 src/shared/ItemDetailSource 와 시험용 환경이 같은 이름을 채우는지 비교한다)
@@ -319,25 +321,33 @@ local function addCount(
 	})
 end
 
--- 속도 줄(studs/초 → km/h). derived = Raw 가 Source 필드 그대로가 아니라 규칙 함수로 계산한 값
+-- 속도 줄. D-383: 종류(speedClass)를 알면 게임 속도(studs/초)를 그 종류의 비율로 되돌린 km/h 로 보인다(Logic/Speed.toKmh) — 실제 최고 속도가 있는 기종은 그 값과 같다.
+-- 실제 값이 아니라 환산이면(real ~= true) 라벨에 "(환산)"을 붙인 키(labelKey .. "Est")를 쓴다. 종류를 모르면 예전처럼 studs/초 → m/초 → km/h 로 보인다.
+-- derived = Raw 가 Source 필드 그대로가 아니라 규칙 함수로 계산한 값. Raw 는 언제나 Config 단위(studs/초)다.
 local function addSpeed(
 	ctx: Context,
 	key: string,
 	labelKey: string,
 	studsPerSecond: any,
 	source: string,
-	derived: boolean?
+	derived: boolean?,
+	speedClass: string?,
+	real: boolean?
 )
 	if not isPositive(studsPerSecond) then
 		return
 	end
 	local env = ctx.Env
 	local strings = stringsOf(env)
-	local kmh = ItemDetail.kmh(env, studsPerSecond)
+	local converted: number? = nil
+	if speedClass ~= nil then
+		converted = env.Rules.Speed.toKmh(env.Config.Speed, speedClass, studsPerSecond)
+	end
+	local kmh: number = if converted ~= nil then converted else ItemDetail.kmh(env, studsPerSecond)
 	add(ctx, {
 		Section = "Speed",
 		Key = key,
-		Label = label(ctx, labelKey),
+		Label = label(ctx, if converted ~= nil and real ~= true then labelKey .. "Est" else labelKey),
 		Value = safeFormat(
 			strings.Values.WithUnit,
 			formatNumber(env, kmh, env.Config.ItemDetail.Format.SpeedDecimals),
@@ -932,7 +942,9 @@ local function buildVehicle(ctx: Context)
 		"Config.Vehicle.Stats." .. id .. ".MaxHealth"
 	)
 
-	-- 최대 이동 속도(km/h)
+	-- 최대 이동 속도(km/h). D-383: 종류(제트기·프로펠러기·헬기·궤도·바퀴·함선)의 비율로 되돌린 값, 실제 최고 속도(SpeedKmh)가 있는 기종은 그 값이다.
+	local speedClass = rules.Speed.classOf(config.Speed, id, info.Group)
+	local realSpeed = rules.Speed.validKmh(info.SpeedKmh)
 	if info.Class == CLASS_GROUND then
 		local drive = rules.VehicleRules.driveStats(config.Vehicle, id)
 		if drive ~= nil then
@@ -941,7 +953,10 @@ local function buildVehicle(ctx: Context)
 				"MaxSpeed",
 				"MaxSpeed",
 				try(rules.VehicleDrive.topSpeed, drive, nil),
-				"Config.Vehicle.Stats." .. id .. ".Drive.MaxSpeed"
+				"Config.Vehicle.Stats." .. id .. ".Drive.MaxSpeed",
+				nil,
+				speedClass,
+				realSpeed
 			)
 		end
 	elseif info.Class == CLASS_SHIP then
@@ -952,7 +967,10 @@ local function buildVehicle(ctx: Context)
 				"MaxSpeed",
 				"MaxSpeed",
 				try(rules.ShipDrive.maxSpeed, stats, nil),
-				"Config.Ship.Stats." .. id .. ".MaxSpeed"
+				"Config.Ship.Stats." .. id .. ".MaxSpeed",
+				nil,
+				speedClass,
+				realSpeed
 			)
 		end
 	elseif info.Class == CLASS_AIR then
@@ -963,7 +981,16 @@ local function buildVehicle(ctx: Context)
 				-- 고정익: 서버 속도 점검의 기준 AircraftDrive.maxSpeed3D 가 MaxSpeed 와 같다. 회전익은 수평 최고 속도 MaxSpeed(수직 속도는 따로)
 				speed = try(rules.AircraftDrive.maxSpeed3D, info.FlightModel, stats, nil)
 			end
-			addSpeed(ctx, "MaxSpeed", "MaxSpeed", speed, "Config.Aircraft.Stats." .. id .. ".MaxSpeed")
+			addSpeed(
+				ctx,
+				"MaxSpeed",
+				"MaxSpeed",
+				speed,
+				"Config.Aircraft.Stats." .. id .. ".MaxSpeed",
+				nil,
+				speedClass,
+				realSpeed
+			)
 			-- 최소 비행 속도: 고정익만(공중에서 이 아래로 내려가지 않는다). 헬기는 해당 없음
 			if info.FlightModel == MODEL_FIXED_WING then
 				addSpeed(
@@ -971,7 +998,10 @@ local function buildVehicle(ctx: Context)
 					"MinFlightSpeed",
 					"MinFlightSpeed",
 					stats.MinFlightSpeed,
-					"Config.Aircraft.Stats." .. id .. ".MinFlightSpeed"
+					"Config.Aircraft.Stats." .. id .. ".MinFlightSpeed",
+					nil,
+					speedClass,
+					realSpeed
 				)
 			end
 		end
@@ -1099,7 +1129,9 @@ local function buildMonster(ctx: Context)
 	local canFly = habitatInfo.CanFly == true
 	local walkPath = "Config.Monster.Family." .. item.Family .. ".WalkSpeed"
 	local ground = rules.Flight.groundWalkSpeed(flight, canFly, off.WalkSpeed)
-	addSpeed(ctx, "Speed.Ground", SPEED_KEYS.Ground, ground, walkPath, true)
+	-- D-383: 괴수는 실제 속도가 없다. 지상(궤도 차량) 비율의 역수로 환산해 전차와 같은 km/h 로 비교한다(Config.Speed.MonsterClass).
+	local monsterClass: string? = env.Config.Speed.MonsterClass
+	addSpeed(ctx, "Speed.Ground", SPEED_KEYS.Ground, ground, walkPath, true, monsterClass)
 	if homeEnv ~= offEnv then
 		addSpeed(
 			ctx,
@@ -1107,7 +1139,8 @@ local function buildMonster(ctx: Context)
 			SPEED_KEYS.Water,
 			rules.Flight.groundWalkSpeed(flight, canFly, home.WalkSpeed),
 			walkPath,
-			true
+			true,
+			monsterClass
 		)
 	elseif rules.Wading.appliesTo(monster.Wading, item.Habitat) then
 		-- 육지형은 강·호수를 걸어서 건너며 느려진다(서버 Wading.speedFactor)
@@ -1117,7 +1150,8 @@ local function buildMonster(ctx: Context)
 			SPEED_KEYS.Water,
 			ground * rules.Wading.speedFactor(monster.Wading, rules.Wading.State.River),
 			"Config.Monster.Wading.RiverSpeed",
-			true
+			true,
+			monsterClass
 		)
 	end
 	if canFly and flight.Enabled == true then
@@ -1127,7 +1161,8 @@ local function buildMonster(ctx: Context)
 			SPEED_KEYS.Air,
 			rules.Flight.limits(flight, off.WalkSpeed).Horizontal,
 			"Config.Monster.Flight.MaxSpeed",
-			true
+			true,
+			monsterClass
 		)
 	end
 

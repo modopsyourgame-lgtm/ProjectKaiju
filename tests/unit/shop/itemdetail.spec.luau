@@ -9,8 +9,8 @@ return function(t)
 	local base = ItemDetailData.new(t) -- 읽기 전용 시험이 같이 쓴다(Config 는 이 환경 전용 복사본)
 
 	-- 변이 시험용 새 환경(Config 복사본이 따로라서 바꿔도 다른 시험에 영향이 없다)
-	local function fresh()
-		return ItemDetailData.new(t)
+	local function fresh(options)
+		return ItemDetailData.new(t, options)
 	end
 
 	local function line(detail, key, weaponId)
@@ -74,21 +74,25 @@ return function(t)
 			expect(data.Logic.meters(data.Env, 10)).toBeNear(5)
 		end)
 
-		t.test("전차(최고 45 studs/초)의 화면 속도는 45.36 km/h, 사거리 900 studs 는 252 m", function()
-			local detail = base.Detail("Vehicle", "Mil_Tank_T1")
-			local speed = line(detail, "MaxSpeed")
-			expect(speed.Raw).toBe(45)
-			expect(speed.Number).toBeNear(45.36)
-			expect(speed.Unit).toBe("km/h")
-			expect(speed.Value).toBe("45.4 km/h")
-			local range = line(detail, "Weapon.Range")
-			expect(range.Raw).toBe(900)
-			expect(range.Number).toBeNear(252)
-			expect(range.Value).toBe("252 m")
-		end)
+		t.test(
+			"전차(최고 45 studs/초)의 화면 속도는 궤도 비율로 되돌린 환산 64.3 km/h(라벨 '(환산)'), 사거리 900 studs 는 252 m",
+			function()
+				local detail = base.Detail("Vehicle", "Mil_Tank_T1")
+				local speed = line(detail, "MaxSpeed")
+				expect(speed.Raw).toBe(45)
+				expect(speed.Number).toBeNear(45 / base.Config.Speed.Classes.Tracked.Ratio) -- 실제 최고 속도 칸이 비어 있어 환산 값
+				expect(speed.Label).toBe(base.Config.Strings.ItemDetail.Labels.MaxSpeedEst)
+				expect(speed.Unit).toBe("km/h")
+				expect(speed.Value).toBe("64.3 km/h")
+				local range = line(detail, "Weapon.Range")
+				expect(range.Raw).toBe(900)
+				expect(range.Number).toBeNear(252)
+				expect(range.Value).toBe("252 m")
+			end
+		)
 
 		t.test(
-			"환산 계수를 바꾸면 화면의 속도와 사거리가 같은 비율로 바뀐다(모든 항목)",
+			"길이 환산 계수를 바꾸면 사거리(m)만 같은 비율로 바뀌고, 속도(km/h)는 종류 비율(Config.Speed)을 따른다(모든 항목)",
 			function()
 				local data = fresh()
 				local before = {}
@@ -101,18 +105,57 @@ return function(t)
 					end
 				end
 				data.Config.Game.MetersPerStud = data.Config.Game.MetersPerStud * 2
-				local checked = 0
+				local checked, speeds = 0, 0
 				for _, entry in data.Ids() do
 					local detail = data.Detail(entry.Kind, entry.Id)
 					for _, each in detail.Lines do
-						if each.Unit == "km/h" or each.Unit == "m" then
-							local was = before[entry.Id .. "|" .. each.Key .. "|" .. tostring(each.WeaponId)]
+						local was = before[entry.Id .. "|" .. each.Key .. "|" .. tostring(each.WeaponId)]
+						if each.Unit == "m" then
 							expect(each.Number).toBeNear(was * 2, 1e-6)
 							checked += 1
+						elseif each.Unit == "km/h" then
+							expect(each.Number).toBeNear(was, 1e-9) -- D-383: 속도는 길이 환산 계수와 무관(종류 비율)
+							speeds += 1
 						end
 					end
 				end
-				expect(checked).toBeGreaterThan(300)
+				expect(checked).toBeGreaterThan(100)
+				expect(speeds).toBeGreaterThan(100)
+			end
+		)
+
+		t.test(
+			"종류 비율을 바꾸면 그 종류의 속도 줄만 반비례로 바뀐다(궤도 비율 ×2 → 전차·자주포 환산 속도 ÷2, 제트기는 그대로)",
+			function()
+				local data = fresh()
+				local tank = line(data.Detail("Vehicle", "Eq_Tank_05"), "MaxSpeed").Number
+				local jet = line(data.Detail("Vehicle", "Eq_Fighter_17"), "MaxSpeed").Number
+				data.Config.Speed.Classes.Tracked.Ratio = data.Config.Speed.Classes.Tracked.Ratio * 2
+				expect(line(data.Detail("Vehicle", "Eq_Tank_05"), "MaxSpeed").Number).toBeNear(tank / 2, 1e-9)
+				expect(line(data.Detail("Vehicle", "Eq_Fighter_17"), "MaxSpeed").Number).toBeNear(jet, 1e-9)
+			end
+		)
+
+		t.test(
+			"실제 최고 속도(SpeedKmh)가 있는 기종은 실제 값 그대로, 라벨은 '(환산)' 이 아니다",
+			function()
+				local data = fresh()
+				local info = data.Registry.Vehicles.Info.Eq_Tank_05
+				expect(info.SpeedKmh).toBeNil() -- 지금은 모든 칸이 비어 있다
+				-- 칸을 채우고 같은 규칙으로 게임 속도를 다시 정하면(장비 확장) 상세는 그 실제 값을 보인다
+				local roster = table.clone(data.Roster)
+				for index, entry in roster do
+					if entry.Id == "Eq_Tank_05" then
+						local copy = table.clone(entry)
+						copy.SpeedKmh = 40
+						roster[index] = copy
+					end
+				end
+				local rebuilt = fresh({ Roster = roster })
+				local speed = line(rebuilt.Detail("Vehicle", "Eq_Tank_05"), "MaxSpeed")
+				expect(speed.Number).toBeNear(40, 1e-9)
+				expect(speed.Label).toBe(rebuilt.Config.Strings.ItemDetail.Labels.MaxSpeed)
+				expect(speed.Value).toBe("40 km/h")
 			end
 		)
 
@@ -122,7 +165,7 @@ return function(t)
 			local mod = base.Detail("Mod", "Mod_Health")
 			expect(line(mod, "Effect.Health").Value).toBe("+50%") -- 1.5 배 → +50.0 → +50
 			local fighter = base.Detail("Vehicle", "Mil_Fighter_T1")
-			expect(line(fighter, "MinFlightSpeed").Value).toBe("70.6 km/h") -- 70 studs × 1.008
+			expect(line(fighter, "MinFlightSpeed").Value).toBe("700 km/h") -- 70 studs ÷ 제트기 비율 0.1(환산)
 		end)
 	end)
 
@@ -671,7 +714,15 @@ return function(t)
 						end
 						if each.Unit == "km/h" then
 							expect(each.Number).toBeGreaterThan(0)
-							expect(each.Number).toBeNear(each.Raw * gameScale * 3.6, 1e-9)
+							-- D-383: 속도 줄 = 게임 속도(Raw) ÷ 종류 비율. 어느 종류든 하나의 비율과 맞아야 한다
+							local matched = false
+							for _, class in env.Config.Speed.Order do
+								local ratio = env.Config.Speed.Classes[class].Ratio
+								if math.abs(each.Number - each.Raw / ratio) < 1e-6 then
+									matched = true
+								end
+							end
+							expect(matched).toBe(true)
 							expect(string.find(each.Value, "km/h", 1, true) ~= nil).toBe(true)
 						elseif each.Unit == "m" then
 							expect(each.Number).toBeGreaterThan(0)
@@ -1131,7 +1182,7 @@ return function(t)
 					"[무장]",
 					"[기능]",
 					"체력: 3,000",
-					"최대 이동 속도: 45.4 km/h",
+					"최대 이동 속도(환산): 64.3 km/h",
 					"최대 사거리: 252 m",
 					"좌석: 운전석",
 				}

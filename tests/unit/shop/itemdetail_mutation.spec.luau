@@ -56,9 +56,21 @@ return function(t)
 			local speed = line(tank, "MaxSpeed")
 			local top = rules.VehicleDrive.topSpeed(rules.VehicleRules.driveStats(config.Vehicle, "Mil_Tank_T1"), nil)
 			check("전차 속도 = topSpeed", speed ~= nil and speed.Raw == top)
+			-- D-383: 속도 줄은 종류(궤도 차량) 비율로 되돌린 환산 km/h 이고, 실제 속도 칸이 비어 있으면 라벨이 "(환산)" 이다
 			check(
-				"전차 속도 km/h 환산(× 0.28 × 3.6)",
-				speed ~= nil and speed.Number ~= nil and math.abs(speed.Number - top * scale * 3.6) < 1e-9
+				"전차 속도 km/h 환산(÷ 궤도 비율)",
+				speed ~= nil
+					and speed.Number ~= nil
+					and math.abs(speed.Number - top / config.Speed.Classes.Tracked.Ratio) < 1e-9
+			)
+			check(
+				"전차 속도 라벨은 환산 표시",
+				speed ~= nil and speed.Label == config.Strings.ItemDetail.Labels.MaxSpeedEst
+			)
+			-- 옛 환산(studs → m → km/h)은 종류를 모를 때의 길이 환산으로 남아 있다
+			check(
+				"studs → km/h 길이 환산(× 0.28 × 3.6)",
+				math.abs(module.kmh(data.Env, 100) - 100 * scale * 3.6) < 1e-9
 			)
 			local range = line(tank, "Weapon.Range", "VWpn_TankCannon_T1")
 			check(

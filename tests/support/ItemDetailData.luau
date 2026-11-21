@@ -24,7 +24,10 @@ function ItemDetailData.new(t, options)
 			config[name] = TableUtil.deepCopy(t.load("shared/Config/" .. name))
 		end
 	end
-	local roster = t.load("shared/Data/EquipmentRoster")
+	-- options.Roster = 명부 대체(D-383 시험: 실제 최고 속도 칸을 채운 명부). 없으면 진짜 명부.
+	local roster = if options ~= nil and options.Roster ~= nil
+		then options.Roster
+		else t.load("shared/Data/EquipmentRoster")
 	local vehiclesData = t.load("shared/Data/Vehicles")
 	Equipment.extendConfig(config, roster, vehiclesData)
 	t.load("shared/Logic/VehicleDynamics").apply(config, roster)
@@ -89,6 +92,7 @@ function ItemDetailData.new(t, options)
 		Flare = t.load("shared/Logic/Flare"),
 		ModRules = t.load("shared/Logic/ModRules"),
 		GunReticle = t.load("shared/Logic/GunReticle"),
+		Speed = t.load("shared/Logic/Speed"),
 	}
 	local env = ItemDetail.newEnv({
 		Config = config,

@@ -26,6 +26,10 @@ return function(t)
 	local function newWorld(opts)
 		opts = opts or {}
 		local sections = {
+			-- 좌표 칸 → 거리를 가정한 시험이라 기준 맵 크기(10000, D-382 전 값)로 고정한다: 지도 격자 한 칸 = Size / 1000 studs 라서 15000 에서는 같은 칸이 1.5배 멀다
+			Map = function(section)
+				section.Size = 10000
+			end,
 			VehicleDynamics = function(section)
 				section.BaseTurretDegrees = 0
 			end,

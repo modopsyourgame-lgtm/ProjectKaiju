@@ -69,7 +69,7 @@ do
 	end
 end
 
-local cfg = if fast then TestConfig.fast() else TestConfig.default()
+local cfg = if fast then TestConfig.fast() else TestConfig.shipped()
 if seed ~= nil then
 	cfg = TestConfig.withSeed(cfg, seed)
 end

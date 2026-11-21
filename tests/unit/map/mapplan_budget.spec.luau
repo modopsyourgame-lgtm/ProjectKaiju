@@ -7,7 +7,7 @@ local TestConfig = require("../../support/MapTestConfig")
 return function(t)
 	local MapPlan = t.load("shared/Logic/MapPlan")
 	local expect = t.expect
-	local cfg = TestConfig.default()
+	local cfg = TestConfig.shipped()
 
 	-- Config 모듈은 require 캐시를 공유하므로, 값을 바꾸는 시험은 항상 깊은 복사본으로 한다
 	local function copyOf(value)
@@ -36,18 +36,21 @@ return function(t)
 
 	-- 단계 시작 시각을 기록하며 만든다(단계별 시간 목표 확인용)
 	local function getFull()
-		return cached("full", function()
-			local startedAt = os.clock()
-			local marks = {}
-			local plan = MapPlan.build(cfg, {
-				Kit = Kit,
-				Progress = function(phase)
-					table.insert(marks, { Phase = phase, At = os.clock() })
-				end,
-			})
-			local finishedAt = os.clock()
-			return { Plan = plan, Seconds = finishedAt - startedAt, Marks = marks, FinishedAt = finishedAt }
-		end)
+		return cached(
+			"full_shipped",
+			function() -- 배포 설정(15000) 계획: 기준(10000) 설정의 "full" 과 섞이지 않게 키를 따로 둔다
+				local startedAt = os.clock()
+				local marks = {}
+				local plan = MapPlan.build(cfg, {
+					Kit = Kit,
+					Progress = function(phase)
+						table.insert(marks, { Phase = phase, At = os.clock() })
+					end,
+				})
+				local finishedAt = os.clock()
+				return { Plan = plan, Seconds = finishedAt - startedAt, Marks = marks, FinishedAt = finishedAt }
+			end
+		)
 	end
 
 	local function countBytes(text, byte)

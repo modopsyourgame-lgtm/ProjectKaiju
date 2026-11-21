@@ -104,7 +104,7 @@ for _, entry in fs.readDir(CONFIG_DIR) do
 	end
 end
 
-local mapConfig = if fast then TestConfig.fast() else TestConfig.default()
+local mapConfig = if fast then TestConfig.fast() else TestConfig.shipped()
 if fast then
 	config.Map = mapConfig
 end

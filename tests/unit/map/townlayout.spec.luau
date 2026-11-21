@@ -4,9 +4,11 @@
 -- 도로는 작은 고정 입력(roads)으로 시험한다. 지형은 기본 래스터(20 studs) geo 를 쓴다.
 -- D-377: sites 는 "후보 목록"이다(지역 몫마다 몫 + QuotaSpare 곳, 나머지는 몫을 뺀 수 + SpareCandidates 곳). 실제로 쓸 Count 곳은 TownLayout.active 가 고른다.
 -- 사이트에 Region("Waterside"|"Island"|"Highland"|"Free")·Island·Spare 필드가 있고, 섬 마을은 섬 위(islandAt 이 섬 Id)에 선다.
+local TestConfig = require("../../support/MapTestConfig")
+
 return function(t)
 	local Kit = require("../../support/MapKit")
-	local Map = t.load("shared/Config/Map")
+	local Map = TestConfig.default() -- 기하 시험의 기준 설정(한 변 10000, MapTestConfig): 손으로 적은 월드 좌표가 이 크기를 가정한다(배포 크기 15000 은 map_invariants 가 검사한다)
 	local expect = t.expect
 	local Geom = Kit.MapGeom
 	local TownLayout = Kit.TownLayout

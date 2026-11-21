@@ -25,19 +25,20 @@ return function(t)
 			store = {}
 			_G.__ProjectKaijuMapPlanSpecCache = store
 		end
-		if store.full == nil then
+		if store.full_shipped == nil then -- 배포 설정(15000) 계획: 기준(10000) 설정의 full 과 섞이지 않게 키를 따로 둔다
 			local startedAt = os.clock()
 			local marks = {}
-			local plan = MapPlan.build(TestConfig.default(), {
+			local plan = MapPlan.build(TestConfig.shipped(), {
 				Kit = Kit,
 				Progress = function(phase)
 					table.insert(marks, { Phase = phase, At = os.clock() })
 				end,
 			})
 			local finishedAt = os.clock()
-			store.full = { Plan = plan, Seconds = finishedAt - startedAt, Marks = marks, FinishedAt = finishedAt }
+			store.full_shipped =
+				{ Plan = plan, Seconds = finishedAt - startedAt, Marks = marks, FinishedAt = finishedAt }
 		end
-		return store.full.Plan
+		return store.full_shipped.Plan
 	end
 
 	local plan = getPlan()

@@ -489,10 +489,34 @@ return function(t)
 			end
 		)
 
+		-- 배포 설정(15000) 계획: 기준(10000) 설정의 full 과 섞이지 않게 키를 따로 둔다(budget 스펙과 같은 모양)
+		-- selene: allow(global_usage)
+		local function getShippedPlan()
+			local store = _G.__ProjectKaijuMapPlanSpecCache
+			if store == nil then
+				store = {}
+				_G.__ProjectKaijuMapPlanSpecCache = store
+			end
+			if store.full_shipped == nil then
+				local startedAt = os.clock()
+				local marks = {}
+				local plan = t.load("shared/Logic/MapPlan").build(require("../../support/MapTestConfig").shipped(), {
+					Kit = Kit,
+					Progress = function(phase)
+						table.insert(marks, { Phase = phase, At = os.clock() })
+					end,
+				})
+				local finishedAt = os.clock()
+				store.full_shipped =
+					{ Plan = plan, Seconds = finishedAt - startedAt, Marks = marks, FinishedAt = finishedAt }
+			end
+			return store.full_shipped.Plan
+		end
+
 		t.test(
-			"Config.MapBuild.Spawn.FallbackPosition 은 육지이고 기지 영역·건물·도로·물 밖이다(새 맵 (0, 0) 은 내해)",
+			"Config.MapBuild.Spawn.FallbackPosition 은 육지이고 기지 영역·건물·도로·물 밖이다(새 맵 (0, 0) 은 내해). 배포 계획(15000)으로 검사한다",
 			function()
-				local plan = getPlan()
+				local plan = getShippedPlan()
 				local MapHeight = t.load("shared/Logic/MapHeight")
 				local Geom = Kit.MapGeom
 				local x, z = CFG.FallbackPosition.X, CFG.FallbackPosition.Z

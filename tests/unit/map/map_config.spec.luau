@@ -51,8 +51,8 @@ return function(t)
 	end
 
 	t.describe("Config.Map 사양 좌표", function()
-		t.test("맵 한 변은 10000 studs(임시)이고 시드는 정수다", function()
-			t.expect(Map.Size).toBe(10000)
+		t.test("맵 한 변은 15000 studs(임시, D-382: 10000 의 1.5배)이고 시드는 정수다", function()
+			t.expect(Map.Size).toBe(15000)
 			t.expect(math.floor(Map.Seed)).toBe(Map.Seed)
 		end)
 
@@ -154,11 +154,12 @@ return function(t)
 					end
 				end
 				t.expect(passes).toBe(true)
-				-- 하구: 중심 z 0.31, 폭 = 0.06 × Size 로 z 0.28 ~ 0.34 전체(해안 x 0.80 바로 안쪽 제어점)
+				-- 하구: 중심 z 0.31(해안 x 0.80 바로 안쪽 제어점). 폭은 실제 크기 600 studs 다(10000 맵에서는 0.06 × Size = z 0.28 ~ 0.34 전체였다).
+				-- D-382: 맵을 1.5배로 키울 때 강 폭은 늘리지 않기로 했으므로 600 그대로이고 정규화로는 z 0.29 ~ 0.33(0.04 × Size)이다.
 				t.expect(estuary ~= nil).toBe(true)
-				t.expect(near(estuary.Z - estuary.Width / 2 / Map.Size, 0.28, 1e-9)).toBe(true)
-				t.expect(near(estuary.Z + estuary.Width / 2 / Map.Size, 0.34, 1e-9)).toBe(true)
-				t.expect(near(estuary.Width, 0.06 * Map.Size, 1e-6)).toBe(true)
+				t.expect(near(estuary.Z, 0.31, 1e-9)).toBe(true)
+				t.expect(estuary.Width).toBe(600)
+				t.expect(near(estuary.Width, 0.04 * Map.Size, 1e-6)).toBe(true)
 				-- 끝 제어점은 바다 안(해안 x 0.80 너머)이라 하구가 바다와 끊김 없이 이어진다
 				t.expect(points[#points].X).toBeGreaterThan(Map.Coast.Points[1].X)
 				-- 시작은 북서 호수 안(D-380: 본체 + 만 물길 안)

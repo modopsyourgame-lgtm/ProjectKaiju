@@ -69,8 +69,8 @@ return {
 		ClientMemoryMb = 1500, -- 임시값 (MB): 모바일 기준 클라이언트 메모리
 		RemoteCallsPerSecond = 400, -- 임시값 (회/초): 서버가 받는 클라이언트 리모트 호출 합계
 		-- 파트 수 예산(범주별). Map·Buildings 는 3b 예산(Config.MapBuild.Budget.MaxParts 20000)을 둘로 나눈 근사, Pieces 는 Config.Destruction.Fracture.MaxLivePieces.
-		PartsMap = 10000, -- 임시값 (개): 도로·다리·나무·기지(Workspace.Map 에서 Buildings 폴더 제외)
-		PartsBuildings = 10000, -- 임시값 (개): 도시 건물·집 프록시(Workspace.Map.Buildings)
+		PartsMap = 15000, -- 임시값 (개, D-382: 10000 → 15000): 도로·다리·나무·기지(Workspace.Map 에서 Buildings 폴더 제외). 맵 15000 에서 나무가 12888그루(밀도 유지)라 예상 13223
+		PartsBuildings = 5000, -- 임시값 (개, D-382: 10000 → 5000): 도시 건물·집 프록시(Workspace.Map.Buildings). 평소 건물당 프록시 1파트라 15000 맵에서도 약 2442(49%). 범주 예산 합을 전체 예산 40000 안에 두려고 PartsMap 이 늘어난 만큼 줄였다
 		PartsPieces = 12000, -- 임시값 (개): 분할된 건물·기지 구조물 조각(Workspace.BuildingPieces). Destruction.Fracture.MaxLivePieces 와 같아야 한다(스펙이 검사)
 		PartsVehicles = 3000, -- 임시값 (개): 맵 기본 차량 + 소환 차량(Tag.Vehicle 모델의 파트 합)
 		PartsBuilds = 1500, -- 임시값 (개): 민간인 건설물(Tag.PlayerBuild 모델의 파트 합)

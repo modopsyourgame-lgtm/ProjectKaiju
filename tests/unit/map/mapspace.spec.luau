@@ -1,8 +1,10 @@
 --!nonstrict
 -- 3a단계 geo: MapSpace(좌표 변환·Yaw·격자 인덱스). 계약: docs/stages/stage-3a.md §3.1, 결정 D-054.
+local TestConfig = require("../../support/MapTestConfig")
+
 return function(t)
 	local MapSpace = t.load("shared/Logic/MapSpace")
-	local Map = t.load("shared/Config/Map")
+	local Map = TestConfig.default() -- 기하 시험의 기준 설정(한 변 10000, MapTestConfig): 손으로 적은 월드 좌표가 이 크기를 가정한다(배포 크기 15000 은 map_invariants 가 검사한다)
 	local expect = t.expect
 
 	t.describe("round2: 월드 좌표는 소수 2자리 반올림", function()

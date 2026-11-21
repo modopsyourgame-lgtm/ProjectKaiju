@@ -11,7 +11,7 @@ return function(t)
 
 	local START = Vector3.new(0, 120, 0)
 	local GROUND_Y = 20 -- Config.Map.GroundY(가짜 MapService 계획과 같다)
-	local HALF = 5000 -- Config.Map.Size / 2(아래 시험이 실제 설정과 같은지 확인한다)
+	local HALF = 7500 -- Config.Map.Size / 2(아래 시험이 실제 설정과 같은지 확인한다. D-382: 맵 15000)
 
 	local function newWorld(config)
 		local world = ServiceWorld.new({

@@ -8,8 +8,8 @@ return function(t)
 	local Coast = t.load("shared/Logic/Coast")
 	local River = t.load("shared/Logic/River")
 	local NavMask = t.load("shared/Logic/NavMask")
-	local Map = t.load("shared/Config/Map")
 	local TestConfig = require("../../support/MapTestConfig")
+	local Map = TestConfig.default() -- 기하 시험의 기준 설정(한 변 10000, MapTestConfig): 손으로 적은 월드 좌표가 이 크기를 가정한다(배포 크기 15000 은 map_invariants 가 검사한다)
 	local expect = t.expect
 
 	local Kit = { Coast = Coast, River = River, NavMask = NavMask }

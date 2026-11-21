@@ -2,10 +2,12 @@
 -- 3a단계 layout 변이 시험(계약 §9): 핵심 줄을 일부러 망가뜨린 사본(tests/support/Mutate)이 "잡히는지" 확인한다.
 -- 각 변이체마다 같은 검사 묶음을 원본과 변이체에 적용해, 원본은 전부 통과하고 변이체는 지정한 검사 이름에서 실패해야 한다.
 -- 검사 이름은 해당 스펙(citylayout / townlayout / baselayout / forestlayout / spawnplan)의 테스트 이름과 같고, 본문은 그 규칙을 모듈 인자로 다시 쓴 것이다.
+local TestConfig = require("../../support/MapTestConfig")
+
 return function(t)
 	local Mutate = require("../../support/Mutate")
 	local Kit = require("../../support/MapKit")
-	local Map = t.load("shared/Config/Map")
+	local Map = TestConfig.default() -- 기하 시험의 기준 설정(한 변 10000, MapTestConfig): 손으로 적은 월드 좌표가 이 크기를 가정한다(배포 크기 15000 은 map_invariants 가 검사한다)
 	local expect = t.expect
 	local Geom = Kit.MapGeom
 

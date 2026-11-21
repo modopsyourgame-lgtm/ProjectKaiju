@@ -3,9 +3,11 @@
 -- 사양: "대도시1(강을 둘러쌈): 강 북쪽 x 0.23~0.77, z 0.21~0.39 / 강 남쪽 x 0.37~0.77, z 0.50~0.63 / 지류 서쪽 x 0.18~0.27, z 0.33~0.60. 대도시2: x 0.04~0.32, z 0.73~0.97."
 --       "건물 데이터에 크기·층수"(9단계 조각 격자의 입력). 물·간선도로 위 건물 없음, 건물끼리 겹침 없음, Yaw 90 배수, 건물 수·예상 파트 수 ≤ 예산.
 -- 도로는 작은 고정 입력(roads)으로 시험한다. 지형은 기본 래스터(20 studs) geo 를 쓴다.
+local TestConfig = require("../../support/MapTestConfig")
+
 return function(t)
 	local Kit = require("../../support/MapKit")
-	local Map = t.load("shared/Config/Map")
+	local Map = TestConfig.default() -- 기하 시험의 기준 설정(한 변 10000, MapTestConfig): 손으로 적은 월드 좌표가 이 크기를 가정한다(배포 크기 15000 은 map_invariants 가 검사한다)
 	local MapKinds = t.load("shared/Data/MapKinds")
 	local expect = t.expect
 	local Geom = Kit.MapGeom

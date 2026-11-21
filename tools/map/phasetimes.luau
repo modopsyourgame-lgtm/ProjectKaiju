@@ -16,7 +16,7 @@ local function now(): number
 	return datetime.now().unixTimestampMillis / 1000
 end
 
-local cfg = TestConfig.default()
+local cfg = TestConfig.shipped()
 local marks = {}
 local startedAt = now()
 MapPlan.build(cfg, {

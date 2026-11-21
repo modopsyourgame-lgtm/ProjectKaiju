@@ -14,7 +14,7 @@ local Inv = require("../../tests/support/MapInvariants")
 local VehicleWeapons = require("../../src/shared/Config/VehicleWeapons")
 local Aircraft = require("../../src/shared/Config/Aircraft")
 
-local base = TestConfig.default()
+local base = TestConfig.shipped()
 
 local function seedCount(): number?
 	local args = process.args
@@ -121,14 +121,13 @@ print(
 		mark(math.min(lakeBasin, bayBasin, mouthBasin) >= radius)
 	)
 )
-print(
-	string.format(
-		"| 구축함 포 사거리(%d studs)가 덮는 도시 건물 면적 | %.1f%% | >= 80%% | %s |",
-		range,
-		coverage * 100,
-		mark(coverage >= 0.80)
-	)
-)
+print(string.format(
+	"| 구축함 포 사거리(%d studs)가 덮는 도시 건물 면적 | %.1f%% | >= 80%% | %s |",
+	range,
+	coverage * 100,
+	-- D-382: 맵 1.5배 + 무기 사거리 고정 → 사양 80% 미달(알려진 미달, 사용자 결정 대기). 게이트 시험은 바닥(65%) 이상만 지킨다.
+	if coverage >= 0.80 then "통과" elseif coverage >= 0.65 then "실패(알려진 미달, D-382)" else "실패"
+))
 print(
 	string.format(
 		"| 기지 정문 %d곳 + 허브 도로 연결 덩어리 수 | %d | 1 | %s |",

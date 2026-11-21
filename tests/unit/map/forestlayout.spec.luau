@@ -2,9 +2,11 @@
 -- 3a단계 layout: ForestLayout(나무 군집·spotChecker). 계약: docs/stages/stage-3a.md §3.4, 결정 D-060.
 -- 사양: "나머지는 숲이고" — 숲 = 도시·마을·기지·도로·물 밖, 총수 ≤ Forest.MaxTrees(서버 메모리 상한, 반드시).
 -- 도로는 작은 고정 입력(roads)에 도시·마을 거리를 더해 시험한다. 지형은 기본 래스터(20 studs) geo 를 쓴다.
+local TestConfig = require("../../support/MapTestConfig")
+
 return function(t)
 	local Kit = require("../../support/MapKit")
-	local Map = t.load("shared/Config/Map")
+	local Map = TestConfig.default() -- 기하 시험의 기준 설정(한 변 10000, MapTestConfig): 손으로 적은 월드 좌표가 이 크기를 가정한다(배포 크기 15000 은 map_invariants 가 검사한다)
 	local expect = t.expect
 	local Geom = Kit.MapGeom
 	local ForestLayout = Kit.ForestLayout

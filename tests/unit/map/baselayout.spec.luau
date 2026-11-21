@@ -2,9 +2,11 @@
 -- 3a단계 layout: BaseLayout(군사기지 5곳). 계약: docs/stages/stage-3a.md §3.5, 결정 D-062.
 -- 사양(D-377): "군사기지 5곳: 1 북부 육군 (0.50,0.07) / 2 서부 산악 육군 (0.10,0.50) / 3 공군 (0.20,0.78) / 4 내해 해군 (0.36,0.78) / 5 동해안 해군·육군 (0.76,0.62)"(Id 는 옛 이름 유지). 옛 사양: (0.74,0.72, 해안 부두)."
 --       "군대는 기지에서 스폰한다. 기지마다 기본 방공시설(자동 포탑)", "구조물 HP 합계가 50% 이하가 되면 반파".
+local TestConfig = require("../../support/MapTestConfig")
+
 return function(t)
 	local Kit = require("../../support/MapKit")
-	local Map = t.load("shared/Config/Map")
+	local Map = TestConfig.default() -- 기하 시험의 기준 설정(한 변 10000, MapTestConfig): 손으로 적은 월드 좌표가 이 크기를 가정한다(배포 크기 15000 은 map_invariants 가 검사한다)
 	local MapKinds = t.load("shared/Data/MapKinds")
 	local expect = t.expect
 	local Geom = Kit.MapGeom

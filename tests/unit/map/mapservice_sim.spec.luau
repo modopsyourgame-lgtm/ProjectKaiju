@@ -15,6 +15,7 @@ return function(t)
 	local FACTIONS = { "Monster", "Military", "Civilian" } -- Data/Factions.List 순서
 
 	local function fastMap(map)
+		map.Size = 10000 -- 임시값(시험용: 이 시험의 가짜 계획은 기준 설정(MapTestConfig.default, 10000)으로 만든다. 배포 크기(15000)와 섞이지 않게 맞춘다)
 		map.Raster.CellSize = 100 -- 임시값(시험용: MapTestConfig.fast 와 같다)
 		map.Roads.CellSize = 200
 		map.Cities.BlockSize = 400

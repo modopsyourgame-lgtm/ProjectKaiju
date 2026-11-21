@@ -1,5 +1,6 @@
 --!strict
 -- 장비 ID와 기본 차체는 고정한다. 같은 종류·단계의 수치는 Config.Equipment가 정한다.
+-- AirToAir(D-400, 전투기만, 선택): 그 기종이 싣는 공중 표적 유도탄(VWpn_AirToAir_T1) 수량(임시값). 없으면 싣지 않는다(무장 슬롯 3 없음). Logic/Equipment 가 슬롯과 탄창을 만든다.
 return {
 	-- Rifle
 	{ Id = "Eq_Rifle_01", Group = "Rifle", Tier = 1, Base = "Wpn_Rifle_T1", Name = "Mosin–Nagant" },
@@ -118,13 +119,27 @@ return {
 	{ Id = "Eq_Fighter_06", Group = "Fighter", Tier = 2, Base = "Mil_Fighter_T1", Name = "P-51 Mustang" },
 	{ Id = "Eq_Fighter_08", Group = "Fighter", Tier = 3, Base = "Mil_Fighter_T1", Name = "MiG-15" },
 	{ Id = "Eq_Fighter_09", Group = "Fighter", Tier = 3, Base = "Mil_Fighter_T1", Name = "F-86 Sabre" },
-	{ Id = "Eq_Fighter_11", Group = "Fighter", Tier = 4, Base = "Mil_Fighter_T1", Name = "F-4 Phantom" },
-	{ Id = "Eq_Fighter_13", Group = "Fighter", Tier = 5, Base = "Mil_Fighter_T1", Name = "F-14 Tomcat" },
-	{ Id = "Eq_Fighter_14", Group = "Fighter", Tier = 5, Base = "Mil_Fighter_T1", Name = "F-16C Fighting Falcon" },
-	{ Id = "Eq_Fighter_15", Group = "Fighter", Tier = 5, Base = "Mil_Fighter_T1", Name = "Rafale" },
-	{ Id = "Eq_Fighter_16", Group = "Fighter", Tier = 5, Base = "Mil_Fighter_T1", Name = "Su-35" },
-	{ Id = "Eq_Fighter_17", Group = "Fighter", Tier = 6, Base = "Mil_Fighter_T1", Name = "F-22 Raptor" },
-	{ Id = "Eq_Fighter_18", Group = "Fighter", Tier = 6, Base = "Mil_Fighter_T1", Name = "F-35A Lightning II" },
-	{ Id = "Eq_Fighter_19", Group = "Fighter", Tier = 6, Base = "Mil_Fighter_T1", Name = "J-20" },
-	{ Id = "Eq_Fighter_20", Group = "Fighter", Tier = 6, Base = "Mil_Fighter_T1", Name = "s-57" },
+	{ Id = "Eq_Fighter_11", Group = "Fighter", Tier = 4, Base = "Mil_Fighter_T1", AirToAir = 4, Name = "F-4 Phantom" },
+	{ Id = "Eq_Fighter_13", Group = "Fighter", Tier = 5, Base = "Mil_Fighter_T1", AirToAir = 6, Name = "F-14 Tomcat" },
+	{
+		Id = "Eq_Fighter_14",
+		Group = "Fighter",
+		Tier = 5,
+		Base = "Mil_Fighter_T1",
+		AirToAir = 4,
+		Name = "F-16C Fighting Falcon",
+	},
+	{ Id = "Eq_Fighter_15", Group = "Fighter", Tier = 5, Base = "Mil_Fighter_T1", AirToAir = 4, Name = "Rafale" },
+	{ Id = "Eq_Fighter_16", Group = "Fighter", Tier = 5, Base = "Mil_Fighter_T1", AirToAir = 6, Name = "Su-35" },
+	{ Id = "Eq_Fighter_17", Group = "Fighter", Tier = 6, Base = "Mil_Fighter_T1", AirToAir = 6, Name = "F-22 Raptor" },
+	{
+		Id = "Eq_Fighter_18",
+		Group = "Fighter",
+		Tier = 6,
+		Base = "Mil_Fighter_T1",
+		AirToAir = 4,
+		Name = "F-35A Lightning II",
+	},
+	{ Id = "Eq_Fighter_19", Group = "Fighter", Tier = 6, Base = "Mil_Fighter_T1", AirToAir = 4, Name = "J-20" },
+	{ Id = "Eq_Fighter_20", Group = "Fighter", Tier = 6, Base = "Mil_Fighter_T1", AirToAir = 6, Name = "s-57" },
 }

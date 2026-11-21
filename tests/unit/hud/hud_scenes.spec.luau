@@ -49,6 +49,7 @@ return function(t)
 		GunReticle = t.load("shared/Config/GunReticle"),
 		Flare = t.load("shared/Config/Flare"),
 		AircraftWarning = t.load("shared/Config/AircraftWarning"),
+		AirLock = t.load("shared/Config/AirLock"),
 		Mods = mods,
 		Ui = Ui,
 		Hud = Hud,

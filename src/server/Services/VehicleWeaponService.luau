@@ -688,6 +688,15 @@ local function onFire(
 			return
 		end
 	end
+	-- D-400: 공중 표적 유도탄(Config.VehicleWeapons[무기].AirLock)은 서버가 고정한 표적(AirLockService.lockedTarget)을 쫓는다. 고정하지 못했으면 직접 발사(앞으로, 중력 처짐만).
+	-- 표적은 클라이언트가 보내지 않는다(Vehicle.Fire 인자는 방향뿐) — 서버 고정 상태만 읽는다.
+	local airLockCfg = wcfg.AirLock
+	local airLockService = services.AirLockService
+	local airLocked = false
+	if airLockCfg ~= nil and homingTarget == nil and target == nil and airLockService ~= nil then
+		homingTarget = airLockService.lockedTarget(vehicle)
+		airLocked = homingTarget ~= nil
+	end
 	if launchProfile and not target and targeting then
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
@@ -862,6 +871,9 @@ local function onFire(
 			targetedLifetime = flight
 		end
 	end
+	if airLocked then
+		targetedLifetime = airLockCfg.Lifetime
+	end
 	if launchProfile and not lofted then
 		shotDir = worldDir
 	end
@@ -892,11 +904,14 @@ local function onFire(
 		-- 경로가 있는 유도탄(Cruise 순항·Ballistic 탄도 프로필, Lofted 눈에 보이는 호)은 자체 경로식이 위치를 정한다: 중력을 또 주지 않는다(D-397 예외·D-398).
 		Gravity = if guided and launchPath ~= nil then 0 else shotGravity,
 		Lifetime = targetedLifetime or spec.Lifetime,
-		MaxRange = if target then targeting.PathRange else spec.MaxRange,
-		ServerVisual = waitForAlignment or target ~= nil or launchProfile ~= nil or release == "Drop",
+		MaxRange = if target then targeting.PathRange elseif airLocked then airLockCfg.PathRange else spec.MaxRange,
+		ServerVisual = waitForAlignment or target ~= nil or launchProfile ~= nil or release == "Drop" or airLocked,
 		HomingTarget = homingTarget,
 		HomingPosition = guidedPosition,
-		HomingTurnRate = if homingTarget or guidedPosition then targeting.TurnRate else nil,
+		HomingTurnRate = if airLocked
+			then airLockCfg.TurnRate
+			elseif homingTarget or guidedPosition then targeting.TurnRate
+			else nil,
 		LaunchPath = if guided then launchPath else nil,
 		VerticalLaunch = if launchProfile then launchProfile.Mode == "Vertical" else nil,
 		Explosion = spec.Explosion,

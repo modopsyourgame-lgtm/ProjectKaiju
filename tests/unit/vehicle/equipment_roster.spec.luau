@@ -326,7 +326,10 @@ return function(t)
 				then {
 					Health = config.Vehicle.Stats[id].MaxHealth,
 					Speed = movement.MaxSpeed,
-					Weapons = vehicle.Weapons,
+					-- D-400: 공중 표적 유도탄(슬롯 3)은 기종별 탑재 수량이라 같은 단계 안에서도 다를 수 있다. 기본 무장 슬롯(1·2)만 동급 비교에 쓴다
+					Weapons = if vehicle.Weapons ~= nil
+						then table.move(vehicle.Weapons, 1, math.min(#vehicle.Weapons, 2), 1, {})
+						else nil,
 				}
 				else { Damage = config.Weapons[id].Damage }
 			local group = seen[entry.Group] or {}

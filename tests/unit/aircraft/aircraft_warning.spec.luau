@@ -1,7 +1,8 @@
 --!nonstrict
 -- D-395 항공기 경고 순수 규칙(Logic/AircraftWarning) + 설정(Config.AircraftWarning) 스펙.
 -- 사용자 요청(2026-11-21, 4단계): 실제로 있는 경고만(미사일 접근·지형 풀업·기체 손상·플레어 소진). 경고마다 빨간 문구, 겹치면 Config 우선순위로 소리는 하나만, SoundId 가 비면 문구만(오류 없음).
--- 지형 풀업은 하드코딩 고도 없이 읽은 지면 높이로 판단한다. 락온·실속은 지금 게임에 없는 시스템이라 만들지 않았다(아래 '제외' 시험이 그 근거를 고정한다).
+-- 지형 풀업은 하드코딩 고도 없이 읽은 지면 높이로 판단한다. 실속은 지금 게임에 없는 시스템이라 만들지 않았다(아래 '제외' 시험이 그 근거를 고정한다).
+-- D-400: 락온 경고(LockOn)가 더해졌다(적 전투기가 공중 표적 유도탄으로 고정했을 때, 연속음). 락온 경고 시험은 tests/unit/aircraft/lockon_warning.spec.
 -- 확인하는 것: 설정 구조·켜짐/꺼짐 경계·우선순위·소리 하나·빈 SoundId·한 번만 내는 소리·플레어 소진 모드·지형 표본/위협·미사일 보고·입력 불변.
 -- 확인하지 못하는 것: 실제 소리·화면 → PROGRESS.md 의 사용자 직접 확인 목록.
 return function(t)
@@ -13,7 +14,7 @@ return function(t)
 	local AircraftConfig = t.load("shared/Config/Aircraft")
 	local AircraftDrive = t.load("shared/Logic/AircraftDrive")
 
-	local KINDS = { "MissileApproach", "TerrainPullUp", "HullDamage", "FlareEmpty" }
+	local KINDS = { "MissileApproach", "LockOn", "TerrainPullUp", "HullDamage", "FlareEmpty" }
 
 	local function deepCopy(value)
 		if type(value) ~= "table" then
@@ -73,13 +74,13 @@ return function(t)
 	end
 
 	t.describe("설정 구조(Config.AircraftWarning)", function()
-		t.test("경고 종류는 4가지이고 이름이 Logic.Kind 와 같다(락온·실속은 없다)", function()
+		t.test("경고 종류는 5가지이고 이름이 Logic.Kind 와 같다(실속은 없다)", function()
 			local names = {}
 			for kind in CONFIG.Kinds do
 				table.insert(names, kind)
 			end
 			table.sort(names)
-			local expected = { "FlareEmpty", "HullDamage", "MissileApproach", "TerrainPullUp" }
+			local expected = { "FlareEmpty", "HullDamage", "LockOn", "MissileApproach", "TerrainPullUp" }
 			expect(names).toEqual(expected)
 			for _, kind in KINDS do
 				expect(W.Kind[kind]).toBe(kind)
@@ -111,8 +112,9 @@ return function(t)
 					expect(seen[entry.Order]).toBeNil()
 					seen[entry.Order] = kind
 				end
-				-- 가장 급한 것(미사일)이 가장 먼저, 지형 → 손상 → 플레어 소진 순서
-				expect(CONFIG.Kinds.MissileApproach.Order < CONFIG.Kinds.TerrainPullUp.Order).toBe(true)
+				-- 가장 급한 것(미사일)이 가장 먼저, 락온 → 지형 → 손상 → 플레어 소진 순서
+				expect(CONFIG.Kinds.MissileApproach.Order < CONFIG.Kinds.LockOn.Order).toBe(true)
+				expect(CONFIG.Kinds.LockOn.Order < CONFIG.Kinds.TerrainPullUp.Order).toBe(true)
 				expect(CONFIG.Kinds.TerrainPullUp.Order < CONFIG.Kinds.HullDamage.Order).toBe(true)
 				expect(CONFIG.Kinds.HullDamage.Order < CONFIG.Kinds.FlareEmpty.Order).toBe(true)
 			end
@@ -126,7 +128,7 @@ return function(t)
 				seen[text] = key
 				count += 1
 			end
-			expect(count).toBe(4)
+			expect(count).toBe(5)
 		end)
 
 		t.test(
@@ -217,7 +219,7 @@ return function(t)
 		)
 
 		t.test(
-			"기체가 표적으로 잠기는 상태가 없다: Names.Attr·차량 데이터에 락온 표식이 없다(레이더 락은 괴수만)",
+			"락온 상태는 서버 AirLockService 의 메모리 상태이고 Attribute 로 노출하지 않는다(D-400 — 경고는 리모트 AircraftWarning.Lock 이 전한다)",
 			function()
 				local Names = t.load("shared/Names")
 				for key, value in Names.Attr do
@@ -226,7 +228,7 @@ return function(t)
 						error(
 							"락온 상태 Attribute 가 생겼다: "
 								.. key
-								.. " — 락온 경고를 검토해야 한다",
+								.. " — 락온 상태를 Attribute 로 노출하면 안 된다(경고 원천은 서버 AirLockService.getLockersOf)",
 							0
 						)
 					end
@@ -261,7 +263,13 @@ return function(t)
 
 	t.describe("종류 목록(orderedKinds)·해당 기종(appliesTo)", function()
 		t.test("Order 순서, 같으면 이름 순서, 꺼진 종류·꺼진 전체는 빠진다", function()
-			expect(W.orderedKinds(CONFIG)).toEqual({ "MissileApproach", "TerrainPullUp", "HullDamage", "FlareEmpty" })
+			expect(W.orderedKinds(CONFIG)).toEqual({
+				"MissileApproach",
+				"LockOn",
+				"TerrainPullUp",
+				"HullDamage",
+				"FlareEmpty",
+			})
 			local swapped = config(function(cfg)
 				cfg.Kinds.FlareEmpty.Order = 0
 			end)
@@ -273,7 +281,7 @@ return function(t)
 			local off = config(function(cfg)
 				cfg.Kinds.TerrainPullUp.Enabled = false
 			end)
-			expect(W.orderedKinds(off)).toEqual({ "MissileApproach", "HullDamage", "FlareEmpty" })
+			expect(W.orderedKinds(off)).toEqual({ "MissileApproach", "LockOn", "HullDamage", "FlareEmpty" })
 			local all = config(function(cfg)
 				cfg.Enabled = false
 			end)
@@ -281,13 +289,15 @@ return function(t)
 		end)
 
 		t.test(
-			"기종별 해당: 미사일·손상은 모든 항공기, 지형은 고정익만, 플레어 소진은 플레어 기종만",
+			"기종별 해당: 미사일·락온·손상은 모든 항공기, 지형은 고정익만, 플레어 소진은 플레어 기종만",
 			function()
 				local fixed = { FlightModel = "FixedWing", FlareSupported = true }
 				local rotary = { FlightModel = "Rotary", FlareSupported = false }
 				expect(W.appliesTo(CONFIG, "MissileApproach", fixed)).toBe(true)
 				expect(W.appliesTo(CONFIG, "MissileApproach", rotary)).toBe(true)
 				expect(W.appliesTo(CONFIG, "HullDamage", rotary)).toBe(true)
+				expect(W.appliesTo(CONFIG, "LockOn", fixed)).toBe(true)
+				expect(W.appliesTo(CONFIG, "LockOn", rotary)).toBe(true)
 				expect(W.appliesTo(CONFIG, "TerrainPullUp", fixed)).toBe(true)
 				expect(W.appliesTo(CONFIG, "TerrainPullUp", rotary)).toBe(false)
 				expect(W.appliesTo(CONFIG, "FlareEmpty", fixed)).toBe(true)

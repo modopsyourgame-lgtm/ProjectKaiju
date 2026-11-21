@@ -1,18 +1,20 @@
 --!strict
 -- [순수] 항공기 경고 규칙(D-395). Roblox 를 쓰지 않는다(require·전역 API 없음). 모든 수치는 Config.AircraftWarning(임시값), 문구는 Config.Strings.AircraftWarning.
 -- 사용하는 곳: 서버 Services/AircraftWarningService(미사일 보고·보낼지 판단), 클라이언트 Controllers/AircraftWarningController(상태 → 경고 목록·소리 하나 고르기·지형 위협 계산).
--- 경고는 이미 있는 상태의 표시일 뿐이다(새 게임 규칙·피해를 만들지 않는다). 종류 4가지:
---   MissileApproach 기체를 쫓는 유도 미사일이 Missile.Radius 안에 있다(서버가 세어 조종석 본인에게만 알린다) · TerrainPullUp 지금 속도로 계속 날면 곧 지면에 닿는다(앞쪽 실제 지면 높이를 읽는다)
+-- 경고는 이미 있는 상태의 표시일 뿐이다(새 게임 규칙·피해를 만들지 않는다). 종류 5가지:
+--   MissileApproach 기체를 쫓는 유도 미사일이 Missile.Radius 안에 있다(서버가 세어 조종석 본인에게만 알린다) · LockOn(D-400) 적 전투기가 이 기체를 공중 표적 유도탄으로 고정했다(서버 AirLockService 가 세어 알린다) · TerrainPullUp 지금 속도로 계속 날면 곧 지면에 닿는다(앞쪽 실제 지면 높이를 읽는다)
 --   HullDamage 내구도가 최대의 Hull.HealthFraction 이하 · FlareEmpty 플레어가 다 떨어졌다(FlareEmpty.Mode: 소진 순간 한 번 | 소진된 동안 계속).
 -- 여러 경고가 겹치면 문구는 모두 보이되(Order 순서) 소리는 하나만 낸다: 소리를 쓸 수 있는(SoundId 가 올바른) 활성 경고 중 Order 가 가장 작은 것. SoundId 가 비어 있으면 그 경고는 문구만 나오고 아무 오류도 없다.
 --
 -- step(cfg, state, input) → (새 상태, 결과): 상태는 바뀌지 않고 새 표를 돌려준다. 시각(Now)은 호출한 쪽이 같은 시계로 넣는다.
---   input = { Now, FlightModel?, FlareSupported?, MissileCount?, MissileAt?, TerrainThreat?, Health?, MaxHealth?, FlareCount? }
+--   input = { Now, FlightModel?, FlareSupported?, MissileCount?, MissileAt?, LockCount?, LockAt?, TerrainThreat?, Health?, MaxHealth?, FlareCount? }
+--     LockCount·LockAt = 서버가 마지막으로 보낸 고정 경고(나를 고정한 상대 수 · 받은 시각). Now - LockAt 이 Lock.ExpireSeconds 이하이고 수가 1 이상이면 켜진다(미사일과 같은 규칙).
 --     MissileCount·MissileAt = 서버가 마지막으로 보낸 보고(개수 · 받은 시각). Now - MissileAt 이 Missile.ExpireSeconds 이하이고 개수가 1 이상이면 켜진다.
 --     TerrainThreat = 이번에 지형 위협이 있다고 읽었는가(nil = 이번에는 읽지 않았다 — 이전 값을 Terrain.HoldSeconds 동안 유지). true 가 들어오면 HoldSeconds 동안 켜진 채로 둔다.
 --     FlareCount = 서버가 알린 남은 플레어(nil = 아직 모른다). FlareSupported = 이 기체가 플레어를 쓰는 기종인가(Logic/Flare.supports 를 호출한 쪽이 계산해 넘긴다).
 --   결과 = { Active = { [종류] = true }, Lines = { { Kind, TextId } }(Order 순서), Owner = 소리를 내는 종류 | nil, Play = 지금 소리를 낼 종류 | nil, Stop = 지금 소리를 멈출 종류 | nil }.
 --     소리는 한 번에 하나다: 소유자가 바뀌면 Stop(이전)·Play(새로)가 함께 오고, 같은 소유자는 RepeatSeconds 마다 Play 가 다시 온다(RepeatSeconds <= 0 이면 켜질 때 한 번만, 꺼졌다 다시 켜지면 또 한 번).
+--     Looped(연속음) 종류는 RepeatSeconds 가 없고(0) 소리를 다시 맡을 때마다 Play 가 한 번 온다(다른 경고가 소리를 잠깐 가져갔다 돌려줘도 연속음이 이어진다) — 끊는 것은 Stop 뿐이다(화면이 Looped 로 이어 낸다).
 
 local AircraftWarning = {}
 
@@ -31,6 +33,8 @@ export type Input = {
 	FlareSupported: boolean?,
 	MissileCount: number?,
 	MissileAt: number?,
+	LockCount: number?,
+	LockAt: number?,
 	TerrainThreat: boolean?,
 	Health: number?,
 	MaxHealth: number?,
@@ -51,6 +55,7 @@ export type GroundSample = { T: number, Y: number, Ground: number? }
 
 AircraftWarning.Kind = {
 	MissileApproach = "MissileApproach",
+	LockOn = "LockOn",
 	TerrainPullUp = "TerrainPullUp",
 	HullDamage = "HullDamage",
 	FlareEmpty = "FlareEmpty",
@@ -149,7 +154,9 @@ function AircraftWarning.appliesTo(
 	elseif kind == AircraftWarning.Kind.FlareEmpty then
 		return aircraft.FlareSupported == true
 	end
-	return kind == AircraftWarning.Kind.MissileApproach or kind == AircraftWarning.Kind.HullDamage
+	return kind == AircraftWarning.Kind.MissileApproach
+		or kind == AircraftWarning.Kind.LockOn
+		or kind == AircraftWarning.Kind.HullDamage
 end
 
 ----------------------------------------------------------------------
@@ -200,6 +207,12 @@ function AircraftWarning.step(cfg: any, state: State, input: Input): (State, Res
 		if kind == AircraftWarning.Kind.MissileApproach then
 			local expire = numberOf(cfg.Missile, "ExpireSeconds", "Config.AircraftWarning.Missile")
 			local count, at = input.MissileCount, input.MissileAt
+			if isFinite(count) and isFinite(at) and (count :: number) >= 1 and now - (at :: number) <= expire then
+				active[kind] = true
+			end
+		elseif kind == AircraftWarning.Kind.LockOn then
+			local expire = numberOf(cfg.Lock, "ExpireSeconds", "Config.AircraftWarning.Lock")
+			local count, at = input.LockCount, input.LockAt
 			if isFinite(count) and isFinite(at) and (count :: number) >= 1 and now - (at :: number) <= expire then
 				active[kind] = true
 			end
@@ -290,7 +303,7 @@ function AircraftWarning.step(cfg: any, state: State, input: Input): (State, Res
 		end
 		local repeatSeconds = numberOf(entries[owner], "RepeatSeconds", "Config.AircraftWarning.Kinds." .. owner)
 		nextState.SoundKind = owner
-		if repeatSeconds <= 0 and nextState.Announced[owner] == true then
+		if repeatSeconds <= 0 and nextState.Announced[owner] == true and entries[owner].Looped ~= true then
 			nextState.SoundNextAt = math.huge -- 한 번만 내는 경고는 이번 켜짐에서 이미 냈다
 		else
 			play = owner
@@ -378,6 +391,49 @@ function AircraftWarning.parseMissile(cfg: any, payload: any): (number?, number?
 	local count = math.min(math.floor(payload.Count), maxCount)
 	local nearest: number? = if isFinite(payload.Nearest) and payload.Nearest >= 0 then payload.Nearest else nil
 	return count, nearest
+end
+
+----------------------------------------------------------------------
+-- 고정 경고(서버, D-400): 나를 고정한 상대 수 → 보낼지 판단 → 클라이언트가 받은 값 검증. 미사일 접근과 같은 모양(수가 1 이상이면 켜짐, 0 = 해제).
+----------------------------------------------------------------------
+
+-- 이 수(나를 고정한 적 조종사·괴수 수)를 경고 보고로 바꾼다. 수가 이상하면(NaN·음수·무한) 0 으로 본다.
+function AircraftWarning.lockReport(count: number): Report
+	local safe = if isFinite(count) and count > 0 then math.floor(count) else 0
+	return { Active = safe > 0, Count = safe, Nearest = nil }
+end
+
+-- 이 보고를 지금 조종사에게 보낼지(shouldSend 와 같은 규칙, 다시 알리는 간격만 Lock.ResendSeconds).
+function AircraftWarning.shouldSendLock(cfg: any, last: LastSent?, report: Report, now: number): boolean
+	local resend =
+		numberOf(tableOf(cfg, "Lock", "Config.AircraftWarning"), "ResendSeconds", "Config.AircraftWarning.Lock")
+	if last == nil then
+		return report.Active
+	end
+	if report.Active ~= last.Active then
+		return true
+	end
+	if not report.Active then
+		return false
+	end
+	if report.Count ~= last.Count then
+		return true
+	end
+	return now - last.SentAt >= resend
+end
+
+-- 서버가 보내는 값. Count 0 = 해제.
+function AircraftWarning.lockPayload(report: Report, serverTime: number): { Count: number, ServerTime: number }
+	return { Count = report.Count, ServerTime = serverTime }
+end
+
+-- 클라이언트가 받은 값 검증. 돌려주는 값: 수(0 이상 정수, MaxCount 로 자름). 틀리면 nil.
+function AircraftWarning.parseLock(cfg: any, payload: any): number?
+	if type(payload) ~= "table" or not isFinite(payload.Count) or payload.Count < 0 then
+		return nil
+	end
+	local maxCount = numberOf(tableOf(cfg, "Lock", "Config.AircraftWarning"), "MaxCount", "Config.AircraftWarning.Lock")
+	return math.min(math.floor(payload.Count), maxCount)
 end
 
 ----------------------------------------------------------------------

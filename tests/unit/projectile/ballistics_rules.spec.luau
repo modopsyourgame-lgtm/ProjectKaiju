@@ -43,6 +43,7 @@ return function(t)
 		VWpn_TankCannon_T1 = "TankGun",
 		VWpn_Missile_T1 = "Missile",
 		VWpn_AirMissile_T1 = "Missile",
+		VWpn_AirToAir_T1 = "Missile", -- D-400
 		VWpn_ShipMissile_T1 = "Missile",
 		VWpn_Artillery_T1 = "Artillery",
 		VWpn_NavalGun_T1 = "NavalGun",
@@ -178,7 +179,7 @@ return function(t)
 
 	t.describe("모든 발사체 열거 — 군·규칙·중력 구조", function()
 		t.test(
-			"기본 무기 목록 = 사용자가 아는 22개이고 각자 기대한 군이다(하드코딩 목록이 아니라 데이터에서 열거)",
+			"기본 무기 목록 = 사용자가 아는 23개이고 각자 기대한 군이다(하드코딩 목록이 아니라 데이터에서 열거)",
 			function()
 				local rows = byId(data.BaseRows())
 				local count = 0
@@ -189,7 +190,7 @@ return function(t)
 				for id in WEAPON_FAMILY do
 					expect(rows[id] ~= nil).toBe(true)
 				end
-				expect(count).toBe(22)
+				expect(count).toBe(23)
 			end
 		)
 

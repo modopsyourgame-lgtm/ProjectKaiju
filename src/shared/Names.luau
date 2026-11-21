@@ -187,6 +187,9 @@ return {
 		FlareLaunch = "Flare.Launch", -- RemoteEvent, 클라이언트→서버: 플레어 발사 요청(D-394). 인자 없음(개수·재사용 대기·효과는 서버가 정한다)
 		FlareLaunched = "Flare.Launched", -- RemoteEvent, 서버→기체 주변 클라이언트: 플레어 연출 ({ Position: Vector3, Velocity: Vector3, ServerTime: number }, D-394). 표시 전용
 		AircraftWarningMissile = "AircraftWarning.Missile", -- RemoteEvent, 서버→그 항공기 운전자 본인만: 기체를 쫓는 유도 미사일 경고 ({ Count: number(0 = 해제), Nearest: number?, ServerTime: number }, D-395). 표시 전용
+		AirLockSelect = "AirLock.Select", -- RemoteEvent, 클라이언트→서버: 공중 표적 유도탄을 골랐다/해제했다(boolean 하나, D-400). 표적·위치·시간은 보낼 수 없다 — 고정은 서버가 계산한다(Config.AirLock.Ui.SendInterval 마다 다시 보낸다)
+		AirLockState = "AirLock.State", -- RemoteEvent, 서버→그 조종사 본인만: 고정 상태({ Phase: "None"|"Acquiring"|"Locked", Target: Model?, Since: number(서버 시각), LockSeconds: number, ServerTime: number }, D-400)
+		AircraftWarningLock = "AircraftWarning.Lock", -- RemoteEvent, 서버→표적이 된 항공기 운전자 본인만: 고정 경고({ Count: number(0 = 해제), ServerTime: number }, D-400). 고정한 상대가 누구인지는 알리지 않는다
 		ClanPosition = "Clan.Position", -- RemoteEvent: 같은 활성 클랜의 위치 표시
 		RadioState = "Radio.State", -- RemoteEvent, 서버→해당 본인 클라이언트만: 무전 스냅샷 갱신(Snapshot, Seq 로 순서 보장)
 		RadarState = "Radar.State", -- RemoteEvent, 서버→진영별 레이더 화면
@@ -244,6 +247,7 @@ return {
 		-- 6c 항공 무장(고정 무기)
 		AutoCannon = "VWpn_AutoCannon_T1", -- 전투기 기관포: 빠른 직진 연발, 작은 폭발
 		AirMissile = "VWpn_AirMissile_T1", -- 전투기 미사일: 장약 큰 로켓, 느린 연사, 포물선(D-397)
+		AirToAir = "VWpn_AirToAir_T1", -- 전투기 공중 표적 유도탄(D-400): 조준 원뿔 안의 적 항공기·항공형 괴수를 고정(Logic/AirLock)하고 쏘면 고정된 표적 쪽으로 방향을 튼다. 기종별 탑재 수량은 Data/EquipmentRoster 의 AirToAir
 		RocketPod = "VWpn_RocketPod_T1", -- 헬기 로켓 포드: 로켓 연발
 		ChainGun = "VWpn_ChainGun_T1", -- 헬기 기관포: 아래로 기울어진 넓은 조준 원뿔
 		-- 7a 함포(포탑 무기)

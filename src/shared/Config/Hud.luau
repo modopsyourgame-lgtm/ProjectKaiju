@@ -106,6 +106,7 @@ return {
 				"AircraftHud",
 				"AircraftFlare",
 				"AircraftWarning",
+				"AirLock",
 				"VehicleSummonOpen",
 				"SpawnChoiceOpen",
 				"ClanCoordination",

@@ -1,7 +1,8 @@
 --!strict
 -- [Roblox · 클라이언트] 항공기 경고 컨트롤러 (Priority 109). 계약: docs/DECISIONS.md D-395, 설정 Config.AircraftWarning, 판단 Logic/AircraftWarning, 화면·소리 Ui/AircraftWarningView, 서버 Services/AircraftWarningService.
--- 하는 일: 항공기 운전석에 앉은 본인에게만 경고 문구(빨강)와 소리를 낸다. 경고 4가지의 원천은 모두 이미 있는 상태다(새 게임 규칙 없음):
+-- 하는 일: 항공기 운전석에 앉은 본인에게만 경고 문구(빨강)와 소리를 낸다. 경고 5가지의 원천은 모두 이미 있는 상태다(새 게임 규칙 없음):
 --   (1) 미사일 접근 — 서버가 그 운전자에게만 보내는 AircraftWarning.Missile(개수·가장 가까운 거리). 만료 시간이 지나도록 새 알림이 없으면 끈다.
+--   (1b) 고정 경고(D-400) — 적이 이 기체를 공중 표적 유도탄으로 고정했다. 서버가 그 운전자에게만 보내는 AircraftWarning.Lock(수). 같은 만료 규칙. 소리는 이어서 반복하는 연속음(Looped)이다.
 --   (2) 지형 접근 풀업 — 고정익이 지금 속도로 계속 날 때 앞쪽 지점마다 실제 지면 높이를 위에서 아래로 쏜 레이캐스트로 읽는다(하드코딩 고도 없음. 높이 지형·건물·나무 윗면이 그대로 반영된다).
 --       표시 전용이라 서버 검증이 필요 없다: 틀려도 문구·소리만 틀릴 뿐 어떤 판정·피해·포인트도 이 값에 기대지 않는다(충돌 피해는 서버 AircraftCrash 가 따로 추정한다).
 --   (3) 기체 손상 — 서버가 쓰는 차량 Attribute VehicleHealth·VehicleMaxHealth.  (4) 플레어 소진 — 서버가 쓰는 차량 Attribute FlareCount(플레어를 쓰는 군 전투기·폭격기만).
@@ -55,6 +56,8 @@ type State = {
 	rayParams: RaycastParams,
 	missileCount: number?, -- 서버가 마지막으로 알린 쫓는 미사일 수
 	missileAt: number?, -- 그 알림을 받은 시각(서버 시계)
+	lockCount: number?, -- 서버가 마지막으로 알린 나를 고정한 상대 수(D-400)
+	lockAt: number?, -- 그 알림을 받은 시각(서버 시계)
 	nextTerrainAt: number, -- 다음 지형 읽기 시각
 	terrainThreat: boolean, -- 마지막으로 읽은 지형 위협
 	terrainScans: number, -- 지형을 읽은 횟수(시험·점검용)
@@ -63,6 +66,7 @@ type State = {
 	lines: { string }, -- 지금 보이는 경고 종류(시험·점검용)
 	owner: string?,
 	received: number, -- 받아들인 미사일 알림 수(시험·점검용)
+	lockReceived: number, -- 받아들인 고정 경고 알림 수(시험·점검용)
 	destroyed: boolean,
 }
 
@@ -236,6 +240,8 @@ local function clearAll(s: State)
 	table.clear(s.seats)
 	s.missileCount = nil
 	s.missileAt = nil
+	s.lockCount = nil
+	s.lockAt = nil
 	s.terrainThreat = false
 	s.nextTerrainAt = 0
 	table.clear(s.lines)
@@ -259,7 +265,7 @@ local function refresh(s: State)
 	end
 	local seat = if s.cfg.Enabled then seatedAircraft(s) else nil
 	if seat == nil then
-		if s.vehicle ~= nil or #s.lines > 0 or s.missileCount ~= nil then
+		if s.vehicle ~= nil or #s.lines > 0 or s.missileCount ~= nil or s.lockCount ~= nil then
 			clearAll(s)
 		end
 		return
@@ -281,6 +287,8 @@ local function refresh(s: State)
 		FlareSupported = seat.FlareSupported,
 		MissileCount = s.missileCount,
 		MissileAt = s.missileAt,
+		LockCount = s.lockCount,
+		LockAt = s.lockAt,
 		TerrainThreat = threat,
 		Health = finiteNumber(vehicle:GetAttribute(Names.Attr.VehicleHealth)),
 		MaxHealth = finiteNumber(vehicle:GetAttribute(Names.Attr.VehicleMaxHealth)),
@@ -326,6 +334,25 @@ local function onMissile(s: State, payload: any)
 	else
 		s.missileCount = count
 		s.missileAt = serverNow()
+	end
+end
+
+-- AircraftWarning.Lock = { Count, ServerTime }. 모양이 틀리면 버린다. Count 0 = 해제. (D-400)
+local function onLock(s: State, payload: any)
+	if s.destroyed then
+		return
+	end
+	local count = AircraftWarning.parseLock(s.cfg, payload)
+	if count == nil then
+		return
+	end
+	s.lockReceived += 1
+	if count == 0 then
+		s.lockCount = nil
+		s.lockAt = nil
+	else
+		s.lockCount = count
+		s.lockAt = serverNow()
 	end
 end
 
@@ -397,6 +424,8 @@ function AircraftWarningController.Init(ctx: Context)
 		rayParams = rayParams,
 		missileCount = nil,
 		missileAt = nil,
+		lockCount = nil,
+		lockAt = nil,
 		nextTerrainAt = 0,
 		terrainThreat = false,
 		terrainScans = 0,
@@ -405,6 +434,7 @@ function AircraftWarningController.Init(ctx: Context)
 		lines = {},
 		owner = nil,
 		received = 0,
+		lockReceived = 0,
 		destroyed = false,
 	}
 	state = s
@@ -453,6 +483,14 @@ function AircraftWarningController.Start(_ctx: Context)
 		return
 	end
 	s.janitor:Add(connection)
+	local lockConnection = Net.onClientEvent(Names.Remote.AircraftWarningLock, function(payload: any)
+		onLock(s, payload)
+	end)
+	if s.destroyed then
+		lockConnection:Disconnect()
+		return
+	end
+	s.janitor:Add(lockConnection)
 end
 
 -- 시험·점검용 읽기 전용 접근
@@ -461,9 +499,11 @@ function AircraftWarningController.getState(): {
 	Lines: { string },
 	Owner: string?,
 	MissileCount: number?,
+	LockCount: number?,
 	TerrainScans: number,
 	Rays: number,
 	Received: number,
+	LockReceived: number,
 	HasSound: { [string]: boolean },
 }?
 	local s = state
@@ -481,9 +521,11 @@ function AircraftWarningController.getState(): {
 		Lines = table.clone(s.lines),
 		Owner = s.owner,
 		MissileCount = s.missileCount,
+		LockCount = s.lockCount,
 		TerrainScans = s.terrainScans,
 		Rays = s.rays,
 		Received = s.received,
+		LockReceived = s.lockReceived,
 		HasSound = hasSound,
 	}
 end

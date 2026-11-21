@@ -353,6 +353,7 @@ return {
 			VWpn_Missile_T1 = "미사일 발사기",
 			VWpn_AutoCannon_T1 = "기관포",
 			VWpn_AirMissile_T1 = "공대지 미사일",
+			VWpn_AirToAir_T1 = "공대공 미사일",
 			VWpn_RocketPod_T1 = "로켓 포드",
 			VWpn_ChainGun_T1 = "체인 건",
 			VWpn_NavalGun_T1 = "함포",
@@ -394,6 +395,7 @@ return {
 	-- 항공기 경고 문구(D-395, Logic/AircraftWarning). 키 = Config.AircraftWarning.Kinds[종류].TextId. 빨간 글자로 경고마다 한 줄씩 보인다(조종석 본인에게만).
 	AircraftWarning = {
 		MissileApproach = "미사일 접근!", -- 기체를 쫓는 유도 미사일이 가까이 있다
+		LockOn = "락온 경고!", -- (D-400) 적 전투기가 이 기체를 공중 표적 유도탄으로 고정했다
 		TerrainPullUp = "지형! 상승", -- 지금 방향·속도로 계속 날면 곧 지면에 닿는다(여러 경고가 한 줄에 붙으므로 문구를 짧게 한다)
 		HullDamage = "기체 손상", -- 내구도가 낮다
 		FlareEmpty = "플레어 소진", -- 플레어가 다 떨어졌다
@@ -425,8 +427,16 @@ return {
 			X = "X",
 			One = "1",
 			Two = "2",
+			Three = "3",
 			Q = "Q",
 		}, -- 키 이름 → 표시 이름(없으면 키 이름 그대로)
+	},
+
+	-- (D-400) 공중 표적 유도탄 고정 안내(전투기 슬롯 3을 고른 동안의 한 줄 글자, Ui/AirLockView). %d = 고정 진행률(0~99).
+	AirLock = {
+		Searching = "공중 표적 탐색", -- 고른 직후·원뿔 안에 표적이 없다(글자 줄 폭 130px 에 맞춰 짧게 — 가장 좁은 터치 화면에 들어가는 폭)
+		Acquiring = "락온 중 %d%%", -- 원뿔 안 표적이 머무는 동안(Config.AirLock.LockSeconds)
+		Locked = "락온 완료!", -- 고정됨: 쏘면 표적을 쫓는다
 	},
 
 	-- 7a단계 함선 HUD(docs/stages/stage-7a.md §3.4, Logic/ShipHudState). 6a 운전 HUD(역할·속도·내구도·하차·항행 불가 경고)·6b 무기 HUD(탄약·조준선)는 그대로 두고 함선은 무기 전환 버튼·PC 안내만 더한다.

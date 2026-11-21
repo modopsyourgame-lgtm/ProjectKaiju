@@ -116,7 +116,7 @@ function AircraftWarningView.new(options: Options): View
 				local sound = Instance.new("Sound")
 				sound.Name = kind .. "Sound"
 				sound.SoundId = uri
-				sound.Looped = false
+				sound.Looped = entry.Looped == true -- D-400: 연속음(고정 경고)은 이어서 반복한다. 끊는 것은 StopSound 뿐
 				if type(entry.Volume) == "number" then
 					sound.Volume = entry.Volume
 				end

@@ -4,7 +4,8 @@
 -- 경고마다 빨간 문구 한 줄을 띄우고, 여러 경고가 겹치면 문구는 모두 보이되(Order 순서로 위에서부터) 소리는 Order 가 가장 작은(가장 중요한) 경고 하나만 낸다.
 -- 소리: SoundId 가 비어 있으면 그 경고는 문구만 나온다(Sound 인스턴스도 만들지 않고 오류·경고 로그도 없다). 소리 파일은 assets_raw/sounds/warnings/<경고 이름>.wav
 --   (lune run tools/sounds/generateWarnings 로 만든다 — 사람 목소리 없음). Roblox 에 올린 뒤 숫자 ID 나 rbxassetid://숫자 를 SoundId 에 붙여 넣는다(docs/AIRCRAFT_WARNINGS.md).
--- 지금 게임에 없는 것: 락온 경고(기체가 표적으로 잠기는 상태가 없다 — 레이더 락온은 괴수만 잠근다)와 실속 경고(공중 최저 속도 MinFlightSpeed 아래로 안 내려가는 아케이드 비행이라 실속이 없다)는 만들지 않았다.
+-- 고정 경고(LockOn, D-400): 적 전투기가 공중 표적 유도탄(Config.AirLock)으로 이 기체를 고정하면(서버 AirLockService.getLockersOf) 조종사 본인에게 빨간 문구와 이어지는 연속음이 나온다. 발사된 뒤에는 기존 미사일 접근 경고가 이어받는다(소리는 Order 가 작은 하나만).
+-- 지금 게임에 없는 것: 실속 경고(공중 최저 속도 MinFlightSpeed 아래로 안 내려가는 아케이드 비행이라 실속이 없다)는 만들지 않았다.
 -- 모든 수치는 "임시값"이다.
 
 return {
@@ -12,6 +13,7 @@ return {
 
 	-- 경고 종류. Order = 우선순위(작을수록 먼저·소리 우선), TextId = Config.Strings.AircraftWarning 의 문구 키, SoundId = 소리(빈 문자열 = 문구만),
 	-- Volume = 소리 크기(0~1), RepeatSeconds = 경고가 이어지는 동안 소리를 다시 내는 간격(0 이하 = 경고가 켜질 때 한 번만).
+	-- Looped = true 면 소리를 이어서 반복 재생한다(연속음 — 경고가 꺼지거나 다른 경고가 소리를 맡을 때까지. 소리를 다시 맡으면 처음부터 다시 이어 낸다). 없으면 한 번씩 낸다.
 	-- 같은 Order 가 둘 있으면 이름 순서로 정한다(시험이 Order 가 서로 다름을 확인한다).
 	Kinds = {
 		-- 기체를 쫓는 유도 미사일이 반경 안에 있다(서버 ProjectileService.getChasers 가 원천). 모든 항공기(전투기·폭격기·초계기·헬기).
@@ -23,10 +25,20 @@ return {
 			Volume = 0.8, -- 임시값
 			RepeatSeconds = 0.7, -- 임시값 (초)
 		},
+		-- (D-400) 적 전투기가 공중 표적 유도탄으로 이 기체를 고정했다(서버 AirLockService.getLockersOf 가 원천). 모든 항공기. 연속음.
+		LockOn = {
+			Enabled = true,
+			Order = 2, -- 임시값: 발사 뒤의 미사일 접근(1)보다 한 단계 낮다(발사 뒤에도 고정이 이어지면 소리는 미사일 접근이 맡고, 미사일이 사라지면 이 연속음이 다시 이어진다)
+			TextId = "LockOn",
+			SoundId = "", -- 사용자가 올린 소리 ID(assets_raw/sounds/warnings/LockOn.wav)
+			Volume = 0.8, -- 임시값
+			RepeatSeconds = 0, -- 임시값 (초): 반복 간격 없음(Looped 로 이어서 낸다)
+			Looped = true, -- 연속음
+		},
 		-- 지금 방향·속도로 계속 날면 곧 지면·구조물에 닿는다(클라이언트가 앞쪽 실제 지면 높이를 레이캐스트로 읽는다). 고정익(전투기·폭격기·초계기)만.
 		TerrainPullUp = {
 			Enabled = true,
-			Order = 2, -- 임시값
+			Order = 3, -- 임시값
 			TextId = "TerrainPullUp",
 			SoundId = "", -- 사용자가 올린 소리 ID(assets_raw/sounds/warnings/TerrainPullUp.wav)
 			Volume = 0.8, -- 임시값
@@ -35,7 +47,7 @@ return {
 		-- 기체 내구도(서버 Attribute VehicleHealth)가 최대의 Hull.HealthFraction 이하다. 모든 항공기.
 		HullDamage = {
 			Enabled = true,
-			Order = 3, -- 임시값
+			Order = 4, -- 임시값
 			TextId = "HullDamage",
 			SoundId = "", -- 사용자가 올린 소리 ID(assets_raw/sounds/warnings/HullDamage.wav)
 			Volume = 0.7, -- 임시값
@@ -44,7 +56,7 @@ return {
 		-- 플레어가 다 떨어졌다(서버 Attribute FlareCount = 0). 플레어를 쓰는 기종(전투기·폭격기)만. 켜지는 방식은 아래 FlareEmpty.Mode.
 		FlareEmpty = {
 			Enabled = true,
-			Order = 4, -- 임시값
+			Order = 5, -- 임시값
 			TextId = "FlareEmpty",
 			SoundId = "", -- 사용자가 올린 소리 ID(assets_raw/sounds/warnings/FlareEmpty.wav)
 			Volume = 0.7, -- 임시값
@@ -59,6 +71,13 @@ return {
 		ResendSeconds = 1, -- 임시값 (초): 경고가 이어지는 동안 이 간격마다 다시 알린다(클라이언트가 ExpireSeconds 로 만료시키므로 끊기지 않게)
 		ExpireSeconds = 2.5, -- 임시값 (초): 마지막 알림이 이 시간 넘게 오지 않으면 클라이언트가 경고를 끈다(네트워크 지연·서비스 중단에 켜진 채 남지 않게). ResendSeconds 보다 커야 한다
 		MaxCount = 99, -- 임시값 (발): 알림의 미사일 수 상한(이상한 값 방어)
+	},
+
+	-- 고정 경고(서버가 표적이 된 조종석 본인에게만 보낸다: 새 리모트 AircraftWarning.Lock, 서버 → 클라이언트). 켜짐 판단은 서버 Logic/AirLock 고정 상태(Locked)를 기준으로 한다(고정 중은 알리지 않는다).
+	Lock = {
+		ResendSeconds = 1, -- 임시값 (초): 경고가 이어지는 동안 이 간격마다 다시 알린다(클라이언트가 ExpireSeconds 로 만료시키므로 끊기지 않게)
+		ExpireSeconds = 2.5, -- 임시값 (초): 마지막 알림이 이 시간 넘게 오지 않으면 클라이언트가 경고를 끈다. ResendSeconds 보다 커야 한다
+		MaxCount = 99, -- 임시값 (명): 알림의 고정한 상대 수 상한(이상한 값 방어)
 	},
 
 	-- 지형 접근 풀업. 높이 지형(D-377)을 하드코딩된 고도로 보지 않고 앞쪽 지점마다 실제 지면 높이를 위에서 아래로 쏜 레이캐스트로 읽는다(지형·건물·나무 윗면, 수면은 무시).
@@ -105,7 +124,7 @@ return {
 		ScanStep = 2, -- 임시값 (px)
 		Anchor = { 0.5, 0.17 }, -- 임시값: 빈자리 탐색의 선호 위치(화면 비율). 가운데 위쪽
 		TextSize = 18, -- 임시값: 글자 최대 크기
-		MinTextSize = 9, -- 임시값: 글자 최소 크기(경고 4개가 한꺼번에 켜져 줄이 가장 길 때 이 크기까지 줄어든다)
+		MinTextSize = 9, -- 임시값: 글자 최소 크기(경고 5개가 한꺼번에 켜져 줄이 가장 길 때 이 크기까지 줄어든다)
 		Separator = " · ", -- 문구 사이 구분
 		TextColor = { 255, 60, 60 }, -- 임시값: 빨간 문구
 		StrokeColor = { 0, 0, 0 }, -- 임시값: 글자 테두리

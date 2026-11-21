@@ -33,6 +33,7 @@
 --   ConeAxisPitch          원뿔 축의 고각(도, 0 = 차체 정면, 음수 = 아래로 기울어짐). 방위는 항상 차체 정면
 --   고정 무기의 YawMin/YawMax/PitchMin/PitchMax 는 원뿔을 감싸는 상자 값이다(서버·클라이언트는 쓰지 않는다. 6b 정합 시험의 Mount 검사를 통과시키는 용도이며 aircraft_config.spec 이 원뿔과 맞는지 본다).
 --   PivotOffset 은 포구 기준점(기수 앞)이고 MuzzleLength 는 그 점에서 조준 방향으로 포구까지의 거리다. 탄속은 기체 최고 속도(Config.Aircraft.Stats)보다 충분히 빠르게(투사체는 기체 속도를 물려받지 않는다, D-166).
+--   AirLock                (D-400) 공중 표적 유도탄만: { TurnRate(도/초), Lifetime(초), PathRange(studs) } — 표적을 고정(Config.AirLock)하고 쏘면 이 선회 한도로 표적 쪽으로 방향을 튼다. Targeting 과 같은 이름의 칸이 같은 뜻이다
 --   Targeting.LaunchPath   유도·좌표 발사(차량의 발사 프로필이 없을 때)가 따르는 경로 이름(D-398): "Lofted" = 거리 비례 높이의 눈에 보이는 호(Config.FirePreparation.LaunchPaths.Lofted). 없으면 중력·선회만(전투기 미사일). 장비 확장 무기는 기본 무기의 Targeting 을 그대로 쓴다
 --   [Visual — 클라이언트 투사체 표시(회색·밝은색 단순 파트, 디자인 추측 금지)]
 --   VisualSize             { 너비, 높이, 길이 } 투사체 파트 크기
@@ -304,6 +305,47 @@ return {
 		VisualSize = { 0.6, 0.6, 3 }, -- 임시값 (studs)
 		VisualColor = { 215, 215, 220 }, -- 임시값
 		Caliber = 200, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
+	},
+	-- D-400 공중 표적 유도탄(전투기 슬롯 3, 기종별 탑재 수량은 Data/EquipmentRoster 의 AirToAir 가 MagazineSize 를 대신한다 — Equipment.extendConfig). 조준 원뿔 안의 적 항공기·항공형 괴수를
+	-- 고정(Config.AirLock·Logic/AirLock)한 채 쏘면 AirLock.TurnRate 로 표적 쪽으로 방향을 튼다(플레어가 끊는다). 고정하지 못했으면 일반 미사일처럼 앞으로 나간다(중력 처짐만).
+	-- 기존 Targeting(레이더·좌표 입력: 괴수용)은 없다 — 이 무기는 TargetingController 의 입력을 받지 않는다.
+	VWpn_AirToAir_T1 = {
+		AirLock = { TurnRate = 110, Lifetime = 14, PathRange = 3600 }, -- 임시값 (도/초, 초, studs): 고정 발사의 선회 한도·수명·경로 길이 상한(Targeting 의 같은 이름 칸과 같은 뜻)
+		FireMode = "Semi",
+		RoundsPerMinute = 30, -- 임시값 (2초 간격)
+		MagazineSize = 4, -- 임시값: 기종별 탑재 수량(Data/EquipmentRoster.AirToAir)이 확장 무기 ID 에서 이 값을 대신한다
+		ReserveAmmo = 0, -- 임시값: 예비탄 없음(탑재한 만큼만, 재장전 없음)
+		ReloadTime = 5, -- 임시값 (초)
+		EquipTime = 0.8, -- 임시값 (초)
+		Spread = 0.3, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0, -- 임시값 (도)
+		SpreadRecoverPerSecond = 1, -- 임시값 (도/초)
+		MaxSpread = 0.3, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 360, -- 임시값 (studs/초): 전투기 최고 속도 220 보다 빠르다
+			Gravity = 8, -- 임시값 (studs/초²): 미사일은 포물선(D-397, 군 Missile = Arc). 고정하지 못한 직접 발사만 처진다
+			Lifetime = 4, -- 임시값 (초): 고정하지 못한 직접 발사의 수명(고정 발사는 AirLock.Lifetime)
+			MaxRange = 1400, -- 임시값 (studs): 직접 발사의 사거리(고정 발사는 AirLock.PathRange)
+			ExplosionRadius = 12, -- 임시값 (studs)
+			ExplosionFullRadius = 3.5, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 1500, -- 임시값: 전투기(1200)·초계기(1450)·헬기(1500)를 한 발에, 폭격기(2000)를 두 발에 잡는다
+		},
+		Mount = {
+			PivotOffset = { 0, -1.2, -9.5 }, -- 임시값 (studs): 기수 앞 아래
+			MuzzleLength = 1.5, -- 임시값 (studs)
+			YawMin = -10, -- 임시값 (도): 원뿔을 감싸는 상자(쓰지 않음)
+			YawMax = 10, -- 임시값 (도)
+			PitchMin = -10, -- 임시값 (도)
+			PitchMax = 10, -- 임시값 (도)
+			ConeHalfAngle = 10, -- 임시값 (도)
+			ConeAxisPitch = 0, -- 임시값 (도)
+		},
+		VisualSize = { 0.5, 0.5, 2.6 }, -- 임시값 (studs)
+		VisualColor = { 215, 215, 220 }, -- 임시값
+		Caliber = 127, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
 	VWpn_RocketPod_T1 = {
 		Targeting = { Range = 800, Lifetime = 4, PathRange = 800 }, -- 임시값 (studs, 초): 좌표 사격만

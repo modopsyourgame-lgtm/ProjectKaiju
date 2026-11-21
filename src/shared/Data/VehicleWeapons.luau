@@ -20,6 +20,7 @@ return {
 		"VWpn_Missile_T1",
 		"VWpn_AutoCannon_T1",
 		"VWpn_AirMissile_T1",
+		"VWpn_AirToAir_T1",
 		"VWpn_RocketPod_T1",
 		"VWpn_ChainGun_T1",
 		"VWpn_NavalGun_T1",
@@ -79,6 +80,14 @@ return {
 			Turret = false,
 			Ammo = "GuidedMissile",
 		}, -- 전투기 미사일(장약 큰 로켓)
+		-- D-400 공중 표적 유도탄(전투기 슬롯 3, 기종별 탑재: Data/EquipmentRoster 의 AirToAir). 조준 원뿔 안의 적 항공기·항공형 괴수를 Logic/AirLock 으로 고정하고 쏘면 고정된 표적 쪽으로 방향을 튼다
+		VWpn_AirToAir_T1 = {
+			Class = "RocketLauncher",
+			Family = "Missile",
+			Kind = "Heavy",
+			Turret = false,
+			Ammo = "GuidedMissile",
+		},
 		VWpn_RocketPod_T1 = {
 			Class = "RocketLauncher",
 			Family = "Rocket",

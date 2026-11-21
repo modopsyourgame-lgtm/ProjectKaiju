@@ -260,17 +260,27 @@ return function(t)
 		)
 
 		t.test(
-			"입력 키: 모두 서로 다르고 표시 이름 표에 있으며 슬롯 키는 2개다(Space 하차 대신 Exit 키)",
+			"입력 키: 모두 서로 다르고 표시 이름 표에 있으며 슬롯 키는 3개다(3 = 공중 표적 유도탄, D-400. Space 하차 대신 Exit 키)",
 			function()
 				local keys = Aircraft.Client.Keys
 				local seen = {}
-				for _, name in { keys.Ascend, keys.Descend, keys.Exit, keys.CycleSlot, keys.Slot[1], keys.Slot[2] } do
+				for _, name in
+					{
+						keys.Ascend,
+						keys.Descend,
+						keys.Exit,
+						keys.CycleSlot,
+						keys.Slot[1],
+						keys.Slot[2],
+						keys.Slot[3],
+					}
+				do
 					t.expect(type(name)).toBe("string")
 					t.expect(seen[name]).toBeNil()
 					seen[name] = true
 					t.expect(type(Strings.Aircraft.KeyNames[name])).toBe("string")
 				end
-				t.expect(#keys.Slot).toBe(2)
+				t.expect(#keys.Slot).toBe(3)
 				t.expect(keys.Exit ~= Vehicle.Board.DriverKey).toBe(true)
 				t.expect(type(Aircraft.Client.SinkJumpKeys)).toBe("boolean")
 				t.expect(Aircraft.Client.SinkPriority >= 2000).toBe(true) -- 기본 조작 모듈(Medium 2000)보다 높게

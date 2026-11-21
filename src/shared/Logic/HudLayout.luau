@@ -80,6 +80,7 @@ export type Context = {
 	GunReticle: any?,
 	Flare: any?,
 	AircraftWarning: any?,
+	AirLock: any?,
 	FactionCount: number, -- Data/Factions.List 길이(MapLoadingState.otherHudRects 인자)
 	SlotCount: number, -- 전투 HUD 슬롯 바 칸 수(Config.Combat.MaxSlots)
 	ToastSlots: { Base: number, Build: number, Farm: number }, -- 토스트 동시 줄 수(Config.Base/Build/Farm.Client.MaxVisible)
@@ -113,6 +114,7 @@ HudLayout.GROUPS = {
 	GunFreeLook = { SafeInset = false }, -- 전차·자주포 모바일 '자유 시점' 버튼(터치 전용, D-393)
 	AircraftFlare = { SafeInset = false }, -- 전투기·폭격기 플레어 알약(PC)·버튼(터치): 남은 개수·재사용 대기를 글자로 보인다(D-394)
 	AircraftWarning = { SafeInset = false }, -- 항공기 경고 문구 목록(빨간 글자 줄 묶음, 입력 없음 — PC·터치 공통, D-395)
+	AirLock = { SafeInset = false }, -- 공중 표적 유도탄 고정 안내 글자 줄(탐색·고정 중·고정됨, 입력 없음 — PC·터치 공통, D-400)
 	BaseToast = { SafeInset = true },
 	BuildToast = { SafeInset = true },
 	FarmToast = { SafeInset = true },
@@ -153,6 +155,7 @@ function HudLayout.contextFor(config: any, mods: any): any
 		GunReticle = config.GunReticle,
 		Flare = config.Flare,
 		AircraftWarning = config.AircraftWarning,
+		AirLock = config.AirLock,
 		FactionCount = 1, -- 진영 선택 패널(FactionPanel)의 크기에만 영향 — 고정 HUD 목록은 FactionPanel 을 쓰지 않는다
 		SlotCount = if type(combat) == "table" and type(combat.MaxSlots) == "number" then combat.MaxSlots else 0,
 		ToastSlots = toastSlots,
@@ -975,6 +978,11 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 		-- 항공기 경고(D-395): 켜진 경고 문구를 한 줄에 모두 보이는 빨간 글자 줄 하나. 입력이 없는 글자라 Label 이고 PC·터치 모두 같은 자리 탐색이다
 		local c = ctx.AircraftWarning.Ui
 		control("AircraftWarning", "Text", c, c.Width, "Label")
+	end
+	if want.AirLock and ctx.AirLock then
+		-- 공중 표적 유도탄 고정 안내(D-400): 한 줄 글자. 입력이 없는 글자라 Label 이고 PC·터치 모두 같은 자리 탐색이다(항공기 경고 줄 바로 아래가 선호 위치)
+		local c = ctx.AirLock.Ui
+		control("AirLock", "Text", c, c.Width, "Label")
 	end
 	return builder.elements
 end

@@ -96,7 +96,7 @@ return {
 			Ascend = "Space", -- 임시값: 상승(헬기 = 고도 상승, 전투기 = 기수 올림. PC, 누르는 동안)
 			Descend = "LeftControl", -- 임시값: 하강(헬기 = 고도 하강, 전투기 = 기수 내림)
 			Exit = "X", -- 임시값: 하차(PC. SinkJumpKeys 가 켜져 있는 동안 Space 하차가 막히므로)
-			Slot = { "One", "Two" }, -- 임시값: 무기 슬롯 1·2 직접 선택(PC)
+			Slot = { "One", "Two", "Three" }, -- 임시값: 무기 슬롯 1·2·3 직접 선택(PC). 3 = 공중 표적 유도탄(전투기만, D-400 — 슬롯이 없는 기종은 눌러도 아무 일도 없다). 터치는 무기 전환 버튼이 세 슬롯을 돌린다
 			CycleSlot = "Q", -- 임시값: 다음 무기로(PC)
 		},
 		SinkJumpKeys = true, -- 임시값(불리언): 항공기 운전 중 Ascend·Descend 키를 ContextActionService 로 먹어 기본 점프(= 하차)를 막는다. 엔진에서 안 먹히면 Keys.Ascend 를 다른 키로 바꾼다(Studio 확인)

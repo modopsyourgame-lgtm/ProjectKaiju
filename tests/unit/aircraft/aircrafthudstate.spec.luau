@@ -171,9 +171,9 @@ return function(t)
 				local cfg = TableUtil.deepCopy(Aircraft)
 				cfg.Client.Keys.Ascend = "F5"
 				cfg.Client.Keys.Exit = "E"
-				cfg.Client.Keys.Slot = { "Three", "LeftShift" }
+				cfg.Client.Keys.Slot = { "Four", "LeftShift" } -- Four 는 KeyNames 에 없는 이름(그대로 표시), LeftShift 는 있는 이름
 				local vm = Hud.compute(input({ Cfg = cfg }))
-				expect(vm.HintText).toBe(string.format(S.HintFixedWing, "F5", "Ctrl", "E", "Three", "Shift"))
+				expect(vm.HintText).toBe(string.format(S.HintFixedWing, "F5", "Ctrl", "E", "Four", "Shift"))
 				expect(vm.ExitKey).toBe("E")
 			end
 		)

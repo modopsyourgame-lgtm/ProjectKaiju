@@ -1,7 +1,8 @@
 --!strict
 -- [도구 · 순수] 항공기 경고음(D-395) 합성기. 단순한 사인파·사각파 비프를 16-bit 모노 WAV 바이트로 만든다. 사람 목소리 없음. Roblox 와 파일을 모른다(문자열 바이트만 돌려준다).
 -- 같은 입력 = 같은 바이트(난수·시간 없음)라서 생성된 파일이 저장소와 같은지 시험이 비교한다(tests/unit/tools/warning_sounds.spec).
--- 경고마다 높이·박자가 다르다(귀로 구별): 미사일 = 높은 사각파 빠른 3연타, 지형 = 올라가는 사인파 스윕, 기체 손상 = 낮은 사각파 2연타, 플레어 소진 = 내려가는 두 음 차임.
+-- 경고마다 높이·박자가 다르다(귀로 구별): 미사일 = 높은 사각파 빠른 3연타, 지형 = 올라가는 사인파 스윕, 기체 손상 = 낮은 사각파 2연타, 플레어 소진 = 내려가는 두 음 차임,
+-- 락온(D-400) = 쉼 없이 이어지는 가운데 높이의 사인파 연속음(게임이 Sound.Looped 로 이어서 반복한다).
 -- 소리 이름은 Config.AircraftWarning.Kinds 의 종류 이름과 같다(파일 assets_raw/sounds/warnings/<이름>.wav — 시험이 둘이 일치함을 확인한다).
 -- 이 값들은 게임 수치가 아니라 소리 파일을 만드는 도구의 입력이다. 게임 안 볼륨·반복 간격은 Config.AircraftWarning.Kinds 가 정한다.
 
@@ -46,6 +47,10 @@ WarningTones.Tones = {
 	FlareEmpty = {
 		{ Kind = "tone", Seconds = 0.15, Freq = 1000, Wave = "sine" },
 		{ Kind = "tone", Seconds = 0.25, Freq = 700, Wave = "sine" },
+	},
+	-- 락온 경고(D-400): 1400 Hz 사인파 1.0초, 쉼 없음. 게임이 Sound.Looped 로 이어서 반복해 연속음이 된다(고정이 풀리거나 미사일 접근 경고가 소리를 가져갈 때까지). 구간 양끝의 4ms 페이드로 딸깍 소리는 없다.
+	LockOn = {
+		{ Kind = "tone", Seconds = 1.0, Freq = 1400, Wave = "sine" },
 	},
 } :: { [string]: { Segment } }
 

@@ -30,13 +30,13 @@
 | `InfantryRocket` | 직선 | 보병 로켓(군인 로켓 발사기, D-399) | `Wpn_Rocket_T1` |
 | `TankGun` | 직선 | 전차포 | `VWpn_TankCannon_T1` |
 | `Artillery` | 포물선 | 자주포(좌표 사격 곡사) | `VWpn_Artillery_T1` |
-| `Missile` | 포물선 | 미사일(유도·좌표 사격 포함) | `VWpn_Missile_T1` `VWpn_AirMissile_T1` `VWpn_ShipMissile_T1` |
+| `Missile` | 포물선 | 미사일(유도·좌표 사격 포함) | `VWpn_Missile_T1` `VWpn_AirMissile_T1` `VWpn_AirToAir_T1` `VWpn_ShipMissile_T1` |
 | `NavalGun` | 포물선 | 함포(좌표 사격 무기 군 — 지금은 직접 조준만 있다) | `VWpn_NavalGun_T1` `VWpn_HeavyNavalGun_T1` |
 | `AntiAirGun` | 규칙에 없음 — 현행 유지 | 방공포 | `AntiAir_Shell_T1` |
 | `Bomb` | 규칙에 없음 — 현행 유지 | 폭탄 | `VWpn_Bomb_T1` |
 | `Rocket` | 규칙에 없음 — 현행 유지 | 무유도 로켓 | `VWpn_RocketPod_T1` |
 
-### 모든 발사체 (기본 무기 22개 — 장비 확장 ID 는 기본 무기와 같은 군이다)
+### 모든 발사체 (기본 무기 23개 — 장비 확장 ID 는 기본 무기와 같은 군이다)
 
 | 무기 ID | 군 | 탄 종류 | 탄도 | 중력 (실제 값 ← 설정 필드) | 방식 | 유도·좌표 | 고각 범위 | 방향 결정 (화면 조준점 반영) | 서버 계산 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -47,6 +47,7 @@
 | `VWpn_Missile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_Missile_T1.Projectile.Gravity` | 투사체 | 유도 95°/초 · 좌표 사격 · 호 Lofted(꼭대기 = 거리의 15%) | -5~70° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_AutoCannon_T1` | 기관포 | Tracer_Cannon | 직선 | 0 ← `Config.VehicleWeapons.VWpn_AutoCannon_T1.Projectile.Gravity` | 투사체 | 무유도 | -6~6° (원뿔) | 화면 조준점으로 곧장 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_AirMissile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_AirMissile_T1.Projectile.Gravity` | 투사체 | 유도 105°/초 · 좌표 사격 | -10~10° (원뿔) | 화면 조준점에 닿는 낮은 호의 고각 → 기수 원뿔 안으로 자름(고정 무장) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
+| `VWpn_AirToAir_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_AirToAir_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~10° (원뿔) | 화면 조준점에 닿는 낮은 호의 고각 → 기수 원뿔 안으로 자름(고정 무장) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_RocketPod_T1` | 무유도 로켓 | Rocket | 규칙에 없음 — 현행 유지 | 12 ← `Config.VehicleWeapons.VWpn_RocketPod_T1.Projectile.Gravity` | 투사체 | 좌표 사격 | -32~8° (원뿔) | 화면 조준점 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_ChainGun_T1` | 기관포 | Tracer_Cannon | 직선 | 0 ← `Config.VehicleWeapons.VWpn_ChainGun_T1.Projectile.Gravity` | 투사체 | 무유도 | -28~8° (원뿔) | 화면 조준점으로 곧장 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_NavalGun_T1` | 함포(좌표 사격 무기 군 — 지금은 직접 조준만 있다) | Shell | 포물선 | 40 ← `Config.VehicleWeapons.VWpn_NavalGun_T1.Projectile.Gravity` | 투사체 | 무유도 | -5~40° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
@@ -196,6 +197,20 @@ D-397 의 유도 미사일 호(중력 처짐)는 약 1.5 studs 라 눈에 안 �
 | 키·모바일 | **새 키·버튼 없음**: 발사는 기존 발사 버튼, 무기 바꾸기는 기존 슬롯 키(2)·휠·모바일 무기 전환 버튼·슬롯 막대 |
 
 시험: `rocket_config.spec`(정합·균형·외형·상점 21)·`rocket_server_sim.spec`(서버 17)·`client_rocket_sim.spec`(클라이언트 7)·`rocket_mutation.spec`(변이 15).
+
+## 11. 공중 표적 유도탄 (D-400, 2026-11-21)
+
+`VWpn_AirToAir_T1`(전투기 슬롯 3): `GuidedMissile` 군(**포물선**) — 표 §2 에 한 줄로 자동으로 들어 있다. 고정하지 못한 직접 발사는 이 군의 중력(`Projectile.Gravity` 8)이 걸려 약하게 처진다(고정 발사가 아닌 경우의 규칙이라 다른 미사일과 같다). **고정 발사는 표적을 쫓는다**: 서버가 `AirLockService.lockedTarget` 의 표적을 `HomingTarget` 으로 넘기고, 투사체는 `AirLock.TurnRate`(초당 110°) 한도로 표적 쪽으로 방향을 튼다(기존 `ProjectileService` 의 차량·괴수 유도 — 매 스텝 `Projectile.steer`, 스텝이 끝나면 `Projectile.droop`).
+
+| 항목 | 값 |
+|---|---|
+| 발사 | 서버 `VehicleWeaponService.onFire` — 고정 표적이 있으면 유도 투사체(`HomingTurnRate`·`Lifetime 14`·`MaxRange 3600`·`ServerVisual`), 없으면 일반 직접 발사(`Lifetime 4`·`MaxRange 1400`). 클라이언트는 슬롯·방향·시각·번호만 보낸다(표적은 보낼 수 없다) |
+| 탄속·피해(전부 임시값, `Config.VehicleWeapons.VWpn_AirToAir_T1`) | 탄속 360 studs/초(전투기 최고 220 보다 빠름) · 폭발 반경 12(전량 3.5·가장자리 25%) · 피해 1500 · 분당 30발 · 예비탄 없음 · 탑재 수량 = 기종별(`Data/EquipmentRoster.AirToAir`, 4 또는 6) |
+| 표적 거리 | 고정 `Config.AirLock.Range` 2200 · 유지 `KeepRange` 2500 · 경로 길이 상한 `AirLock.PathRange` 3600 |
+| 대공 관점의 균형 | 1발 피해 1500: 전투기(1200) 1발 · 초계기(1450) 1발 · 헬기(1500) 1발 · 폭격기(2000) 2발(`docs/BALANCE_TTK.md`) |
+| 플레어 | 기존 `FlareService`(`Config.Flare.Effect.BreakChance`)가 이 유도를 확률로 끊는다(`getChasers`·`diverge`) |
+
+시험: `airlock_service_sim.spec`(서버 34 — 발사 요청의 표적·선회·수명·경로 길이, 표적이 비켜도 맞힘 / 고정 못 하면 빗나감, 플레어 차단)·`airlock_server_mutation.spec`(변이 28)·`ballistics_rules.spec`(규칙표·무기 23개).
 
 ## 8. 시험·도구
 

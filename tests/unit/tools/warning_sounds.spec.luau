@@ -115,6 +115,25 @@ return function(t)
 	end)
 
 	t.describe("경고마다 소리가 다르다(높이·박자)", function()
+		t.test(
+			"락온(D-400)은 쉼 없이 이어지는 사인파 연속음이다: 약 1400 Hz, 1초, 100 샘플 넘는 무음이 없다",
+			function()
+				local samples = samplesOf(WarningTones.generate("LockOn"))
+				expect(#samples).toBe(22050) -- 정확히 1.0초
+				local longestSilence, run = 0, 0
+				for _, sample in samples do
+					run = if sample == 0 then run + 1 else 0
+					longestSilence = math.max(longestSilence, run)
+				end
+				expect(longestSilence < 100).toBe(true) -- 쉼이 없다(영점 통과 때의 짧은 0 만)
+				local hertz = zeroCrossings(samples) / 2 -- 1초짜리라 영점 통과 수 / 2 = 주파수
+				expect(hertz > 1300 and hertz < 1500).toBe(true)
+				-- Looped 로 이어 붙이는 소리라서 설정도 연속음이다
+				expect(CONFIG.Kinds.LockOn.Looped).toBe(true)
+				expect(CONFIG.Kinds.LockOn.RepeatSeconds).toBe(0)
+			end
+		)
+
 		t.test("파일 내용이 서로 모두 다르다", function()
 			local seen = {}
 			for _, name in kindNames() do
@@ -179,6 +198,7 @@ return function(t)
 				expect(bursts("HullDamage")).toBe(2)
 				expect(bursts("TerrainPullUp")).toBe(1)
 				expect(bursts("FlareEmpty")).toBe(1)
+				expect(bursts("LockOn")).toBe(1) -- 락온(D-400): 쉼 없이 이어지는 연속음
 				expect(zeroCrossings(samplesOf(WarningTones.generate("MissileApproach"))) > 0).toBe(true)
 			end
 		)

@@ -53,6 +53,7 @@ function HudCtx.new(t, options)
 		GunReticle = t.load("shared/Config/GunReticle"),
 		Flare = t.load("shared/Config/Flare"),
 		AircraftWarning = t.load("shared/Config/AircraftWarning"),
+		AirLock = t.load("shared/Config/AirLock"),
 		Quality = t.load("shared/Config/Quality"),
 		Combat = t.load("shared/Config/Combat"),
 		Base = t.load("shared/Config/Base"),

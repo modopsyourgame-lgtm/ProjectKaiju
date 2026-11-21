@@ -21,6 +21,7 @@ return {
 		"VWpn_AutoCannon_T1",
 		"VWpn_AirMissile_T1",
 		"VWpn_AirToAir_T1",
+		"VWpn_SurfaceToAir_T1",
 		"VWpn_RocketPod_T1",
 		"VWpn_ChainGun_T1",
 		"VWpn_NavalGun_T1",
@@ -86,6 +87,14 @@ return {
 			Family = "Missile",
 			Kind = "Heavy",
 			Turret = false,
+			Ammo = "GuidedMissile",
+		},
+		-- D-401 지대공 유도탄(지상 발사차 Patriot·S-400 슬롯 2, 기종별 탑재: Data/EquipmentRoster 의 AirToAir). 포탑(발사관) 조준 방향 원뿔 안의 적 항공기·항공형 괴수를 고정하고 쏘면 표적 쪽으로 방향을 튼다. 포탑 무기다
+		VWpn_SurfaceToAir_T1 = {
+			Class = "RocketLauncher",
+			Family = "Missile",
+			Kind = "Heavy",
+			Turret = true,
 			Ammo = "GuidedMissile",
 		},
 		VWpn_RocketPod_T1 = {

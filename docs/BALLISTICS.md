@@ -30,13 +30,13 @@
 | `InfantryRocket` | 직선 | 보병 로켓(군인 로켓 발사기, D-399) | `Wpn_Rocket_T1` |
 | `TankGun` | 직선 | 전차포 | `VWpn_TankCannon_T1` |
 | `Artillery` | 포물선 | 자주포(좌표 사격 곡사) | `VWpn_Artillery_T1` |
-| `Missile` | 포물선 | 미사일(유도·좌표 사격 포함) | `VWpn_Missile_T1` `VWpn_AirMissile_T1` `VWpn_AirToAir_T1` `VWpn_ShipMissile_T1` |
+| `Missile` | 포물선 | 미사일(유도·좌표 사격 포함) | `VWpn_Missile_T1` `VWpn_AirMissile_T1` `VWpn_AirToAir_T1` `VWpn_SurfaceToAir_T1` `VWpn_ShipMissile_T1` |
 | `NavalGun` | 포물선 | 함포(좌표 사격 무기 군 — 지금은 직접 조준만 있다) | `VWpn_NavalGun_T1` `VWpn_HeavyNavalGun_T1` |
 | `AntiAirGun` | 규칙에 없음 — 현행 유지 | 방공포 | `AntiAir_Shell_T1` |
 | `Bomb` | 규칙에 없음 — 현행 유지 | 폭탄 | `VWpn_Bomb_T1` |
 | `Rocket` | 규칙에 없음 — 현행 유지 | 무유도 로켓 | `VWpn_RocketPod_T1` |
 
-### 모든 발사체 (기본 무기 23개 — 장비 확장 ID 는 기본 무기와 같은 군이다)
+### 모든 발사체 (기본 무기 24개 — 장비 확장 ID 는 기본 무기와 같은 군이다)
 
 | 무기 ID | 군 | 탄 종류 | 탄도 | 중력 (실제 값 ← 설정 필드) | 방식 | 유도·좌표 | 고각 범위 | 방향 결정 (화면 조준점 반영) | 서버 계산 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -48,6 +48,7 @@
 | `VWpn_AutoCannon_T1` | 기관포 | Tracer_Cannon | 직선 | 0 ← `Config.VehicleWeapons.VWpn_AutoCannon_T1.Projectile.Gravity` | 투사체 | 무유도 | -6~6° (원뿔) | 화면 조준점으로 곧장 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_AirMissile_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_AirMissile_T1.Projectile.Gravity` | 투사체 | 유도 105°/초 · 좌표 사격 | -10~10° (원뿔) | 화면 조준점에 닿는 낮은 호의 고각 → 기수 원뿔 안으로 자름(고정 무장) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_AirToAir_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_AirToAir_T1.Projectile.Gravity` | 투사체 | 무유도 | -10~10° (원뿔) | 화면 조준점에 닿는 낮은 호의 고각 → 기수 원뿔 안으로 자름(고정 무장) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
+| `VWpn_SurfaceToAir_T1` | 미사일(유도·좌표 사격 포함) | GuidedMissile | 포물선 | 8 ← `Config.VehicleWeapons.VWpn_SurfaceToAir_T1.Projectile.Gravity` | 투사체 | 무유도 | -5~70° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |
 | `VWpn_RocketPod_T1` | 무유도 로켓 | Rocket | 규칙에 없음 — 현행 유지 | 12 ← `Config.VehicleWeapons.VWpn_RocketPod_T1.Projectile.Gravity` | 투사체 | 좌표 사격 | -32~8° (원뿔) | 화면 조준점 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_ChainGun_T1` | 기관포 | Tracer_Cannon | 직선 | 0 ← `Config.VehicleWeapons.VWpn_ChainGun_T1.Projectile.Gravity` | 투사체 | 무유도 | -28~8° (원뿔) | 화면 조준점으로 곧장 → 기수 원뿔 안으로 자름(고정 무장 — 원뿔 밖은 기체 조종) · 서버도 같은 원뿔로 자름 | VehicleWeaponService → ProjectileService |
 | `VWpn_NavalGun_T1` | 함포(좌표 사격 무기 군 — 지금은 직접 조준만 있다) | Shell | 포물선 | 40 ← `Config.VehicleWeapons.VWpn_NavalGun_T1.Projectile.Gravity` | 투사체 | 무유도 | -5~40° (포탑) | 화면 조준점에 닿는 낮은 호의 고각(중력 보정) → 포탑 한계로 자름 · 서버도 같은 한계로 자르고 회전 속도로 따라감 | VehicleWeaponService → ProjectileService |

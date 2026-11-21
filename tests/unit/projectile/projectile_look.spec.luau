@@ -59,7 +59,7 @@ return function(t)
 			"모든 차량 무기(중화기·거치 무기)가 Look 에 정의된 탄 종류와 구경을 가진다",
 			function()
 				local ids = allWeaponIds()
-				expect(#ids).toBe(17) -- 중화기 13(D-400 공중 표적 유도탄 포함) + 거치 무기 4
+				expect(#ids).toBe(18) -- 중화기 14(D-400 공중 표적 유도탄·D-401 지대공 유도탄 포함) + 거치 무기 4
 				for _, id in ids do
 					local info = VehicleWeaponData.Info[id]
 					local ammo = ProjectileLook.ammoOf(info)

@@ -826,8 +826,10 @@ local function onFire(
 	local guidedPosition = if target and targeting and targeting.TurnRate and not homingTarget then target else nil
 	-- D-398: 유도·좌표 발사의 경로 = 발사 프로필(순항·탄도)이 있으면 그것, 없으면 무기의 Targeting.LaunchPath("Lofted" = 거리 비례 높이의 눈에 보이는 호). 경로가 있으면 위치는 경로식이 정하므로 중력을 주지 않는다.
 	local guided = homingTarget ~= nil or guidedPosition ~= nil
-	local launchPath: string? = if launchProfile
-		then launchProfile.Path
+	-- D-401: 공중 표적 유도탄(AirLock)은 발사 프로필이 있어도(지상 발사차 Patriot 경사·S-400 수직) 순항·탄도 경로를 쓰지 않는다 — 발사관 방향으로 나간 뒤 AirLock.TurnRate 로 표적 쪽으로 방향을 튼다.
+	local launchPath: string? = if airLockCfg ~= nil
+		then nil
+		elseif launchProfile then launchProfile.Path
 		elseif guided and targeting ~= nil then targeting.LaunchPath
 		else nil
 	local lofted = guided and launchPath == "Lofted"
@@ -913,7 +915,7 @@ local function onFire(
 			elseif homingTarget or guidedPosition then targeting.TurnRate
 			else nil,
 		LaunchPath = if guided then launchPath else nil,
-		VerticalLaunch = if launchProfile then launchProfile.Mode == "Vertical" else nil,
+		VerticalLaunch = if launchProfile ~= nil and airLockCfg == nil then launchProfile.Mode == "Vertical" else nil,
 		Explosion = spec.Explosion,
 		IgnoreInstances = ignore,
 		FireSeq = seq,

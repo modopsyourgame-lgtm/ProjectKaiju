@@ -7,7 +7,8 @@
 -- [핵심 불변식]
 --   - 클라이언트는 "공중 표적 유도탄을 골랐다/해제했다"(AirLock.Select, boolean 하나)만 보낸다. 어떤 표적을 고정할지·고정됐는지·시간은 전부 서버가 정한다(표적·위치·시간을 보낼 수 없다).
 --     선택 알림은 Config.AirLock.SelectExpireSeconds 안에 갱신되지 않으면 서버가 스스로 끈다(클라이언트가 끊겨도 고정이 남지 않는다).
---   - 고정은 운전석의 살아 있는 항공기 운전자가 공중 표적 유도탄 슬롯(Config.VehicleWeapons[무기].AirLock 이 있는 무기)을 싣고 탄이 남아 있을 때만 계산한다.
+--   - 고정은 운전석의 살아 있는 운전자(전투기, D-401: 지상 발사차 Patriot·S-400)가 공중 표적 유도탄 슬롯(Config.VehicleWeapons[무기].AirLock 이 있는 무기)을 싣고 탄이 남아 있을 때만 계산한다.
+--     고정 조건은 Config.AirLock 에 무기 설정의 AirLock 표 값을 덮어쓴 것(Logic/AirLock.configFor)이다. 원뿔 축은 포탑 무기(지상 발사차)면 포탑(발사관) 조준 방향(Attr TurretYaw/TurretPitch), 아니면 기수(차체 앞)다.
 --   - 표적 후보 = 사람이 조종하는 적 항공기(Class Air 운전석의 살아 있는 플레이어 + 살아 있는 기체) + 비행 중인(MonsterFlying) 살아 있는 항공형 괴수. 아군·같은 클랜 판정은 기존 피아 규칙
 --     RelationService.canDamage(조종사, 표적 주인) 그대로다(아군·같은 클랜은 후보가 아니다). 자기 기체는 후보가 아니다.
 --   - 발사(VehicleWeaponService.onFire)는 lockedTarget(기체)로 고정된 표적을 읽어 투사체의 HomingTarget 으로 넘긴다. 표적이 된 쪽의 경고(AircraftWarningService)는 getLockersOf(표적)로 읽는다.
@@ -22,6 +23,8 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local AirLock = require(Shared:WaitForChild("Logic"):WaitForChild("AirLock"))
+local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
+local VehicleWeaponsData = require(Shared:WaitForChild("EquipmentData")).Weapons
 local Util = Shared:WaitForChild("Util")
 local Janitor = require(Util:WaitForChild("Janitor"))
 local Signal = require(Util:WaitForChild("Signal"))
@@ -38,6 +41,7 @@ type Record = {
 	Target: Model?,
 	LastSentAt: number,
 	LastPhase: string,
+	LockSeconds: number, -- 이 조종사가 쓰는 무기의 고정 시간(알림에 실어 화면의 진행률을 맞춘다)
 }
 
 local AirLockService = {}
@@ -92,8 +96,8 @@ function AirLockService.getState(player: Player): AirLock.State?
 	return if record ~= nil then table.clone(record.State) else nil
 end
 
--- 운전석 운전자의 항공기. 걷는 중·승객석·좌석 없음·항공기가 아니면 nil.
-local function pilotVehicleOf(player: Player): (Model?, Humanoid?)
+-- 운전석 운전자의 차량. 걷는 중·승객석·좌석 없음이면 nil. requireAir 이면 항공기만(표적 후보용 — 고정을 거는 쪽은 D-401 부터 지상 발사차도 된다).
+local function pilotVehicleOf(player: Player, requireAir: boolean?): (Model?, Humanoid?)
 	local character = player.Character
 	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
 	local vehicleService = services.VehicleService
@@ -106,7 +110,7 @@ local function pilotVehicleOf(player: Player): (Model?, Humanoid?)
 		return nil, humanoid
 	end
 	local info = vehicleService.getVehicleInfo(vehicle)
-	if info == nil or info.Class ~= CLASS_AIR then
+	if info == nil or (requireAir == true and info.Class ~= CLASS_AIR) then
 		return nil, humanoid
 	end
 	for _, entry in vehicleService.getSeats(vehicle) do
@@ -117,27 +121,40 @@ local function pilotVehicleOf(player: Player): (Model?, Humanoid?)
 	return nil, humanoid
 end
 
--- 이 항공기가 공중 표적 유도탄을 싣고 아직 탄이 남았는가(Config.VehicleWeapons[무기].AirLock 이 있는 슬롯)
-local function hasAirLockAmmo(vehicle: Model): boolean
+-- 이 차량이 공중 표적 유도탄을 싣고 아직 탄이 남았는가(Config.VehicleWeapons[무기].AirLock 이 있는 슬롯). 있으면 (무기 ID, 무기 설정).
+local function airLockWeaponOf(vehicle: Model): (string?, any?)
 	local weaponService = services.VehicleWeaponService
 	if weaponService == nil then
-		return false
+		return nil, nil
 	end
 	local views = weaponService.getWeaponState(vehicle)
 	if views == nil then
-		return false
+		return nil, nil
 	end
 	for _, view in views do
 		local cfg = (Config.VehicleWeapons :: any)[view.WeaponId]
 		if type(cfg) == "table" and cfg.AirLock ~= nil and (view.Mag > 0 or view.Reserve > 0) then
-			return true
+			return view.WeaponId, cfg
 		end
 	end
-	return false
+	return nil, nil
 end
 
--- 조종사가 지금 계산 대상인가: 접속 중·운전석 항공기 운전자·살아 있음·같은 기체·진영(군)·탄 남음
-local function validPilot(player: Player, record: Record): (boolean, Model?)
+-- 원뿔의 축(월드 방향): 포탑 무기(지상 발사차)는 포탑(발사관) 조준 방향 — 차체 기준 TurretYaw/TurretPitch(서버가 Vehicle.Aim 을 가동 범위로 잘라 쓴 값) —, 그 밖(전투기)은 기수.
+local function lockForward(vehicle: Model, primary: BasePart, weaponId: string): Vector3
+	local info = (VehicleWeaponsData.Info :: any)[weaponId]
+	if info ~= nil and info.Turret == true then
+		local yaw = vehicle:GetAttribute(Names.Attr.TurretYaw)
+		local pitch = vehicle:GetAttribute(Names.Attr.TurretPitch)
+		local local3 =
+			VehicleWeapon.dirOf(if type(yaw) == "number" then yaw else 0, if type(pitch) == "number" then pitch else 0)
+		return primary.CFrame:VectorToWorldSpace(Vector3.new(local3.x, local3.y, local3.z))
+	end
+	return primary.CFrame.LookVector
+end
+
+-- 조종사가 지금 계산 대상인가: 접속 중·운전석 운전자·살아 있음·같은 차량·진영(군)·탄 남음. 맞으면 (true, 차량, 무기 ID, 무기 설정).
+local function validPilot(player: Player, record: Record): (boolean, Model?, string?, any?)
 	if player.Parent ~= Players then
 		return false, nil
 	end
@@ -158,10 +175,11 @@ local function validPilot(player: Player, record: Record): (boolean, Model?)
 	if factionService ~= nil and factionService.getFaction(player) ~= Names.Faction.Military then
 		return false, nil
 	end
-	if not hasAirLockAmmo(vehicle) then
+	local weaponId, weaponCfg = airLockWeaponOf(vehicle)
+	if weaponId == nil then
 		return false, nil
 	end
-	return true, vehicle
+	return true, vehicle, weaponId, weaponCfg
 end
 
 type Target = { Model: Model, Owner: Player, Position: Vector3 }
@@ -180,7 +198,7 @@ local function collectTargets(): { Target }
 					table.insert(targets, { Model = character, Owner = other, Position = (root :: BasePart).Position })
 				end
 			else
-				local vehicle, _ = pilotVehicleOf(other)
+				local vehicle, _ = pilotVehicleOf(other, true)
 				local info = if vehicle ~= nil and vehicleService ~= nil
 					then vehicleService.getVehicleInfo(vehicle)
 					else nil
@@ -228,7 +246,7 @@ local function send(player: Player, record: Record, phase: string, now: number)
 		Phase = phase,
 		Target = record.Target,
 		Since = record.State.Since,
-		LockSeconds = Config.AirLock.LockSeconds,
+		LockSeconds = record.LockSeconds,
 		ServerTime = now,
 	})
 	record.LastSentAt = now
@@ -283,6 +301,7 @@ local function onSelect(player: Player, on: boolean)
 			Target = nil,
 			LastSentAt = -math.huge,
 			LastPhase = AirLock.Phase.None,
+			LockSeconds = Config.AirLock.LockSeconds,
 		}
 		counters.Selected += 1
 	else
@@ -298,8 +317,13 @@ local function scan()
 	local now = serverNow()
 	local targets: { Target }? = nil
 	for player, record in table.clone(records) do
-		local ok, vehicle = validPilot(player, record)
-		if not ok or vehicle == nil or now - record.SelectedAt > Config.AirLock.SelectExpireSeconds then
+		local ok, vehicle, weaponId, weaponCfg = validPilot(player, record)
+		if
+			not ok
+			or vehicle == nil
+			or weaponId == nil
+			or now - record.SelectedAt > Config.AirLock.SelectExpireSeconds
+		then
 			release(player, true)
 			continue
 		end
@@ -308,11 +332,13 @@ local function scan()
 		end
 		local primary = vehicle.PrimaryPart :: BasePart
 		local candidates, byId = candidatesFor(player, vehicle, primary.Position, targets :: { Target })
-		local state, result = AirLock.step(Config.AirLock, record.State, {
+		local lockCfg = AirLock.configFor(Config.AirLock, if weaponCfg ~= nil then weaponCfg.AirLock else nil)
+		record.LockSeconds = lockCfg.LockSeconds
+		local state, result = AirLock.step(lockCfg, record.State, {
 			Now = now,
 			Selected = true,
 			Origin = toVec(primary.Position),
-			Forward = toVec(primary.CFrame.LookVector),
+			Forward = toVec(lockForward(vehicle, primary, weaponId)),
 			Candidates = candidates,
 		})
 		record.State = state

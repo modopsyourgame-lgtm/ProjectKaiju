@@ -440,6 +440,18 @@ TouchActions.List = {
 			Marker = "FreeLookButton",
 		},
 	},
+	-- 지상 발사차 무기 전환(D-401): PC 키 Config.GroundWeaponSwitch.Key(Q) = 모바일 '무기 전환' 버튼(슬롯이 둘 이상인 지상 차량 운전석에서만)
+	{
+		Id = "VehicleWeapon.Switch",
+		Context = "Vehicle",
+		Pc = { Kind = "Key", ConfigPath = "GroundWeaponSwitch.Key" },
+		Touch = {
+			Kind = "Button",
+			Element = "GroundSwitch.Switch",
+			Source = "src/client/Ui/GroundWeaponSwitchView.luau",
+			Marker = "GroundSwitchButton",
+		},
+	},
 	-- 전투기·폭격기 플레어(D-394): PC 키 Config.Flare.Key(C) = 모바일 '플레어' 버튼(남은 개수·재사용 대기 글자 포함, 같은 요소가 PC 에서는 알약)
 	{
 		Id = "Aircraft.Flare",

@@ -8,7 +8,7 @@ export type Entry = {
 	Base: string,
 	Name: string,
 	Appearance: string?,
-	AirToAir: number?, -- D-400: 전투기가 싣는 공중 표적 유도탄 수량(없으면 싣지 않는다)
+	AirToAir: number?, -- D-400·D-401: 전투기·지상 발사차(Launcher)가 싣는 공중 표적 유도탄 수량(없으면 싣지 않는다)
 	SpeedKmh: number?, -- D-383: 그 기종의 실제 최고 속도(km/h). 없으면 기본 기체 속도 × 단계 배율(Config.Equipment.Speed·ShipSpeed)을 쓴다
 }
 export type Hull = {
@@ -269,16 +269,26 @@ end
 -- D-400 공중 표적 유도탄(Names.VehicleWeapon.AirToAir 와 같은 값 — 순수 모듈은 Names 를 require 할 수 없어서 따로 두고 시험이 같은지 검사한다)
 Equipment.AirToAirWeapon = "VWpn_AirToAir_T1"
 
--- 기종별 수량이 다른 무장이라 확장 ID 의 끝 숫자가 단계(Tier)가 아니라 탑재 수량이다: VWpn_AirToAir_T1_Fighter_4 = 4발. 같은 수량의 기종은 같은 설정을 쓴다.
-local function airToAirKey(entry: Entry): string
-	return string.format("%s_%s_%d", Equipment.AirToAirWeapon, entry.Group, entry.AirToAir :: number)
+-- D-401 지상 발사차의 공중 표적 유도탄(Names.VehicleWeapon.SurfaceToAir 와 같은 값). 발사차(Launcher 묶음) 기종은 전투기용 대신 이 기본 무기를 쓴다.
+Equipment.SurfaceToAirWeapon = "VWpn_SurfaceToAir_T1"
+
+-- 공중 표적 유도탄의 기본 무기 ID: 전투기 = VWpn_AirToAir_T1, 지상 발사차 = VWpn_SurfaceToAir_T1. 다른 묶음은 싣지 않는다(nil).
+function Equipment.airToAirBase(entry: Entry): string?
+	if entry.Group == "Fighter" then
+		return Equipment.AirToAirWeapon
+	elseif entry.Group == "Launcher" then
+		return Equipment.SurfaceToAirWeapon
+	end
+	return nil
 end
 
+-- 기종별 수량이 다른 무장이라 확장 ID 의 끝 숫자가 단계(Tier)가 아니라 탑재 수량이다: VWpn_AirToAir_T1_Fighter_4 = 4발, VWpn_SurfaceToAir_T1_Launcher_4 = 4발. 같은 수량의 기종은 같은 설정을 쓴다.
 function Equipment.airToAirKey(entry: Entry): string?
-	if entry.AirToAir == nil or entry.AirToAir < 1 or entry.AirToAir ~= math.floor(entry.AirToAir) then
+	local base = Equipment.airToAirBase(entry)
+	if base == nil or entry.AirToAir == nil or entry.AirToAir < 1 or entry.AirToAir ~= math.floor(entry.AirToAir) then
 		return nil
 	end
-	return airToAirKey(entry)
+	return string.format("%s_%s_%d", base, entry.Group, entry.AirToAir)
 end
 
 function Equipment.extendConfig(config: any, roster: { Entry }, vehicles: any)
@@ -330,15 +340,15 @@ function Equipment.extendConfig(config: any, roster: { Entry }, vehicles: any)
 				config.Strings.VehicleWeapon.Names[key] = config.Strings.VehicleWeapon.Names[slot.WeaponId]
 			end
 		end
-		local airKey = Equipment.airToAirKey(entry)
-		if airKey ~= nil and config.VehicleWeapons[airKey] == nil then
-			-- D-400: 공중 표적 유도탄은 기종별 수량이 탄창이다(탑재한 만큼만, 예비탄 없음). 단계별 피해 배율은 적용하지 않는다(키가 수량이라 같은 수량의 기종이 한 설정을 쓴다)
-			local weapon = table.clone(config.VehicleWeapons[Equipment.AirToAirWeapon])
+		local airKey, airBase = Equipment.airToAirKey(entry), Equipment.airToAirBase(entry)
+		if airKey ~= nil and airBase ~= nil and config.VehicleWeapons[airKey] == nil then
+			-- D-400·D-401: 공중 표적 유도탄은 기종별 수량이 탄창이다(탑재한 만큼만, 예비탄 없음). 단계별 피해 배율은 적용하지 않는다(키가 수량이라 같은 수량의 기종이 한 설정을 쓴다)
+			local weapon = table.clone(config.VehicleWeapons[airBase])
 			weapon.Projectile = table.clone(weapon.Projectile)
 			weapon.MagazineSize = entry.AirToAir :: number
 			weapon.ReserveAmmo = 0
 			config.VehicleWeapons[airKey] = weapon
-			config.Strings.VehicleWeapon.Names[airKey] = config.Strings.VehicleWeapon.Names[Equipment.AirToAirWeapon]
+			config.Strings.VehicleWeapon.Names[airKey] = config.Strings.VehicleWeapon.Names[airBase]
 		end
 	end
 end
@@ -471,13 +481,13 @@ function Equipment.registries(
 					end
 					table.insert(slots, { Slot = slot.Slot, WeaponId = key })
 				end
-				local airKey = Equipment.airToAirKey(entry)
-				if airKey ~= nil and info.Class == "Air" then
+				local airKey, airBase = Equipment.airToAirKey(entry), Equipment.airToAirBase(entry)
+				if airKey ~= nil and airBase ~= nil and (info.Class == "Air" or info.Class == "Ground") then
 					if weapons.Info[airKey] == nil then
-						weapons.Info[airKey] = baseWeapons.Info[Equipment.AirToAirWeapon]
+						weapons.Info[airKey] = baseWeapons.Info[airBase]
 						table.insert(weapons.List, airKey)
 					end
-					table.insert(slots, { Slot = #slots + 1, WeaponId = airKey }) -- D-400: 슬롯 3
+					table.insert(slots, { Slot = #slots + 1, WeaponId = airKey }) -- D-400: 전투기 슬롯 3, D-401: 지상 발사차 슬롯 2
 				end
 				info.Weapons = slots
 			end

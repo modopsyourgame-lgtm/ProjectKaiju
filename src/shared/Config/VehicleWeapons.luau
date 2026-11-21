@@ -347,6 +347,54 @@ return {
 		VisualColor = { 215, 215, 220 }, -- 임시값
 		Caliber = 127, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
 	},
+	-- D-401 지대공 유도탄(지상 발사차 Patriot·S-400 슬롯 2, 기종별 탑재 수량은 Data/EquipmentRoster 의 AirToAir 가 MagazineSize 를 대신한다 — Equipment.extendConfig). 전투기 공중 표적 유도탄(VWpn_AirToAir_T1)과 같은
+	-- 고정 규칙(Logic/AirLock·Services/AirLockService)을 쓰되, 원뿔 축이 차체 앞이 아니라 포탑(발사관) 조준 방향(Attr TurretYaw/TurretPitch)이고 AirLock 표의 고정 거리·유도 선회 값이 전투기와 다르다:
+	-- 사거리는 더 길고(3200 > 2200) 선회는 더 느리다(80 < 110 도/초). AirLock 표에 없는 칸(원뿔 각·고정 시간 …)은 Config.AirLock 의 값을 쓴다. 고정하지 못했으면 일반 미사일처럼 발사관 방향으로 나간다.
+	VWpn_SurfaceToAir_T1 = {
+		AirLock = {
+			TurnRate = 80, -- 임시값 (도/초): 유도 선회 한도(전투기 110 보다 느리게)
+			Lifetime = 16, -- 임시값 (초): 고정 발사 수명
+			PathRange = 4400, -- 임시값 (studs): 고정 발사 경로 길이 상한
+			Range = 3200, -- 임시값 (studs): 고정 가능 거리(전투기 Config.AirLock.Range 2200 보다 길게)
+			KeepRange = 3500, -- 임시값 (studs): 고정한 뒤 유지 거리(Range 이상)
+			ConeHalfAngle = 8, -- 임시값 (도): 포탑 조준 방향 원뿔의 반각(전투기와 같은 값)
+			KeepConeHalfAngle = 14, -- 임시값 (도): 고정한 뒤 유지 원뿔
+			LockSeconds = 1.5, -- 임시값 (초): 원뿔 안에 머물러야 하는 시간(전투기와 같은 값)
+		},
+		FireMode = "Semi",
+		RoundsPerMinute = 30, -- 임시값 (2초 간격)
+		MagazineSize = 4, -- 임시값: 기종별 탑재 수량(Data/EquipmentRoster.AirToAir)이 확장 무기 ID 에서 이 값을 대신한다
+		ReserveAmmo = 0, -- 임시값: 예비탄 없음(탑재한 만큼만, 재장전 없음)
+		ReloadTime = 5, -- 임시값 (초)
+		EquipTime = 0.8, -- 임시값 (초)
+		Spread = 0.3, -- 임시값 (도)
+		MovingSpreadAdd = 0, -- 임시값 (도)
+		SpreadPerShot = 0, -- 임시값 (도)
+		SpreadRecoverPerSecond = 1, -- 임시값 (도/초)
+		MaxSpread = 0.3, -- 임시값 (도)
+		Kind = "Heavy",
+		Projectile = {
+			Speed = 340, -- 임시값 (studs/초)
+			Gravity = 8, -- 임시값 (studs/초²): 미사일은 포물선(D-397, 군 Missile = Arc). 고정하지 못한 직접 발사만 처진다
+			Lifetime = 4, -- 임시값 (초): 고정하지 못한 직접 발사의 수명(고정 발사는 AirLock.Lifetime)
+			MaxRange = 1400, -- 임시값 (studs): 직접 발사의 사거리(고정 발사는 AirLock.PathRange)
+			ExplosionRadius = 12, -- 임시값 (studs)
+			ExplosionFullRadius = 3.5, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.25, -- 임시값
+			ExplosionDamage = 1500, -- 임시값: 전투기 공중 표적 유도탄과 같다(항공기 한 발)
+		},
+		Mount = {
+			PivotOffset = { 0, 3, 4 }, -- 임시값 (studs): 같은 발사차의 지상 미사일(VWpn_Missile_T1)과 같다(차량당 포탑 파트 하나, 포탑 무기들은 PivotOffset 이 같아야 한다)
+			MuzzleLength = 3, -- 임시값 (studs)
+			YawMin = -60, -- 임시값 (도): 지상 미사일과 같다
+			YawMax = 60, -- 임시값 (도)
+			PitchMin = -5, -- 임시값 (도)
+			PitchMax = 70, -- 임시값 (도)
+		},
+		VisualSize = { 0.5, 0.5, 2.6 }, -- 임시값 (studs)
+		VisualColor = { 215, 215, 220 }, -- 임시값
+		Caliber = 127, -- 임시값 (mm): 탄 모양 크기(Config.Projectile.Look). 표시 전용
+	},
 	VWpn_RocketPod_T1 = {
 		Targeting = { Range = 800, Lifetime = 4, PathRange = 800 }, -- 임시값 (studs, 초): 좌표 사격만
 		FireMode = "Auto",

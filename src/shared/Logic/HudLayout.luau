@@ -78,6 +78,7 @@ export type Context = {
 	ClanCoordination: any?,
 	FirePreparation: any?,
 	GunReticle: any?,
+	GroundWeaponSwitch: any?,
 	Flare: any?,
 	AircraftWarning: any?,
 	AirLock: any?,
@@ -112,6 +113,7 @@ HudLayout.GROUPS = {
 	ClanCoordination = { SafeInset = false },
 	FirePreparation = { SafeInset = false },
 	GunFreeLook = { SafeInset = false }, -- 전차·자주포 모바일 '자유 시점' 버튼(터치 전용, D-393)
+	GroundSwitch = { SafeInset = false }, -- 지상 발사차 모바일 '무기 전환' 버튼(터치 전용, D-401)
 	AircraftFlare = { SafeInset = false }, -- 전투기·폭격기 플레어 알약(PC)·버튼(터치): 남은 개수·재사용 대기를 글자로 보인다(D-394)
 	AircraftWarning = { SafeInset = false }, -- 항공기 경고 문구 목록(빨간 글자 줄 묶음, 입력 없음 — PC·터치 공통, D-395)
 	AirLock = { SafeInset = false }, -- 공중 표적 유도탄 고정 안내 글자 줄(탐색·고정 중·고정됨, 입력 없음 — PC·터치 공통, D-400)
@@ -153,6 +155,7 @@ function HudLayout.contextFor(config: any, mods: any): any
 		ClanCoordination = config.ClanCoordination,
 		FirePreparation = config.FirePreparation,
 		GunReticle = config.GunReticle,
+		GroundWeaponSwitch = config.GroundWeaponSwitch,
 		Flare = config.Flare,
 		AircraftWarning = config.AircraftWarning,
 		AirLock = config.AirLock,
@@ -969,6 +972,10 @@ function HudLayout.collect(ctx: Context, groups: { string }, screenSpec: ScreenS
 	if want.GunFreeLook and ctx.GunReticle and touch then
 		local c = ctx.GunReticle.Ui -- 터치 전용 버튼(PC 는 우클릭): 빈자리 탐색이 앞선 HUD 와 겹치지 않게 놓는다
 		control("GunFreeLook", "FreeLook", c, c.TouchWidth)
+	end
+	if want.GroundSwitch and ctx.GroundWeaponSwitch and touch then
+		local c = ctx.GroundWeaponSwitch.Ui -- 터치 전용 버튼(PC 는 키): 빈자리 탐색이 앞선 HUD 와 겹치지 않게 놓는다(D-401)
+		control("GroundSwitch", "Switch", c, c.TouchWidth)
 	end
 	if want.AircraftFlare and ctx.Flare then
 		local c = ctx.Flare.Ui -- PC 는 알약(남은 개수·대기 글자 + 클릭), 터치는 버튼: 같은 요소가 두 환경에서 빈자리를 차지한다

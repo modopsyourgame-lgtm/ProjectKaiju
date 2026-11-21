@@ -51,6 +51,7 @@ function HudCtx.new(t, options)
 		ClanCoordination = t.load("shared/Config/ClanCoordination"),
 		FirePreparation = t.load("shared/Config/FirePreparation"),
 		GunReticle = t.load("shared/Config/GunReticle"),
+		GroundWeaponSwitch = t.load("shared/Config/GroundWeaponSwitch"),
 		Flare = t.load("shared/Config/Flare"),
 		AircraftWarning = t.load("shared/Config/AircraftWarning"),
 		AirLock = t.load("shared/Config/AirLock"),

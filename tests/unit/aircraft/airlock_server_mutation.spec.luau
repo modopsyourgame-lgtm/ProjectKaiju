@@ -241,7 +241,10 @@ return function(t)
 			{
 				{
 					Service = "AirLockService",
-					Edits = { { "if not hasAirLockAmmo(vehicle) then", "if false then" } },
+					Edits = {
+						{ "if weaponId == nil then", "if false then" },
+						{ "or weaponId == nil", "or false" },
+					},
 				},
 			},
 		},
@@ -254,8 +257,8 @@ return function(t)
 					Service = "AirLockService",
 					Edits = {
 						{
-							"or now - record.SelectedAt > Config.AirLock.SelectExpireSeconds then",
-							"then",
+							"or now - record.SelectedAt > Config.AirLock.SelectExpireSeconds",
+							"or false",
 						},
 					},
 				},

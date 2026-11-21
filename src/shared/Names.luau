@@ -248,6 +248,7 @@ return {
 		AutoCannon = "VWpn_AutoCannon_T1", -- 전투기 기관포: 빠른 직진 연발, 작은 폭발
 		AirMissile = "VWpn_AirMissile_T1", -- 전투기 미사일: 장약 큰 로켓, 느린 연사, 포물선(D-397)
 		AirToAir = "VWpn_AirToAir_T1", -- 전투기 공중 표적 유도탄(D-400): 조준 원뿔 안의 적 항공기·항공형 괴수를 고정(Logic/AirLock)하고 쏘면 고정된 표적 쪽으로 방향을 튼다. 기종별 탑재 수량은 Data/EquipmentRoster 의 AirToAir
+		SurfaceToAir = "VWpn_SurfaceToAir_T1", -- 지상 발사차의 공중 표적 유도탄(D-401): Patriot·S-400 슬롯 2. 포탑(발사관) 조준 원뿔 안의 적 항공기·항공형 괴수를 고정(Logic/AirLock)하고 쏘면 고정된 표적 쪽으로 방향을 튼다
 		RocketPod = "VWpn_RocketPod_T1", -- 헬기 로켓 포드: 로켓 연발
 		ChainGun = "VWpn_ChainGun_T1", -- 헬기 기관포: 아래로 기울어진 넓은 조준 원뿔
 		-- 7a 함포(포탑 무기)

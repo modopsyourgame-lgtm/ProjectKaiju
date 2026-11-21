@@ -49,6 +49,23 @@ local function numberOf(cfg: any, key: string): number
 	return value
 end
 
+-- D-401: 무기별 고정 조건. 기본 표(Config.AirLock)를 복사하고, 무기 설정의 AirLock 표(override)에 있는 고정 조건 칸만 덮어쓴 새 표를 돌려준다(덮어쓰는 칸은 유한한 숫자일 때만).
+-- 전투기 무기는 덮어쓰는 칸이 없어 기본 표와 같고, 지상 발사차 무기(VWpn_SurfaceToAir_T1)는 고정 거리·유지 거리 등을 자기 값으로 쓴다.
+AirLock.OverrideKeys = { "Range", "KeepRange", "ConeHalfAngle", "KeepConeHalfAngle", "LockSeconds", "LossGraceSeconds" }
+
+function AirLock.configFor(base: any, override: any): any
+	local merged = table.clone(base)
+	if type(override) == "table" then
+		for _, key in AirLock.OverrideKeys do
+			local value = override[key]
+			if isFinite(value) then
+				merged[key] = value
+			end
+		end
+	end
+	return merged
+end
+
 function AirLock.newState(): State
 	return { TargetId = nil, Since = 0, Locked = false, LostAt = nil }
 end

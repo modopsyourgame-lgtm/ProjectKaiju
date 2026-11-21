@@ -87,6 +87,8 @@ return {
 				"Core",
 				"FirePreparation",
 				"GunFreeLook",
+				"GroundSwitch",
+				"AirLock",
 				"VehicleHud",
 				"VehicleWeaponHud",
 				"VehicleSummonOpen",

@@ -354,6 +354,7 @@ return {
 			VWpn_AutoCannon_T1 = "기관포",
 			VWpn_AirMissile_T1 = "공대지 미사일",
 			VWpn_AirToAir_T1 = "공대공 미사일",
+			VWpn_SurfaceToAir_T1 = "지대공 미사일",
 			VWpn_RocketPod_T1 = "로켓 포드",
 			VWpn_ChainGun_T1 = "체인 건",
 			VWpn_NavalGun_T1 = "함포",
@@ -380,6 +381,11 @@ return {
 	GunReticle = {
 		FreeLookButton = "자유 시점", -- 모바일 버튼(누르는 동안 카메라만 돈다)
 		FreeLookLabel = "자유 시점", -- 자유 시점 중 큰 원 아래에 뜨는 문구(PC·모바일 공통)
+	},
+
+	-- 지상 발사차 무기 전환 버튼(D-401, Ui/GroundWeaponSwitchView)
+	GroundWeaponSwitch = {
+		Button = "무기 전환", -- 모바일 버튼(슬롯이 둘 이상인 지상 차량 운전석에서만 보인다)
 	},
 
 	-- 전투기·폭격기 플레어 알약·버튼 문구(D-394, Logic/Flare.label). PC 는 첫 %s 가 키 이름, 뒤는 남은 개수(%d)·대기 초(%.1f). 터치 문구에는 키 이름이 없다.

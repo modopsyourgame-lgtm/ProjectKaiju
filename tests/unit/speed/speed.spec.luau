@@ -11,8 +11,19 @@ return function(t)
 	local expect = t.expect
 	local Speed = t.load("shared/Logic/Speed")
 	local Config = t.load("shared/Config/Speed")
-	local Roster = t.load("shared/Data/EquipmentRoster")
-	local base = ItemDetailData.new(t)
+	local RealRoster = t.load("shared/Data/EquipmentRoster")
+	-- 시험용: 실제 최고 속도 칸(SpeedKmh)을 모두 비운 명부(D-384 이후 진짜 명부는 칸이 채워져 있다 — 값을 채우기 전 규칙·예전 속도 유지 시험용)
+	local function stripped(roster)
+		local out = {}
+		for index, entry in roster do
+			local copy = table.clone(entry)
+			copy.SpeedKmh = nil
+			out[index] = copy
+		end
+		return out
+	end
+	local Roster = stripped(RealRoster)
+	local base = ItemDetailData.new(t, { Roster = Roster })
 
 	local function entryOf(id)
 		for _, entry in Roster do
@@ -93,14 +104,17 @@ return function(t)
 		end)
 
 		t.test(
-			"실제 최고 속도 칸(SpeedKmh)은 비어 있거나 0 보다 큰 수다 — 지금은 모두 비어 있다(값을 지어내지 않는다)",
+			"실제 최고 속도 칸(SpeedKmh)은 비어 있거나 0 보다 큰 수다 — 값은 출처가 있는 82개만 채우고 나머지 7개는 비워 둔다(값을 지어내지 않는다)",
 			function()
-				for _, entry in Roster do
+				local filled = 0
+				for _, entry in RealRoster do
 					if entry.SpeedKmh ~= nil then
+						filled += 1
 						expect({ entry.Id, Speed.validKmh(entry.SpeedKmh) }).toEqual({ entry.Id, true })
 					end
 				end
-				expect(#SpeedReport.new(t).Blank()).toBe(#SpeedReport.new(t).Rows()) -- 문서에 실제 속도가 없어 전부 비어 있다
+				expect(filled).toBe(82)
+				expect(#SpeedReport.new(t).Blank()).toBe(#SpeedReport.new(t).Rows() - 82)
 			end
 		)
 	end)
@@ -307,12 +321,12 @@ return function(t)
 
 		t.test("비어 있는 기종 목록은 데이터와 같고 값을 채우면 목록에서 빠진다", function()
 			local report = SpeedReport.new(t)
-			expect(#report.Blank()).toBe(89)
+			expect(#report.Blank()).toBe(7)
 			local filled = SpeedReport.new(t, {
 				Roster = (function()
-					local roster = table.clone(Roster)
+					local roster = table.clone(RealRoster)
 					for index, entry in roster do
-						if entry.Id == "Eq_Tank_05" then
+						if entry.Id == "Eq_Radar_06" then
 							local copy = table.clone(entry)
 							copy.SpeedKmh = 40
 							roster[index] = copy
@@ -321,8 +335,9 @@ return function(t)
 					return roster
 				end)(),
 			})
-			expect(#filled.Blank()).toBe(88)
-			expect(string.find(filled.Markdown(), "`Eq_Tank_05`", 1, true)).toBeNil()
+			expect(#filled.Blank()).toBe(6)
+			expect(string.find(report.Markdown(), "`Eq_Radar_06`", 1, true) ~= nil).toBe(true)
+			expect(string.find(filled.Markdown(), "`Eq_Radar_06`", 1, true)).toBeNil()
 		end)
 
 		t.test(

@@ -93,7 +93,7 @@ function SpeedReport.new(t, options)
 		add("")
 		add(
 			string.format(
-				"게임 속도(studs/초) = 실제 속도(km/h) × 비율. 대표 속도는 비율 첫 값을 지금 게임 속도와 비슷하게 맞출 때 쓴 **어림값**이며 장비 데이터가 아니다. 맵 한 변 %d studs(이전 %d)를 가로지르는 시간.",
+				"게임 속도(studs/초) = 실제 속도(km/h) × 비율. 대표 속도는 표의 가로지르기 계산용 **어림값**이며 장비 데이터가 아니다. 맵 한 변 %d studs(이전 %d)를 가로지르는 시간.",
 				size,
 				reference
 			)
@@ -122,7 +122,7 @@ function SpeedReport.new(t, options)
 		end
 		add("")
 		add(
-			"### 지금 게임 속도 범위 (실제 속도 칸이 비어 있어 기본 기체 × 단계 배율을 쓴다)"
+			"### 지금 게임 속도 범위 (칸이 채워진 기종은 실제 속도 × 비율, 빈 기종은 기본 기체 × 단계 배율)"
 		)
 		add("")
 		add(

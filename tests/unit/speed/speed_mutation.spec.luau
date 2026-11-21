@@ -4,7 +4,14 @@ local Mutate = require("../../support/Mutate")
 
 return function(t)
 	local expect = t.expect
-	local Roster = t.load("shared/Data/EquipmentRoster")
+	local RealRoster = t.load("shared/Data/EquipmentRoster")
+	-- 칸을 모두 비운 명부(진짜 명부는 D-384 이후 채워져 있다)
+	local Roster = {}
+	for index, entry in RealRoster do
+		local copy = table.clone(entry)
+		copy.SpeedKmh = nil
+		Roster[index] = copy
+	end
 	local Vehicles = t.load("shared/Data/Vehicles")
 	local TableUtil = t.load("shared/Util/TableUtil")
 	local SPEED = "src/shared/Logic/Speed.luau"

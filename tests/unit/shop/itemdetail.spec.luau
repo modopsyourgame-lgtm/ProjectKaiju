@@ -75,7 +75,7 @@ return function(t)
 		end)
 
 		t.test(
-			"전차(최고 45 studs/초)의 화면 속도는 궤도 비율로 되돌린 환산 64.3 km/h(라벨 '(환산)'), 사거리 900 studs 는 252 m",
+			"전차(최고 45 studs/초)의 화면 속도는 궤도 비율로 되돌린 환산 56.2 km/h(라벨 '(환산)'), 사거리 900 studs 는 252 m",
 			function()
 				local detail = base.Detail("Vehicle", "Mil_Tank_T1")
 				local speed = line(detail, "MaxSpeed")
@@ -83,7 +83,7 @@ return function(t)
 				expect(speed.Number).toBeNear(45 / base.Config.Speed.Classes.Tracked.Ratio) -- 실제 최고 속도 칸이 비어 있어 환산 값
 				expect(speed.Label).toBe(base.Config.Strings.ItemDetail.Labels.MaxSpeedEst)
 				expect(speed.Unit).toBe("km/h")
-				expect(speed.Value).toBe("64.3 km/h")
+				expect(speed.Value).toBe("56.2 km/h")
 				local range = line(detail, "Weapon.Range")
 				expect(range.Raw).toBe(900)
 				expect(range.Number).toBeNear(252)
@@ -141,7 +141,15 @@ return function(t)
 			function()
 				local data = fresh()
 				local info = data.Registry.Vehicles.Info.Eq_Tank_05
-				expect(info.SpeedKmh).toBeNil() -- 지금은 모든 칸이 비어 있다
+				expect(info.SpeedKmh).toBe(45.4) -- D-384: Tiger I 실제 최고 속도(도로)가 채워져 있다
+				local real = line(data.Detail("Vehicle", "Eq_Tank_05"), "MaxSpeed")
+				expect(real.Number).toBeNear(45.4, 1e-9)
+				expect(real.Label).toBe(data.Config.Strings.ItemDetail.Labels.MaxSpeed)
+				-- 칸이 비어 있는 기종(SCR-270 레이더차)은 환산 라벨
+				expect(data.Registry.Vehicles.Info.Eq_Radar_06.SpeedKmh).toBeNil()
+				expect(line(data.Detail("Vehicle", "Eq_Radar_06"), "MaxSpeed").Label).toBe(
+					data.Config.Strings.ItemDetail.Labels.MaxSpeedEst
+				)
 				-- 칸을 채우고 같은 규칙으로 게임 속도를 다시 정하면(장비 확장) 상세는 그 실제 값을 보인다
 				local roster = table.clone(data.Roster)
 				for index, entry in roster do
@@ -1182,7 +1190,7 @@ return function(t)
 					"[무장]",
 					"[기능]",
 					"체력: 3,000",
-					"최대 이동 속도(환산): 64.3 km/h",
+					"최대 이동 속도(환산): 56.2 km/h",
 					"최대 사거리: 252 m",
 					"좌석: 운전석",
 				}

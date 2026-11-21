@@ -44,11 +44,27 @@ return function(t)
 		return state, output
 	end
 
-	local data = dataWith({ Eq_Bomber_10 = 1000, Eq_Bomber_03 = 400, Eq_Bomber_14 = 2200 })
+	-- D-384: 진짜 명부(실제 최고 속도가 채워진 폭격기 13기 + 칸이 빈 B-21)로 확인한다. dataWith 는 가짜 속도 시험용으로 남겨 둔다.
+	local data = ItemDetailData.new(t)
+	local _ = dataWith
 	local original = data.Config.Aircraft.Stats.Mil_Bomber_T1
 
 	t.describe("속도가 바뀐 폭격기에서도 합격 기준이 그대로다", function()
-		for _, id in { "Eq_Bomber_10", "Eq_Bomber_03", "Eq_Bomber_14", "Eq_Bomber_16" } do
+		for _, id in
+			{
+				"Eq_Bomber_01",
+				"Eq_Bomber_02",
+				"Eq_Bomber_03",
+				"Eq_Bomber_06",
+				"Eq_Bomber_17",
+				"Eq_Bomber_10",
+				"Eq_Bomber_11",
+				"Eq_Bomber_13",
+				"Eq_Bomber_14",
+				"Eq_Bomber_15",
+				"Eq_Bomber_16",
+			}
+		do
 			local stats = data.Config.Aircraft.Stats[id]
 			local cfg = data.Config.Aircraft
 			-- 최저 비행 속도와 최고 속도 사이(1초 가속해도 최고 속도 아래)에서 시작한다

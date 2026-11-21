@@ -15,13 +15,15 @@ return {
 	-- 종류별 맵 가로지르는 시간 표(tools/speed/report)의 대표값이다. 첫 값 = 지금 게임의 기본 기체 속도 ÷ 대표 속도:
 	--   제트기 220(전투기) ÷ 2200 = 0.10 · 프로펠러기 163(전투기 2단계 = 220 × 0.74) ÷ 700 = 0.23 · 헬기 95(기본 헬기) ÷ 300 = 0.32 ·
 	--   궤도 차량 45(기본 전차) ÷ 65 = 0.70 · 바퀴 차량 63(기본 장갑차) ÷ 90 = 0.70 · 함선 45(구축함 55 와 항모 30 사이) ÷ 56 = 0.80
+	-- 실제 속도 82개를 채운 뒤 다시 맞춤(D-384, 모두 임시값): 종류별 실제 범위 × 비율이 예전 게임 속도 범위(제트 127~220·프로펠러 102~163·헬기 63~89·궤도 26~59·바퀴 33~55·함선 30~50)와 크게 어긋나지 않게 했다.
+	--   제트 0.10(실제 902~2485 → 90~248) · 프로펠러 0.25(135~703 → 34~176) · 헬기 0.30(204~320 → 61~96) · 궤도 0.80(7~72 → 6~58, 전차 대부분 24~54) · 바퀴 0.55(60~100 → 33~55) · 함선 0.75(55.6~63 → 42~47)
 	Classes = {
-		Jet = { Ratio = 0.1, ReferenceKmh = 2200 }, -- 임시값
-		Prop = { Ratio = 0.23, ReferenceKmh = 700 }, -- 임시값
-		Helicopter = { Ratio = 0.32, ReferenceKmh = 300 }, -- 임시값
-		Tracked = { Ratio = 0.7, ReferenceKmh = 65 }, -- 임시값
-		Wheeled = { Ratio = 0.7, ReferenceKmh = 90 }, -- 임시값
-		Ship = { Ratio = 0.8, ReferenceKmh = 56 }, -- 임시값
+		Jet = { Ratio = 0.1, ReferenceKmh = 2200 }, -- 임시값(그대로)
+		Prop = { Ratio = 0.25, ReferenceKmh = 700 }, -- 임시값
+		Helicopter = { Ratio = 0.3, ReferenceKmh = 300 }, -- 임시값
+		Tracked = { Ratio = 0.8, ReferenceKmh = 65 }, -- 임시값
+		Wheeled = { Ratio = 0.55, ReferenceKmh = 90 }, -- 임시값
+		Ship = { Ratio = 0.75, ReferenceKmh = 60 }, -- 임시값
 	},
 
 	-- 장비 묶음(Data/EquipmentRoster 의 Group) → 기본 종류. 소총(Rifle)은 속도가 없다. 묶음 안에서 종류가 다른 기종은 ClassOverrides 로 바로잡는다.
@@ -45,12 +47,12 @@ return {
 		Eq_Fighter_04 = "Prop", -- Bf 109 G-6
 		Eq_Fighter_05 = "Prop", -- A6M5 Zero
 		Eq_Fighter_06 = "Prop", -- P-51 Mustang
-		-- 프로펠러 폭격기(터보프롭 Tu-95 포함)
+		-- 프로펠러 폭격기(Tu-95 는 터보프롭이지만 925 km/h 로 제트기 속도대라 제트기로 둔다 — 아래 주석)
 		Eq_Bomber_01 = "Prop", -- Handley Page O/400
 		Eq_Bomber_02 = "Prop", -- Gotha G.IV
 		Eq_Bomber_03 = "Prop", -- He 111
 		Eq_Bomber_06 = "Prop", -- Avro Lancaster
-		Eq_Bomber_11 = "Prop", -- Tu-95(터보프롭)
+		-- Eq_Bomber_11 Tu-95: NK-12 터보프롭 4기(Wikipedia Tu-95)이지만 후퇴익·최고 925 km/h 라 프로펠러기 비율(0.25)을 쓰면 게임 속도가 제트 Il-28(902 km/h)의 2.6배가 되는 모순이 생긴다 → 종류 기본(폭격기 = 제트기)을 쓴다.
 		-- 궤도 장갑차(묶음 기본은 바퀴)
 		Eq_Apc_02 = "Tracked", -- Sd.Kfz. 251(반궤도: 뒤쪽이 궤도라 궤도로 둔다 — 애매함)
 		Eq_Apc_04 = "Tracked", -- M113

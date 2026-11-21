@@ -310,7 +310,8 @@ return function(t)
 				world.click(world.get(SHOP, "EquipmentTabs"):FindFirstChild("Fighter"))
 				world.click(shopRow(world, "Eq_Fighter_09"):FindFirstChild("Info"))
 				local detail = world.get(SHOP, "ItemDetail")
-				expect(hasText(detail, DETAIL.Labels.MinFlightSpeedEst)).toBe(true) -- D-383: 실제 속도 칸이 비어 있어 환산 라벨
+				expect(hasText(detail, DETAIL.Labels.MinFlightSpeed)).toBe(true) -- D-384: F-86 은 실제 속도 칸이 채워져 있어 "(환산)" 없는 라벨
+				expect(hasText(detail, DETAIL.Labels.MinFlightSpeedEst)).toBe(false)
 				expect(hasText(detail, DETAIL.Features.Flare.Label)).toBe(true)
 				expect(hasText(detail, DETAIL.Features.CoordinateFire.Label)).toBe(true)
 				world.click(world.get(SHOP, "ItemDetail.Header.Back"))

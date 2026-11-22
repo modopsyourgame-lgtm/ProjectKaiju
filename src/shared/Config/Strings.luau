@@ -383,6 +383,87 @@ return {
 		FreeLookLabel = "자유 시점", -- 자유 시점 중 큰 원 아래에 뜨는 문구(PC·모바일 공통)
 	},
 
+	-- 민간인 정제소(D-403, Services/RefineryService · Logic/RefineryUiState · Ui/RefineryView)
+	Refinery = {
+		-- ProximityPrompt 글자(서버가 정제소 본관에 붙인다)
+		Prompt = { Action = "정제소 이용", Object = "정제소" },
+		-- 정제소 위 이름표(서버가 갱신 — 모든 플레이어에게 보인다). %d = 해금된 차량 수, 첫 %s = 차량 이름, %d = 모금 진행률(%)
+		Status = { Idle = "정제소 · 해금 %d대", Funding = "정제소 · 모금 중: %s %d%%" },
+		-- 모든 민간인에게 가는 알림. 첫 %s = 사람 이름, 둘째 %s = 차량 이름, %s = 금액(천 단위 쉼표), %d = 진행률(%)
+		Toast = {
+			Added = "새 정제소가 지어졌습니다",
+			Donated = "%s 님이 %s 모금에 %sP 기부 (%d%%)",
+			Unlocked = "%s 해금 완료! 정제소에서 소환할 수 있습니다",
+			Removed = "정제소가 파괴되었습니다",
+			RemovedAffected = "정제소가 파괴되어 해금·모금·북마크가 사라졌습니다",
+		},
+		-- 정제소 창·소환 탭(민간인)
+		Window = {
+			Title = "정제소 %s", -- %s = 정제소 번호(Id)
+			BookmarksTitle = "북마크한 정제소",
+			CloseButton = "닫기",
+			DonateButton = "기부 %sP", -- %s = 선택한 기부 금액
+			SummonButton = "소환 %sP", -- %s = 소환비
+			BookmarkAdd = "북마크",
+			BookmarkRemove = "북마크 해제",
+			StepsLabel = "기부 금액",
+			Unlocked = "해금됨",
+			Funding = "모금 %s / %sP (%d%%)", -- 모은 금액 / 목표 / 진행률
+			FundingDonors = " · %d명 참여",
+			Cost = "해금 %sP", -- 아직 모금이 시작되지 않은 차량의 목표 금액
+			Hp = "체력 %d%%",
+			Empty = "북마크한 정제소가 없습니다. 정제소 창에서 북마크하세요",
+			EmptyUnlocked = "해금된 차량이 없습니다",
+			SavedTag = "북마크",
+			LastTag = "마지막 사용",
+			Hint = "정제소는 부서지면 해금·모금·북마크가 모두 사라집니다. 해금된 차량은 모든 민간인이 군인보다 싸게 소환합니다.",
+			Cooldown = "대기 %d초", -- 소환 쿨다운(올림)
+			TabRefinery = "정제소",
+			Group = {
+				Tank = "전차",
+				Apc = "장갑차",
+				Artillery = "자주포",
+				Launcher = "미사일 발사차량",
+				Radar = "레이더 차량",
+				Helicopter = "헬리콥터",
+				Fighter = "전투기",
+				Bomber = "폭격기",
+			},
+		},
+		-- 결과(서버 코드 → 문구). 서버 코드 = Logic/Refinery.Code + VehicleRules/FarmSummon 소환 코드 + TooFar·WrongFaction·NotAlive. Error = 클라이언트 표시용(요청 실패)
+		Results = {
+			Ok = "완료했습니다",
+			Invalid = "요청을 처리할 수 없습니다",
+			WrongFaction = "민간인만 쓸 수 있습니다",
+			NotAlive = "지금은 쓸 수 없습니다",
+			NotReady = "준비 중입니다. 잠시 뒤에 다시 시도하세요",
+			TooFar = "정제소에 더 가까이 가세요",
+			NoRefinery = "그 정제소는 없어졌습니다",
+			BadVehicle = "알 수 없는 차량입니다",
+			NotEligible = "정제소에서 해금할 수 없는 차량입니다",
+			AlreadyUnlocked = "이미 해금된 차량입니다",
+			BadAmount = "기부 금액이 올바르지 않습니다",
+			TooSmall = "기부 금액이 너무 적습니다",
+			NotEnoughPoints = "포인트가 부족합니다",
+			BookmarkLimit = "북마크는 더 둘 수 없습니다. 하나를 해제하세요",
+			AlreadyBookmarked = "이미 북마크했습니다",
+			NotBookmarked = "북마크한 정제소가 아닙니다",
+			NotUnlocked = "이 정제소에서 해금되지 않은 차량입니다",
+			NotAccessible = "정제소 앞이거나 북마크한 정제소여야 합니다",
+			Disabled = "아직 소환할 수 없는 차량입니다",
+			Cooldown = "잠시 뒤에 다시 소환하세요",
+			LimitReached = "서버에 차량이 너무 많습니다",
+			CategoryLimit = "이 종류의 서버 소환 한도에 도달했습니다",
+			NoSpace = "여기에는 차량을 놓을 자리가 없습니다",
+			NoGround = "여기에는 차량을 놓을 수 없습니다",
+			Water = "물 위에는 차량을 놓을 수 없습니다",
+			Steep = "경사가 너무 가파릅니다",
+			ShortRunway = "이륙할 거리가 부족합니다. 넓고 평평한 곳에서 소환하세요",
+			Failed = "처리하지 못했습니다",
+			Error = "요청에 실패했습니다",
+		},
+	},
+
 	-- 지상 발사차 무기 전환 버튼(D-401, Ui/GroundWeaponSwitchView)
 	GroundWeaponSwitch = {
 		Button = "무기 전환", -- 모바일 버튼(슬롯이 둘 이상인 지상 차량 운전석에서만 보인다)

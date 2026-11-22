@@ -164,5 +164,5 @@ return {
 
 	-- 모달 패널(상점·클랜·차고·건설 메뉴·무전 패널·스폰 선택·차량 소환·괴수 선택·품질 설정)은 HUD 와 겹쳐도 된다(막 위에 뜬다).
 	-- 대신 모든 화면에서 화면 안에 들어가야 한다(HudLayout.modals 가 영역을 돌려준다). 줄 수는 검사용 대표값이다.
-	ModalRowCounts = { Vehicle = 6, Spawn = 6, Farm = 6, Build = 4, Mod = 6, Monster = 6, Quality = 3 }, -- 임시값 (줄 수)
+	ModalRowCounts = { Vehicle = 6, Spawn = 6, Farm = 6, Build = 4, Mod = 6, Monster = 6, Quality = 3, Refinery = 6 }, -- 임시값 (줄 수)
 }

@@ -615,6 +615,49 @@ return {
 		CornerRadius = 10, -- 임시값 (px)
 		WaitForChildTimeout = 10, -- 임시값 (초)
 	},
+	-- D-403 민간인 정제소 창(Logic/RefineryUiState·Ui/RefineryView). 정제소를 누르면(ProximityPrompt) 열리는 창(해금 목록·모금·기부·소환·북마크)과 차고 창의 '정제소' 탭(북마크한 정제소별 소환)을 같은 창이 맡는다.
+	-- 위치는 화면 가운데 모달(차고 창과 같은 층 — 한 번에 하나만 열린다: 새로 여는 쪽이 이긴다).
+	Refinery = {
+		DisplayOrder = 47, -- 임시값: 창·막 ScreenGui.DisplayOrder (차고 창 47 과 같은 층)
+		PanelWidth = 560, -- 임시값 (px)
+		PanelMaxHeightScale = 0.88, -- 임시값 (화면 높이 비율): 창 최대 높이. 넘으면 안쪽이 스크롤한다
+		Padding = 14, -- 임시값 (px)
+		TitleHeight = 56, -- 임시값 (px)
+		TabHeight = 48, -- 임시값 (px): 제목 아래 탭 줄(차고 | 개조 | 정제소) — Config.Ui.ModTab.TabHeight 와 같다
+		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
+		StepsHeight = 52, -- 임시값 (px): 기부 금액 선택 줄(정제소 창)
+		HintHeight = 48, -- 임시값 (px): 안내 글자 줄
+		HeaderHeight = 36, -- 임시값 (px): 묶음·정제소 구역 제목 줄
+		RowHeight = 84, -- 임시값 (px): 차량 한 줄(터치 친화적)
+		RowGap = 8, -- 임시값 (px)
+		ButtonSize = { 170, 52 }, -- 임시값 (px): 줄 오른쪽 기부·소환 버튼(높이 44 이상)
+		StepButtonSize = { 110, 44 }, -- 임시값 (px): 기부 금액 선택 버튼(높이 44 이상)
+		BookmarkButtonSize = { 150, 44 }, -- 임시값 (px): 북마크 버튼
+		CloseButtonSize = { 140, 64 }, -- 임시값 (px): 닫기 버튼
+		ProgressHeight = 8, -- 임시값 (px): 모금 진행 막대 두께
+		ScrollBarThickness = 8, -- 임시값 (px)
+		PanelColor = { 24, 26, 32 }, -- 임시값
+		RowColor = { 52, 58, 72 }, -- 임시값
+		RowDisabledColor = { 36, 38, 44 }, -- 임시값
+		UnlockedRowColor = { 38, 72, 52 }, -- 임시값: 해금된 줄
+		ButtonColor = { 46, 96, 150 }, -- 임시값
+		ButtonDisabledColor = { 60, 62, 70 }, -- 임시값
+		StepColor = { 52, 58, 72 }, -- 임시값
+		StepSelectedColor = { 46, 96, 150 }, -- 임시값
+		ProgressColor = { 90, 190, 120 }, -- 임시값
+		ProgressBackColor = { 30, 32, 38 }, -- 임시값
+		TextColor = { 240, 240, 240 }, -- 임시값
+		TextDisabledColor = { 130, 130, 135 }, -- 임시값
+		ErrorTextColor = { 235, 110, 100 }, -- 임시값
+		BackdropTransparency = 0.35, -- 임시값 (0~1)
+		TitleTextSize = 30, -- 임시값
+		HeaderTextSize = 22, -- 임시값
+		NameTextSize = 24, -- 임시값
+		DescTextSize = 18, -- 임시값
+		ButtonTextSize = 22, -- 임시값
+		CornerRadius = 10, -- 임시값 (px)
+		WaitForChildTimeout = 10, -- 임시값 (초)
+	},
 	-- 10a단계 파밍 토스트(Logic/FarmUiState·Ui/FarmToastView). 위치 규칙은 BaseUiState.toastRects 를 그대로 쓴다(키 Size·AnchorGap·Gap·ScreenMargin·MinWidth 가 BaseToast 와 같아야 한다): 앵커 = 차고 열기 버튼 영역(= VehicleUiState.openButtonRect), 그 아래부터 쌓인다.
 	FarmToast = {
 		DisplayOrder = 49, -- 임시값: ScreenGui.DisplayOrder (BaseToast 와 같은 층 — 군인용·민간인용이라 동시에 보이지 않는다)

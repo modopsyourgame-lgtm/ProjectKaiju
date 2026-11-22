@@ -21,6 +21,7 @@ local MODULE_NAMES = {
 	"BaseUiState",
 	"RadioUiState",
 	"ModUiState",
+	"RefineryUiState",
 }
 
 function HudCtx.new(t, options)

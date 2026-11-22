@@ -400,6 +400,10 @@ local function openMenu(s: State)
 	if shop and type(shop.closeWindow) == "function" then
 		shop.closeWindow()
 	end
+	local refinery: any = s.controllers.RefineryController
+	if type(refinery) == "table" and type(refinery.closeWindow) == "function" then
+		refinery.closeWindow() -- D-403: 정제소 창도 같은 층의 모달이다
+	end
 	s.open = true
 	s.result = nil
 	s.pollAccumulator = 0
@@ -1263,6 +1267,20 @@ function BuildController.getToastRects(): { Rect }
 end
 
 -- 건설 창과 건설 모드(막대)를 모두 닫는다. 차고 창이 열릴 때 FarmController 가 부른다(같은 층의 모달이 겹치지 않게). 닫을 것이 없으면 아무것도 하지 않는다.
+-- D-403: 건설 알림 줄에 한 줄을 더한다(정제소 알림 — RefineryController 가 부른다). 경보 토스트와 같은 줄·같은 수명을 쓴다.
+function BuildController.addNotice(text: any)
+	local s = state
+	if s == nil or s.destroyed or type(text) ~= "string" or text == "" then
+		return
+	end
+	s.nextToastKey += 1
+	table.insert(s.toasts, { Key = "notice#" .. tostring(s.nextToastKey), Text = text, At = serverNow() })
+	while #s.toasts > s.maxVisible do
+		table.remove(s.toasts, 1)
+	end
+	refreshToasts(s)
+end
+
 function BuildController.closeAll()
 	local s = state
 	if s == nil or s.destroyed then

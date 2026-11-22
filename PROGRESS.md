@@ -6,6 +6,7 @@
 ## 현재 상태
 
 ### 2026-11-22 민간인 정제소 (D-403) — 진행 중
+- **3단계(완료)**: 서버 `RefineryService` 요청(기부·북마크·소환·스냅샷 `Refinery.GetState/Donate/Bookmark/Summon`, 알림 `Refinery.Open/Changed`)·정제소 상호작용 프롬프트(본관 ProximityPrompt, 모바일 탭)·이름표·`VehicleService.summonRefinery`(내 위치·이착륙 규칙·소환비·최근 1대)·개조 규칙 적용·클라이언트 `RefineryController`/`RefineryView`/`RefineryUiState`(정제소 창 + 차고 창 세 번째 탭 '정제소' = 북마크한 정제소별 소환)·알림은 건설 알림 줄. 새 키 없음(정제소 열기 E 프롬프트 — 모바일 화면 탭, 창은 전부 버튼).
 - **2단계(완료)**: 건설 메뉴에 "정제소"(Kind `Refinery`, Class `Facility`): 건설비(포인트)·서버 전체 4개·1인 1개·기지/정제소 간격·평탄 부지, 철거 불가, 설치자가 나가도 남음, 괴수·중화기로 부서지고(HP 8000) 부서지면 해금·모금·북마크 정리. 서버 `RefineryService`·임시 외형(본관 + 원통 탱크 2 + 굴뚝 1, 외형 ID 칸 `Build_Refinery`). 시험 새 40여 개.
 - **1단계(완료)**: `Config/Refinery`(전부 임시값)·순수 `Logic/Refinery`(정제소 장부·모금·해금·북마크·비용·부지 규칙)와 시험 31개(변이 22 포함). 서버·화면은 2~3단계.
 

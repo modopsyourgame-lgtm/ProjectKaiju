@@ -211,7 +211,10 @@ local function targetOf(vehicle: Model): ModRules.TargetInput?
 	end
 	return {
 		Alive = info.Alive == true,
-		VehicleFaction = info.Faction,
+		-- D-403: 정제소에서 소환한 군 차량은 "민간인이 소환한 차량"이라 개조 규칙이 그대로 적용된다(소유자 규칙 NotYours 도 그대로)
+		VehicleFaction = if vehicle:GetAttribute(Names.Attr.RefineryVehicle) == true
+			then FACTION_CIVILIAN
+			else info.Faction,
 		IsDefault = info.Default == true,
 		OwnerUserId = info.OwnerUserId,
 		Occupied = #vehicleService.getOccupants(vehicle) > 0,

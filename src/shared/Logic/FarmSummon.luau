@@ -14,7 +14,7 @@
 --     6) NotUnlocked    Unlocked ~= true 이고 HasFarmRight ~= true  (포인트 해금도 파밍 권리도 없다)
 --     7) Cooldown       VehicleRules.cooldownLeft 와 같은 식: LastSummonAt ~= nil 이고 Now - LastSummonAt < cfg.Summon.Cooldown
 --     8) LimitReached   LiveCount - ReplacedCount >= cfg.Summon.MaxTotalVehicles   (배치 점검보다 먼저 — 배치는 Raycast·공간 질의라 비싸다)
---   통과하면 (Ok, Source). Source = "Unlocked"(Unlocked == true — 해금이 있으면 항상 이것을 쓴다, 파밍 권리를 아끼려고) | "Farmed"(해금이 없고 HasFarmRight == true). 실패하면 Source 는 nil.
+--   통과하면 (Ok, Source). Source = "Unlocked"(Unlocked == true — 해금이 있으면 항상 이것을 쓴다, 파밍 권리를 아끼려고) | "Farmed"(해금이 없고 HasFarmRight == true) | "Refinery"(D-403: RefineryRight == true — 정제소에서 해금된 군 차량, 해금·파밍 권리 불필요). 실패하면 Source 는 nil.
 --   NoSpace(배치 실패)는 check 의 몫이 아니다 — 연결부가 candidates 를 점검한 뒤 모두 실패하면 NoSpace 로 거절한다(8 뒤, 9번째 자리).
 -- ■ yawDegrees(lookX, lookZ) → number: 차량이 (lookX, lookZ) 방향(수평)을 향하게 하는 Roblox CFrame.Angles(0, rad(yaw), 0) 의 yaw(도) = deg(atan2(-lookX, -lookZ)). 길이 0·비유한이면 0.
 -- ■ candidates(farm, origin, look) → { Candidate }: farm = Config.Farm.Summon, origin = { x, y, z }(플레이어 루트), look = { x, z }(수평 시선, 정규화는 이 함수가 한다 — 길이 0·비유한이면 (0, -1) = Roblox 기본 정면).
@@ -27,7 +27,7 @@
 
 local FarmSummon = {}
 
-export type Source = "Unlocked" | "Farmed"
+export type Source = "Unlocked" | "Farmed" | "Refinery"
 export type Candidate = { Index: number, x: number, z: number, Yaw: number }
 export type Probe = {
 	OriginFootY: number,
@@ -52,7 +52,7 @@ FarmSummon.Code = {
 	NoSpace = "NoSpace",
 	Failed = "Failed",
 }
-FarmSummon.SourceKind = { Unlocked = "Unlocked", Farmed = "Farmed" }
+FarmSummon.SourceKind = { Unlocked = "Unlocked", Farmed = "Farmed", Refinery = "Refinery" }
 
 export type SummonInput = {
 	VehicleId: any, -- 클라이언트가 보낸 값 그대로(문자열이 아닐 수 있다)
@@ -61,6 +61,7 @@ export type SummonInput = {
 	Ready: boolean,
 	Unlocked: boolean, -- ShopService.isUnlocked(player, VehicleId)
 	HasFarmRight: boolean, -- FarmService.hasVehicleRight(player, VehicleId)
+	RefineryRight: boolean?, -- D-403: 정제소에서 해금된 군 차량을 소환한다(RefineryService 가 서버에서 이미 검증한 뒤 켠다). 민간인이 군 차량(Info.Faction Military)을 부를 수 있고 해금·파밍 권리는 요구하지 않는다
 	Now: number,
 	LastSummonAt: number?,
 	LiveCount: number,
@@ -108,7 +109,10 @@ function FarmSummon.check(cfg: any, registry: any, input: SummonInput): (string,
 	-- 3) WrongFaction
 	local faction = input.Faction
 	local allowed: any = summon.SummonFactions
-	if faction == nil or type(allowed) ~= "table" or allowed[faction] ~= true or info.Faction ~= faction then
+	-- D-403: 정제소 권리로는 민간인이 군 차량을 부를 수 있다(그 밖의 경로는 차량 진영 = 소환자 진영이어야 한다)
+	local factionOk = info.Faction == faction
+		or (input.RefineryRight == true and faction == "Civilian" and info.Faction == "Military")
+	if faction == nil or type(allowed) ~= "table" or allowed[faction] ~= true or not factionOk then
 		return code.WrongFaction, nil
 	end
 	-- 4) NotAlive
@@ -120,7 +124,7 @@ function FarmSummon.check(cfg: any, registry: any, input: SummonInput): (string,
 		return code.NotReady, nil
 	end
 	-- 6) NotUnlocked(해금도 파밍 권리도 없다)
-	if input.Unlocked ~= true and input.HasFarmRight ~= true then
+	if input.Unlocked ~= true and input.HasFarmRight ~= true and input.RefineryRight ~= true then
 		return code.NotUnlocked, nil
 	end
 	-- 7) Cooldown
@@ -131,6 +135,9 @@ function FarmSummon.check(cfg: any, registry: any, input: SummonInput): (string,
 	-- 8) LimitReached(대체될 이전 차량 몫을 뺀 뒤 비교)
 	if input.LiveCount - input.ReplacedCount >= maxTotal then
 		return code.LimitReached, nil
+	end
+	if input.RefineryRight == true then
+		return code.Ok, FarmSummon.SourceKind.Refinery
 	end
 	-- 해금이 있으면 항상 "Unlocked"(파밍 권리를 아낀다)
 	if input.Unlocked == true then

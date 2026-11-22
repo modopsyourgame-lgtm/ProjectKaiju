@@ -33,6 +33,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local FarmUiState = require(Shared:WaitForChild("Logic"):WaitForChild("FarmUiState"))
 local ItemDetailView = require(script.Parent:WaitForChild("ItemDetailView"))
 local ModUiState = require(Shared:WaitForChild("Logic"):WaitForChild("ModUiState"))
+local RefineryUiState = require(Shared:WaitForChild("Logic"):WaitForChild("RefineryUiState"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -117,6 +118,7 @@ type ViewFields = {
 	_tabRow: Frame,
 	_tabGarage: TextButton,
 	_tabMods: TextButton,
+	_tabRefinery: TextButton, -- D-403: 세 번째 탭 '정제소'(누르면 TabPressed("Refinery") — 컨트롤러가 정제소 창(북마크 모드)을 연다)
 	_modsScroll: ScrollingFrame,
 	_modTarget: TextLabel,
 	_modRowList: Frame,
@@ -130,6 +132,7 @@ type ViewFields = {
 	_ui: any, -- Config.Ui.FarmGarage
 	_modUi: any, -- Config.Ui.ModTab
 	_modStrings: any, -- Config.Strings.Mod
+	_refineryTabText: string, -- Config.Strings.Refinery.Window.TabRefinery
 	_uiAll: any, -- Config.Ui 전체
 	_platform: any, -- Config.Platform
 	_strings: any, -- Config.Strings.Farm.Garage
@@ -379,8 +382,8 @@ local function relayout(self: View)
 	self._scroll.Size = scrollSize
 	self._modsScroll.Size = scrollSize
 
-	-- 탭 버튼 둘: 탭 줄 안의 자리(탭 줄 왼쪽 = 패널 안쪽 여백). 순수 규칙 ModUiState.tabRects 를 패널 원점 기준으로 불러 쓴다
-	local tabRects = ModUiState.tabRects(ui, modUi, { x = 0, y = 0, w = rect.w, h = rect.h })
+	-- 탭 버튼 셋(차고 | 개조 | 정제소): 탭 줄 안의 자리(탭 줄 왼쪽 = 패널 안쪽 여백). 순수 규칙 RefineryUiState.tabRects(ModUiState.tabRects 의 세 칸 판)를 패널 원점 기준으로 불러 쓴다
+	local tabRects = RefineryUiState.tabRects(ui, modUi, { x = 0, y = 0, w = rect.w, h = rect.h })
 	local rowTop = padding + numberOf(ui, "TitleHeight") + padding
 	local function placeTab(button: TextButton, tabRect: ModUiState.Rect)
 		button.Position = UDim2.fromOffset(tabRect.x - padding, tabRect.y - rowTop)
@@ -388,6 +391,7 @@ local function relayout(self: View)
 	end
 	placeTab(self._tabGarage, tabRects.Garage)
 	placeTab(self._tabMods, tabRects.Mods)
+	placeTab(self._tabRefinery, tabRects.Refinery)
 
 	-- 열기 버튼: 위쪽 가운데(x 는 가운데 정렬, y = 군인의 '차량 소환' 열기 버튼과 같은 자리)
 	local safeSize = self._openGui.AbsoluteSize
@@ -918,6 +922,8 @@ local function applyTab(self: View)
 	setColor(self._tabMods, if garage then palette.TabInactive else palette.TabActive)
 	setText(self._tabGarage, modString(self._modStrings, "TabGarage"))
 	setText(self._tabMods, modString(self._modStrings, "TabMods"))
+	setColor(self._tabRefinery, palette.TabInactive)
+	setText(self._tabRefinery, self._refineryTabText)
 	relayout(self)
 	if self._open then
 		if garage and self._vm ~= nil then
@@ -1044,6 +1050,18 @@ function FarmGarageView.new(options: Options): View
 	tabMods.Text = modString(modStrings, "TabMods")
 	addCorner(tabMods, cornerRadius)
 	tabMods.Parent = tabRow
+	local refineryStrings: any = if type(config.Strings.Refinery) == "table"
+			and type(config.Strings.Refinery.Window) == "table"
+		then config.Strings.Refinery.Window
+		else nil
+	assert(
+		type(refineryStrings) == "table" and type(refineryStrings.TabRefinery) == "string",
+		"FarmGarageView: Config.Strings.Refinery.Window.TabRefinery 가 없다"
+	)
+	local tabRefinery = newTextButton("TabRefinery", FONT_BOLD, buttonTextSize, palette.TabInactive, palette.Text)
+	tabRefinery.Text = refineryStrings.TabRefinery
+	addCorner(tabRefinery, cornerRadius)
+	tabRefinery.Parent = tabRow
 
 	local message = newLabel("Message", FONT_REGULAR, descTextSize, palette.Text)
 	message.LayoutOrder = 3
@@ -1241,6 +1259,8 @@ function FarmGarageView.new(options: Options): View
 		_tabRow = tabRow,
 		_tabGarage = tabGarage,
 		_tabMods = tabMods,
+		_tabRefinery = tabRefinery,
+		_refineryTabText = refineryStrings.TabRefinery,
 		_modsScroll = modsScroll,
 		_modTarget = modTarget,
 		_modRowList = modRowList,
@@ -1298,6 +1318,11 @@ function FarmGarageView.new(options: Options): View
 	janitor:Add(tabMods.Activated:Connect(function()
 		if self._open and not self._destroyed then
 			self.TabPressed:Fire(TAB_MODS)
+		end
+	end))
+	janitor:Add(tabRefinery.Activated:Connect(function()
+		if self._open and not self._destroyed then
+			self.TabPressed:Fire("Refinery")
 		end
 	end))
 	-- 화면 크기가 바뀌면 다시 맞춘다(이벤트가 있을 때만 실행된다).

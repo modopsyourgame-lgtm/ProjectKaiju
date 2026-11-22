@@ -696,14 +696,14 @@ FarmSummon ||| Invalid 검사 삭제(모르는 ID 통과) ||| if info == nil the
 FarmSummon ||| Disabled 검사 삭제 ||| if type(enabled) ~= "table" or enabled[info.Class] ~= true then ||| if false then ||| check 순서
 FarmSummon ||| 생존 검사 삭제 ||| if input.Alive ~= true then ||| if false then ||| check 순서
 FarmSummon ||| 준비 검사 삭제 ||| if input.Ready ~= true then ||| if false then ||| check 순서
-FarmSummon ||| 해금도 권리도 없는 소환 허용 ||| if input.Unlocked ~= true and input.HasFarmRight ~= true then ||| if false then ||| check 순서
+FarmSummon ||| 해금도 권리도 없는 소환 허용 ||| if input.Unlocked ~= true and input.HasFarmRight ~= true and input.RefineryRight ~= true then ||| if false then ||| check 순서
 FarmSummon ||| 쿨다운 검사 삭제 ||| if last ~= nil and input.Now - last < cooldown then ||| if false then ||| check 순서
 FarmSummon ||| 상한 검사 삭제 ||| if input.LiveCount - input.ReplacedCount >= maxTotal then ||| if false then ||| check 순서
-FarmSummon ||| NotUnlocked 가 Cooldown 뒤 ||| if input.Unlocked ~= true and input.HasFarmRight ~= true then ||| if input.Unlocked ~= true and input.HasFarmRight ~= true and (input.LastSummonAt == nil or input.Now - input.LastSummonAt >= cooldown) then ||| check 순서
+FarmSummon ||| NotUnlocked 가 Cooldown 뒤 ||| if input.Unlocked ~= true and input.HasFarmRight ~= true and input.RefineryRight ~= true then ||| if input.Unlocked ~= true and input.HasFarmRight ~= true and input.RefineryRight ~= true and (input.LastSummonAt == nil or input.Now - input.LastSummonAt >= cooldown) then ||| check 순서
 FarmSummon ||| LimitReached 가 Cooldown 앞 ||| if last ~= nil and input.Now - last < cooldown then ||| if last ~= nil and input.Now - last < cooldown and input.LiveCount - input.ReplacedCount < maxTotal then ||| check 순서
-FarmSummon ||| 민간 차량 진영 일치 검사 삭제 ||| or info.Faction ~= faction then ||| then ||| check 진영
+FarmSummon ||| 민간 차량 진영 일치 검사 삭제 ||| or not factionOk then ||| then ||| check 진영
 FarmSummon ||| 소환 진영 허용 표 무시 ||| or allowed[faction] ~= true ||| <empty> ||| check 진영
-FarmSummon ||| 파밍 권리 무시 ||| if input.Unlocked ~= true and input.HasFarmRight ~= true then ||| if input.Unlocked ~= true then ||| check 권리
+FarmSummon ||| 파밍 권리 무시 ||| if input.Unlocked ~= true and input.HasFarmRight ~= true and input.RefineryRight ~= true then ||| if input.Unlocked ~= true then ||| check 권리
 FarmSummon ||| 해금 대신 권리를 먼저 씀 ||| if input.Unlocked == true then ||| if input.Unlocked == true and input.HasFarmRight ~= true then ||| check Source
 FarmSummon ||| 쿨다운 경계 제외(<=) ||| input.Now - last < cooldown ||| input.Now - last <= cooldown ||| check 쿨다운
 FarmSummon ||| 상한이 대체 몫 무시 ||| input.LiveCount - input.ReplacedCount >= maxTotal ||| input.LiveCount >= maxTotal ||| check 상한

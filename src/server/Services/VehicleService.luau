@@ -971,13 +971,16 @@ local function rejectSummon(code: string): (boolean, string)
 end
 
 -- 배치가 가능한지 검사한 뒤 같은 동기 구간에서 차감한다. 모델 생성이 실패하면 청구하지 않는다.
-local function checkSummonFee(player: Player, vehicleId: string): (string, number)
+local function checkSummonFee(player: Player, vehicleId: string, feeOverride: number?): (string, number)
 	local price = Config.Shop.Prices[vehicleId]
 	local data = serviceTable.DataService
 	if price == nil or data == nil then
 		return CODE.NotReady, 0
 	end
-	local cost = VehicleRules.summonCost(price, Config.Vehicle.Summon.CostFraction)
+	-- D-403: 정제소 소환은 군인 소환비(해금가의 5%) 대신 RefineryService 가 계산한 소환비(feeOverride)를 낸다
+	local cost = if feeOverride ~= nil
+		then feeOverride
+		else VehicleRules.summonCost(price, Config.Vehicle.Summon.CostFraction)
 	local ok, balance = data.query(player, function(profile: any): number
 		return profile.Points
 	end)
@@ -1003,7 +1006,12 @@ end
 
 -- (10a) 민간인의 소환(D-251·D-252). 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 자리 점검 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).
 -- 소환 가능 = 포인트 해금(ShopService) 또는 파밍 권리(FarmService 장부). 해금이 있으면 항상 해금을 쓴다(파밍 권리를 아낀다) — 파밍 권리로 소환했을 때만 차량에 장부 세대를 단다.
-local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (boolean, string)
+local function summonCivilian(
+	player: Player,
+	itemId: any,
+	nearby: boolean?,
+	refinery: { Fee: number }?
+): (boolean, string)
 	local state = players[player]
 	if state == nil or player.Parent ~= Players then
 		return rejectSummon(CODE.Invalid)
@@ -1031,6 +1039,7 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 		Ready = plan ~= nil and not (spawnService ~= nil and spawnService.isSpawnHeld() == true),
 		Unlocked = pointUnlocked,
 		HasFarmRight = hasRight,
+		RefineryRight = refinery ~= nil, -- D-403: RefineryService 가 해금·거리·북마크를 이미 검증했다
 		Now = now,
 		LastSummonAt = state.LastSummonAt,
 		LiveCount = liveCount(),
@@ -1049,7 +1058,7 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 
 	local feeCode, cost = CODE.Ok, 0
 	if not disguised then
-		feeCode, cost = checkSummonFee(player, carId)
+		feeCode, cost = checkSummonFee(player, carId, if refinery ~= nil then refinery.Fee else nil)
 	end
 	if feeCode ~= CODE.Ok then
 		return rejectSummon(feeCode)
@@ -1057,13 +1066,29 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 
 	-- ② 자리 점검(플레이어 앞 지면의 첫 빈 후보). 시선은 서버가 아는 루트의 수평 시선이다
 	local bottom: CFrame
-	if nearby then
+	if nearby or refinery ~= nil then
+		-- D-403: 정제소 소환은 내 위치에 나온다(기존 제자리 소환 규칙 FieldPlacement 그대로). 고정익 항공기는 이착륙 거리 규칙(활주 방향·MinTakeoffDistance), 헬기는 회전익 규칙을 적용한다
+		local info = VehiclesData.Info[carId]
+		local runwayDirection = if refinery ~= nil
+				and plan ~= nil
+				and info ~= nil
+				and info.FlightModel == "FixedWing"
+			then FieldPlacement.runwayDirection(plan, root, mapService.getGroundYAt(root.Position.X, root.Position.Z))
+			else nil
+		local airStats = if refinery ~= nil
+				and info ~= nil
+				and info.FlightModel == "FixedWing"
+			then Config.Aircraft.Stats[carId]
+			else nil
 		local field, fieldCode = FieldPlacement.find({
 			Character = character,
 			Root = root,
 			Size = Assets.get(carId).Size,
 			Replaced = replaced,
 			Plan = plan,
+			RunwayDirection = runwayDirection,
+			TakeoffDistance = if airStats ~= nil then airStats.MinTakeoffDistance else nil,
+			Helicopter = refinery ~= nil and info ~= nil and info.FlightModel == "Rotary",
 		})
 		if field == nil then
 			return rejectSummon(fieldCode)
@@ -1094,6 +1119,9 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 	if model == nil then
 		return rejectSummon(CODE.Failed)
 	end
+	if refinery ~= nil then
+		model:SetAttribute(Names.Attr.RefineryVehicle, true) -- 개조 대상 판정(ModService)이 "민간인이 소환한 차량"으로 읽는다
+	end
 	if disguised then
 		model:SetAttribute(Names.Attr.KaijuMimicVehicle, true)
 	end
@@ -1113,6 +1141,22 @@ local function summonCivilian(player: Player, itemId: any, nearby: boolean?): (b
 	verbose("%s 민간 소환 %s (%s)", player.Name, carId, tostring(source))
 	VehicleService.Summoned:Fire(player, model, carId)
 	return true, CODE.Ok
+end
+
+-- D-403: 정제소에서 해금된 군 차량의 소환. RefineryService 가 해금·거리·북마크·소환비를 계산해 부른다(여기서는 소환 규칙·자리·포인트 차감만).
+-- 지정 민간인만 쓸 수 있다(위장 괴수는 불가). 쿨다운·차량 상한·최근 1대 규칙은 다른 소환과 같다.
+function VehicleService.summonRefinery(player: Player, vehicleId: any, fee: any): (boolean, string)
+	if
+		factionService.getFaction(player) ~= FACTION_CIVILIAN
+		or (player.Character ~= nil and player.Character:GetAttribute(Names.Attr.KaijuDisguised) == true)
+		or type(fee) ~= "number"
+		or fee ~= fee
+		or fee < 0
+		or fee == math.huge
+	then
+		return rejectSummon(CODE.WrongFaction)
+	end
+	return summonCivilian(player, vehicleId, true, { Fee = fee })
 end
 
 -- Vehicle.Summon 핸들러가 부른다. 한 동기 구간(yield 없음), 순서가 계약이다(입력 모으기 → 규칙 → 모델 → 이전 차량 디스폰 → 쿨다운 → 시그널).

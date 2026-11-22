@@ -268,6 +268,10 @@ local function onOpenRequested(s: State, group: string?)
 	if farm and type(farm.closeWindow) == "function" then
 		farm.closeWindow()
 	end
+	local refinery = s.controllers.RefineryController
+	if refinery and type(refinery.closeWindow) == "function" then
+		refinery.closeWindow() -- D-403: 정제소 창도 같은 층의 모달이다
+	end
 	s.open = true
 	if group and s.shop then
 		s.shop:SelectGroup(group)

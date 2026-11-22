@@ -126,6 +126,53 @@ return function(t)
 			})
 			return not Refinery.isUnlocked(ledger, id, "Eq_Tank_05") and not Refinery.isBookmarked(ledger, "1", id)
 		end,
+		-- 멀리 있는 사람의 기부가 거절되는가
+		donateFar = function(world)
+			local owner = world.addBuilder("A")
+			local _, _, id = build(world, owner, SX, SZ)
+			local far = world.addBuilder("F", 400, 400)
+			local ok = world.invoke(far, "Refinery.Donate", id, "Eq_Tank_01", 1000)
+			return ok == false
+		end,
+		-- 북마크도 아니고 멀리 있는 사람의 소환이 거절되는가
+		summonAccess = function(world)
+			local owner = world.addBuilder("A")
+			local _, _, id = build(world, owner, SX, SZ)
+			local ledger = world.Services.RefineryService.getLedger()
+			Refinery.donate(Cfg, ledger, {
+				RefineryId = id,
+				VehicleId = "Eq_Tank_01",
+				UserKey = "1",
+				Amount = 12000,
+				Target = 12000,
+				Eligible = true,
+			})
+			local far = world.addBuilder("F", 400, 400)
+			local ok = world.invoke(far, "Refinery.Summon", id, "Eq_Tank_01")
+			return ok == false
+		end,
+		-- 정제소 앞 소환 뒤 소환비를 내고 마지막 사용 북마크가 생기는가
+		summonFeeAndLast = function(world)
+			local owner = world.addBuilder("A")
+			local _, _, id = build(world, owner, SX, SZ)
+			local ledger = world.Services.RefineryService.getLedger()
+			Refinery.donate(Cfg, ledger, {
+				RefineryId = id,
+				VehicleId = "Eq_Tank_01",
+				UserKey = "1",
+				Amount = 12000,
+				Target = 12000,
+				Eligible = true,
+			})
+			local player = world.addBuilder("P", 400, 400)
+			world.standAt(player, SX + 20, SZ + 20)
+			local before = world.getSummonPoints(player)
+			local ok = world.invoke(player, "Refinery.Summon", id, "Eq_Tank_01")
+			local paid = before - world.getSummonPoints(player)
+			return ok == true
+				and paid == Refinery.summonFee(Cfg, 1200)
+				and Refinery.isBookmarked(ledger, tostring(player.UserId), id)
+		end,
 		-- 진영을 바꾼 사람의 북마크가 지워지는가
 		factionBookmarks = function(world)
 			local owner = world.addBuilder("A")
@@ -146,7 +193,7 @@ return function(t)
 			{
 				{
 					Service = "RefineryService",
-					Edits = { { "return ProfileSchema.spendPoints(profile, cost)", "return true" } },
+					Edits = { { "return ProfileSchema.spendPoints(profile, amount)", "return true" } },
 				},
 			},
 		},
@@ -230,6 +277,60 @@ return function(t)
 				{
 					Service = "RefineryService",
 					Edits = { { "local removal = Refinery.remove(ledger, id)", "local removal = nil" } },
+				},
+			},
+		},
+		{
+			"멀리서도 기부할 수 있다",
+			"donateFar",
+			true,
+			{
+				{
+					Service = "RefineryService",
+					Edits = {
+						{
+							"if not isNear(player, record) then\n\t\tlocal _, code = reject(CODE_TOO_FAR)",
+							"if false then\n\t\tlocal _, code = reject(CODE_TOO_FAR)",
+						},
+					},
+				},
+			},
+		},
+		{
+			"소환이 북마크·정제소 앞 규칙을 안 본다",
+			"summonAccess",
+			true,
+			{
+				{
+					Service = "RefineryService",
+					Edits = { { "AtRefinery = near,", "AtRefinery = true," } },
+				},
+			},
+		},
+		{
+			"소환비를 안 낸다",
+			"summonFeeAndLast",
+			true,
+			{
+				{
+					Service = "RefineryService",
+					Edits = {
+						{
+							"vehicleService.summonRefinery(player, vehicleId, fee)",
+							"vehicleService.summonRefinery(player, vehicleId, 0)",
+						},
+					},
+				},
+			},
+		},
+		{
+			"직접 소환이 마지막 사용 북마크를 안 만든다",
+			"summonFeeAndLast",
+			true,
+			{
+				{
+					Service = "RefineryService",
+					Edits = { { "Refinery.touchLastUsed(ledger, userKey(player), refineryId)", "local _ = 0" } },
 				},
 			},
 		},

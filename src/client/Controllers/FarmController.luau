@@ -418,6 +418,10 @@ local function openWindow(s: State)
 	if shop and type(shop.closeWindow) == "function" then
 		shop.closeWindow()
 	end
+	local refinery: any = s.controllers.RefineryController
+	if type(refinery) == "table" and type(refinery.closeWindow) == "function" then
+		refinery.closeWindow() -- D-403: 정제소 창도 같은 층의 모달이다
+	end
 	s.open = true
 	s.result = nil
 	s.pollAccumulator = 0
@@ -555,6 +559,14 @@ end
 
 -- 탭 버튼: 개조 탭을 열면 곧바로 Mod.GetState 를 조회하고, 차고 탭으로 돌아가면 개조 스냅샷을 비운다.
 local function onTabPressed(s: State, tab: any)
+	if tab == "Refinery" then
+		-- D-403: '정제소' 탭 = 북마크한 정제소별 소환 목록. 차고 창을 닫고 같은 자리에 정제소 창(북마크 모드)을 연다(새로 여는 쪽이 이긴다).
+		local refinery: any = s.controllers.RefineryController
+		if not s.destroyed and s.open and type(refinery) == "table" and type(refinery.openBookmarks) == "function" then
+			refinery.openBookmarks()
+		end
+		return
+	end
 	if s.destroyed or not s.open or (tab ~= "Garage" and tab ~= "Mods") or s.tab == tab then
 		return
 	end
@@ -980,6 +992,18 @@ function FarmController.Start(_ctx: Context)
 		return
 	end
 	setupViews(s, playerGui)
+end
+
+-- D-403: 차고 창을 열고 탭을 고른다("Garage" | "Mods"). 정제소 창의 탭 줄(차고·개조)을 누르면 RefineryController 가 부른다.
+function FarmController.openGarage(tab: any)
+	local s = state
+	if s == nil or s.destroyed then
+		return
+	end
+	openWindow(s)
+	if s.open and tab == "Mods" then
+		onTabPressed(s, "Mods")
+	end
 end
 
 -- 차고 창이 열려 있으면 닫는다(없으면 아무것도 하지 않는다). 건설 창이 열릴 때 BuildController 가 부른다.

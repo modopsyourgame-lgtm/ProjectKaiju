@@ -62,6 +62,11 @@ return {
 		["Build.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 건설 메뉴 상태 조회
 		["Build.Place"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 건설물 설치 요청
 		["Build.Remove"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 건설물 철거 요청
+		-- D-403 정제소. 조회는 창이 열려 있는 동안 Config.Refinery.Client.SnapshotPollSeconds(3초)마다 부른다. 기부·소환은 연타 방지용(실제 제한은 소환 쿨다운·잔액).
+		["Refinery.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 정제소 창 상태 조회
+		["Refinery.Donate"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 기부 요청
+		["Refinery.Bookmark"] = { PerSecond = 2, Burst = 4 }, -- 임시값: 북마크 설정·해제
+		["Refinery.Summon"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 정제소 소환 요청
 		["Mod.GetState"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 개조 탭 상태 조회
 		["Mod.Install"] = { PerSecond = 1, Burst = 3 }, -- 임시값: 개조 설치 요청
 		-- 11단계 무전. 송신 키 눌림(true)만 호출 제한을 받는다(연타 방지용). 뗌(false)은 RadioService 가 Net.onServerEvent 의 limitExempt 로 제한에서 빼서, 연타 중에도 마지막 뗌이 버려져 송신이 남는 일이 없다. 조회는 클라이언트가 접속 직후와 서버 미준비일 때만(Config.Radio.Client.SnapshotRetrySeconds) 부른다.

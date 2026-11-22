@@ -17,6 +17,7 @@ return function(t)
 	local Platform = t.load("shared/Config/Platform")
 	local Strings = t.load("shared/Config/Strings")
 	local ModUiState = t.load("shared/Logic/ModUiState")
+	local RefineryUiState = t.load("shared/Logic/RefineryUiState")
 
 	local GUI, OPEN_GUI = "FarmGarage", "FarmGarageOpen"
 	local TEXT = Strings.Mod
@@ -482,7 +483,7 @@ return function(t)
 					expect(world.get(GUI, "Option_" .. SMG).Size.YOffset >= 44).toBe(true)
 					expect(world.get(GUI, "Close").Size.YOffset >= 44).toBe(true)
 					-- 탭 버튼 자리는 순수 규칙(tabRects)과 같다(탭 줄 안 좌표 = 패널 기준 좌표 - 안쪽 여백 / 탭 줄 윗면)
-					local tabs = ModUiState.tabRects(Ui.FarmGarage, Ui.ModTab, expected)
+					local tabs = RefineryUiState.tabRects(Ui.FarmGarage, Ui.ModTab, expected) -- D-403: 탭이 셋(차고 | 개조 | 정제소)
 					local garageTab = world.get(GUI, "TabGarage")
 					expect(garageTab.Size.XOffset).toBeNear(tabs.Garage.w, 1e-6)
 					expect(garageTab.Position.XOffset).toBeNear(

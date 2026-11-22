@@ -89,6 +89,7 @@ return {
 		-- 10b단계 건설·개조(docs/stages/stage-10b.md §5). 서버(BuildService·ModService)만 쓴다(모든 클라이언트가 읽을 수 있다)
 		BuildId = "BuildId", -- 건설물 Model: 건설물 식별자(string, "B<번호>" 서버 전역 유일). 철거 요청·피해 입력이 이 키로 장부를 찾는다
 		BuildKind = "BuildKind", -- 건설물 Model: 종류(string, Names.BuildKind 값)
+		RefineryVehicle = "RefineryVehicle", -- 차량 Model: 정제소에서 소환한 군 차량이면 true(D-403). 개조 대상 판정(ModService)이 민간인이 소환한 차량으로 본다
 		BuildHpRatio = "BuildHpRatio", -- 건설물 Model: 지금 HP / 최대 HP(number 0~1, Config.Build.Publish.RatioStep 단위로 반올림). 서버 메모리 장부가 정본이고 이것은 표시용
 		VehicleMods = "VehicleMods", -- 차량 Model: 설치된 개조 부품 ID 목록(string, 쉼표로 이은 Names.Item Mod_* 값, Data/Mods.List 순서. 없으면 설정되지 않는다 = nil). 클라이언트 차고 창 '개조' 탭·위장막 칠하기가 읽는다
 		MountedWeapon = "MountedWeapon", -- 차량 Model: 거치한 차량 무기 ID(string, Names.VehicleWeapon 의 민간 거치 무기). Mod_WeaponMount 가 설치된 차량에만. 6b VehicleWeaponService·클라이언트 VehicleWeaponController 가 무기 없는 차량의 슬롯 1 로 읽는다
@@ -178,6 +179,13 @@ return {
 		BuildPlace = "Build.Place", -- RemoteFunction, 클라이언트→서버: 설치 요청 (kind: string, x: number, z: number, yaw: number) → (ok, code, id?). y 는 받지 않는다(서버가 지면 Raycast)
 		BuildRemove = "Build.Remove", -- RemoteFunction, 클라이언트→서버: 철거 요청 (id: string) → (ok, code). 설치자만
 		BuildAlarm = "Build.Alarm", -- RemoteEvent, 서버→경보 수신자(설치자 + 같은 클랜 온라인 멤버)만: 경보 알림 ({ DeviceId: string, Kind: string, X: number, Z: number, ServerTime: number }). 응답 없음
+		-- D-403 민간인 정제소(Services/RefineryService). 모든 판정(거리·진영·해금·포인트·북마크 상한)은 서버가 한다 — 클라이언트는 정제소 Id·차량 Id·금액·북마크 여부만 보낸다.
+		RefineryGetState = "Refinery.GetState", -- RemoteFunction, 클라이언트→서버: 정제소 창·소환 탭용 스냅샷 조회 (refineryId: string?(상세를 볼 정제소)) → Snapshot?. 민간인이 아니면 nil
+		RefineryDonate = "Refinery.Donate", -- RemoteFunction, 클라이언트→서버: 해금 모금 기부 (refineryId: string, vehicleId: string, amount: number) → (ok, code, accepted?)
+		RefineryBookmark = "Refinery.Bookmark", -- RemoteFunction, 클라이언트→서버: 북마크 설정·해제 (refineryId: string, on: boolean) → (ok, code)
+		RefinerySummon = "Refinery.Summon", -- RemoteFunction, 클라이언트→서버: 정제소 소환 (refineryId: string, vehicleId: string) → (ok, code)
+		RefineryOpen = "Refinery.Open", -- RemoteEvent, 서버→해당 본인 클라이언트만: 정제소 상호작용(ProximityPrompt)이 통과했으니 창을 열어라 ({ Id: string })
+		RefineryChanged = "Refinery.Changed", -- RemoteEvent, 서버→모든 민간인: 정제소 변화 ({ Kind: "Added"|"Funding"|"Unlocked"|"Removed", Id, VehicleId?, Total?, Target?, Donor?, Amount?, Affected? }). 응답 없음
 		ModGetState = "Mod.GetState", -- RemoteFunction, 클라이언트→서버: 차고 창 '개조' 탭용 스냅샷(가장 가까운 개조 가능 차량·설치된 부품) 조회 → Snapshot?. 민간인·살아 있음이 아니면 nil. 인자 없음
 		ModInstall = "Mod.Install", -- RemoteFunction, 클라이언트→서버: 개조 설치 요청 (vehicle: Instance(차량 Model), modId: string, option: string?(무기 거치만: 거치할 무기 상품 ID)) → (ok, code)
 		-- 11단계 무전(docs/stages/stage-11.md §6). 송신 상태·대상·멤버는 서버가 정하고 클라이언트는 의도(주파수 번호·채널 ID·대상 종류·키 눌림)만 보낸다

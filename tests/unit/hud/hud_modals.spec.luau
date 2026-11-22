@@ -46,6 +46,7 @@ return function(t)
 				end
 				expect(ids["Modal.Mod"] ~= nil).toBe(true)
 				expect(ids["Modal.Quality"] ~= nil).toBe(true)
+				expect(ids["Modal.Refinery"] ~= nil).toBe(true) -- D-403 정제소 창
 			end
 		)
 

@@ -1012,6 +1012,9 @@ function HudLayout.modals(ctx: Context, screenSpec: ScreenSpec): { Element }
 		push("Mod", mods.ModUiState.panelRect(ui.FarmGarage, ui.ModTab, screen, rows.Mod, rows.Mod))
 	end
 	push("Monster", mods.MonsterSelectState.panelRect(ui.MonsterSelect, screen, rows.Monster))
+	if mods.RefineryUiState ~= nil then
+		push("Refinery", mods.RefineryUiState.panelRect(ui.Refinery, screen, rows.Refinery)) -- D-403 정제소 창
+	end
 	if mods.QualityUiState ~= nil then
 		push("Quality", mods.QualityUiState.panelRect(ctx.Quality, screen, rows.Quality))
 	end

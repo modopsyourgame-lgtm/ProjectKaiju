@@ -426,18 +426,18 @@ return {
 		WestSummit3 = { Kind = "Peak", X = 0.035, Z = 0.50, Radius = 800, TownSites = false }, -- 고정값(사양): 눈 덮인 봉우리. 위치·반지름은 임시값
 		WestSummit4 = { Kind = "Peak", X = 0.050, Z = 0.69, Radius = 800, TownSites = false }, -- 고정값(사양): 눈 덮인 봉우리. 위치·반지름은 임시값
 		WestSummit5 = { Kind = "Peak", X = 0.040, Z = 0.88, Radius = 800, TownSites = false }, -- 고정값(사양): 눈 덮인 봉우리. 위치·반지름은 임시값
-		Foothill01 = { Kind = "Hills", X = 0.225, Z = 0.04, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill02 = { Kind = "Hills", X = 0.225, Z = 0.12, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill03 = { Kind = "Hills", X = 0.225, Z = 0.20, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill04 = { Kind = "Hills", X = 0.225, Z = 0.28, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill05 = { Kind = "Hills", X = 0.225, Z = 0.36, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill06 = { Kind = "Hills", X = 0.225, Z = 0.44, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill07 = { Kind = "Hills", X = 0.225, Z = 0.52, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill08 = { Kind = "Hills", X = 0.225, Z = 0.60, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill09 = { Kind = "Hills", X = 0.225, Z = 0.68, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill10 = { Kind = "Hills", X = 0.225, Z = 0.76, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill11 = { Kind = "Hills", X = 0.225, Z = 0.84, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
-		Foothill12 = { Kind = "Hills", X = 0.225, Z = 0.92, Radius = 700 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill01 = { Kind = "Hills", X = 0.225, Z = 0.04, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill02 = { Kind = "Hills", X = 0.225, Z = 0.12, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill03 = { Kind = "Hills", X = 0.225, Z = 0.20, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill04 = { Kind = "Hills", X = 0.225, Z = 0.28, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill05 = { Kind = "Hills", X = 0.225, Z = 0.36, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill06 = { Kind = "Hills", X = 0.225, Z = 0.44, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill07 = { Kind = "Hills", X = 0.225, Z = 0.52, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill08 = { Kind = "Hills", X = 0.225, Z = 0.60, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill09 = { Kind = "Hills", X = 0.225, Z = 0.68, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill10 = { Kind = "Hills", X = 0.225, Z = 0.76, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill11 = { Kind = "Hills", X = 0.225, Z = 0.84, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
+		Foothill12 = { Kind = "Hills", X = 0.225, Z = 0.92, Radius = 1000 }, -- 고정값(사양): 산록 구릉(x 0.18 ~ 0.27). 반지름은 임시값
 		NorthHills = { Kind = "Hills", X = 0.45, Z = 0.07, Radius = 1300 }, -- 임시값: 북부 육군기지 (0.45, 0.06) 둘레의 구릉
 	},
 
@@ -453,7 +453,7 @@ return {
 		CoastRamp = 300, -- 임시값: 물가에서 이 거리 안은 높이가 0 에서 서서히 올라온다(해안 평야·강둑)
 		-- 지역 종류별 높이 범위: 지역 원 중심에서 반지름의 절반 안은 [Min, Max] 안이다. Wavelength = 지역 안 기복 파장, ConeWeight = 중심이 높은 정도(0~1).
 		Ranges = {
-			Hills = { Min = 30, Max = 100, Wavelength = 700, ConeWeight = 0.45 }, -- 산록 구릉·북쪽 구릉(중간)
+			Hills = { Min = 30, Max = 100, Wavelength = 700, ConeWeight = 0.3 }, -- 산록 구릉·북쪽 구릉(중간). D-405: 산록 원 12개가 끊기지 않는 능선이 되게 원 반지름 700 → 1000·ConeWeight 0.45 → 0.3
 			Mountain = { Min = 160, Max = 280, Wavelength = 900, ConeWeight = 0.5 }, -- 서쪽 산맥(높음)
 			Peak = { Min = 280, Max = 400, Wavelength = 800, ConeWeight = 0.65 }, -- 산맥의 눈 덮인 봉우리(가장 높음)
 		},

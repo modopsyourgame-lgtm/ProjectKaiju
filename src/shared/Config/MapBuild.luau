@@ -38,6 +38,8 @@ return {
 		ClassifyMargin = 8, -- 임시값: 타일이 "전부 육지/전부 깊은 바다"인지 판정할 때 더하는 안전 여유(studs)
 		LandMaterial = "Grass", -- 임시값: 육지 재질(Enum.Material 항목 이름). 색은 바꾸지 않는다(SetMaterialColor 쓰지 않음)
 		BedMaterial = "Sand", -- 임시값: 바다·강 바닥 재질(Enum.Material 항목 이름)
+		SnowLine = 240, -- 임시값(D-405, studs, GroundY 위 높이, VoxelSize 의 배수): 이 높이 이상의 육지 고체는 눈 재질이다(서쪽 산맥의 눈 덮인 봉우리). 숲 수목한계선(Config.Map.Forest.MaxHeight 230)보다 조금 위. 없으면 눈이 없다
+		SnowMaterial = "Snow", -- 임시값: 눈 재질(Enum.Material 항목 이름). 색은 바꾸지 않는다
 		BedThickness = 8, -- 임시값(D-377): 물 바닥 아래 Bed(모래) 층 두께. 그 아래는 Land 고체다(VoxelSize 의 배수). Voxels 연산이 깊은 고체 부분을 Block 으로 덜어 내는 데 쓴다
 		MaxBandCells = 16, -- 임시값(D-377): 기복이 있는 육지 타일을 한 Voxels 연산으로 쓸 수 있는 세로 칸 수(밴드 높이 / VoxelSize). 넘으면 타일을 쪼갠다
 		OpOverheadCells = 3000, -- 임시값(D-377): 타일을 한 번에 낼지 4등분할지 비교할 때 연산 하나의 비용을 이 칸 수로 환산한다(WriteVoxels·FillBlock 호출 오버헤드 가정)

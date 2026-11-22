@@ -148,17 +148,21 @@ return function(t)
 			t.expect(project.tree.Workspace["$properties"].StreamingIntegrityMode).toBe(Game.Streaming.IntegrityMode)
 		end)
 
-		t.test("TerrainPlan 역할 코드는 0~3 이고 서로 다르다", function()
-			local seen = {}
-			local count = 0
-			for _, code in TerrainPlan.Role do
-				t.expect(seen[code]).toBeNil()
-				seen[code] = true
-				count += 1
-				t.expect(code).toBeGreaterThanOrEqual(0)
-				t.expect(code).toBeLessThanOrEqual(3)
+		t.test(
+			"TerrainPlan 역할 코드는 0~4(공기·육지·바닥·물·눈)이고 서로 다르다(D-405: 눈 = 4)",
+			function()
+				local seen = {}
+				local count = 0
+				for _, code in TerrainPlan.Role do
+					t.expect(seen[code]).toBeNil()
+					seen[code] = true
+					count += 1
+					t.expect(code).toBeGreaterThanOrEqual(0)
+					t.expect(code).toBeLessThanOrEqual(4)
+				end
+				t.expect(count).toBe(5)
+				t.expect(TerrainPlan.Role.Snow).toBe(4)
 			end
-			t.expect(count).toBe(4)
-		end)
+		)
 	end)
 end

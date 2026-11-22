@@ -372,6 +372,7 @@ local function runPipeline(run: number, setPhase: (string) -> ())
 			[TerrainPlan.Role.Land] = buildConfig.Terrain.LandMaterial,
 			[TerrainPlan.Role.Bed] = buildConfig.Terrain.BedMaterial,
 			[TerrainPlan.Role.Water] = "Water",
+			[TerrainPlan.Role.Snow] = buildConfig.Terrain.SnowMaterial or buildConfig.Terrain.LandMaterial, -- D-405: 눈선 위 육지
 		},
 		Progress = function(done: number, total: number)
 			setProgress("Terrain", done, total)

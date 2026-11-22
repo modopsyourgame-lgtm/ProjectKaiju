@@ -25,7 +25,9 @@ return function(t)
 	local MapBuild = t.load("shared/Config/MapBuild")
 	local Rng = t.load("shared/Util/Rng")
 	local expect = t.expect
-	local tcfg = MapBuild.Terrain
+	-- D-405: 눈선(SnowLine)이 없는 설정으로 본다 — 이 시험들은 Land 상자·칸 구조를 검사하고 눈 규칙은 terrain_snow.spec 이 따로 본다(옛 배치의 높은 산이 눈선 260 을 넘어 상자가 둘로 나뉘는 것을 피한다).
+	local tcfg = table.clone(MapBuild.Terrain)
+	tcfg.SnowLine = nil
 	local cfg = TestConfig.default()
 	local V = tcfg.VoxelSize
 	local BED_THICK = tcfg.BedThickness
@@ -723,7 +725,7 @@ return function(t)
 	local RAMP_LINE = "elseif signed > 0 and signed - slack >= s.RampWidth then"
 	-- 높이 지형(D-377 2단계)
 	local BAND_LINE = "local bandBottom = math.max(s.SurfaceBottom, floorTo(solidMin, s.V))"
-	local UNDERLAY_LINE = "emitBlock(PHASE.Surface, ROLE.Land, minX, s.SurfaceBottom, minZ, maxX, bandBottom, maxZ)"
+	local UNDERLAY_LINE = "emitLand(PHASE.Surface, minX, s.SurfaceBottom, minZ, maxX, bandBottom, maxZ)"
 	local LANDTOP_LINE = "return s.GroundY + (s.MapHeight :: any).at(s.Height, x, z)"
 	local RANGE_LINE = "landLo, landHi = s.GroundY + lo, s.GroundY + hi"
 	local FLAT_LINE = "if info.TopLo == info.TopHi and isMultiple(info.TopLo, v) then"
@@ -888,7 +890,7 @@ return function(t)
 				local failed = failedChecks(loadMutant({
 					{
 						UNDERLAY_LINE,
-						"emitBlock(PHASE.Surface, ROLE.Land, minX, s.SurfaceBottom, minZ, maxX, bandBottom - s.V, maxZ)",
+						"emitLand(PHASE.Surface, minX, s.SurfaceBottom, minZ, maxX, bandBottom - s.V, maxZ)",
 					},
 				}))
 				expect(contains(failed, UNDERLAY)).toBe(true)

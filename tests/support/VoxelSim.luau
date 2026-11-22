@@ -30,13 +30,13 @@ local VoxelSim = {}
 VoxelSim.__index = VoxelSim
 
 -- 역할 코드. src/shared/Logic/TerrainPlan.luau 의 Role 과 같아야 한다(voxelsim.spec 이 일치를 검사한다).
-VoxelSim.Role = { Air = 0, Land = 1, Bed = 2, Water = 3 }
-VoxelSim.ClassOfRole = { [0] = "Empty", [1] = "Land", [2] = "Bed", [3] = "Water" }
+VoxelSim.Role = { Air = 0, Land = 1, Bed = 2, Water = 3, Snow = 4 }
+VoxelSim.ClassOfRole = { [0] = "Empty", [1] = "Land", [2] = "Bed", [3] = "Water", [4] = "Land" } -- D-405: 눈(Snow)도 육지 열이다
 
 local ALIGN_EPSILON = 1e-6
 local DEFAULT_MAX_BYTES = 256 * 1024 * 1024 -- 기본 메모리 한도(시험 안전장치)
 local OCC_FULL = 255
-local DEFAULT_MATERIAL_ROLES = { Air = 0, Grass = 1, Sand = 2, Water = 3 } -- 재질 이름 → 역할(FakeTerrain 호출 재생용 기본값)
+local DEFAULT_MATERIAL_ROLES = { Air = 0, Grass = 1, Sand = 2, Water = 3, Snow = 4 } -- 재질 이름 → 역할(FakeTerrain 호출 재생용 기본값)
 
 local function toCell(value, voxel, what)
 	local cell = value / voxel
@@ -333,8 +333,9 @@ function VoxelSim.column(self, x, z)
 	local surface = (self._bottomCell + layer + occupancy) * voxel
 	info.Class = VoxelSim.ClassOfRole[role]
 	info.SurfaceY = surface
-	if role == VoxelSim.Role.Land then
+	if role == VoxelSim.Role.Land or role == VoxelSim.Role.Snow then
 		info.LandY = surface
+		info.Snow = role == VoxelSim.Role.Snow
 	elseif role == VoxelSim.Role.Bed then
 		info.BedY = surface
 	else

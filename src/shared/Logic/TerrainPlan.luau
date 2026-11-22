@@ -45,8 +45,8 @@ local TerrainPlan = {}
 
 export type Vec3 = { x: number, y: number, z: number }
 
--- 역할 코드(Mat 바이트 값). 재질 이름은 Config.MapBuild.Terrain(LandMaterial·BedMaterial)과 "Air"/"Water" 로 MapBuilder 가 Enum.Material 로 바꾼다.
-TerrainPlan.Role = { Air = 0, Land = 1, Bed = 2, Water = 3 }
+-- 역할 코드(Mat 바이트 값). 재질 이름은 Config.MapBuild.Terrain(LandMaterial·BedMaterial·SnowMaterial)과 "Air"/"Water" 로 MapService 가 Enum.Material 로 바꾼다.
+TerrainPlan.Role = { Air = 0, Land = 1, Bed = 2, Water = 3, Snow = 4 } -- D-405: Snow = 눈선(Config.MapBuild.Terrain.SnowLine) 위의 육지 고체. 눈선 설정이 없으면 쓰이지 않는다
 TerrainPlan.Phase = { Base = "Base", Surface = "Surface", Edge = "Edge" }
 
 -- FillBlock 한 번. 영역 = [Min, Max) 축 정렬 상자(Max > Min, 전부 VoxelSize 배수). CFrame 중심 = (Min + Max) / 2, 크기 = Max - Min.
@@ -97,6 +97,7 @@ type Settings = {
 	RiverMaxDepth: number,
 	BedStep: number?,
 	BedThick: number, -- 물 바닥 아래 Bed 층 두께(그 아래는 Land)
+	SnowY: number?, -- D-405: 눈선 y(= GroundY + Config.MapBuild.Terrain.SnowLine, 복셀 배수). 칸 아랫면이 이 값 이상인 육지 고체는 Snow 다. nil = 눈 없음
 	Height: any?, -- Plan.Terrain.Height(MapHeight 격자). nil 이면 평지
 	MapHeight: any?, -- kit.MapHeight(Height 가 있을 때만)
 	MinX: number, -- 지도 범위(복셀 격자에 맞춰 바깥으로 올림)
@@ -205,6 +206,16 @@ local function derive(tcfg: any, plan: any, kit: any?): Settings
 	local maxDepth = math.max(seaDepth, riverMax)
 	local bedThick = tcfg.BedThickness
 	requireMultiple(bedThick, v, "Config.MapBuild.Terrain.BedThickness")
+	-- D-405 눈선: SnowLine(GroundY 위 studs, 복셀 배수, 0 보다 큼). 없으면 눈이 없다.
+	local snowLine: any = tcfg.SnowLine
+	local snowY: number? = nil
+	if snowLine ~= nil then
+		requireMultiple(snowLine, v, "Config.MapBuild.Terrain.SnowLine")
+		if not (snowLine > 0) then
+			error("Config.MapBuild.Terrain.SnowLine (" .. tostring(snowLine) .. ") 는 0 보다 커야 한다", 0)
+		end
+		snowY = groundY + snowLine
+	end
 	local thickness = tcfg.LandThickness
 	requireMultiple(thickness, v, "Config.MapBuild.Terrain.LandThickness")
 	if thickness < maxDepth + bedThick + 2 * v then
@@ -268,6 +279,7 @@ local function derive(tcfg: any, plan: any, kit: any?): Settings
 		RiverMaxDepth = riverMax,
 		BedStep = bedStep,
 		BedThick = bedThick,
+		SnowY = snowY,
 		Height = height,
 		MapHeight = mapHeight,
 		MinX = math.floor(-half / v + ALIGN_EPSILON) * v,
@@ -533,6 +545,27 @@ function TerrainPlan.build(tcfg: any, plan: any, kit: any, step: (() -> ())?): R
 		end
 	end
 
+	-- D-405: 육지 고체 상자. 눈선(s.SnowY) 위는 Snow 역할이라(칸 내용 chunkData 와 같은 규칙: 칸 아랫면 >= 눈선이면 Snow) 눈선에 걸친 상자는 둘로 나눠 낸다.
+	local function emitLand(
+		phase: string,
+		minX: number,
+		minY: number,
+		minZ: number,
+		maxX: number,
+		maxY: number,
+		maxZ: number
+	)
+		local snowY = s.SnowY
+		if snowY == nil or maxY <= snowY then
+			emitBlock(phase, ROLE.Land, minX, minY, minZ, maxX, maxY, maxZ)
+		elseif minY >= snowY then
+			emitBlock(phase, ROLE.Snow, minX, minY, minZ, maxX, maxY, maxZ)
+		else
+			emitBlock(phase, ROLE.Land, minX, minY, minZ, maxX, snowY, maxZ)
+			emitBlock(phase, ROLE.Snow, minX, snowY, minZ, maxX, maxY, maxZ)
+		end
+	end
+
 	-- 밴드 Voxels 연산 하나(+ 그 아래를 메우는 Land Block)
 	local function emitBand(
 		minX: number,
@@ -544,7 +577,7 @@ function TerrainPlan.build(tcfg: any, plan: any, kit: any, step: (() -> ())?): R
 		isEdge: boolean
 	)
 		if bandBottom > s.SurfaceBottom then
-			emitBlock(PHASE.Surface, ROLE.Land, minX, s.SurfaceBottom, minZ, maxX, bandBottom, maxZ)
+			emitLand(PHASE.Surface, minX, s.SurfaceBottom, minZ, maxX, bandBottom, maxZ)
 		end
 		local nx, nz = (maxX - minX) / v, (maxZ - minZ) / v
 		local ny = (bandTop - bandBottom) / v
@@ -622,7 +655,7 @@ function TerrainPlan.build(tcfg: any, plan: any, kit: any, step: (() -> ())?): R
 				return overhead,
 					function()
 						stats.UniformLandTiles += 1
-						emitBlock(PHASE.Surface, ROLE.Land, minX, s.SurfaceBottom, minZ, maxX, info.TopLo, maxZ)
+						emitLand(PHASE.Surface, minX, s.SurfaceBottom, minZ, maxX, info.TopLo, maxZ)
 					end
 			end
 			local bandBottom = floorTo(info.TopLo, v)
@@ -738,6 +771,7 @@ function TerrainPlan.chunkData(tcfg: any, plan: any, kit: any, op: any): ChunkDa
 	local mat = buffer.create(cells)
 	local occ = buffer.create(cells)
 	local groundY, waterY, bedThick = s.GroundY, s.WaterY, s.BedThick
+	local snowY = s.SnowY -- D-405: 눈선(nil = 눈 없음)
 	-- 빠른 길(D-378): 물 격자(20 studs 칸, 칸 중심에서 해안·강 해석식으로 분류)에서 열이 든 칸 둘레 5×5 칸이 전부 육지면 그 열은 물이 아니다
 	--   (가장 좁은 물길 폭 40 은 칸 간격 20 의 두 배라 어떤 물도 이 창 안의 칸 중심을 하나 이상 덮는다). 그런 열은 해안·강 깊이 계산(열마다 약 1.7µs)을 건너뛴다.
 	local water = plan.Terrain.Water
@@ -782,12 +816,14 @@ function TerrainPlan.chunkData(tcfg: any, plan: any, kit: any, op: any): ChunkDa
 				local y0 = op.Min.y + iy * v
 				local role, byte = ROLE.Air, 0
 				if depth <= 0 then
+					-- 육지 고체의 역할: 칸 아랫면이 눈선 이상이면 Snow, 아니면 Land
+					local solid = if snowY ~= nil and y0 >= snowY then ROLE.Snow else ROLE.Land
 					if y0 + v <= top then
-						role, byte = ROLE.Land, OCC_FULL
+						role, byte = solid, OCC_FULL
 					elseif y0 < top then
 						byte = occupancyByte((top - y0) / v)
 						if byte > 0 then
-							role = ROLE.Land
+							role = solid
 						end
 					end
 				elseif y0 + v <= bedTop - bedThick then

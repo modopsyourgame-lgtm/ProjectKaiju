@@ -369,6 +369,31 @@ return function(t)
 		)
 
 		t.test(
+			"눈선(MapBuild.Terrain.SnowLine) 위 육지는 서쪽 산맥(x 0.20 안쪽)에만 있고 눈 덮인 봉우리가 실제로 눈선을 넘는다",
+			function()
+				local MapBuild = t.load("shared/Config/MapBuild")
+				local snowLine = MapBuild.Terrain.SnowLine
+				local grid = plan.Terrain.Height
+				local over, outside = 0, 0
+				for row = 0, grid.Rows - 1, 2 do
+					for col = 0, grid.Cols - 1, 2 do
+						if Kit.MapHeight.cell(grid, col, row) >= snowLine then
+							over += 1
+							local nx = (grid.OriginX + (col + 0.5) * grid.CellSize) / cfg.Size + 0.5
+							if nx > 0.2 then
+								outside += 1
+							end
+						end
+					end
+				end
+				expect(over).toBeGreaterThan(200) -- 봉우리 5개의 눈 덮인 면적
+				expect(outside).toBe(0)
+				expect(snowLine).toBeGreaterThan(cfg.Forest.MaxHeight) -- 눈선은 수목한계선(나무가 서는 최고 높이) 위다
+				expect(snowLine).toBeLessThan(grid.Max) -- 가장 높은 봉우리가 눈선보다 높다
+			end
+		)
+
+		t.test(
 			"남쪽 해안선이 없는 해안: 맵 남쪽 가장자리(서쪽 절반)에 바다 띠가 없고 남쪽 만은 x 0.42 부근까지만 들어온다",
 			function()
 				local coast = plan.Terrain.Coast

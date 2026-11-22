@@ -607,6 +607,13 @@ TouchActions.List = {
 		Pc = { Kind = "Prompt", ConfigPath = "Farm.Site.PromptKey" },
 		Touch = { Kind = "Auto", Note = "ProximityPrompt 는 화면 탭으로도 동작한다" },
 	},
+	-- 정제소(D-403): 정제소에 다가가 상호작용하면 창이 열린다
+	{
+		Id = "Refinery.Interact",
+		Context = "Walk",
+		Pc = { Kind = "Prompt", ConfigPath = "Refinery.Interact.PromptKey" },
+		Touch = { Kind = "Auto", Note = "ProximityPrompt 는 화면 탭으로도 동작한다" },
+	},
 	{
 		Id = "Farm.GarageOpen",
 		Context = "Menu",

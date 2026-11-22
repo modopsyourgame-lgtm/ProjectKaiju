@@ -26,7 +26,7 @@ return {
 	-- 건설(BuildService Kind Refinery). 비용은 건설 때 한 번 낸다(포인트).
 	----------------------------------------------------------------------
 	Build = {
-		Cost = 40000, -- 임시값 (포인트): 정제소 건설비(높게. 민간 차량 해금가 800~1,200P 의 30배 이상). 한 사람이 동시에 가질 수 있는 정제소는 Config.Build.Limits.PerPlayerKind.Refinery
+		Cost = 20000, -- 임시값 (포인트): 정제소 건설비(높게: 해금 대상 중 가장 비싼 군 차량 해금가 15,000P 보다 높고 민간 차량 해금가의 15배 이상). 처음 40000 이었으나 경제 비교(docs/ECONOMY.md)에서 평균 민간인 혼자 5.9시간이라 낮췄다. 한 사람이 동시에 가질 수 있는 정제소는 Config.Build.Limits.PerPlayerKind.Refinery
 		MaxCount = 4, -- 임시값 (개): 서버 전체 정제소 최대 개수
 		MinBaseDistance = 500, -- 임시값 (studs): 군사기지 영역에서 이 거리 이상 떨어져야 한다(BuildKeepOut 은 40 이라 따로 둔다)
 		MinRefinerySpacing = 700, -- 임시값 (studs): 다른 정제소와 이 거리 이상 떨어져야 한다
@@ -82,6 +82,33 @@ return {
 	Server = {
 		BroadcastMinInterval = 0.5, -- 임시값 (초): 모금 변경 알림(Refinery.Changed)을 같은 정제소에 대해 다시 보내는 최소 간격(여러 기부가 몰려도 도배하지 않는다)
 		SnapshotMinInterval = 0.5, -- 임시값 (초): 한 플레이어가 Refinery.GetState 를 다시 부를 수 있는 최소 간격
+	},
+
+	----------------------------------------------------------------------
+	-- 경제 보고용 가정(게임 규칙이 아니다 — tools/economy/refinery 가 "해금까지 민간인 N명이 몇 분"을 계산할 때만 쓴다. docs/ECONOMY.md 표).
+	-- 민간인의 수입 = 적에게 준 유효 피해 × Config.Points.DamageRate.Civilian. 피해는 민간인 무기 중 지속 피해가 가장 큰 무기로 "교전 중 명중한 피해"를 가정한다.
+	----------------------------------------------------------------------
+	Economy = {
+		Weapons = { "Wpn_Pistol_T1", "Wpn_Smg_T1", "Wpn_Shotgun_T1", "Wpn_Rifle_T1" }, -- 민간인이 쓰는 무기(탄창·재장전 포함 지속 피해를 비교한다)
+		Scenarios = {
+			{ Name = "낮음", Accuracy = 0.3, Engaged = 0.3 }, -- 임시값: 명중률·교전 시간 비율(괴수가 드물거나 서툰 플레이)
+			{ Name = "보통", Accuracy = 0.5, Engaged = 0.5 }, -- 임시값
+			{ Name = "높음", Accuracy = 0.7, Engaged = 0.8 }, -- 임시값(괴수가 늘 있는 서버의 숙련자)
+		},
+		DonationShare = 1.0, -- 임시값 (0~1): 번 포인트 중 정제소 모금·건설에 쓰는 비율(1 = 전부. 실제로는 개인 장비 구매에도 쓰므로 표는 낙관적인 어림값이다)
+		GroupSizes = { 1, 5, 10, 20 }, -- 임시값 (명): 모금에 참여하는 민간인 수
+		Representatives = { -- 표에 보이는 대표 차량(묶음·단계를 골고루)
+			"Eq_Tank_01",
+			"Eq_Tank_05",
+			"Eq_Tank_14",
+			"Eq_Apc_08",
+			"Eq_Launcher_10",
+			"Eq_Helicopter_07",
+			"Eq_Fighter_01",
+			"Eq_Fighter_14",
+			"Eq_Fighter_17",
+			"Eq_Bomber_15",
+		},
 	},
 
 	----------------------------------------------------------------------

@@ -409,7 +409,7 @@ return function(t)
 		t.test(
 			"건설비는 민간 차량 해금가보다 훨씬 높고, 소환비 비율은 군인(5%)보다 훨씬 낮다",
 			function()
-				expect(Cfg.Build.Cost >= 30 * math.max(prices.Civ_Vehicle_1, prices.Civ_Vehicle_2)).toBe(true)
+				expect(Cfg.Build.Cost >= 15 * math.max(prices.Civ_Vehicle_1, prices.Civ_Vehicle_2)).toBe(true)
 				expect(Cfg.Summon.PriceFraction <= VehicleConfig.Summon.CostFraction / 2).toBe(true)
 			end
 		)

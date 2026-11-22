@@ -5,7 +5,6 @@ return function(t)
 	local BuildUiState = t.load("shared/Logic/BuildUiState")
 	local BuildKinds = t.load("shared/Data/BuildKinds")
 	local BuildCfg = t.load("shared/Config/Build")
-	local Cfg = t.load("shared/Config/Refinery")
 	local Strings = t.load("shared/Config/Strings")
 	local BuildPlacement = t.load("shared/Logic/BuildPlacement")
 
@@ -28,7 +27,7 @@ return function(t)
 	end
 
 	t.test("메뉴에 정제소 줄이 있고 건설비가 설명 끝에 붙는다(40,000P 형식)", function()
-		local view = menu({ Refinery = Cfg.Build.Cost })
+		local view = menu({ Refinery = 40000 }) -- 형식 시험용 값(실제 건설비와 무관)
 		expect(#view.Rows).toBe(#BuildKinds.List)
 		local row = view.Rows[#view.Rows]
 		expect(row.Kind).toBe("Refinery")

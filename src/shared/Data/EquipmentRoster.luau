@@ -295,7 +295,15 @@ return {
 	},
 	{ Id = "Eq_Bomber_11", Group = "Bomber", Tier = 4, Base = "Mil_Bomber_T1", SpeedKmh = 925, Name = "Tu-95" },
 	{ Id = "Eq_Bomber_13", Group = "Bomber", Tier = 4, Base = "Mil_Bomber_T1", SpeedKmh = 1325, Name = "B-1 Lancer" },
-	{ Id = "Eq_Bomber_14", Group = "Bomber", Tier = 5, Base = "Mil_Bomber_T1", SpeedKmh = 2220, Name = "Tu-160" },
+	{
+		Id = "Eq_Bomber_14",
+		Group = "Bomber",
+		Tier = 5,
+		Base = "Mil_Bomber_T1",
+		SpeedKmh = 2220,
+		Appearance = "Eq_Bomber_15", -- 임시 외형(Meshy Tu-160 모델이 오면 EquipmentModels 에 Eq_Bomber_14 를 등록하고 이 칸을 지운다)
+		Name = "Tu-160",
+	},
 	{ Id = "Eq_Bomber_15", Group = "Bomber", Tier = 5, Base = "Mil_Bomber_T1", SpeedKmh = 1010, Name = "B-2 Spirit" },
 	{ Id = "Eq_Bomber_16", Group = "Bomber", Tier = 5, Base = "Mil_Bomber_T1", Name = "B-21 Raider" },
 	-- Fighter

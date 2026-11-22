@@ -229,7 +229,7 @@ local speedFields = {
 	"VerticalAcceleration",
 }
 
--- D-383: 속도 배율. 실제 최고 속도(SpeedKmh)가 있으면 (km/h × 종류 비율) ÷ 기본 기체 최고 속도, 없거나 올바르지 않으면 fallback(단계 배율).
+-- D-383: 속도 배율. 실제 최고 속도(SpeedKmh)가 있으면 max(km/h × 종류 비율, 종류 하한(D-404)) ÷ 기본 기체 최고 속도, 없거나 올바르지 않으면 fallback(단계 배율).
 -- 종류 = ClassOverrides[ID] → BaseClass[ID] → GroupClass[묶음]. Logic/Speed.multiplier 와 같은 식이다(tests/unit/speed 가 모든 명부 기종에서 둘이 같음을 확인한다).
 local function speedMultiplier(speed: any, entry: Entry, baseMax: any, fallback: number): number
 	local kmh: any = entry.SpeedKmh
@@ -249,7 +249,17 @@ local function speedMultiplier(speed: any, entry: Entry, baseMax: any, fallback:
 	if type(ratio) ~= "number" or not (ratio > 0) then
 		return fallback
 	end
-	return kmh * ratio / baseMax
+	local game = kmh * ratio
+	-- D-404: 속도 하한. 하한 = 종류 비율 × 대표 km/h × Config.Speed.FloorRatio(Logic/Speed.floorGame 과 같은 식·같은 계산 순서). 값이 올바르지 않으면 하한 없음.
+	local reference: any = speed.Classes[class].ReferenceKmh
+	local floorRatio: any = speed.FloorRatio
+	if type(reference) == "number" and reference > 0 and type(floorRatio) == "number" and floorRatio > 0 then
+		local floorSpeed = ratio * reference * floorRatio
+		if floorSpeed > game then
+			game = floorSpeed
+		end
+	end
+	return game / baseMax
 end
 
 local function scaledDrive(base: any, multiplier: number): any

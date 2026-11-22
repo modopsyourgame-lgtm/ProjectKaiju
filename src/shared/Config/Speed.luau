@@ -1,10 +1,11 @@
 --!strict
 -- [Config 섹션: Speed] 실제 최고 속도(km/h) → 게임 속도(studs/초) 환산(D-383). 순수 규칙 Logic/Speed, 장비 확장 Logic/Equipment.extendConfig, 상점 상세 Logic/ItemDetail 이 읽는다.
 --
--- 규칙: 게임 속도(studs/초) = 실제 최고 속도(km/h) × 종류별 비율(Classes[종류].Ratio). 같은 종류 안에서는 실제 속도의 순서와 비율이 그대로 유지된다(선형).
+-- 규칙: 게임 속도(studs/초) = 실제 최고 속도(km/h) × 종류별 비율(Classes[종류].Ratio). 같은 종류 안에서는 하한(FloorRatio, D-404)에 걸리지 않은 기종끼리 실제 속도의 순서와 비율이 그대로 유지된다(선형). 하한에 걸린 기종은 하한 값으로 같아진다.
 -- 실제 최고 속도 칸은 장비 데이터 Data/EquipmentRoster 항목의 선택 필드 SpeedKmh 다. 값이 없는 기종은 지금까지처럼 기본 기체의 속도 × 단계 배율(Config.Equipment.Speed·ShipSpeed)을 쓰고,
 -- 상점 상세는 그 게임 속도를 같은 비율로 되돌려 "환산 km/h" 로 보인다(실제 값이 아니라고 표시한다). 값을 지어내지 않았다: 저장소 문서에 실제 최고 속도가 적힌 곳이 없어 모든 칸이 비어 있다(docs/SPEEDS.md 목록).
 -- 최고 속도에 묶인 값(최소 비행 속도·이륙 속도·가속·감속·상승 속도 …: Logic/Equipment 의 speedFields)은 최고 속도와 같은 배율로 같이 변한다.
+-- 속도 하한(D-404): 게임 속도 = max(실제 속도 × 종류 비율, 종류 대표 게임 속도 × FloorRatio). 아래 FloorRatio 설명 참고.
 -- 모든 수치는 임시값이다.
 
 return {
@@ -25,6 +26,12 @@ return {
 		Wheeled = { Ratio = 0.55, ReferenceKmh = 90 }, -- 임시값
 		Ship = { Ratio = 0.75, ReferenceKmh = 60 }, -- 임시값
 	},
+
+	-- 속도 하한(D-404): 실제 속도가 너무 느린 기종(Renault FT 7 km/h·1차대전 복엽기 …)이 맵(15000 studs)을 가로지르는 데 몇십 분씩 걸리는 것을 막는다. 실제 속도 칸은 그대로 두고 게임 속도에만 하한을 둔다.
+	--   게임 속도 = max(실제 속도 × 종류 비율, 종류 대표 게임 속도 × FloorRatio),  종류 대표 게임 속도 = Classes[종류].Ratio × Classes[종류].ReferenceKmh (위 표의 "대표 게임 속도")
+	--   종류마다 하한(studs/초) = 제트 88 · 프로펠러 70 · 헬기 36 · 궤도 20.8 · 바퀴 19.8 · 함선 18. 하한에 걸리는 기종은 실제 속도 칸이 채워진 기종 중 Renault FT·Sopwith Camel·Handley Page O/400·Gotha G.IV 뿐이다(docs/SPEEDS.md).
+	--   하한에 걸린 기종끼리는 게임 속도가 같아진다(순서는 "같거나 더 빠름"으로 유지). 상점 상세는 하한과 무관하게 실제 속도 칸 값을 그대로 보인다. 빈 칸 기종(기본 기체 × 단계 배율)에는 적용하지 않는다(속도 그대로).
+	FloorRatio = 0.4, -- 임시값
 
 	-- 장비 묶음(Data/EquipmentRoster 의 Group) → 기본 종류. 소총(Rifle)은 속도가 없다. 묶음 안에서 종류가 다른 기종은 ClassOverrides 로 바로잡는다.
 	GroupClass = {

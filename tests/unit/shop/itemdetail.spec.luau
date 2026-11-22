@@ -167,6 +167,36 @@ return function(t)
 			end
 		)
 
+		t.test(
+			"속도 하한(D-404)에 걸린 기종도 상점 상세는 실제 속도 칸 값을 그대로 보인다(게임 속도 Raw 만 하한 값)",
+			function()
+				local data = fresh()
+				-- Renault FT: 실제 7 km/h → 게임 속도는 궤도 하한 20.8 studs/초, 화면은 7 km/h
+				local tank = line(data.Detail("Vehicle", "Eq_Tank_01"), "MaxSpeed")
+				expect(tank.Raw).toBeNear(20.8, 1e-9)
+				expect(tank.Number).toBeNear(7, 1e-9)
+				expect(tank.Value).toBe("7 km/h")
+				expect(tank.Label).toBe(data.Config.Strings.ItemDetail.Labels.MaxSpeed)
+				-- 하한에 걸린 프로펠러기: 최고 속도는 실제 값, 최소 비행 속도는 같은 배율로 되돌린 값(최저 < 최고)
+				local original = data.Config.Aircraft.Stats.Mil_Bomber_T1
+				for id, kmh in { Eq_Bomber_01 = 157, Eq_Bomber_02 = 135 } do
+					local detail = data.Detail("Vehicle", id)
+					local top = line(detail, "MaxSpeed")
+					local minimum = line(detail, "MinFlightSpeed")
+					expect({ id, top.Number }).toEqual({ id, kmh })
+					expect(top.Label).toBe(data.Config.Strings.ItemDetail.Labels.MaxSpeed)
+					expect(minimum.Number).toBeNear(original.MinFlightSpeed / original.MaxSpeed * kmh, 1e-6)
+					expect(minimum.Number < top.Number).toBe(true)
+					expect(minimum.Label).toBe(data.Config.Strings.ItemDetail.Labels.MinFlightSpeed)
+					-- 게임에서 실제로 쓰는 속도(Raw)는 프로펠러 하한 70 studs/초
+					expect(top.Raw).toBeNear(70, 1e-9)
+				end
+				expect(line(data.Detail("Vehicle", "Eq_Fighter_01"), "MaxSpeed").Number).toBeNear(182, 1e-9)
+				-- 하한에 걸리지 않은 기종은 그대로(Tiger I 45.4)
+				expect(line(data.Detail("Vehicle", "Eq_Tank_05"), "MaxSpeed").Number).toBeNear(45.4, 1e-9)
+			end
+		)
+
 		t.test("숫자 표기: 천 단위 쉼표, 소수 끝의 0 은 뗀다", function()
 			local detail = base.Detail("Vehicle", "Mil_Tank_T1")
 			expect(line(detail, "Health").Value).toBe("3,000")
@@ -730,7 +760,16 @@ return function(t)
 									matched = true
 								end
 							end
-							expect(matched).toBe(true)
+							-- D-404: 속도 하한에 걸린 기종은 실제 속도 칸 기준(Raw × 실제 km/h ÷ 하한 적용 게임 속도)
+							local info = base.Registry.Vehicles.Info[entry.Id]
+							if not matched and info ~= nil and info.SpeedKmh ~= nil then
+								local class = env.Rules.Speed.classOf(env.Config.Speed, entry.Id, info.Group)
+								local game = env.Rules.Speed.gameSpeed(env.Config.Speed, class, info.SpeedKmh)
+								if game ~= nil and math.abs(each.Number - each.Raw * info.SpeedKmh / game) < 1e-6 then
+									matched = true
+								end
+							end
+							expect({ where, matched }).toEqual({ where, true })
 							expect(string.find(each.Value, "km/h", 1, true) ~= nil).toBe(true)
 						elseif each.Unit == "m" then
 							expect(each.Number).toBeGreaterThan(0)

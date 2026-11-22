@@ -1,7 +1,7 @@
 --!nonstrict
 -- 속도 보고서 만들기(D-383): 종류별 비율·맵 가로지르는 시간 표와 실제 최고 속도 칸이 비어 있는 기종 목록. tools/speed/report 와 시험(tests/unit/speed)이 같은 함수를 쓴다.
 --   local SpeedReport = require("../../support/SpeedReport")
---   local report = SpeedReport.new(t)          -- { Rows(), Blank(), Markdown() }
+--   local report = SpeedReport.new(t)          -- { Rows(), Blank(), Floored(), Markdown() }   Floored = 속도 하한(D-404)에 걸린 기종
 -- 진짜 Config·명부·Logic/Speed 로 계산한다(손으로 적은 목록이 없다): 값이 채워지면 목록·표가 따라 바뀐다.
 
 local ItemDetailData = require("./ItemDetailData")
@@ -50,7 +50,8 @@ function SpeedReport.new(t, options)
 
 	local report = {}
 
-	-- 명부의 차량·항공기·함선 한 줄씩: { Id, Name, Group, Class, SpeedKmh, GameSpeed, KmhEquivalent }
+	-- 명부의 차량·항공기·함선 한 줄씩: { Id, Name, Group, Class, SpeedKmh, GameSpeed, KmhEquivalent, Floored, GameSpeedBeforeFloor }
+	-- GameSpeed = 지금(하한 적용 후) 게임 속도, GameSpeedBeforeFloor = 하한이 없었다면의 게임 속도(실제 속도 × 비율, 칸이 비면 GameSpeed 와 같다), Floored = 하한에 걸렸는가(D-404)
 	function report.Rows()
 		local rows = {}
 		for _, entry in data.Roster do
@@ -65,10 +66,23 @@ function SpeedReport.new(t, options)
 					SpeedKmh = entry.SpeedKmh,
 					GameSpeed = game,
 					KmhEquivalent = Speed.toKmh(config.Speed, class, game),
+					Floored = Speed.isFloored(config.Speed, class, entry.SpeedKmh),
+					GameSpeedBeforeFloor = Speed.toGame(config.Speed, class, entry.SpeedKmh) or game,
 				})
 			end
 		end
 		return rows
+	end
+
+	-- 속도 하한에 걸린 기종(묶음 순서, 명부 순서)
+	function report.Floored()
+		local floored = {}
+		for _, row in report.Rows() do
+			if row.Floored then
+				table.insert(floored, row)
+			end
+		end
+		return floored
 	end
 
 	-- 실제 최고 속도 칸이 비어 있는 기종(묶음 순서, 명부 순서)
@@ -121,8 +135,78 @@ function SpeedReport.new(t, options)
 			)
 		end
 		add("")
+
+		-- D-404 속도 하한
+		local floored = report.Floored()
 		add(
-			"### 지금 게임 속도 범위 (칸이 채워진 기종은 실제 속도 × 비율, 빈 기종은 기본 기체 × 단계 배율)"
+			string.format(
+				"### 속도 하한 (D-404, 게임 속도 = max(실제 속도 × 비율, 종류 대표 게임 속도 × %.2f))",
+				config.Speed.FloorRatio
+			)
+		)
+		add("")
+		add(
+			'실제 속도가 너무 느린 기종이 맵을 가로지르는 데 몇십 분씩 걸리지 않게 게임 속도에만 하한을 둔다. 실제 속도 칸(SpeedKmh)과 상점 상세의 속도는 그대로다. 하한에 걸린 기종끼리는 게임 속도가 같아진다(순서는 "같거나 더 빠름"으로 유지).'
+		)
+		add("")
+		add(
+			"| 종류 | 대표 게임 속도(studs/초) | 하한(studs/초) | 하한 환산 km/h | 하한에 걸린 기종 수 |"
+		)
+		add("|---|---:|---:|---:|---:|")
+		for _, class in config.Speed.Order do
+			local entry = config.Speed.Classes[class]
+			local floorGame = Speed.floorGame(config.Speed, class) or 0
+			local count = 0
+			for _, row in floored do
+				if row.Class == class then
+					count += 1
+				end
+			end
+			add(
+				string.format(
+					"| %s | %.1f | %.1f | %.0f | %d |",
+					class,
+					entry.Ratio * entry.ReferenceKmh,
+					floorGame,
+					floorGame / entry.Ratio,
+					count
+				)
+			)
+		end
+		add("")
+		add(
+			string.format(
+				"하한에 걸린 기종 %d개 (실제 속도 칸이 채워진 기종 중 실제 속도 × 비율이 하한보다 낮은 것). 가로지르기는 맵 한 변 %d studs 기준.",
+				#floored,
+				size
+			)
+		)
+		add("")
+		if #floored > 0 then
+			add(
+				"| ID | 기종 | 종류 | 실제 속도(km/h) | 게임 속도 전 → 후(studs/초) | 가로지르기 전 → 후 |"
+			)
+			add("|---|---|---|---:|---:|---|")
+			for _, row in floored do
+				add(
+					string.format(
+						"| `%s` | %s | %s | %s | %.1f → %.1f | %s → %s |",
+						row.Id,
+						row.Name,
+						tostring(row.Class),
+						tostring(row.SpeedKmh),
+						row.GameSpeedBeforeFloor,
+						row.GameSpeed,
+						seconds(Speed.crossingSeconds(size, row.GameSpeedBeforeFloor)),
+						seconds(Speed.crossingSeconds(size, row.GameSpeed))
+					)
+				)
+			end
+			add("")
+		end
+
+		add(
+			"### 지금 게임 속도 범위 (하한 적용 후. 칸이 채워진 기종은 max(실제 속도 × 비율, 하한), 빈 기종은 기본 기체 × 단계 배율)"
 		)
 		add("")
 		add(

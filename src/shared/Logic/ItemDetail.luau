@@ -322,7 +322,8 @@ local function addCount(
 end
 
 -- 속도 줄. D-383: 종류(speedClass)를 알면 게임 속도(studs/초)를 그 종류의 비율로 되돌린 km/h 로 보인다(Logic/Speed.toKmh) — 실제 최고 속도가 있는 기종은 그 값과 같다.
--- 실제 값이 아니라 환산이면(real ~= true) 라벨에 "(환산)"을 붙인 키(labelKey .. "Est")를 쓴다. 종류를 모르면 예전처럼 studs/초 → m/초 → km/h 로 보인다.
+-- 실제 값이 아니라 환산이면(realKmh == nil) 라벨에 "(환산)"을 붙인 키(labelKey .. "Est")를 쓴다. 종류를 모르면 예전처럼 studs/초 → m/초 → km/h 로 보인다.
+-- D-404: realKmh = 그 기종의 실제 최고 속도 칸 값(없으면 nil). 속도 하한(Config.Speed.FloorRatio)에 걸린 기종도 상점 상세는 하한과 무관하게 실제 값을 보인다(Logic/Speed.displayKmh).
 -- derived = Raw 가 Source 필드 그대로가 아니라 규칙 함수로 계산한 값. Raw 는 언제나 Config 단위(studs/초)다.
 local function addSpeed(
 	ctx: Context,
@@ -332,7 +333,7 @@ local function addSpeed(
 	source: string,
 	derived: boolean?,
 	speedClass: string?,
-	real: boolean?
+	realKmh: number?
 )
 	if not isPositive(studsPerSecond) then
 		return
@@ -341,13 +342,13 @@ local function addSpeed(
 	local strings = stringsOf(env)
 	local converted: number? = nil
 	if speedClass ~= nil then
-		converted = env.Rules.Speed.toKmh(env.Config.Speed, speedClass, studsPerSecond)
+		converted = env.Rules.Speed.displayKmh(env.Config.Speed, speedClass, studsPerSecond, realKmh)
 	end
 	local kmh: number = if converted ~= nil then converted else ItemDetail.kmh(env, studsPerSecond)
 	add(ctx, {
 		Section = "Speed",
 		Key = key,
-		Label = label(ctx, if converted ~= nil and real ~= true then labelKey .. "Est" else labelKey),
+		Label = label(ctx, if converted ~= nil and realKmh == nil then labelKey .. "Est" else labelKey),
 		Value = safeFormat(
 			strings.Values.WithUnit,
 			formatNumber(env, kmh, env.Config.ItemDetail.Format.SpeedDecimals),
@@ -944,7 +945,7 @@ local function buildVehicle(ctx: Context)
 
 	-- 최대 이동 속도(km/h). D-383: 종류(제트기·프로펠러기·헬기·궤도·바퀴·함선)의 비율로 되돌린 값, 실제 최고 속도(SpeedKmh)가 있는 기종은 그 값이다.
 	local speedClass = rules.Speed.classOf(config.Speed, id, info.Group)
-	local realSpeed = rules.Speed.validKmh(info.SpeedKmh)
+	local realSpeed: number? = if rules.Speed.validKmh(info.SpeedKmh) then info.SpeedKmh else nil
 	if info.Class == CLASS_GROUND then
 		local drive = rules.VehicleRules.driveStats(config.Vehicle, id)
 		if drive ~= nil then

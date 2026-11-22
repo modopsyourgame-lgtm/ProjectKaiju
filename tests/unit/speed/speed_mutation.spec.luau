@@ -78,6 +78,30 @@ return function(t)
 				"가로지르기 = 맵 한 변 ÷ 속도",
 				math.abs((module.crossingSeconds(15000, 150) or 0) - 100) < 1e-9
 			)
+			-- D-404 속도 하한: 궤도 비율 0.8 · 대표 65 km/h · 하한 비율 0.4 → 하한 20.8
+			check(
+				"종류 하한 = 비율 × 대표 km/h × 하한 비율",
+				math.abs((module.floorGame(cfg, "Tracked") or 0) - 20.8) < 1e-9
+			)
+			check(
+				"느린 실제 속도는 하한으로 올라간다",
+				math.abs((module.gameSpeed(cfg, "Tracked", 7) or 0) - 20.8) < 1e-9
+			)
+			check(
+				"빠른 실제 속도는 하한과 무관하다",
+				math.abs((module.gameSpeed(cfg, "Tracked", 60) or 0) - 48) < 1e-9
+			)
+			check(
+				"하한에 걸리는지",
+				module.isFloored(cfg, "Tracked", 7) == true and module.isFloored(cfg, "Tracked", 60) == false
+			)
+			local floored = module.multiplier(cfg, "Eq_Tank_01", "Tank", 7, 45, 0.5)
+			check("배율도 하한 적용 속도 ÷ 기본 속도", math.abs(floored - 20.8 / 45) < 1e-9)
+			check(
+				"상점 상세 km/h 는 하한과 무관하게 실제 속도",
+				math.abs((module.displayKmh(cfg, "Tracked", 20.8, 7) or 0) - 7) < 1e-9
+					and math.abs((module.displayKmh(cfg, "Tracked", 48, 60) or 0) - 60) < 1e-9
+			)
 		end)
 		if not ok then
 			table.insert(failures, "오류: " .. string.sub(tostring(err), 1, 80))
@@ -134,6 +158,25 @@ return function(t)
 			local tier3 = config.Vehicle.Stats.Mil_Tank_T1.Drive.MaxSpeed * config.Equipment.Speed[3]
 			check("음수 칸은 무시", math.abs(config.Vehicle.Stats.Eq_Tank_07.Drive.MaxSpeed - tier3) < 1e-9)
 			check("0 칸은 무시", math.abs(config.Vehicle.Stats.Eq_Tank_08.Drive.MaxSpeed - tier3) < 1e-9)
+			-- D-404 속도 하한: Renault FT 7 km/h(5.6 → 하한 20.8)·프로펠러 135 km/h(33.75 → 하한 70)는 하한으로 올라가고, 하한 위는 그대로
+			local floorConfig = freshConfig()
+			module.extendConfig(
+				floorConfig,
+				withSpeeds({ Eq_Tank_01 = 7, Eq_Bomber_02 = 135, Eq_Tank_04 = 53 }),
+				Vehicles
+			)
+			check(
+				"느린 지상 기종은 종류 하한",
+				math.abs(floorConfig.Vehicle.Stats.Eq_Tank_01.Drive.MaxSpeed - 20.8) < 1e-9
+			)
+			check(
+				"느린 프로펠러기는 종류 하한",
+				math.abs(floorConfig.Aircraft.Stats.Eq_Bomber_02.MaxSpeed - 70) < 1e-9
+			)
+			check(
+				"하한 위 기종은 실제 × 비율 그대로",
+				math.abs(floorConfig.Vehicle.Stats.Eq_Tank_04.Drive.MaxSpeed - 53 * 0.8) < 1e-9
+			)
 			-- 값이 없는 기종은 단계 배율 그대로
 			local balance = config.Equipment
 			local blank = config.Vehicle.Stats.Eq_Tank_06.Drive.MaxSpeed
@@ -187,6 +230,31 @@ return function(t)
 					"return mapSize / studsPerSecond",
 					"return studsPerSecond / mapSize",
 				},
+				{
+					"하한을 적용하지 않는다",
+					"if floor ~= nil and floor > game then",
+					"if false then",
+				},
+				{
+					"하한이 아니라 상한으로 쓴다",
+					"if floor ~= nil and floor > game then",
+					"if floor ~= nil and floor < game then",
+				},
+				{
+					"하한 계산이 하한 비율을 빼먹는다",
+					"return ratio * reference * floorRatio",
+					"return ratio * reference",
+				},
+				{
+					"하한에 걸렸는지를 거꾸로 판정한다",
+					"return game ~= nil and floor ~= nil and floor > game",
+					"return game ~= nil and floor ~= nil and floor < game",
+				},
+				{
+					"상점 상세가 하한에 걸린 기종의 환산 속도를 실제 속도로 되돌리지 않는다",
+					"return studsPerSecond * realKmh / game",
+					"return studsPerSecond / (Speed.ratio(cfg, class) or 1)",
+				},
 			}
 		do
 			t.test(case[1], function()
@@ -199,7 +267,7 @@ return function(t)
 	t.describe("변이를 잡는다: Logic/Equipment.speedMultiplier", function()
 		for _, case in
 			{
-				{ "기본 최고 속도로 나누지 않는다", "return kmh * ratio / baseMax", "return kmh * ratio" },
+				{ "기본 최고 속도로 나누지 않는다", "return game / baseMax", "return game" },
 				{
 					"종류 덮어쓰기를 무시한다",
 					"speed.ClassOverrides[entry.Id] or speed.BaseClass[entry.Id] or speed.GroupClass[entry.Group]",
@@ -212,8 +280,15 @@ return function(t)
 				},
 				{
 					"실제 값이 있어도 항상 단계 배율",
-					"return kmh * ratio / baseMax",
+					"return game / baseMax",
 					"return fallback",
+				},
+				{ "하한을 적용하지 않는다", "if floorSpeed > game then", "if false then" },
+				{ "하한이 아니라 상한으로 쓴다", "if floorSpeed > game then", "if floorSpeed < game then" },
+				{
+					"하한 계산이 하한 비율을 빼먹는다",
+					"local floorSpeed = ratio * reference * floorRatio",
+					"local floorSpeed = ratio * reference",
 				},
 			}
 		do

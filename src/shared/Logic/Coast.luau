@@ -229,6 +229,7 @@ function Coast.build(cfg: any): CoastData
 	-- ② 남쪽 해안선(제어점은 x 엄격 오름차순, 끝점 = 모서리)
 	local southControl: { Point } = {}
 	local southCfg = coastCfg.South
+	local hasSouth = type(southCfg) == "table" and type(southCfg.Points) == "table" and #southCfg.Points >= 2
 	if type(southCfg) == "table" and type(southCfg.Points) == "table" and #southCfg.Points >= 2 then
 		for i, p in southCfg.Points do
 			local point = worldPoint(size, p)
@@ -273,18 +274,21 @@ function Coast.build(cfg: any): CoastData
 		true,
 		westNormal
 	)
-	local south = jitterLine(
-		southControl,
-		{},
-		seed,
-		keyOf("South"),
-		jitter.Amplitude,
-		jitter.Wavelength,
-		jitter.Step,
-		jitter.Taper,
-		true,
-		northNormal
-	)
+	-- D-405: 남쪽 해안이 없는 배치(옛 설정 폴백)는 맵 밖의 직선이라 흔들지 않는다(흔들면 맵 남쪽 가장자리에 얇은 바다 띠가 생긴다)
+	local south = if not hasSouth
+		then southControl
+		else jitterLine(
+			southControl,
+			{},
+			seed,
+			keyOf("South"),
+			jitter.Amplitude,
+			jitter.Wavelength,
+			jitter.Step,
+			jitter.Taper,
+			true,
+			northNormal
+		)
 
 	-- ③ 내해(만): 입구 두 점은 남쪽 해안선 위로 맞춘다. 머리(가장 북쪽 점)는 고정한다.
 	local bayControl: { Point } = {}

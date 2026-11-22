@@ -1,6 +1,6 @@
 --!nonstrict
--- 맵 개편(D-377) 3단계: 사양의 수치 규칙을 새 맵 계획에서 자동으로 검증한다(계산기: tests/support/MapInvariants).
---   물 비율 30~40% · 항행 고리(가장 큰 함선 폭으로 한 바퀴)·회항 구역 · 구축함 포 사거리가 도시 건물 면적의 80% 이상을 덮음 · 기지 5곳 도로 연결 ·
+-- 맵 개편(D-377, D-405 새 배치 v3) 3단계: 사양의 수치 규칙을 새 맵 계획에서 자동으로 검증한다(계산기: tests/support/MapInvariants).
+--   물 비율 35~45% · 항행 고리 2개(가장 큰 함선 폭으로 강·호수만, 바다로도)·회항 구역 5곳 · 섬 사이 주요 물길·섬 둘레 접근 · 구축함 포 사거리가 도시 건물 면적의 80% 이상을 덮음 · 기지 5곳 도로 연결 ·
 --   교량 상판 ≥ 수면 + 가장 큰 함선 높이 + 여유 · 육지형 괴수 스폰에서 모든 도시까지 육로(다리 포함) · 가장 큰 연결 육지 ≥ 맵의 50% ·
 --   도로 경사 ≤ 최대 경사 · 평탄지(기지·활주로·도시 건물 부지) 평탄 · 최고봉이 비행 최대 고도보다 여유만큼 낮음 · 시드 20개에서 불변식 위반 0.
 -- 수치는 전부 Config 에서 읽는다(시험이 숫자를 따로 적지 않는다).
@@ -20,10 +20,9 @@ return function(t)
 	local plan = MapPlan.build(cfg, { Kit = Kit })
 
 	-- 사양 수치(문서·보고서가 같은 값을 읽는다)
-	local WATER_MIN, WATER_MAX = 0.30, 0.40 -- 사양: 물 30~40%
+	local WATER_MIN, WATER_MAX = 0.35, 0.45 -- D-405 사양: 물 35~45%
 	local GUN_COVERAGE_MIN = 0.80 -- 사양: 도시 건물 면적의 80% 이상이 구축함 포 사거리 안
-	-- D-382 알려진 미달(사용자 결정 대기): 맵을 15000 으로 키우고 무기 사거리(1100)는 그대로 두자 도시가 2.25배 넓어져 덮임이 약 71~73% 로 떨어졌다(사양 80% 미달).
-	-- 사양 값(위)은 바꾸지 않았다. 이 시험은 미달 폭이 더 커지지 않았는지(아래 바닥 이상)만 지키고, 80% 를 넘으면 그대로 통과한다. 도구(tools/map/invariants)는 계속 "실패"로 표시한다.
+	-- D-405 1단계(맵 계획): 새 배치에서 사거리 1100 의 덮임이 약 70% 다. 3단계(검증)에서 함포 사거리를 통과하는 최소값으로 늘린다 — 그때까지는 바닥(65%) 이상만 지킨다.
 	local GUN_COVERAGE_KNOWN_FLOOR = 0.65
 	local LAND_MIN = 0.50 -- 사양: 가장 큰 연결 육지 >= 맵의 50%
 	local FLAT_TOLERANCE = 1.0 -- 임시값 (studs): 기지·활주로 평탄 허용(최대 - 최소)
@@ -34,47 +33,74 @@ return function(t)
 	end
 
 	t.describe("물과 항행(기본 시드)", function()
-		t.test("물 비율이 30~40% 이다", function()
+		t.test("물 비율이 35~45% 이다", function()
 			local fraction = Inv.waterFraction(plan)
 			expect(fraction >= WATER_MIN).toBe(true)
 			expect(fraction <= WATER_MAX).toBe(true)
 		end)
 
 		t.test(
-			"항행 마스크가 이어진다: 가장 큰 함선 폭으로 큰 강 하구 → 호수 → 수로 → 내해 입구를 바깥 바다 없이 지날 수 있다(닫힌 고리)",
+			"항행 고리 2개(바다→A→호수→B→바다, 바다→A→합류점→C→바다): 가장 큰 함선 폭으로 강·호수 칸만 지나 하구 둘과 회항 구역을 이을 수 있고 바다로도 이어진다",
 			function()
-				local loop = Inv.navLoop(plan, Kit, cfg)
-				expect(loop.StartFound).toBe(true)
-				expect(loop.EndFound).toBe(true)
-				expect(loop.Connected).toBe(true)
+				local loops = Inv.navLoops(plan, cfg)
+				expect(loops.MouthsFound).toBe(true)
+				expect(#loops.Loops).toBe(2)
+				for _, loop in loops.Loops do
+					expect({ loop.Id, loop.MouthsFound, loop.ViaFound }).toEqual({ loop.Id, true, true })
+					expect({ loop.Id, "강·호수만", loop.Inland and loop.ViaReached }).toEqual({
+						loop.Id,
+						"강·호수만",
+						true,
+					})
+					expect({ loop.Id, "바다로도", loop.Sea }).toEqual({ loop.Id, "바다로도", true })
+				end
+				expect(loops.Connected).toBe(true)
 			end
 		)
 
 		t.test(
-			"고리의 폭: 가장 큰 함선 폭 × 여유(ClearanceFactor) 이상의 항행 폭이 물길마다 있다",
+			"고리의 폭: 가장 큰 함선 폭 × 여유(ClearanceFactor) 이상의 항행 폭이 큰 강·호수·합류 못마다 있다",
 			function()
 				local need = cfg.Ships.MaxWidth * cfg.Ships.ClearanceFactor
 				expect(cfg.NavMinWidth >= need).toBe(true)
-				for _, name in { "Main", "Canal", "Lake" } do
-					local river = cfg.Rivers[name]
-					for _, point in river.Points do
-						expect(point.Width >= cfg.NavMinWidth).toBe(true)
+				for _, id in cfg.Rivers.Order do
+					if cfg.Rivers[id].Kind ~= "Stream" then
+						for _, point in cfg.Rivers[id].Points do
+							expect({ id, point.Width >= cfg.NavMinWidth }).toEqual({ id, true })
+						end
 					end
 				end
 			end
 		)
 
 		t.test(
-			"회항 구역: 호수·내해·큰 강 하구에 지름 TurnBasinDiameter 의 원이 들어가는 물이 있다",
+			"회항 구역: 북쪽 호수·합류점·세 하구 앞에 지름 TurnBasinDiameter 의 원이 들어가는 물이 있다",
 			function()
 				local radius = cfg.Ships.TurnBasinDiameter / 2
-				local lakePoint = cfg.Rivers.Lake.Points[1]
-				local lx, lz = worldOf(lakePoint.X, lakePoint.Z)
-				expect(Inv.maxClearanceNear(plan, lx, lz, 900) >= radius).toBe(true)
-				local bx, bz = worldOf(0.52, 0.66) -- 내해 가운데
-				expect(Inv.maxClearanceNear(plan, bx, bz, 900) >= radius).toBe(true)
-				local mx, mz = worldOf(0.80, 0.31) -- 큰 강 하구
-				expect(Inv.maxClearanceNear(plan, mx, mz, 900) >= radius).toBe(true)
+				local count = 0
+				for id, point in cfg.Nav.Basins do
+					local x, z = worldOf(point.X, point.Z)
+					expect({ id, Inv.maxClearanceNear(plan, x, z, 900) >= radius }).toEqual({ id, true })
+					count += 1
+				end
+				expect(count).toBe(5)
+			end
+		)
+
+		t.test(
+			"섬 사이 주요 물길 7개를 가장 큰 함선 폭으로 지날 수 있고, 모든 섬 둘레에 바깥 바다에서 닿는 항행 칸이 있으며, 섬·본토 사이 물길 폭이 항행 기준 폭 이상이다",
+			function()
+				local channels = Inv.channels(plan, cfg)
+				expect(#channels.Channels).toBe(7)
+				for _, channel in channels.Channels do
+					expect({ channel.Id, channel.Found, channel.Connected }).toEqual({ channel.Id, true, true })
+				end
+				expect(channels.Connected).toBe(true)
+				local access = Inv.islandAccess(plan, cfg, 600)
+				expect(access.Unreached).toEqual({})
+				expect(access.Connected).toBe(true)
+				expect(#plan.Terrain.Coast.Islands).toBe(#cfg.Coast.Islands)
+				expect(Inv.islandGaps(plan).Min >= cfg.NavMinWidth).toBe(true)
 			end
 		)
 
@@ -84,7 +110,7 @@ return function(t)
 				local range = VehicleWeapons.VWpn_NavalGun_T1.Projectile.MaxRange
 				local coverage = Inv.cityGunCoverage(plan, cfg, range)
 				if coverage < GUN_COVERAGE_MIN then
-					expect(coverage >= GUN_COVERAGE_KNOWN_FLOOR).toBe(true) -- 알려진 미달(D-382): 더 나빠지면 실패
+					expect(coverage >= GUN_COVERAGE_KNOWN_FLOOR).toBe(true)
 				end
 			end
 		)
@@ -152,8 +178,8 @@ return function(t)
 						end
 					end
 				end
-				-- 교각을 막힌 칸으로 본 항행 고리(navLoop 은 교각을 장애물로 쓴다)
-				expect(Inv.navLoop(plan, Kit, cfg).Connected).toBe(true)
+				-- 교각을 막힌 칸으로 본 항행 고리(navLoops 은 교각을 장애물로 쓴다)
+				expect(Inv.navLoops(plan, cfg).Connected).toBe(true)
 			end
 		)
 
@@ -294,19 +320,81 @@ return function(t)
 		)
 
 		t.test(
-			"높이 격자의 물 칸은 0 이고 육지는 0 이상이며, 산지·구릉·평야 높이가 설계 범위를 따른다(구릉 < 산지 < 봉우리)",
+			"높이 지형: 서쪽 산맥(x 0~0.18)이 가장 높고 산록 구릉 → 평야 → 해안 순으로 낮아진다(육지 칸 평균)",
 			function()
 				local grid = plan.Terrain.Height
-				local function at(region)
-					local info = cfg.Regions[region]
-					local x, z = worldOf(info.X, info.Z)
+				local water = plan.Terrain.Water
+				local function bandMean(x0, x1, nearWaterOnly)
+					local sum, n = 0, 0
+					for col = 0, water.Cols - 1 do
+						local nx = (water.OriginX + (col + 0.5) * water.CellSize) / cfg.Size + 0.5
+						if nx >= x0 and nx < x1 then
+							for row = 0, water.Rows - 1, 2 do
+								local i = row * water.Cols + col + 1
+								if string.byte(water.Class, i) == 0 then
+									local x = water.OriginX + (col + 0.5) * water.CellSize
+									local z = water.OriginZ + (row + 0.5) * water.CellSize
+									local near = Kit.Coast.distanceToShore(plan.Terrain.Coast, x, z) < 300
+									if (not nearWaterOnly) or near then
+										sum += Kit.MapHeight.at(grid, x, z)
+										n += 1
+									end
+								end
+							end
+						end
+					end
+					return sum / math.max(n, 1), n
+				end
+				local mountain = bandMean(0.0, 0.16)
+				local foothill = bandMean(0.19, 0.26)
+				local plain = bandMean(0.3, 0.58)
+				local shore = bandMean(0.55, 0.75, true) -- 해안 300 studs 안
+				expect(mountain > foothill).toBe(true)
+				expect(foothill > plain).toBe(true)
+				expect(plain > shore).toBe(true)
+				expect(mountain > 2 * foothill).toBe(true) -- 산맥은 산록보다 훨씬 높다
+				-- 눈 덮인 봉우리는 산맥 어디보다 높고, 산맥 원 중심은 산록 원 중심보다 높다
+				local function at(name)
+					local region = cfg.Regions[name]
+					local x, z = worldOf(region.X, region.Z)
 					return Kit.MapHeight.at(grid, x, z)
 				end
-				expect(at("NorthHills") < at("WestMountains")).toBe(true)
-				expect(at("WestMountains") < at("NorthwestPeak")).toBe(true)
-				-- 해안 평야(도시 구역 안)는 산지보다 훨씬 낮다
-				local hx, hz = worldOf(0.7, 0.2)
-				expect(Kit.MapHeight.at(grid, hx, hz) < at("WestMountains")).toBe(true)
+				expect(at("Foothill06") < at("WestRange05")).toBe(true)
+				expect(at("WestRange05") < at("WestSummit3")).toBe(true)
+				expect(at("NorthHills") < at("WestRange05")).toBe(true)
+			end
+		)
+
+		t.test(
+			"바다는 해안에서 멀수록 깊고 심해(x >= DeepSea.X, 해안에서 ShoreRampWidth 이상)가 가장 깊다 — 깊이 상한은 늘리지 않았다(SeaDepth)",
+			function()
+				local coast = plan.Terrain.Coast
+				local deepX = (cfg.Coast.DeepSea.X - 0.5) * cfg.Size
+				local deepest, shallowNearShore = 0, math.huge
+				local deepChecked = 0
+				for z = -7000, 7000, 500 do
+					for x = deepX + 200, 7400, 400 do
+						if Kit.Coast.distanceToShore(coast, x, z) > cfg.Coast.ShoreRampWidth then
+							expect(Kit.Coast.depthAt(coast, x, z)).toBe(cfg.Coast.SeaDepth) -- 심해는 최대 깊이
+							deepChecked += 1
+						end
+					end
+				end
+				expect(deepChecked).toBeGreaterThan(100)
+				-- 해안 가까이(해안 거리 50 안)의 바다는 얕고, 거리가 멀수록 깊이가 줄지 않는다
+				local x0, z0 = worldOf(0.7, 0.4) -- 동쪽 해안 앞(큰 강 A 만 북쪽)
+				local previous = -1
+				for step = 0, 12 do
+					local x = x0 + step * 40
+					if Kit.Coast.isSea(coast, x, z0) then
+						local d = Kit.Coast.depthAt(coast, x, z0)
+						shallowNearShore = math.min(shallowNearShore, d)
+						deepest = math.max(deepest, d)
+						expect(d >= previous - 1e-9).toBe(true) -- 해안선 쪽에서 바다 쪽으로 가면서 깊이가 줄어들지 않는다(섬 둘레가 아닌 구간)
+						previous = d
+					end
+				end
+				expect(deepest <= cfg.Coast.SeaDepth + 1e-9).toBe(true)
 			end
 		)
 	end)
@@ -387,7 +475,7 @@ return function(t)
 			t.test(
 				"시드 "
 					.. seed
-					.. ": validate 위반 0, 물 30~40%, 항행 고리, 도로 연결, 교량 상판, 육로, 경사",
+					.. ": validate 위반 0, 물 35~45%, 항행 고리 2개·섬 물길, 도로 연결, 교량 상판, 육로·도보 도달, 경사",
 				function()
 					local seedCfg = TestConfig.withSeed(cfg, seed)
 					local seedPlan = MapPlan.build(seedCfg, { Kit = Kit })
@@ -396,7 +484,9 @@ return function(t)
 					local fraction = Inv.waterFraction(seedPlan)
 					expect(Inv.wadePaths(seedPlan, Kit, Monster.Wading).AllCitiesReachable).toBe(true)
 					expect(fraction >= WATER_MIN and fraction <= WATER_MAX).toBe(true)
-					expect(Inv.navLoop(seedPlan, Kit, seedCfg).Connected).toBe(true)
+					expect(Inv.navLoops(seedPlan, seedCfg).Connected).toBe(true)
+					expect(Inv.channels(seedPlan, seedCfg).Connected).toBe(true)
+					expect(Inv.islandAccess(seedPlan, seedCfg, 600).Connected).toBe(true)
 					expect(Inv.roadConnectivity(seedPlan).Connected).toBe(true)
 					local bridges = Inv.bridgeClearance(seedPlan, Kit, seedCfg)
 					expect(bridges.Violations).toEqual({})

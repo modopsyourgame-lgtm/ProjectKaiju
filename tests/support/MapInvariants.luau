@@ -206,55 +206,142 @@ function MapInvariants.nearestCell(water, allowed, x, z, radius)
 	return best
 end
 
--- 항행 고리: 가장 큰 함선(폭 = Ships.MaxWidth)이 큰 강 하구 → 호수 → 수로 → 내해 머리 → 내해 입구를 바깥 바다를 거치지 않고 지나갈 수 있는가.
--- 바깥 바다 칸은 Coast.seaRegion == "Outer" 인 바다 칸이다(그 칸으로는 고리를 닫을 수 없다). 반환: { Connected, StartFound, EndFound, Cells }
-function MapInvariants.navLoop(plan, kit, cfg)
+-- 정규화 좌표 → 월드 좌표(studs)
+local function worldOf(cfg, point)
+	return (point.X - 0.5) * cfg.Size, (point.Z - 0.5) * cfg.Size
+end
+
+-- 항행 고리(D-405 배치: 큰 강 3개, 순환 고리 2개): Config.Map.Nav.Loops 의 고리마다 가장 큰 함선(폭 = Ships.MaxWidth, 교각은 막힌 칸)이
+--   (1) 두 하구와 사이의 회항 구역(Via)을 강·호수 칸만(바깥 바다 없이) 지나 이을 수 있고 (2) 두 하구가 바다로도 이어지는가(고리가 닫힌다)를 본다.
+-- 반환: { Connected = 모든 고리 통과, MouthsFound, Loops = { { Id, Inland, ViaFound, ViaReached, MouthsFound, Sea, Connected } ... } }
+function MapInvariants.navLoops(plan, cfg)
+	local water = plan.Terrain.Water
+	local nav = cfg.Nav
+	local passable = MapInvariants.shipOpen(plan, cfg.Ships.MaxWidth / 2)
+	local riverOnly = table.create(#passable, false)
+	for i = 1, #passable do
+		riverOnly[i] = passable[i] and string.byte(water.Class, i) == CLASS_NAVIGABLE
+	end
+	local function cellOfPoint(allowed, point, radius)
+		local x, z = worldOf(cfg, point)
+		return MapInvariants.nearestCell(water, allowed, x, z, radius)
+	end
+	local mouths = {}
+	local mouthsFound = true
+	for id, point in nav.Mouths do
+		mouths[id] = cellOfPoint(riverOnly, point, 300)
+		mouthsFound = mouthsFound and mouths[id] ~= nil
+	end
+	local result = { Connected = mouthsFound, Loops = {}, MouthsFound = mouthsFound }
+	for _, loop in nav.Loops do
+		local a, b = mouths[loop.Mouths[1]], mouths[loop.Mouths[2]]
+		local via = cellOfPoint(riverOnly, nav.Basins[loop.Via], 500)
+		local entry = {
+			Id = loop.Id,
+			Inland = false,
+			ViaFound = via ~= nil,
+			ViaReached = false,
+			MouthsFound = a ~= nil and b ~= nil,
+			Sea = false,
+		}
+		if a ~= nil and b ~= nil then
+			local seen = MapInvariants.flood(water, riverOnly, { a })
+			entry.Inland = seen[b] == true
+			entry.ViaReached = via ~= nil and seen[via] == true
+			-- 바다로도 이어지는가: 강·바다 모두(함선 폭) 지날 수 있는 칸에서 A → B
+			local both = MapInvariants.flood(water, passable, { a })
+			entry.Sea = both[b] == true
+		end
+		entry.Connected = entry.Inland and entry.ViaReached and entry.Sea
+		result.Connected = result.Connected and entry.Connected
+		table.insert(result.Loops, entry)
+	end
+	return result
+end
+
+-- 섬 사이 주요 물길(Config.Map.Nav.Channels): From → To 가 가장 큰 함선 폭으로 이어지는가. 반환: { Connected, Channels = { { Id, Connected, Found } ... } }
+function MapInvariants.channels(plan, cfg)
 	local water = plan.Terrain.Water
 	local passable = MapInvariants.shipOpen(plan, cfg.Ships.MaxWidth / 2)
-	local allowed = table.create(#passable, false)
-	local coast = plan.Terrain.Coast
-	for row = 0, water.Rows - 1 do
-		for col = 0, water.Cols - 1 do
-			local i = indexOf(water, col, row)
-			if passable[i] then
-				local class = string.byte(water.Class, i)
-				if class == CLASS_NAVIGABLE then
-					allowed[i] = true
-				else
-					local x, z = centerOf(water, col, row)
-					allowed[i] = kit.Coast.seaRegion(coast, x, z) == "Bay"
+	local result = { Connected = true, Channels = {} }
+	for _, channel in cfg.Nav.Channels do
+		local fx, fz = worldOf(cfg, channel.From)
+		local tx, tz = worldOf(cfg, channel.To)
+		local from = MapInvariants.nearestCell(water, passable, fx, fz, 300)
+		local to = MapInvariants.nearestCell(water, passable, tx, tz, 300)
+		local connected = false
+		if from ~= nil and to ~= nil then
+			connected = MapInvariants.flood(water, passable, { from })[to] == true
+		end
+		result.Connected = result.Connected and connected
+		table.insert(result.Channels, { Id = channel.Id, Connected = connected, Found = from ~= nil and to ~= nil })
+	end
+	return result
+end
+
+-- 섬 접근: 바깥 바다(맵 동쪽 가장자리 근처의 함선이 지날 수 있는 칸)에서 함선 폭으로 닿을 수 있는 칸이 모든 섬 둘레(섬 경계 상자 + accessRadius 안)에 있는가.
+-- 반환: { Connected, Unreached = { 섬 Id } }
+function MapInvariants.islandAccess(plan, cfg, accessRadius)
+	local water = plan.Terrain.Water
+	local passable = MapInvariants.shipOpen(plan, cfg.Ships.MaxWidth / 2)
+	local start = MapInvariants.nearestCell(water, passable, cfg.Size / 2 - 300, 0, 1500)
+	local seen = MapInvariants.flood(water, passable, if start ~= nil then { start } else {})
+	local unreached = {}
+	for _, island in plan.Terrain.Coast.Islands do
+		local found = false
+		local cx, cz = (island.MinX + island.MaxX) / 2, (island.MinZ + island.MaxZ) / 2
+		local radius = math.max(island.MaxX - island.MinX, island.MaxZ - island.MinZ) / 2 + accessRadius
+		local col0, row0 = cellOf(water, cx, cz)
+		local reach = math.ceil(radius / water.CellSize)
+		for row = row0 - reach, row0 + reach do
+			for col = col0 - reach, col0 + reach do
+				if classAt(water, col, row) ~= nil and seen[indexOf(water, col, row)] then
+					found = true
 				end
 			end
 		end
-	end
-	local main = nil
-	for _, river in plan.Terrain.Rivers do
-		if river.Id == "Main" then
-			main = river
+		if not found then
+			table.insert(unreached, island.Id)
 		end
 	end
-	-- 시작: 큰 강 하구 안쪽(하구 상류 쪽 300 studs)의 중심선 점, 끝: 내해 입구 근처(내해 머리에서 남쪽 끝까지)
-	local start = nil
-	if main ~= nil then
-		local p = main.Points[2] or main.Points[1]
-		start = MapInvariants.nearestCell(water, allowed, p.x, p.z, 400)
+	return { Connected = start ~= nil and #unreached == 0, Unreached = unreached }
+end
+
+-- 섬 사이 물길 폭: 섬마다 가장 가까운 다른 섬·본토(동쪽 해안선)까지의 거리(studs, 섬 둘레 꼭짓점 기준). 반환: { Min, Rows = { { Id, Neighbor, Gap, Mainland } ... } }
+function MapInvariants.islandGaps(plan)
+	local coast = plan.Terrain.Coast
+	local function segDist(px, pz, a, b)
+		local dx, dz = b.x - a.x, b.z - a.z
+		local l2 = dx * dx + dz * dz
+		local u = if l2 > 0 then math.clamp(((px - a.x) * dx + (pz - a.z) * dz) / l2, 0, 1) else 0
+		local cx, cz = a.x + dx * u, a.z + dz * u
+		return math.sqrt((px - cx) ^ 2 + (pz - cz) ^ 2)
 	end
-	local half = cfg.Size / 2
-	local headX = 0.5
-	for _, p in cfg.Coast.Bay.Points do
-		if p.Z < 0.51 then
-			headX = p.X -- 만 머리(가장 북쪽 점)
+	local rows, minimum = {}, math.huge
+	for i, island in coast.Islands do
+		local gap, neighbor = math.huge, ""
+		for j, other in coast.Islands do
+			if i ~= j then
+				for _, p in island.Points do
+					for k = 1, #other.Points do
+						local d = segDist(p.x, p.z, other.Points[k], other.Points[k % #other.Points + 1])
+						if d < gap then
+							gap, neighbor = d, other.Id
+						end
+					end
+				end
+			end
 		end
+		local mainland = math.huge
+		for _, p in island.Points do
+			for k = 1, #coast.Points - 1 do
+				mainland = math.min(mainland, segDist(p.x, p.z, coast.Points[k], coast.Points[k + 1]))
+			end
+		end
+		minimum = math.min(minimum, gap, mainland)
+		table.insert(rows, { Id = island.Id, Neighbor = neighbor, Gap = gap, Mainland = mainland })
 	end
-	local bayX, bayZ = (headX - 0.5) * cfg.Size, (cfg.Coast.South.Points[1].Z - 0.5) * cfg.Size - 400
-	local finish = MapInvariants.nearestCell(water, allowed, bayX, math.min(bayZ, half), 800)
-	local seen, count = MapInvariants.flood(water, allowed, if start ~= nil then { start } else {})
-	return {
-		Connected = start ~= nil and finish ~= nil and seen[finish] == true,
-		StartFound = start ~= nil,
-		EndFound = finish ~= nil,
-		Cells = count,
-	}
+	return { Min = minimum, Rows = rows }
 end
 
 -- 회항 구역: (x, z) 에서 radius 안에서 함선 간격(clearance)이 가장 큰 곳의 값(studs)

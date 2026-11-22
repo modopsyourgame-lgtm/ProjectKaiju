@@ -1,5 +1,5 @@
 --!nonstrict
--- [도구] 맵 개편(D-377) 불변식 표. 프로젝트 루트(ProjectKaiju)에서 실행한다:
+-- [도구] 맵 불변식 표(D-377, D-405 새 배치 v3). 프로젝트 루트(ProjectKaiju)에서 실행한다:
 --
 --     lune run tools/map/invariants                 기본 시드 하나의 검증 표(사양 규칙별 값·기준·통과 여부)
 --     lune run tools/map/invariants -- --seeds 20   시드 1~20 의 요약 표(시드마다 위반 수)
@@ -13,8 +13,12 @@ local TestConfig = require("../../tests/support/MapTestConfig")
 local Inv = require("../../tests/support/MapInvariants")
 local VehicleWeapons = require("../../src/shared/Config/VehicleWeapons")
 local Aircraft = require("../../src/shared/Config/Aircraft")
+local Monster = require("../../src/shared/Config/Monster")
 
 local base = TestConfig.shipped()
+
+local WATER_MIN, WATER_MAX = 0.35, 0.45 -- D-405: 물 비율 35~45%
+local GUN_COVERAGE_MIN = 0.80
 
 local function seedCount(): number?
 	local args = process.args
@@ -33,28 +37,32 @@ end
 local count = seedCount()
 if count ~= nil then
 	print(
-		"| 시드 | validate 위반 | 물 비율 | 항행 고리 | 도로 연결 | 교량 상판 위반 | 최대 연결 육지 | 육로 도달 | 최대 도로 경사 | 경고 |"
+		"| 시드 | validate 위반 | 물 비율 | 항행 고리 2개 | 섬 물길 | 도로 연결 | 교량 상판 위반 | 최대 연결 육지 | 육로 도달 | 도보 도달 | 최대 도로 경사 | 경고 |"
 	)
-	print("|---|---|---|---|---|---|---|---|---|---|")
+	print("|---|---|---|---|---|---|---|---|---|---|---|---|")
 	local failures = 0
 	for seed = 1, count do
 		local cfg = TestConfig.withSeed(base, seed)
 		local plan = MapPlan.build(cfg, { Kit = Kit })
 		local problems = MapPlan.validate(plan, cfg, Kit)
 		local water = Inv.waterFraction(plan)
-		local loop = Inv.navLoop(plan, Kit, cfg).Connected
+		local loops = Inv.navLoops(plan, cfg).Connected
+		local channels = Inv.channels(plan, cfg).Connected and Inv.islandAccess(plan, cfg, 600).Connected
 		local roads = Inv.roadConnectivity(plan).Connected
 		local bridges = Inv.bridgeClearance(plan, Kit, cfg)
 		local land = Inv.landConnectivity(plan)
+		local wade = Inv.wadePaths(plan, Kit, Monster.Wading)
 		local slope = Inv.maxRoadSlope(plan)
 		local ok = #problems == 0
-			and water >= 0.30
-			and water <= 0.40
-			and loop
+			and water >= WATER_MIN
+			and water <= WATER_MAX
+			and loops
+			and channels
 			and roads
 			and #bridges.Violations == 0
 			and land.LargestFraction >= 0.5
 			and land.AllCitiesReachable
+			and wade.AllCitiesReachable
 			and slope <= cfg.Heights.Roads.MaxSlope + 1e-6
 			and #plan.Warnings == 0
 		if not ok then
@@ -62,15 +70,17 @@ if count ~= nil then
 		end
 		print(
 			string.format(
-				"| %d | %d | %.1f%% | %s | %s | %d | %.1f%% | %s | %.3f | %d |",
+				"| %d | %d | %.1f%% | %s | %s | %s | %d | %.1f%% | %s | %s | %.3f | %d |",
 				seed,
 				#problems,
 				water * 100,
-				mark(loop),
+				mark(loops),
+				mark(channels),
 				mark(roads),
 				#bridges.Violations,
 				land.LargestFraction * 100,
 				mark(land.AllCitiesReachable),
+				mark(wade.AllCitiesReachable),
 				slope,
 				#plan.Warnings
 			)
@@ -85,49 +95,92 @@ local plan = MapPlan.build(cfg, { Kit = Kit })
 local problems = MapPlan.validate(plan, cfg, Kit)
 local range = VehicleWeapons.VWpn_NavalGun_T1.Projectile.MaxRange
 local water = Inv.waterFraction(plan)
-local loop = Inv.navLoop(plan, Kit, cfg)
+local loops = Inv.navLoops(plan, cfg)
+local channels = Inv.channels(plan, cfg)
+local access = Inv.islandAccess(plan, cfg, 600)
+local gaps = Inv.islandGaps(plan)
 local coverage = Inv.cityGunCoverage(plan, cfg, range)
 local roads = Inv.roadConnectivity(plan)
 local bridges = Inv.bridgeClearance(plan, Kit, cfg)
 local land = Inv.landConnectivity(plan)
+local wade = Inv.wadePaths(plan, Kit, Monster.Wading)
 local slope = Inv.maxRoadSlope(plan)
 local flat = Inv.flatness(plan, Kit, 1.0)
 local grid = plan.Terrain.Height
 local radius = cfg.Ships.TurnBasinDiameter / 2
-local function basin(nx: number, nz: number): number
-	return Inv.maxClearanceNear(plan, (nx - 0.5) * cfg.Size, (nz - 0.5) * cfg.Size, 900)
-end
-local lake = cfg.Rivers.Lake.Points[1]
 
 print("| 규칙 | 값 | 기준 | 결과 |")
 print("|---|---|---|---|")
 print(string.format("| 계획 검증(MapPlan.validate) 위반 | %d | 0 | %s |", #problems, mark(#problems == 0)))
-print(string.format("| 물 비율 | %.1f%% | 30~40%% | %s |", water * 100, mark(water >= 0.30 and water <= 0.40)))
 print(
 	string.format(
-		"| 항행 고리(가장 큰 함선 폭으로 한 바퀴) | %s | 연결 | %s |",
-		if loop.Connected then "연결" else "끊김",
-		mark(loop.Connected)
+		"| 물 비율 | %.1f%% | %d~%d%% | %s |",
+		water * 100,
+		WATER_MIN * 100,
+		WATER_MAX * 100,
+		mark(water >= WATER_MIN and water <= WATER_MAX)
 	)
 )
-local lakeBasin, bayBasin, mouthBasin = basin(lake.X, lake.Z), basin(0.52, 0.66), basin(0.80, 0.31)
+for _, loop in loops.Loops do
+	print(
+		string.format(
+			"| 항행 고리 %s (강·호수만 / 바다로도) | %s / %s | 연결 | %s |",
+			loop.Id,
+			if loop.Inland and loop.ViaReached then "연결" else "끊김",
+			if loop.Sea then "연결" else "끊김",
+			mark(loop.Connected)
+		)
+	)
+end
+local basinText, basinMin = {}, math.huge
+for id, point in cfg.Nav.Basins do
+	local clearance = Inv.maxClearanceNear(plan, (point.X - 0.5) * cfg.Size, (point.Z - 0.5) * cfg.Size, 900)
+	table.insert(basinText, string.format("%s %.0f", id, clearance))
+	basinMin = math.min(basinMin, clearance)
+end
+table.sort(basinText)
 print(
 	string.format(
-		"| 회항 구역(호수·내해·하구 최대 여유 반경) | %.0f / %.0f / %.0f | >= %.0f | %s |",
-		lakeBasin,
-		bayBasin,
-		mouthBasin,
+		"| 회항 구역(여유 반경: %s) | 최소 %.0f | >= %.0f | %s |",
+		table.concat(basinText, " / "),
+		basinMin,
 		radius,
-		mark(math.min(lakeBasin, bayBasin, mouthBasin) >= radius)
+		mark(basinMin >= radius)
 	)
 )
-print(string.format(
-	"| 구축함 포 사거리(%d studs)가 덮는 도시 건물 면적 | %.1f%% | >= 80%% | %s |",
-	range,
-	coverage * 100,
-	-- D-382: 맵 1.5배 + 무기 사거리 고정 → 사양 80% 미달(알려진 미달, 사용자 결정 대기). 게이트 시험은 바닥(65%) 이상만 지킨다.
-	if coverage >= 0.80 then "통과" elseif coverage >= 0.65 then "실패(알려진 미달, D-382)" else "실패"
-))
+local channelOk = 0
+for _, channel in channels.Channels do
+	if channel.Connected then
+		channelOk += 1
+	end
+end
+print(
+	string.format(
+		"| 섬 사이 주요 물길 %d개 통과 / 모든 섬 둘레 접근(%d개 섬) | %d / %d · 접근 %s | 전부 통과 | %s |",
+		#channels.Channels,
+		#plan.Terrain.Coast.Islands,
+		channelOk,
+		#channels.Channels,
+		if access.Connected then "전부" else table.concat(access.Unreached, ","),
+		mark(channels.Connected and access.Connected)
+	)
+)
+print(
+	string.format(
+		"| 섬·본토 사이 가장 좁은 물길 | %.0f studs | >= 항행 기준 폭 %d | %s |",
+		gaps.Min,
+		cfg.NavMinWidth,
+		mark(gaps.Min >= cfg.NavMinWidth)
+	)
+)
+print(
+	string.format(
+		"| 구축함 포 사거리(%d studs)가 덮는 대도시 건물 면적 | %.1f%% | >= 80%% | %s |",
+		range,
+		coverage * 100,
+		mark(coverage >= GUN_COVERAGE_MIN)
+	)
+)
 print(
 	string.format(
 		"| 기지 정문 %d곳 + 허브 도로 연결 덩어리 수 | %d | 1 | %s |",
@@ -159,6 +212,13 @@ print(
 		land.LandSpawns,
 		if land.AllCitiesReachable then "도달" else "못 닿음",
 		mark(land.AllCitiesReachable)
+	)
+)
+print(
+	string.format(
+		"| 다리를 모두 없애도 육지형 괴수가 모든 도시 허브에 걸어서 도달(D-379) | %s | 도달 | %s |",
+		if wade.AllCitiesReachable then "도달" else "못 닿음: " .. table.concat(wade.UnreachableHubs, ","),
+		mark(wade.AllCitiesReachable)
 	)
 )
 print(

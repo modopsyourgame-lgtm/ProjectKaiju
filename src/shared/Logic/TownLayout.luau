@@ -104,7 +104,11 @@ local function highlandAt(cfg: any, x: number, z: number): string?
 	for _, name in names do
 		local region = regions[name]
 		local rx, rz = (region.X - 0.5) * cfg.Size, (region.Z - 0.5) * cfg.Size
-		if math.sqrt((x - rx) * (x - rx) + (z - rz) * (z - rz)) <= region.Radius * cfg.Towns.HighlandFraction then
+		-- D-405: TownSites = false 인 지역(너무 높고 가파른 산맥)은 산지·구릉 마을 자리가 아니다
+		if
+			region.TownSites ~= false
+			and math.sqrt((x - rx) * (x - rx) + (z - rz) * (z - rz)) <= region.Radius * cfg.Towns.HighlandFraction
+		then
 			return name
 		end
 	end
@@ -156,8 +160,29 @@ function TownLayout.sites(ctx: any, zones: { any }, bases: { any }): { Site }
 		return houseCount, yaw, round2(x0 + (x1 - x0) * xRoll), round2(z0 + (z1 - z0) * zRoll), radius
 	end
 
+	-- D-405: TownSites = false 인 지역(서쪽 산맥)의 원 안쪽(반지름 × Towns.NoTownFraction)에는 마을을 두지 않는다. NoTownFraction 이 없으면 검사하지 않는다(옛 설정).
+	local function inNoTownRegion(cx: number, cz: number): boolean
+		local fraction: any = towns.NoTownFraction
+		if type(fraction) ~= "number" then
+			return false
+		end
+		for _, region in cfg.Regions or {} do
+			if region.TownSites == false then
+				local rx, rz = (region.X - 0.5) * cfg.Size, (region.Z - 0.5) * cfg.Size
+				local dx, dz = cx - rx, cz - rz
+				if math.sqrt(dx * dx + dz * dz) <= region.Radius * fraction then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
 	-- 기존 조건(가장자리·도시·기지·다른 마을). 물 조건은 지역마다 달라서 호출하는 쪽이 본다.
 	local function baseOk(cx: number, cz: number, radius: number): boolean
+		if inNoTownRegion(cx, cz) then
+			return false
+		end
 		for _, other in sites do
 			local dx, dz = other.Center.x - cx, other.Center.z - cz
 			if math.sqrt(dx * dx + dz * dz) < towns.MinSpacing then
@@ -219,8 +244,10 @@ function TownLayout.sites(ctx: any, zones: { any }, bases: { any }): { Site }
 	local islands = (ctx.Coast :: any).Islands or {}
 	local regionNames: { string } = {}
 	if type(cfg.Regions) == "table" then
-		for name in cfg.Regions do
-			table.insert(regionNames, name)
+		for name, region in cfg.Regions do
+			if region.TownSites ~= false then -- D-405: TownSites = false 인 지역은 산지·구릉 몫의 자리로 쓰지 않는다
+				table.insert(regionNames, name)
+			end
 		end
 		table.sort(regionNames)
 	end

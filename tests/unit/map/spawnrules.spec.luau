@@ -450,7 +450,7 @@ return function(t)
 			function()
 				local plan = getPlan()
 				local MapHeight = t.load("shared/Logic/MapHeight")
-				local mapConfig = t.load("shared/Config/Map")
+				local mapConfig = require("../../support/MapTestConfig").default() -- getPlan() 과 같은 기준 설정(D-405: 배포 설정(v3)과 기지 평탄지 높이가 다르다)
 				local deps = {
 					SpawnPlan = SpawnPlan,
 					GroundYAt = function(x, z)

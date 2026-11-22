@@ -53,39 +53,58 @@ return function(t)
 			expect(differs).toBe(true)
 		end)
 
-		t.test("지역 원 중심 반지름 절반 안은 종류별 [Min, Max] 범위 안이다", function()
-			local inner = MapHeight.regionInnerFraction()
-			for name, region in Map.Regions do
-				local range = heights.Ranges[region.Kind]
-				expect(range ~= nil).toBe(true)
-				local cx, cz = (region.X - 0.5) * Map.Size, (region.Z - 0.5) * Map.Size
-				local checked = 0
-				for k = 0, 23 do
-					local angle = k / 24 * 2 * math.pi
-					for _, fraction in { 0, 0.3, inner } do
-						local x = cx + math.cos(angle) * region.Radius * fraction
-						local z = cz + math.sin(angle) * region.Radius * fraction
-						local h = MapHeight.natural(Map, x, z)
-						if not (h >= range.Min - 1e-9 and h <= range.Max + 1e-9) then
-							error(
-								string.format(
-									"%s(%s) (%.0f, %.0f): 높이 %.2f 가 범위 [%d, %d] 밖",
-									name,
-									region.Kind,
-									x,
-									z,
-									h,
-									range.Min,
-									range.Max
-								)
-							)
+		t.test(
+			"지역 원 중심 반지름 절반 안은 종류별 [Min, Max] 범위 안이다(더 높은 종류의 지역 원이 덮은 점은 제외)",
+			function()
+				local inner = MapHeight.regionInnerFraction()
+				-- D-405: 산맥 위에 얹은 눈 덮인 봉우리(Peak)가 산맥(Mountain)·구릉(Hills) 원의 일부를 덮는다. 더 높은 종류(Hills < Mountain < Peak)의 원 안에 든 점은 그 종류의 범위를 따른다.
+				local rank = { Hills = 1, Mountain = 2, Peak = 3 }
+				local function coveredByHigher(region, x, z)
+					for _, other in Map.Regions do
+						if rank[other.Kind] > rank[region.Kind] then
+							local ox, oz = (other.X - 0.5) * Map.Size, (other.Z - 0.5) * Map.Size
+							if distance(x, z, ox, oz) < other.Radius then
+								return true
+							end
 						end
-						checked += 1
 					end
+					return false
 				end
-				expect(checked > 0).toBe(true)
+				for name, region in Map.Regions do
+					local range = heights.Ranges[region.Kind]
+					expect(range ~= nil).toBe(true)
+					local cx, cz = (region.X - 0.5) * Map.Size, (region.Z - 0.5) * Map.Size
+					local checked = 0
+					for k = 0, 23 do
+						local angle = k / 24 * 2 * math.pi
+						for _, fraction in { 0, 0.3, inner } do
+							local x = cx + math.cos(angle) * region.Radius * fraction
+							local z = cz + math.sin(angle) * region.Radius * fraction
+							local h = MapHeight.natural(Map, x, z)
+							if coveredByHigher(region, x, z) then
+								h = range.Min -- 건너뛴다(범위 안으로 취급)
+							end
+							if not (h >= range.Min - 1e-9 and h <= range.Max + 1e-9) then
+								error(
+									string.format(
+										"%s(%s) (%.0f, %.0f): 높이 %.2f 가 범위 [%d, %d] 밖",
+										name,
+										region.Kind,
+										x,
+										z,
+										h,
+										range.Min,
+										range.Max
+									)
+								)
+							end
+							checked += 1
+						end
+					end
+					expect(checked > 0).toBe(true)
+				end
 			end
-		end)
+		)
 
 		t.test("지역에서 먼 평지는 평지 기복(PlainAmplitude + DetailAmplitude) 이하다", function()
 			local limit = heights.PlainAmplitude + heights.DetailAmplitude

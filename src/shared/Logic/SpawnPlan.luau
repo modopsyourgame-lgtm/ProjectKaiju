@@ -270,9 +270,20 @@ function SpawnPlan.build(ctx: any, parts: any): Spawn
 	end
 
 	-- 육지형: 서쪽 산지와 북쪽 구릉(Regions 의 Mountain·Hills)의 가장자리 띠. 지역을 번갈아 돈다(이름 순).
+	-- D-405: Regions 에 MonsterLand = "이름" 인 지역이 하나라도 있으면 그 지역들만 쓰고 점의 Region 이름은 그 "이름"이다(서쪽 산맥 가장자리 = "WestMountains"). 없으면 예전처럼 산지·구릉 전부.
 	local landRegions: { string } = {}
+	local anyLabelled = false
+	for _, region in cfg.Regions or {} do
+		if region.MonsterLand ~= nil then
+			anyLabelled = true
+		end
+	end
 	for name, region in cfg.Regions or {} do
-		if region.Kind == "Mountain" or region.Kind == "Hills" then
+		if anyLabelled then
+			if region.MonsterLand ~= nil then
+				table.insert(landRegions, name)
+			end
+		elseif region.Kind == "Mountain" or region.Kind == "Hills" then
 			table.insert(landRegions, name)
 		end
 	end
@@ -294,7 +305,10 @@ function SpawnPlan.build(ctx: any, parts: any): Spawn
 			local x = round2(cx + math.cos(angle) * radius)
 			local z = round2(cz + math.sin(angle) * radius)
 			if math.abs(x) <= half and math.abs(z) <= half and landMonsterOk(x, z) and farFromBases(x, z) then
-				addMonster(x, z, yaw, "Land", name or "Free")
+				local label = if region ~= nil and type(region.MonsterLand) == "string"
+					then region.MonsterLand
+					else name
+				addMonster(x, z, yaw, "Land", label or "Free")
 				break
 			end
 		end
@@ -319,7 +333,10 @@ function SpawnPlan.build(ctx: any, parts: any): Spawn
 		end
 	end
 
-	-- 바다형: 바깥 바다(동쪽·남쪽 바다, 내해와 섬 둘레 제외)에서 해안과 MonsterSeaShoreDistance 이상
+	-- 바다형: 바깥 바다(동쪽·남쪽 바다, 내해와 섬 둘레 제외)에서 해안과 MonsterSeaShoreDistance 이상.
+	-- D-405: Coast.DeepSea 가 있으면 심해(x >= DeepSea.X)에서만 뽑는다.
+	local deepSea: any = if type(cfg.Coast) == "table" then cfg.Coast.DeepSea else nil
+	local deepMinX: number? = if type(deepSea) == "table" then (deepSea.X - 0.5) * cfg.Size else nil
 	local seaRng = Streams.get(ctx.Streams, Streams.Names.SpawnMonsterSea)
 	for _ = 1, spawnCfg.MonsterSeaPoints do
 		ctx.Step()
@@ -330,6 +347,7 @@ function SpawnPlan.build(ctx: any, parts: any): Spawn
 			if
 				NavMask.classAt(water, x, z) == SEA
 				and NavMask.isNavigableIn(water, x, z)
+				and (deepMinX == nil or x >= deepMinX)
 				and CoastModule.seaRegion(ctx.Coast, x, z) == "Outer"
 				and CoastModule.distanceToShore(ctx.Coast, x, z) >= spawnCfg.MonsterSeaShoreDistance
 				and farFromBases(x, z)

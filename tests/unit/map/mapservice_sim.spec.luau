@@ -14,12 +14,15 @@ return function(t)
 
 	local FACTIONS = { "Monster", "Military", "Civilian" } -- Data/Factions.List 순서
 
+	-- D-405: 이 시험의 가짜 계획은 기준 설정(MapTestConfig.fast = 옛 배치 v2, 10000)으로 만든다. 가짜 세계의 Config.Map 도 같은 기준 설정이어야 계획·기지·좌표가 맞는다(배포 배치(v3)와 섞이지 않게 통째로 바꾼다).
 	local function fastMap(map)
-		map.Size = 10000 -- 임시값(시험용: 이 시험의 가짜 계획은 기준 설정(MapTestConfig.default, 10000)으로 만든다. 배포 크기(15000)와 섞이지 않게 맞춘다)
-		map.Raster.CellSize = 100 -- 임시값(시험용: MapTestConfig.fast 와 같다)
-		map.Roads.CellSize = 200
-		map.Cities.BlockSize = 400
-		map.Forest.ClusterCount = 40
+		local reference = require("../../support/MapTestConfig").fast()
+		for key in map do
+			map[key] = nil
+		end
+		for key, value in reference do
+			map[key] = value
+		end
 	end
 
 	-- 작은 가짜 지형 연산(Block 4개 + Voxels 2개). 역할 코드·점유는 칸마다 달라서 펼치기 순서를 검증할 수 있다.

@@ -1623,24 +1623,51 @@ local function checkNavMask(state: State)
 			end
 		end
 	end
-	-- 해안: 동쪽 x ≥ 0.80 과 남쪽 z ≥ 0.88 은 (섬을 빼고) 바다다.
+	-- 해안: 동쪽 제어점의 가장 동쪽 x(옛 배치 0.80, D-405 배치 0.715) 바깥과 남쪽 해안선(있으면, 옛 배치 z ≥ 0.88) 바깥은 (섬을 빼고) 바다다. 심해(Coast.DeepSea, 있으면)도 바다다.
 	local coast = plan.Terrain.Coast
 	local shoreMargin = grid.CellSize * 2
 	local half = plan.Size / 2
+	local eastNorm = -math.huge
+	for _, point in cfg.Coast.Points do
+		eastNorm = math.max(eastNorm, point.X)
+	end
+	local eastEdge = eastNorm * plan.Size - half -- 동쪽 바다의 사양 경계 x(제어점은 육지 쪽으로만 흔들리므로 이 바깥은 언제나 바다)
 	for row = 0, grid.Rows - 1, GRID_CHECK_ROW_STRIDE do
 		local z = grid.OriginZ + (row + 0.5) * grid.CellSize
-		local eastEdge = cfg.Coast.Points[1].X * plan.Size - half -- 동쪽 바다의 사양 경계 x(0.80)
 		local x = eastEdge + shoreMargin
-		if x < half and kit.Coast.islandAt(coast, x, z) == nil and not kit.NavMask.isNavigableIn(grid, x, z) then
-			fail(state, check, "사양상 바다(x ≥ 0.80) " .. ptText(x, z) .. " 이 바다가 아니다")
+		-- 섬 가장자리 한 칸(CellSize) 안은 칸 중심 표본 오차라 건너뛴다
+		if
+			x < half
+			and kit.Coast.islandAt(coast, x, z) == nil
+			and kit.Coast.distanceToShore(coast, x, z) > grid.CellSize
+			and not kit.NavMask.isNavigableIn(grid, x, z)
+		then
+			fail(state, check, "사양상 바다(동쪽 해안 바깥) " .. ptText(x, z) .. " 이 바다가 아니다")
+		end
+		if cfg.Coast.DeepSea ~= nil then
+			local deepX = cfg.Coast.DeepSea.X * plan.Size - half + shoreMargin
+			if
+				deepX < half
+				and kit.Coast.islandAt(coast, deepX, z) == nil
+				and kit.Coast.distanceToShore(coast, deepX, z) > grid.CellSize
+				and not kit.NavMask.isNavigableIn(grid, deepX, z)
+			then
+				fail(
+					state,
+					check,
+					"사양상 심해(x ≥ DeepSea.X) " .. ptText(deepX, z) .. " 이 바다가 아니다"
+				)
+			end
 		end
 	end
-	for col = 0, grid.Cols - 1, GRID_CHECK_COL_STRIDE do
-		local x = grid.OriginX + (col + 0.5) * grid.CellSize
-		local southEdge = cfg.Coast.South.Points[1].Z * plan.Size - half
-		local z = southEdge + shoreMargin
-		if z < half and kit.Coast.islandAt(coast, x, z) == nil and not kit.NavMask.isNavigableIn(grid, x, z) then
-			fail(state, check, "사양상 바다(z ≥ 0.88) " .. ptText(x, z) .. " 이 바다가 아니다")
+	if cfg.Coast.South ~= nil then
+		for col = 0, grid.Cols - 1, GRID_CHECK_COL_STRIDE do
+			local x = grid.OriginX + (col + 0.5) * grid.CellSize
+			local southEdge = cfg.Coast.South.Points[1].Z * plan.Size - half
+			local z = southEdge + shoreMargin
+			if z < half and kit.Coast.islandAt(coast, x, z) == nil and not kit.NavMask.isNavigableIn(grid, x, z) then
+				fail(state, check, "사양상 바다(z ≥ 0.88) " .. ptText(x, z) .. " 이 바다가 아니다")
+			end
 		end
 	end
 	-- 섬 안은 육지(바다 클래스가 아니다), 만 머리 바로 안쪽은 바다다

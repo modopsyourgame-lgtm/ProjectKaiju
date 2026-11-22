@@ -4,7 +4,7 @@
 -- 스폰: 군대 라운드로빈·민간 안전 지점(건물과 겹침 없음·거리 위)·괴수 육지(사람에서 멀리)·바다(항행 가능)·차량 상한.
 return function(t)
 	local Kit = require("../../support/MapKit")
-	local Map = t.load("shared/Config/Map")
+	local Map = require("../../support/MapTestConfig").default() -- D-405: 옛 배치(v2) 기준 설정(손으로 적은 지역 이름·좌표 시험). v3 스폰 규칙(심해·산맥 가장자리)은 map_v3_layout.spec 이 본다
 	local Names = t.load("shared/Names")
 	local expect = t.expect
 	local Geom = Kit.MapGeom

@@ -105,7 +105,7 @@ local REQUIRED_KIT = {
 	"SpawnPlan",
 	"PlanHash",
 }
-local MAX_TOWN_ROAD_ROUNDS = 8 -- 집 부족 마을을 예비 후보로 바꾸고 도로를 다시 만드는 최대 반복 횟수(기술적 상한)
+local MAX_TOWN_ROAD_ROUNDS = 12 -- 집 부족·비탈 마을을 예비 후보로 바꾸고 도로를 다시 만드는 최대 반복 횟수(기술적 상한)
 local FOREST_SAMPLE_CELLS = 5 -- 숲 비율 표본 간격 = Raster.CellSize × 이 값
 local FOREST_FRACTION_DIGITS = 10000 -- 숲 비율을 소수 4자리로 반올림
 local MAX_REPORTED_PER_CHECK = 5 -- 검사 항목마다 보고하는 위반 예시 개수 상한(나머지는 건수만)
@@ -450,6 +450,38 @@ local function finalHeights(
 	return raw2, carve2
 end
 
+-- 집 부지 아래 지면(모서리·변 가운데·중심 9점)의 높이 차. 격자는 계획에 담기는 Unit 반올림 격자(MapHeight.Grid).
+local function houseSpan(kit: any, grid: any, house: any): number
+	local hw, hd = house.Size.w / 2, house.Size.d / 2
+	if house.Yaw % 180 == 90 then
+		hw, hd = hd, hw
+	end
+	local lo, hi = math.huge, -math.huge
+	for _, sx in { -1, 0, 1 } do
+		for _, sz in { -1, 0, 1 } do
+			local h = kit.MapHeight.at(grid, house.Center.x + sx * hw, house.Center.z + sz * hd)
+			lo, hi = math.min(lo, h), math.max(hi, h)
+		end
+	end
+	return hi - lo
+end
+
+-- 마지막 높이에서 비탈진 집(Config.Map.Heights.HouseTolerance 초과)이 하나라도 있는 마을 Id 집합. 허용치가 없으면(옛 배치 설정) 비어 있다.
+-- 마을 평탄지는 간선도로 단면이 눌러 놓은 곳(간선도로가 마을 한가운데를 지나는데 양 끝 높이가 고정돼 있는 곳)에서는 평평하지 못하다.
+local function steepTowns(cfg: any, kit: any, grid: any, houses: { any }): { [string]: boolean }
+	local result: { [string]: boolean } = {}
+	local tolerance = cfg.Heights.HouseTolerance
+	if tolerance == nil then
+		return result
+	end
+	for _, house in houses do
+		if houseSpan(kit, grid, house) > tolerance + 1e-6 then
+			result[house.Zone] = true
+		end
+	end
+	return result
+end
+
 -- 조립 -------------------------------------------------------------------------------------------
 
 function MapPlan.build(cfg: any, opts: BuildOptions): Plan
@@ -510,7 +542,12 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 	local roads: any
 	local arterial: any
 	local townResult: any
+	-- ③b 도로 단면(경사 제한·교량 상판)과 마을 평탄지까지 반영한 최종 높이. 숲·스폰이 이 높이를 본다.
+	-- 집이 모두 놓인 반복에서는 이 높이로 비탈진 집(HouseTolerance 초과)이 있는 마을도 가려 예비 후보로 바꾼다(D-405).
+	local finalRaw: any, carve: any, heightGrid: any
+	local heightsFresh = false
 	for _ = 1, MAX_TOWN_ROAD_ROUNDS do
+		heightsFresh = false
 		activeSites = kit.TownLayout.active(cfg, candidates, failedSites)
 
 		local nodes: { any } = {}
@@ -543,15 +580,27 @@ function MapPlan.build(cfg: any, opts: BuildOptions): Plan
 			end
 		end
 		if not anyFailed then
+			progress("③b height: 도로 단면·마을 평탄지")
+			finalRaw, carve = finalHeights(cfg, kit, water, baseRaw, landmarkSites, roads, townResult.Towns)
+			heightGrid = kit.MapHeight.pack(finalRaw, cfg.Heights.Unit)
+			heightsFresh = true
+			for townId in steepTowns(cfg, kit, heightGrid, townResult.Buildings) do
+				failedSites[townId] = true
+				anyFailed = true
+			end
+		end
+		if not anyFailed then
 			break -- 안정됐다
 		end
-		-- 반복 상한에서 끝나면 남은 막다른 길은 아래 Warnings 가 알린다
+		-- 반복 상한에서 끝나면 남은 막다른 길은 아래 Warnings 가 알리고, 비탈 마을은 검증(validate)이 알린다
 	end
 
-	-- ③b 도로 단면(경사 제한·교량 상판)과 마을 평탄지까지 반영한 최종 높이. 숲·스폰이 이 높이를 본다.
-	progress("③b height: 도로 단면·마을 평탄지")
-	local finalRaw, carve = finalHeights(cfg, kit, water, baseRaw, landmarkSites, roads, townResult.Towns)
-	local heightGrid = kit.MapHeight.pack(finalRaw, cfg.Heights.Unit)
+	-- 집이 막힌 마을 때문에 반복이 끝난 경우(상한)에는 최종 높이가 아직 없다(마지막 반복의 마을·도로로 구한다)
+	if not heightsFresh then
+		progress("③b height: 도로 단면·마을 평탄지")
+		finalRaw, carve = finalHeights(cfg, kit, water, baseRaw, landmarkSites, roads, townResult.Towns)
+		heightGrid = kit.MapHeight.pack(finalRaw, cfg.Heights.Unit)
+	end
 	-- 교각(D-380): 항행 물길 위 다리의 항행 통로 바깥
 	local piers =
 		kit.BridgePiers.build(cfg, roads.Bridges, carve.Profiles, water, kit.NavMask.classAt, kit.NavMask.bedDepthAt)
@@ -1915,6 +1964,27 @@ local function checkHeights(state: State)
 			check,
 			"최고 높이 " .. grid.Max .. " 가 설정의 허용 최고 " .. ceiling .. " 를 넘는다"
 		)
+	end
+	-- 마을 집 부지 평탄(D-405): 허용치(HouseTolerance)가 있으면 마지막 높이에서 집 부지 아래 높이 차가 허용치 이하여야 한다
+	if hc.HouseTolerance ~= nil then
+		for _, building in plan.Buildings do
+			if building.Kind == "House" then
+				local span = houseSpan(kit, grid, building)
+				if span > hc.HouseTolerance + 1e-6 then
+					fail(
+						state,
+						"마을 집 부지 평탄(부지 9점 높이 차)",
+						"집 "
+							.. building.Id
+							.. " 부지 높이 차 "
+							.. span
+							.. " 가 허용 "
+							.. hc.HouseTolerance
+							.. " 를 넘는다"
+					)
+				end
+			end
+		end
 	end
 	-- 도로 단면: 모든 간선도로·다리에 있고 경사 제한을 지킨다
 	local profiles = plan.Roads.Profiles

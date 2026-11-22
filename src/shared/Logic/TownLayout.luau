@@ -253,10 +253,9 @@ function TownLayout.sites(ctx: any, zones: { any }, bases: { any }): { Site }
 	end
 	local quotaRound = 0
 	local quotaSum = 0
-	for _, quota in towns.Quotas or {} do
-		quotaSum += quota.Count
-		-- 몫 + 예비(QuotaSpare): 집이 막혀 빠지는 마을을 같은 지역 예비로 채운다(TownLayout.active)
-		for n = 1, quota.Count + towns.QuotaSpare do
+	-- 몫 하나의 후보 n 번째(firstN ~ lastN)를 만든다. 자리를 못 찾으면 건너뛴다(모자란 만큼은 스펙의 마을 지역 몫 검사가 알려 준다).
+	local function addQuotaCandidates(quota: any, firstN: number, lastN: number)
+		for n = firstN, lastN do
 			ctx.Step()
 			quotaRound += 1
 			local placed = false
@@ -299,6 +298,11 @@ function TownLayout.sites(ctx: any, zones: { any }, bases: { any }): { Site }
 			end
 		end
 	end
+	for _, quota in towns.Quotas or {} do
+		quotaSum += quota.Count
+		-- 몫 + 예비(QuotaSpare): 집이 막혀 빠지는 마을을 같은 지역 예비로 채운다(TownLayout.active)
+		addQuotaCandidates(quota, 1, quota.Count + towns.QuotaSpare)
+	end
 
 	-- ② 나머지: 어디든(기존 포아송 방식). 몫을 뺀 마을 수 + 예비(SpareCandidates)
 	local freeNeeded = math.max(0, towns.Count - quotaSum)
@@ -319,6 +323,14 @@ function TownLayout.sites(ctx: any, zones: { any }, bases: { any }): { Site }
 				addSite(cx, cz, yaw, houseCount, radius, "Free", freeCount >= freeNeeded)
 				freeCount += 1
 			end
+		end
+	end
+	-- ③ 몫 추가 예비(QuotaExtra, D-405): 앞의 후보가 비탈 때문에 빠져도(MapPlan 의 HouseTolerance 검사) 지역 몫이 채워지게, 지역마다 후보를 뒤에 더 덧붙인다.
+	-- 뒤에 덧붙이는 후보라 앞의 마을 자리·난수는 그대로다(옛 설정은 QuotaExtra 가 없어 0개).
+	local extra: number = towns.QuotaExtra or 0
+	if extra > 0 then
+		for _, quota in towns.Quotas or {} do
+			addQuotaCandidates(quota, quota.Count + towns.QuotaSpare + 1, quota.Count + towns.QuotaSpare + extra)
 		end
 	end
 	return sites

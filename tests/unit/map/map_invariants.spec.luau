@@ -22,14 +22,42 @@ return function(t)
 	-- 사양 수치(문서·보고서가 같은 값을 읽는다)
 	local WATER_MIN, WATER_MAX = 0.35, 0.45 -- D-405 사양: 물 35~45%
 	local GUN_COVERAGE_MIN = 0.80 -- 사양: 도시 건물 면적의 80% 이상이 구축함 포 사거리 안
-	-- D-405 1단계(맵 계획): 새 배치에서 사거리 1100 의 덮임이 약 70% 다. 3단계(검증)에서 함포 사거리를 통과하는 최소값으로 늘린다 — 그때까지는 바닥(65%) 이상만 지킨다.
-	local GUN_COVERAGE_KNOWN_FLOOR = 0.65
+	-- D-405: 새 배치에서 사거리 1100 의 덮임은 69.6% 였다. 함포 사거리(VWpn_NavalGun_T1.Projectile.MaxRange)를 통과하는 최소값 1250 으로 늘려 80% 를 지킨다(80.004%).
 	local LAND_MIN = 0.50 -- 사양: 가장 큰 연결 육지 >= 맵의 50%
 	local FLAT_TOLERANCE = 1.0 -- 임시값 (studs): 기지·활주로 평탄 허용(최대 - 최소)
-	local TOWN_HOUSE_TOLERANCE = 6.0 -- 임시값 (studs): 마을 집 부지 아래 높이 차 허용(도로 단면 때문에 완전히 평평하지는 않다)
 
 	local function worldOf(nx, nz)
 		return (nx - 0.5) * cfg.Size, (nz - 0.5) * cfg.Size
+	end
+
+	-- 건물 부지 아래 지면 높이 차(부지 9점): 도시 건물 <= BuildTolerance, 마을 집 <= HouseTolerance(마을 비탈). 위반 문구 목록(시드마다 부른다).
+	local function siteViolations(thePlan, theCfg)
+		local grid = thePlan.Terrain.Height
+		local zoneIds = {}
+		for _, zone in thePlan.Zones do
+			zoneIds[zone.Id] = true
+		end
+		local problems = {}
+		local houseTolerance = theCfg.Heights.HouseTolerance -- 마을 집 부지 높이 차 허용(Config, MapPlan 이 넘는 마을은 계획에서 뺀다)
+		expect(type(houseTolerance)).toBe("number")
+		for _, building in thePlan.Buildings do
+			local hw, hd = building.Size.w / 2, building.Size.d / 2
+			if building.Yaw % 180 == 90 then
+				hw, hd = hd, hw
+			end
+			local lo, hi = math.huge, -math.huge
+			for _, sx in { -1, 0, 1 } do
+				for _, sz in { -1, 0, 1 } do
+					local h = Kit.MapHeight.at(grid, building.Center.x + sx * hw, building.Center.z + sz * hd)
+					lo, hi = math.min(lo, h), math.max(hi, h)
+				end
+			end
+			local limit = if zoneIds[building.Zone] then theCfg.Heights.BuildTolerance + 1e-6 else houseTolerance + 1e-6
+			if hi - lo > limit then
+				table.insert(problems, building.Id .. ": 부지 높이 차 " .. (hi - lo))
+			end
+		end
+		return problems
 	end
 
 	t.describe("물과 항행(기본 시드)", function()
@@ -109,9 +137,8 @@ return function(t)
 			function()
 				local range = VehicleWeapons.VWpn_NavalGun_T1.Projectile.MaxRange
 				local coverage = Inv.cityGunCoverage(plan, cfg, range)
-				if coverage < GUN_COVERAGE_MIN then
-					expect(coverage >= GUN_COVERAGE_KNOWN_FLOOR).toBe(true)
-				end
+				expect(coverage >= GUN_COVERAGE_MIN).toBe(true)
+				expect(range).toBe(1250) -- 사거리가 이 값 밑으로 내려가면 덮임이 80% 아래다(1249 → 79.8%)
 			end
 		)
 	end)
@@ -282,7 +309,7 @@ return function(t)
 		)
 
 		t.test(
-			"도시 건물 부지는 평평하고(BuildTolerance), 마을 집 부지는 TOWN_HOUSE_TOLERANCE 이내다",
+			"도시 건물 부지는 평평하고(BuildTolerance), 마을 집 부지는 HouseTolerance 이내다",
 			function()
 				local grid = plan.Terrain.Height
 				local zoneIds = {}
@@ -309,7 +336,7 @@ return function(t)
 						end
 					else
 						houseChecked += 1
-						if hi - lo > TOWN_HOUSE_TOLERANCE then
+						if hi - lo > heights.HouseTolerance + 1e-6 then
 							error(building.Id .. ": 마을 집 부지 높이 차 " .. (hi - lo))
 						end
 					end
@@ -475,13 +502,14 @@ return function(t)
 			t.test(
 				"시드 "
 					.. seed
-					.. ": validate 위반 0, 물 35~45%, 항행 고리 2개·섬 물길, 도로 연결, 교량 상판, 육로·도보 도달, 경사",
+					.. ": validate 위반 0, 물 35~45%, 항행 고리 2개·섬 물길, 도로 연결, 교량 상판, 육로·도보 도달, 경사, 건물 부지 평탄(마을 비탈 포함)",
 				function()
 					local seedCfg = TestConfig.withSeed(cfg, seed)
 					local seedPlan = MapPlan.build(seedCfg, { Kit = Kit })
 					expect(MapPlan.validate(seedPlan, seedCfg, Kit)).toEqual({})
 					expect(seedPlan.Warnings).toEqual({})
 					local fraction = Inv.waterFraction(seedPlan)
+					expect(siteViolations(seedPlan, seedCfg)).toEqual({}) -- 도시 건물 부지 평탄·마을 집 비탈(6 studs) 위반 0
 					expect(Inv.wadePaths(seedPlan, Kit, Monster.Wading).AllCitiesReachable).toBe(true)
 					expect(fraction >= WATER_MIN and fraction <= WATER_MAX).toBe(true)
 					expect(Inv.navLoops(seedPlan, seedCfg).Connected).toBe(true)

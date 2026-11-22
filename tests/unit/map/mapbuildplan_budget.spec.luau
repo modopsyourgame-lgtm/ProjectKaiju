@@ -72,6 +72,51 @@ return function(t)
 		end)
 	end)
 
+	-- D-405: 배포 계획의 지형 연산은 MapService 가 쓰는 한도(Config.MapBuild.Terrain.MaxOps·MaxVoxelCells)를 실제로 지킨다 — 어기면 TerrainPlan.build 가 error 라 맵이 안 만들어진다.
+	t.describe("지형 연산 예산(배포 계획, Config.MapBuild.Terrain 한도 그대로)", function()
+		local TerrainPlan = t.load("shared/Logic/TerrainPlan")
+		local terrainKit = { Coast = Kit.Coast, River = Kit.River, MapHeight = Kit.MapHeight }
+		local terrain = nil
+		local function getTerrain()
+			if terrain == nil then
+				terrain = TerrainPlan.build(MapBuild.Terrain, plan, terrainKit) -- 한도를 넘으면 여기서 error
+			end
+			return terrain
+		end
+
+		t.test(
+			"연산 수 <= MaxOps, Voxels 칸 수 <= MaxVoxelCells (한도 그대로 error 없이 계획이 만들어진다)",
+			function()
+				local stats = getTerrain().Stats
+				expect(stats.Ops).toBeLessThanOrEqual(MapBuild.Terrain.MaxOps)
+				expect(stats.VoxelCells).toBeLessThanOrEqual(MapBuild.Terrain.MaxVoxelCells)
+				expect(stats.Ops).toBe(stats.Blocks + stats.VoxelChunks)
+			end
+		)
+
+		t.test(
+			"한도에 여유가 있다: 연산·칸 수가 한도의 90% 이하(맵을 조금 고쳐도 바로 한도에 걸리지 않는다)",
+			function()
+				local stats = getTerrain().Stats
+				expect(stats.Ops <= MapBuild.Terrain.MaxOps * 0.9).toBe(true)
+				expect(stats.VoxelCells <= MapBuild.Terrain.MaxVoxelCells * 0.9).toBe(true)
+			end
+		)
+
+		t.test(
+			"눈선이 있어도 Voxels 칸 수는 같고 Block 만 늘어난다(눈은 칸을 더하지 않는다)",
+			function()
+				local noSnow = table.clone(MapBuild.Terrain)
+				noSnow.SnowLine = nil
+				local plain = TerrainPlan.build(noSnow, plan, terrainKit).Stats
+				local snowy = getTerrain().Stats
+				expect(snowy.VoxelCells).toBe(plain.VoxelCells)
+				expect(snowy.VoxelChunks).toBe(plain.VoxelChunks)
+				expect(snowy.Blocks).toBeGreaterThanOrEqual(plain.Blocks)
+			end
+		)
+	end)
+
 	t.describe("Stats 일관성", function()
 		t.test("Parts = 레코드 수 = 그룹별 합계", function()
 			local by = result.Stats.ByGroup

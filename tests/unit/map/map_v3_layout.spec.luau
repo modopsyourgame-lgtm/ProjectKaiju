@@ -435,4 +435,71 @@ return function(t)
 			end
 		)
 	end)
+
+	-- D-405 3단계: 간선도로 단면이 마을 평탄지를 눌러 집이 비탈에 앉는 마을은 계획에서 빼고 예비 후보로 바꾼다(Config.Map.Heights.HouseTolerance)
+	t.describe("마을 집 비탈(HouseTolerance)", function()
+		local function houseSpans(thePlan, tolerancePlan)
+			local worst, houses = 0, 0
+			for _, building in thePlan.Buildings do
+				if building.Kind == "House" then
+					houses += 1
+					local hw, hd = building.Size.w / 2, building.Size.d / 2
+					if building.Yaw % 180 == 90 then
+						hw, hd = hd, hw
+					end
+					local lo, hi = math.huge, -math.huge
+					for _, sx in { -1, 0, 1 } do
+						for _, sz in { -1, 0, 1 } do
+							local h = Kit.MapHeight.at(
+								tolerancePlan.Terrain.Height,
+								building.Center.x + sx * hw,
+								building.Center.z + sz * hd
+							)
+							lo, hi = math.min(lo, h), math.max(hi, h)
+						end
+					end
+					worst = math.max(worst, hi - lo)
+				end
+			end
+			return worst, houses
+		end
+
+		t.test(
+			"배포 설정에 허용치가 있고 배포 시드의 모든 마을 집 부지가 허용치 이내다",
+			function()
+				expect(type(cfg.Heights.HouseTolerance)).toBe("number")
+				expect(cfg.Heights.HouseTolerance > 0).toBe(true)
+				local worst, houses = houseSpans(plan, plan)
+				expect(houses > 100).toBe(true)
+				expect(worst <= cfg.Heights.HouseTolerance + 1e-6).toBe(true)
+				expect(#plan.Towns).toBe(cfg.Towns.Count)
+			end
+		)
+
+		t.test(
+			"변이: 비탈 마을 걸러내기(steepTowns)를 끈 MapPlan 은 시드 8 에서 비탈진 집을 남기고 validate 가 잡는다(원본 MapPlan 은 위반 0)",
+			function()
+				local seedCfg = TestConfig.withSeed(cfg, 8)
+				local off = Mutate.load(
+					"src/shared/Logic/MapPlan.luau",
+					"local tolerance = cfg.Heights.HouseTolerance",
+					"local tolerance = nil"
+				)
+				local mutantPlan = off.build(seedCfg, { Kit = Kit })
+				local worst = houseSpans(mutantPlan, mutantPlan)
+				expect(worst > cfg.Heights.HouseTolerance).toBe(true)
+				local violations = MapPlan.validate(mutantPlan, seedCfg, Kit)
+				expect(#violations > 0).toBe(true)
+				expect(string.find(table.concat(violations, "\n"), "마을 집 부지 평탄", 1, true) ~= nil).toBe(
+					true
+				)
+				-- 원본은 같은 시드에서 비탈 마을을 빼고 예비 후보로 채운다
+				local original = MapPlan.build(seedCfg, { Kit = Kit })
+				expect(MapPlan.validate(original, seedCfg, Kit)).toEqual({})
+				local worstOriginal = houseSpans(original, original)
+				expect(worstOriginal <= cfg.Heights.HouseTolerance + 1e-6).toBe(true)
+				expect(#original.Towns).toBe(cfg.Towns.Count)
+			end
+		)
+	end)
 end

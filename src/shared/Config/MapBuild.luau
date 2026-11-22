@@ -44,8 +44,8 @@ return {
 		MaxBandCells = 16, -- 임시값(D-377): 기복이 있는 육지 타일을 한 Voxels 연산으로 쓸 수 있는 세로 칸 수(밴드 높이 / VoxelSize). 넘으면 타일을 쪼갠다
 		OpOverheadCells = 3000, -- 임시값(D-377): 타일을 한 번에 낼지 4등분할지 비교할 때 연산 하나의 비용을 이 칸 수로 환산한다(WriteVoxels·FillBlock 호출 오버헤드 가정)
 		MaxOpCells = 400000, -- 임시값(D-377): Voxels 연산 하나의 칸 수 상한(밴드 타일). 넘으면 타일을 쪼갠다
-		MaxOps = 12000, -- 임시값(D-382: 8000 → 12000, 15000 맵 연산 8632 + 여유): 연산(Block + Voxels) 개수 상한. 넘으면 계획 생성이 error
-		MaxVoxelCells = 56000000, -- 임시값(D-382: 15000 맵 약 4630만 칸 + 여유 → 5600만; 이전 D-377: 새 맵 + 높이 지형 약 3950만 칸 → 4800만. Studio 에서 생성 시간을 재서 조정한다): WriteVoxels 로 쓰는 복셀 칸 수 합계 상한. 넘으면 error
+		MaxOps = 16000, -- 임시값(D-405: 12000 → 16000, 새 맵 v3 연산 13,434 + 약 19% 여유. D-382: 8000 → 12000, 옛 15000 맵 연산 8657): 연산(Block + Voxels) 개수 상한. 넘으면 계획 생성이 error
+		MaxVoxelCells = 88000000, -- 임시값(D-405: 5600만 → 8800만, 새 맵 v3 약 7381만 칸 + 약 19% 여유. D-382: 옛 15000 맵 약 4656만 칸 → 5600만. Studio 에서 생성 시간을 재서 조정한다): WriteVoxels 로 쓰는 복셀 칸 수 합계 상한. 넘으면 error
 		VoxelChunkTimeWarnSeconds = 2, -- 임시값: WriteVoxels 한 번이 이보다 오래 걸리면 경고 로그(측정용)
 		VoxelCostCells = 4096, -- 임시값: 진행률·시간 분할에서 Voxels 연산 하나의 비용 = 칸 수 / 이 값(Block 한 개 = 비용 1)
 	},

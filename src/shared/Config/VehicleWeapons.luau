@@ -491,9 +491,9 @@ return {
 		Kind = "Heavy",
 		Projectile = {
 			Speed = 380, -- 임시값 (studs/초)
-			Gravity = 40, -- 임시값 (studs/초²): 사거리 1100 에서 약 2.9초 날아 낙하 약 170 → 클라이언트가 고각을 보정한다
+			Gravity = 40, -- 임시값 (studs/초²): 사거리 1250 에서 약 3.3초 날아 낙하 약 220 → 클라이언트가 고각을 보정한다
 			Lifetime = 3.5, -- 임시값 (초): 발사자 상한(Limits.MaxPerOwner 16)을 넘지 않게(2.5발/초 × 3.5초 = 약 9발 + 미사일 3발)
-			MaxRange = 1100, -- 임시값 (studs)
+			MaxRange = 1250, -- 임시값 (studs, D-405: 1100 → 1250. 새 맵 배치에서 구축함 포가 닿는 도시 건물 면적이 69.6% 라 사양 80% 를 통과하는 최소값(1250 = 80.004%, 1249 = 79.8%)으로 늘렸다. 시드 6 기준이고 배치가 바뀌면 다시 맞춘다)
 			ExplosionRadius = 8, -- 임시값 (studs)
 			ExplosionFullRadius = 2.5, -- 임시값 (studs)
 			ExplosionEdgeRatio = 0.3, -- 임시값

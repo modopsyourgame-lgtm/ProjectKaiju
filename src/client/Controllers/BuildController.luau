@@ -266,6 +266,7 @@ local function computeMenu(s: State, now: number): BuildUiState.MenuViewModel
 		Registry = BuildKinds,
 		Cfg = s.buildCfg,
 		Strings = s.config.Strings,
+		Costs = { [Names.BuildKind.Refinery] = s.config.Refinery.Build.Cost },
 		Snapshot = s.snapshot,
 		Selected = s.selected,
 		Demolish = s.demolish,

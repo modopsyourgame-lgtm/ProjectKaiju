@@ -79,7 +79,7 @@ return function(t)
 
 				-- ① 상태 조회: 아무것도 없다
 				local state = world.buildGetState(owner)
-				expect(state.Counts).toEqual({ Wall = 0, PressurePlate = 0, Tripwire = 0 })
+				expect(state.Counts).toEqual({ Wall = 0, PressurePlate = 0, Tripwire = 0, Refinery = 0 })
 				expect(state.CooldownEndsAt).toBe(0)
 
 				-- ② 설치 3 종(리모트가 보내는 값은 종류·x·z·yaw 뿐)
@@ -91,7 +91,7 @@ return function(t)
 				expect({ wall, plate, wire }).toEqual({ "B1", "B2", "B3" })
 				expect(#placed).toBe(3)
 				local after = world.buildGetState(owner)
-				expect(after.Counts).toEqual({ Wall = 1, PressurePlate = 1, Tripwire = 1 })
+				expect(after.Counts).toEqual({ Wall = 1, PressurePlate = 1, Tripwire = 1, Refinery = 0 })
 				expect(after.CooldownEndsAt).toBeGreaterThan(world.workspace:GetServerTimeNow())
 				expect(after.Seq).toBeGreaterThan(state.Seq)
 

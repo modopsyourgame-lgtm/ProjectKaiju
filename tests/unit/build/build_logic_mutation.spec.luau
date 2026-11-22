@@ -43,10 +43,10 @@ return function(t)
 
 	---------------------------------------------------------------------- BuildLedger
 	local LCFG = {
-		Structures = { Wall = { Hp = 600 }, PressurePlate = { Hp = 120 }, Tripwire = { Hp = 120 } },
-		Limits = { PerPlayerKind = { Wall = 2, PressurePlate = 1, Tripwire = 1 }, MaxAlarmTotal = 2, MaxTotal = 4 },
+		Structures = { Wall = { Hp = 600 }, PressurePlate = { Hp = 120 }, Tripwire = { Hp = 120 }, Refinery = { Hp = 8000 } },
+		Limits = { PerPlayerKind = { Wall = 2, PressurePlate = 1, Tripwire = 1, Refinery = 1 }, MaxAlarmTotal = 2, MaxTotal = 4 },
 	}
-	local BIG = { Structures = LCFG.Structures, Limits = { PerPlayerKind = { Wall = 99, PressurePlate = 99, Tripwire = 99 }, MaxAlarmTotal = 99, MaxTotal = 99 } }
+	local BIG = { Structures = LCFG.Structures, Limits = { PerPlayerKind = { Wall = 99, PressurePlate = 99, Tripwire = 99, Refinery = 99 }, MaxAlarmTotal = 99, MaxTotal = 99 } }
 	local function ledgerOf(M, list)
 		local ledger = M.new()
 		for _, item in list do M.add(BIG, BK, ledger, item[1], item[2], item[3]) end
@@ -106,7 +106,7 @@ return function(t)
 			for _, entry in M.removeOwner(ledger, "1") do table.insert(ids, entry.Id) end
 			return all({
 				{ ids, expected }, { #M.ids(ledger), 4 }, { M.idsOf(ledgerOf(M, list), "2"), { "B03", "B06", "B09", "B12" } }, { M.ratio(ratioLedger, "B1"), 0.75 },
-				{ M.countsOf(BK, ledgerOf(M, { { "B1", "1", "Wall" }, { "B2", "2", "Wall" } }), "1"), { Wall = 1, PressurePlate = 0, Tripwire = 0 } },
+				{ M.countsOf(BK, ledgerOf(M, { { "B1", "1", "Wall" }, { "B2", "2", "Wall" } }), "1"), { Wall = 1, PressurePlate = 0, Tripwire = 0, Refinery = 0 } },
 				{ M.get(ratioLedger, "B1"), { Id = "B1", OwnerKey = "1", Kind = "Wall", Hp = 450, MaxHp = 600 } },
 			})
 		end,
@@ -479,7 +479,7 @@ return function(t)
 		ModeBarButtonSize = { 88, 56 }, ModeBarGap = 10, ModeBarBottomMargin = 150, Padding = 14, TitleHeight = 56, MessageHeight = 36, RowHeight = 88, RowGap = 10, HintTextSize = 18,
 		CloseButtonSize = { 140, 56 }, PanelWidth = 520, PanelMaxHeightScale = 0.88, OpenButtonSize = { 190, 48 }, OpenButtonGap = 8,
 	}
-	local BCFG = { Place = { MaxDistance = 24, MaxHeightGap = 10, MinNormalY = 0.9, YawStep = 15 }, Client = { GhostForward = 12 }, Limits = { PerPlayerKind = { Wall = 10, PressurePlate = 3, Tripwire = 3 } } }
+	local BCFG = { Place = { MaxDistance = 24, MaxHeightGap = 10, MinNormalY = 0.9, YawStep = 15 }, Client = { GhostForward = 12 }, Limits = { PerPlayerKind = { Wall = 10, PressurePlate = 3, Tripwire = 3, Refinery = 1 } } }
 	local GHOST_UI = { GhostValidColor = { 90, 200, 120 }, GhostInvalidColor = { 220, 80, 70 }, DemolishColor = { 150, 60, 50 }, GhostTransparency = 0.5 }
 	local BAR = { "Rotate", "Place", "Demolish", "Cancel" }
 	local buildUiChecks = {
@@ -552,7 +552,7 @@ return function(t)
 			local function okAt(extra) return menu({ Result = overlay({ Code = "Ok", Ok = true, At = 9 }, extra) }).MessageText end
 			local cfg = { MaxIdLength = 8 }
 			return all({
-				{ { menu().ButtonVisible, #menu().Rows }, { true, 3 } }, { { menu({ Phase = "Lobby" }).ButtonVisible, #menu({ Phase = "Lobby" }).Rows }, { false, 0 } },
+				{ { menu().ButtonVisible, #menu().Rows }, { true, 4 } }, { { menu({ Phase = "Lobby" }).ButtonVisible, #menu({ Phase = "Lobby" }).Rows }, { false, 0 } },
 				{ { menu({ Faction = "Military" }).ButtonVisible, #menu({ Faction = "Military" }).Rows }, { false, 0 } }, { { full.Rows[1].CanSelect, full.Rows[2].CanSelect }, { false, true } },
 				{ { menu({ Selected = "Wall" }).Rows[1].Selected, menu({ Selected = "Wall", Demolish = true }).Rows[1].Selected }, { true, false } },
 				{ menu().HintText, string.format(Strings.Build.HintPc, "C", "T", "Y", "F") }, { menu({ IsTouch = true }).HintText, Strings.Build.HintTouch },

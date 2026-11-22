@@ -35,7 +35,7 @@ return function(t)
 			expect(snapshot).toEqual({
 				Seq = 3,
 				CooldownEndsAt = 12.5,
-				Counts = { Wall = 2, PressurePlate = 0, Tripwire = 1 },
+				Counts = { Wall = 2, PressurePlate = 0, Tripwire = 1, Refinery = 0 },
 			})
 			expect(snapshot.Counts).never.toBe(source.Counts)
 			expect(source.Counts.PressurePlate).toBeNil() -- 입력은 그대로

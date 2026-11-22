@@ -14,6 +14,7 @@ export type PartSpec = {
 	Size: { number }?, -- Part/Seat 크기 {x, y, z}. 생략하면 기본값
 	Yaw: number?, -- 좌석의 회전(도)
 	CanCollide: boolean?, -- (7b) Part 만: false 면 충돌 없음(항모 갑판 패드·표식처럼 이륙·보행을 방해하지 않는 표시용 박스). 생략하면 엔진 기본(충돌 있음)
+	Shape: ("Box" | "Cylinder")?, -- (D-403) Part 만: "Cylinder" 면 세운 원통(Size = {지름, 높이, 지름}). 생략·"Box" = 상자
 	Label: string?, -- (7b) Part 만: 있으면 그 파트에 이름표(BillboardGui)를 단다(항모 갑판 패드 "항공 패드"). 생략하면 이름표 없음
 }
 
@@ -114,6 +115,9 @@ function AssetSpec.validate(id: string, spec: any): (boolean, string?)
 			end
 			if part.CanCollide ~= nil and type(part.CanCollide) ~= "boolean" then
 				return false, where .. ": CanCollide 는 불리언이어야 한다"
+			end
+			if part.Shape ~= nil and ((part.Shape ~= "Box" and part.Shape ~= "Cylinder") or part.Kind ~= "Part") then
+				return false, where .. ": Shape 는 Part 에서만 쓰고 Box 또는 Cylinder 여야 한다"
 			end
 			if part.Label ~= nil and (type(part.Label) ~= "string" or part.Label == "") then
 				return false, where .. ": Label 은 비어 있지 않은 문자열이어야 한다"

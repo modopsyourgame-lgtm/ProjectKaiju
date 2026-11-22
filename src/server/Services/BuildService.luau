@@ -40,6 +40,7 @@ local AlarmTrigger = require(Logic:WaitForChild("AlarmTrigger"))
 local BaseLedger = require(Logic:WaitForChild("BaseLedger"))
 local BuildLedger = require(Logic:WaitForChild("BuildLedger"))
 local BuildPlacement = require(Logic:WaitForChild("BuildPlacement"))
+local Refinery = require(Logic:WaitForChild("Refinery"))
 local Projectile = require(Logic:WaitForChild("Projectile"))
 local SpatialGrid = require(Logic:WaitForChild("SpatialGrid"))
 local StructureMelee = require(Logic:WaitForChild("StructureMelee"))
@@ -114,6 +115,7 @@ local FACTION_CIVILIAN: string = Names.Faction.Civilian
 local KIND_MELEE: string = Names.DamageKind.Melee
 local KIND_HEAVY: string = Names.DamageKind.Heavy
 local CLASS_ALARM = "Alarm"
+local CLASS_FACILITY = "Facility" -- D-403 정제소: 포인트로 짓고, 철거할 수 없고, 설치자가 나가도 남는다(상태는 RefineryService)
 local FACTION_SWITCH_REASON = "Switch"
 local FACTION_LEFT_REASON = "Left"
 local REMOVE_DEMOLISHED = "Demolished"
@@ -335,6 +337,11 @@ function BuildService.clearOwner(ownerUserId: number, reason: string): number
 	table.sort(ids, idLess)
 	local removed = 0
 	for _, id in ids do
+		local record = structures[id]
+		-- D-403: 정제소는 설치자가 나가거나 진영을 바꿔도 남는다(여러 민간인이 모금한 공용 시설 — 부서져야만 사라진다)
+		if record ~= nil and BuildKinds.Info[record.Kind].Class == CLASS_FACILITY then
+			continue
+		end
 		if removeStructure(id, reason) then
 			removed += 1
 		end
@@ -476,6 +483,50 @@ local function registerDevice(record: StructureRecord)
 	deviceList = nil
 end
 
+-- 개수 상한 단계의 코드: 기존 장부 상한(BuildLedger.canAdd) → (정제소만) 서버 전체 개수·건설비 포인트(RefineryService.checkBuild). RefineryService 가 없으면 정제소는 지을 수 없다(Failed → Invalid).
+local function limitCodeFor(player: Player, kind: any, ownerKey: string): string
+	local code = BuildLedger.canAdd(Config.Build, BuildKinds, ledger, ownerKey, kind)
+	local info = if type(kind) == "string" then BuildKinds.Info[kind] else nil
+	if code ~= BuildLedger.Code.Ok or info == nil or info.Class ~= CLASS_FACILITY then
+		return code
+	end
+	local facility = services.RefineryService
+	if facility == nil then
+		return CODE.Failed
+	end
+	return facility.checkBuild(player)
+end
+
+-- 정제소 부지 점검(D-403): 기지에서의 거리·다른 정제소와의 간격·평탄도(중심과 네 모서리 표본의 지면 높이 차). 규칙은 순수 Refinery.checkSite, 여기서는 Roblox 사실(기지 상자·건설물·지면 Raycast)을 입력으로 바꾼다.
+local function facilitySiteCode(x: number, z: number, yaw: number, rootY: number, characters: { Instance }): string
+	local baseDistance = math.huge
+	for _, base in keepOutBases do
+		baseDistance = math.min(baseDistance, BuildPlacement.distanceToBox(base, x, z))
+	end
+	local refineryDistance = math.huge
+	for _, record in structures do
+		if BuildKinds.Info[record.Kind].Class == CLASS_FACILITY then
+			refineryDistance =
+				math.min(refineryDistance, horizontalDistance(Vector3.new(x, 0, z), record.Box.X, record.Box.Z))
+		end
+	end
+	local offset: number = Config.Refinery.Build.FlatSampleOffset
+	local heights: { number } = {}
+	local radians = math.rad(yaw)
+	local cosine, sine = math.cos(radians), math.sin(radians)
+	for _, corner in { { 0, 0 }, { offset, offset }, { offset, -offset }, { -offset, offset }, { -offset, -offset } } do
+		-- 로컬 (x, z) 를 월드로(로컬 X = (cos, -sin), 로컬 Z = (sin, cos) — BuildPlacement 와 같은 규약)
+		local wx = x + corner[1] * cosine + corner[2] * sine
+		local wz = z - corner[1] * sine + corner[2] * cosine
+		local ground = PlacementProbe.ground(Config.Build.Place, wx, wz, rootY, characters)
+		table.insert(heights, if ground.HitGround and ground.GroundY ~= nil then ground.GroundY else 0 / 0)
+	end
+	return Refinery.checkSite(
+		Config.Refinery,
+		{ BaseDistance = baseDistance, RefineryDistance = refineryDistance, Heights = heights }
+	)
+end
+
 function BuildService.place(player: Player, kind: any, x: any, z: any, yaw: any): (boolean, string, string?)
 	-- ① 인자 모양(클라이언트가 보낸 값은 믿지 않는다)
 	if
@@ -506,7 +557,7 @@ function BuildService.place(player: Player, kind: any, x: any, z: any, yaw: any)
 		Ready = plan ~= nil and not (spawnService ~= nil and spawnService.isSpawnHeld() == true),
 		Now = now,
 		LastPlaceAt = record.LastPlaceAt,
-		LimitCode = BuildLedger.canAdd(Config.Build, BuildKinds, ledger, ownerKey, kind),
+		LimitCode = limitCodeFor(player, kind, ownerKey),
 		Distance = if rootPosition ~= nil then horizontalDistance(rootPosition, x, z) else math.huge,
 	})
 	if code ~= CODE.Ok then
@@ -546,6 +597,9 @@ function BuildService.place(player: Player, kind: any, x: any, z: any, yaw: any)
 			and BuildPlacement.keepOutHit(Config.Build, box :: BuildPlacement.Box, keepOutBases, keepOutPoints)
 		probe.Overlaps = countOverlaps(box :: BuildPlacement.Box, info.Class)
 		evaluated = BuildPlacement.evaluate(Config.Build, probe)
+		if evaluated == CODE.Ok and info.Class == CLASS_FACILITY then
+			evaluated = facilitySiteCode(x, z, snapped, rootPosition.Y, characters)
+		end
 	end
 	if evaluated ~= CODE.Ok or box == nil then
 		return reject(if evaluated ~= CODE.Ok then evaluated else CODE.NoGround)
@@ -561,6 +615,15 @@ function BuildService.place(player: Player, kind: any, x: any, z: any, yaw: any)
 		BuildLedger.remove(ledger, id)
 		Log.warn(LOG_TAG, "건설물 모델을 만들지 못했다: %s", tostring(info.AssetId))
 		return reject(CODE.Failed)
+	end
+	if info.Class == CLASS_FACILITY then
+		-- D-403: 건설비는 마지막에 낸다(모든 검사를 통과하고 모델도 만든 뒤). 못 내면 모델과 장부를 되돌린다
+		local facility = services.RefineryService
+		if facility == nil or facility.charge(player) ~= true then
+			model:Destroy()
+			BuildLedger.remove(ledger, id)
+			return reject(CODE.NotEnoughPoints)
+		end
 	end
 	idCounter += 1
 	box.Id = id
@@ -602,6 +665,7 @@ function BuildService.remove(player: Player, id: any): (boolean, string)
 		Distance = if root ~= nil and structure ~= nil
 			then horizontalDistance(root.Position, structure.Box.X, structure.Box.Z)
 			else math.huge,
+		Protected = structure ~= nil and BuildKinds.Info[structure.Kind].Class == CLASS_FACILITY,
 	})
 	if code ~= REMOVE_CODE.Ok then
 		return refuse(code)

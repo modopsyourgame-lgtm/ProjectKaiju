@@ -245,6 +245,28 @@ end
 
 local HINT_KEY_ORDER = { "Place", "Rotate", "Demolish", "Open" }
 
+-- 1234567 → "1,234,567"(건설비 표시용)
+local function withCommas(value: number): string
+	local text = tostring(math.floor(value + 0.5))
+	while true do
+		local replaced, count = string.gsub(text, "^(-?%d+)(%d%d%d)", "%1,%2")
+		text = replaced
+		if count == 0 then
+			break
+		end
+	end
+	return text
+end
+
+-- D-403: 건설비가 있는 종류(정제소)는 설명 끝에 " · 건설비 40,000P" 를 붙인다. costs = { [종류] = 포인트 }? (연결부가 Config.Refinery.Build.Cost 를 넘긴다)
+local function costSuffix(build: any, costs: any, kind: string): string
+	local cost = if type(costs) == "table" then costs[kind] else nil
+	if type(cost) ~= "number" or cost ~= cost or cost <= 0 or cost == math.huge then
+		return ""
+	end
+	return string.format(stringOf(build, "CostSuffix", "Strings.Build"), withCommas(cost))
+end
+
 function BuildUiState.menuCompute(input: any): MenuViewModel
 	local build = tableOf(input.Strings, "Build", "Strings")
 	local registry = input.Registry
@@ -266,7 +288,7 @@ function BuildUiState.menuCompute(input: any): MenuViewModel
 			table.insert(rows, {
 				Kind = kind,
 				Name = stringOf(text, "Name", "Strings.Build.Kinds." .. kind),
-				Desc = stringOf(text, "Desc", "Strings.Build.Kinds." .. kind),
+				Desc = stringOf(text, "Desc", "Strings.Build.Kinds." .. kind) .. costSuffix(build, input.Costs, kind),
 				CountText = string.format(countFormat, count, limit),
 				Selected = input.Selected == kind and not input.Demolish,
 				CanSelect = snapshot == nil or count < limit,

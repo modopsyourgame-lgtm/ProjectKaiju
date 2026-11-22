@@ -26,6 +26,18 @@ return {
 			{ Name = "PostB", Kind = "Part", Offset = { 4.5, 0, 0 }, Size = { 0.6, 3, 0.6 } }, -- 임시값: 기둥(로컬 +X 끝)
 		},
 	},
+	-- 정제소(D-403): 본관 상자 + 원통 저장 탱크 2개 + 굴뚝 1개(기본 파트만. 나중에 Meshy 모델로 교체 — 같은 에셋 ID 의 모델을 ServerStorage/Models 에 넣으면 된다). Body = 본관, 부품 Offset 은 Body 중심 기준.
+	-- 크기는 Config.Build.Structures.Refinery.Footprint(w 32 = 탱크 바깥 끝 ±16, d 12 = 본관 깊이, h 24 = 굴뚝 꼭대기)와 맞다(build_config.spec 이 검사).
+	Build_Refinery = {
+		Label = "Build_Refinery (정제소)",
+		Shape = "Box",
+		Size = { 16, 10, 12 }, -- 임시값: 본관
+		Parts = {
+			{ Name = "TankA", Kind = "Part", Shape = "Cylinder", Offset = { -12.5, -1, 0 }, Size = { 7, 8, 7 } }, -- 임시값: 저장 탱크(지름, 높이, 지름). 바닥이 지면
+			{ Name = "TankB", Kind = "Part", Shape = "Cylinder", Offset = { 12.5, -1, 0 }, Size = { 7, 8, 7 } }, -- 임시값
+			{ Name = "Chimney", Kind = "Part", Shape = "Cylinder", Offset = { 5, 12, -3 }, Size = { 2.4, 14, 2.4 } }, -- 임시값: 굴뚝(본관 지붕 위)
+		},
+	},
 	Mod_MountVisual = {
 		Label = "Mod_MountVisual (거치대)",
 		Shape = "Box",

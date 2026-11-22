@@ -9,9 +9,9 @@ return function(t)
 	local RealConfig = t.load("shared/Config/Build")
 
 	local CFG = {
-		Structures = { Wall = { Hp = 600 }, PressurePlate = { Hp = 120 }, Tripwire = { Hp = 120.5 } },
+		Structures = { Wall = { Hp = 600 }, PressurePlate = { Hp = 120 }, Tripwire = { Hp = 120.5 }, Refinery = { Hp = 8000 } },
 		Limits = {
-			PerPlayerKind = { Wall = 2, PressurePlate = 1, Tripwire = 1 },
+			PerPlayerKind = { Wall = 2, PressurePlate = 1, Tripwire = 1, Refinery = 1 },
 			MaxAlarmTotal = 2,
 			MaxTotal = 4,
 		},
@@ -20,7 +20,7 @@ return function(t)
 	local BIG = {
 		Structures = CFG.Structures,
 		Limits = {
-			PerPlayerKind = { Wall = 99, PressurePlate = 99, Tripwire = 99 },
+			PerPlayerKind = { Wall = 99, PressurePlate = 99, Tripwire = 99, Refinery = 99 },
 			MaxAlarmTotal = 99,
 			MaxTotal = 99,
 		},
@@ -275,8 +275,8 @@ return function(t)
 			expect(BuildLedger.alarmCount(Registry, ledger)).toBe(2)
 			expect(BuildLedger.idsOf(ledger, "1")).toEqual({ "B1", "B2", "B3" })
 			expect(BuildLedger.idsOf(ledger, "9")).toEqual({})
-			expect(BuildLedger.countsOf(Registry, ledger, "1")).toEqual({ Wall = 2, PressurePlate = 1, Tripwire = 0 })
-			expect(BuildLedger.countsOf(Registry, ledger, "9")).toEqual({ Wall = 0, PressurePlate = 0, Tripwire = 0 })
+			expect(BuildLedger.countsOf(Registry, ledger, "1")).toEqual({ Wall = 2, PressurePlate = 1, Tripwire = 0, Refinery = 0 })
+			expect(BuildLedger.countsOf(Registry, ledger, "9")).toEqual({ Wall = 0, PressurePlate = 0, Tripwire = 0, Refinery = 0 })
 		end)
 
 		t.test("장부 둘은 서로 독립이다", function()

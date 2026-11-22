@@ -379,7 +379,6 @@ return function(t)
 				{
 					Cfg.Build.Cost,
 					Cfg.Build.MaxCount,
-					Cfg.Build.PerPlayerMax,
 					Cfg.Build.MinBaseDistance,
 					Cfg.Build.MinRefinerySpacing,
 					Cfg.Build.FlatSampleOffset,

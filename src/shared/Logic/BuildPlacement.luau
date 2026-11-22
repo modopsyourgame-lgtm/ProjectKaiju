@@ -5,7 +5,8 @@
 -- Yaw 규약은 StructureMelee 와 같다: CFrame.Angles(0, rad(Yaw), 0), Yaw 0 = 북(-Z). 로컬 X 축의 월드 방향 = (cos θ, -sin θ)(x, z), 로컬 Z 축 = (sin θ, cos θ), θ = rad(Yaw).
 --
 -- ■ Box = StructureMelee.Box 와 같은 모양 { Id, X, Z, Yaw, W, D, MinY, MaxY, Alive? }. footprint 가 만든다 → StructureMelee.select 에 그대로 넘긴다(괴수 근접).
--- ■ Code: Ok · Invalid · WrongFaction · NotAlive · NotReady · Cooldown · KindLimit · AlarmLimit · TotalLimit · TooFar · NoGround · Water · Steep · KeepOut · Blocked · Failed(서비스 전용: 모델 생성 실패 등).
+-- ■ Code: Ok · Invalid · WrongFaction · NotAlive · NotReady · Cooldown · KindLimit · AlarmLimit · TotalLimit · TooFar · NoGround · Water · Steep · KeepOut · Blocked · Failed(서비스 전용: 모델 생성 실패 등) ·
+--     (D-403 정제소) RefineryLimit · NotEnoughPoints(개수 상한 단계의 LimitCode 로 들어온다) · TooCloseBase · TooCloseRefinery · NotFlat(서비스가 부지 점검 뒤 돌려준다).
 --     Strings.Build.Results 가 Ok 를 뺀 전부(+ RemoveCode 의 NotFound·NotOwner + Error)를 덮어야 한다.
 -- ■ precheck(cfg, registry, input) → Code: **지면 Raycast·겹침 질의 전의 값싼 검사**. 첫 실패에서 멈춘다. 순서:
 --     1) Invalid       Kind 가 문자열이 아니거나 registry.Info 에 없다, 또는 X·Z·Yaw 가 유한한 숫자가 아니다
@@ -28,8 +29,8 @@
 -- ■ keepOutHit(cfg, box, bases, points) → boolean: bases = { Box }(기지 Footprint 직사각형, MinY·MaxY 는 무시) 중 하나에서 box 중심(X, Z)까지의 distanceToBox <= cfg.Place.BaseKeepOut 이거나,
 --     points = { { x, z } } 중 하나가 box 중심에서 <= cfg.Place.SpawnKeepOut 이면 true(경계 포함 = 금지). 중심 기준이라 건설물 크기는 반영하지 않는다(금지 반경이 크므로 충분하다).
 -- ■ wireEnds(cfg, box) → (x1, z1, x2, z2): 트립와이어 Box 의 레이저 선 양 끝점 = 로컬 (±(W/2 - cfg.Structures.Tripwire.PostInset), 0) 을 월드로 바꾼 것(AlarmTrigger 장치의 Wire).
--- ■ RemoveCode = { Ok, Invalid, WrongFaction, NotAlive, NotFound, NotOwner, TooFar }, checkRemove(cfg, input) → Code: 순서 Invalid(Id 가 길이 1.. 문자열이 아님) → WrongFaction → NotAlive → NotFound(Exists ~= true) →
---     NotOwner(OwnerKey ~= RequesterKey) → TooFar(Distance 가 유한하지 않거나 > cfg.Remove.MaxDistance) → Ok. input = { Id: any, Faction: string?, Alive: boolean, Exists: boolean, OwnerKey: string?, RequesterKey: string, Distance: number }.
+-- ■ RemoveCode = { Ok, Invalid, WrongFaction, NotAlive, NotFound, NotOwner, Protected, TooFar }, checkRemove(cfg, input) → Code: 순서 Invalid(Id 가 길이 1.. 문자열이 아님) → WrongFaction → NotAlive → NotFound(Exists ~= true) →
+--     NotOwner(OwnerKey ~= RequesterKey) → Protected(input.Protected == true: 정제소 — D-403) → TooFar(Distance 가 유한하지 않거나 > cfg.Remove.MaxDistance) → Ok. input = { Id: any, Faction: string?, Alive: boolean, Exists: boolean, OwnerKey: string?, RequesterKey: string, Distance: number }.
 -- ■ placementMessage 같은 표시 문구는 이 모듈이 아니라 BuildUiState 가 한다.
 
 local BuildPlacement = {}
@@ -76,6 +77,7 @@ export type RemoveInput = {
 	OwnerKey: string?,
 	RequesterKey: string,
 	Distance: number,
+	Protected: boolean?, -- D-403 철거 금지 종류(Class Facility)
 }
 
 BuildPlacement.FACTION = "Civilian" -- Names.Faction.Civilian 과 같다(build_config.spec 가 일치를 검사)
@@ -96,6 +98,12 @@ BuildPlacement.Code = {
 	KeepOut = "KeepOut",
 	Blocked = "Blocked",
 	Failed = "Failed",
+	-- D-403 정제소(Class Facility) 전용 코드
+	RefineryLimit = "RefineryLimit", -- 서버 전체 정제소 수가 상한(Config.Refinery.Build.MaxCount)
+	NotEnoughPoints = "NotEnoughPoints", -- 건설비(Config.Refinery.Build.Cost)를 낼 포인트가 모자란다
+	TooCloseBase = "TooCloseBase", -- 군사기지에서 Config.Refinery.Build.MinBaseDistance 안
+	TooCloseRefinery = "TooCloseRefinery", -- 다른 정제소에서 Config.Refinery.Build.MinRefinerySpacing 안
+	NotFlat = "NotFlat", -- 부지가 평탄하지 않다(표본 지면 높이 차 > Config.Refinery.Build.MaxHeightDelta)
 }
 BuildPlacement.RemoveCode = {
 	Ok = "Ok",
@@ -104,6 +112,7 @@ BuildPlacement.RemoveCode = {
 	NotAlive = "NotAlive",
 	NotFound = "NotFound",
 	NotOwner = "NotOwner",
+	Protected = "Protected", -- D-403 정제소는 철거할 수 없다(부서져야만 사라진다)
 	TooFar = "TooFar",
 }
 
@@ -161,7 +170,13 @@ function BuildPlacement.precheck(cfg: any, registry: any, input: PrecheckInput):
 	end
 	local limit = input.LimitCode
 	if limit ~= "Ok" then
-		if limit == code.KindLimit or limit == code.AlarmLimit or limit == code.TotalLimit then
+		if
+			limit == code.KindLimit
+			or limit == code.AlarmLimit
+			or limit == code.TotalLimit
+			or limit == code.RefineryLimit
+			or limit == code.NotEnoughPoints
+		then
 			return limit
 		end
 		return code.Invalid
@@ -318,6 +333,9 @@ function BuildPlacement.checkRemove(cfg: any, input: RemoveInput): string
 	end
 	if input.OwnerKey ~= input.RequesterKey then
 		return code.NotOwner
+	end
+	if input.Protected == true then
+		return code.Protected
 	end
 	if not isFinite(input.Distance) or input.Distance > numberOf(cfg, "Remove", "MaxDistance") then
 		return code.TooFar

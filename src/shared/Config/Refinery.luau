@@ -26,9 +26,8 @@ return {
 	-- 건설(BuildService Kind Refinery). 비용은 건설 때 한 번 낸다(포인트).
 	----------------------------------------------------------------------
 	Build = {
-		Cost = 40000, -- 임시값 (포인트): 정제소 건설비(높게. 민간 차량 해금가 800~1,200P 의 30배 이상)
+		Cost = 40000, -- 임시값 (포인트): 정제소 건설비(높게. 민간 차량 해금가 800~1,200P 의 30배 이상). 한 사람이 동시에 가질 수 있는 정제소는 Config.Build.Limits.PerPlayerKind.Refinery
 		MaxCount = 4, -- 임시값 (개): 서버 전체 정제소 최대 개수
-		PerPlayerMax = 1, -- 임시값 (개): 한 사람이 동시에 소유할 수 있는 정제소(독점 방지)
 		MinBaseDistance = 500, -- 임시값 (studs): 군사기지 영역에서 이 거리 이상 떨어져야 한다(BuildKeepOut 은 40 이라 따로 둔다)
 		MinRefinerySpacing = 700, -- 임시값 (studs): 다른 정제소와 이 거리 이상 떨어져야 한다
 		FlatSampleOffset = 12, -- 임시값 (studs): 평탄 검사 표본 점 = 중심과 중심에서 (±이 값, ±이 값)인 네 모서리 점의 지면 높이

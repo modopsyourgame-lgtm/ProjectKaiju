@@ -340,6 +340,7 @@ return {
 		Wall = "Wall", -- 벽(HP 있음, 충돌 있음)
 		PressurePlate = "PressurePlate", -- 감압판: 밟으면 울리는 경보 장치(HP 있음, 충돌 없음)
 		Tripwire = "Tripwire", -- 레이저 트립와이어: 두 기둥 사이를 지나가면 울리는 경보 장치(HP 있음, 충돌 없음)
+		Refinery = "Refinery", -- 정제소(D-403): 민간인이 포인트를 모아 군 차량을 해금·소환하는 시설(HP 있음, 충돌 있음, 철거 불가 — 부서져야만 사라진다)
 	},
 
 	-- 파밍 결과 종류(10a). Remote FarmResult 의 Kind 값(Logic/FarmUiState 가 같은 문자열을 쓴다 — farm_config.spec 가 일치를 검사)

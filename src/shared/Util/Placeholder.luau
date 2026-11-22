@@ -124,8 +124,16 @@ local function addExtraPart(model: Model, body: Part, partSpec: PartSpec, labelO
 		part = Instance.new("Part")
 	end
 	part.Name = partSpec.Name
-	part.Size = if partSpec.Size then toVector3(partSpec.Size) else DEFAULT_PART_SIZE
+	local partSize = if partSpec.Size then toVector3(partSpec.Size) else DEFAULT_PART_SIZE
 	part.CFrame = worldCFrame * CFrame.Angles(0, math.rad(partSpec.Yaw or 0), 0)
+	if partSpec.Shape == "Cylinder" and partSpec.Kind == "Part" then
+		-- D-403: 세운 원통(Size = {지름, 높이, 지름}). Roblox 원통은 길이 축이 X 라서 크기를 (높이, 지름, 지름)으로 만들고 Z 로 90도 눕혀 세운다
+		part.Shape = Enum.PartType.Cylinder
+		part.Size = Vector3.new(partSize.Y, partSize.X, partSize.Z)
+		part.CFrame = part.CFrame * CFrame.Angles(0, 0, math.rad(90))
+	else
+		part.Size = partSize
+	end
 	styleBase(part, toColor3(nil))
 	if partSpec.CanCollide == false then
 		part.CanCollide = false -- 7b: 항모 갑판 패드·표식(이륙·보행을 방해하지 않는 표시용 박스)

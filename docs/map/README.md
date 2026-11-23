@@ -68,6 +68,23 @@ lune run tools/map/terrainstats                   지형 생성 규모(연산·V
 | 도로가 도시·마을·기지를 잇는다 | 어두운 선들이 한 덩어리로 이어짐(섬 제외). 물 위 구간만 노란색(다리). 큰 강을 건너는 다리는 상판이 높고 아래에 교각이 선다(항행 통로 161 studs 바깥, 그림에는 점으로 안 보인다) |
 | 높이: 서쪽 산맥이 가장 높고, 산록 구릉 → 평야 → 해안 순으로 낮아진다 | 왼쪽에서 오른쪽으로 흰색 → 베이지 → 해안 갈색. 육지 칸 평균 높이는 산맥 약 190 > 산록 약 44 > 평야 약 12 > 해안(물가 300 studs 안) 약 3 studs |
 
+## 지형 굽기 (D-407)
+
+서버가 켜질 때마다 지형을 만들면 약 100~120초가 걸려서(D-406 측정: `docs/PERF_REPORT.md` 5절), 지형을 **미리 만들어 장소 파일에 저장**해 두고 서버는 "구운 지형이 지금 맵과 같은가"만 확인한다(서버 시작→플레이 가능 약 122초 → 약 19초). 건물·도로·다리·나무 같은 **파트는 지금처럼 서버가 만든다**(파괴·재건 때문에). 굽는 것은 Terrain(지형)뿐이다.
+
+**다시 굽는 법**(Claude 가 실행, 사용자 확인 필요 없음. Roblox Studio 를 **모두 닫은** 상태에서, 약 3~4분):
+
+```
+lune run scripts/bake_map                    Studio 로 지형을 만들어 build/ProjectKaiju.baked.rbxl 에 굽고 baked/terrain.manifest.json 을 갱신
+lune run scripts/bake_map --from 파일.rbxl    Studio 없이, 이미 구운 장소 파일을 검사하고 manifest 만 갱신
+```
+
+- **언제 다시 굽나**: 맵 계획(`Config.Map` — 시드·해안·강·산·섬·도시·기지·높이), 지형 설정(`Config.MapBuild.Terrain` — 눈선·재질·타일 크기·심해 바닥 …), 지형 규칙 코드(`Logic/TerrainPlan` 등)를 바꿨을 때. 안 구우면 **`lune run scripts/check` 가 실패**하고(`tests/unit/map/terrain_bake.spec`) 무엇이 다른지·어떻게 고치는지 알려 준다.
+- **어떻게 동작하나**: `scripts/bake_map` 이 `rojo build` 한 파일에 굽기 요청(Workspace 속성)을 넣고 Studio 를 열면, 임시로 설치한 플러그인(`tools/map/bake/KaijuTerrainBake.plugin.luau`)이 편집 모드에서 서버와 **같은 코드**(`src/server/Map/TerrainPhase`)로 지형을 만들고 `MapPlanHash`·`TerrainBakeKey` 속성을 남긴다. 스크립트가 Ctrl+S 로 저장하고 Studio 를 닫은 뒤, 저장된 Terrain 데이터와 열쇠를 읽어 검사하고 지금 소스의 지형 지문과 맞는지 확인해 manifest 를 쓴다.
+- **게시**: `build/ProjectKaiju.baked.rbxl` 을 Studio 에서 열고(평소처럼 Rojo 로 연결해도 지형은 남는다) 게시(Publish)한다. 서버는 시작할 때 장소 파일의 `TerrainBakeKey` 가 이번 계획 해시 + 지형 설정의 열쇠와 같고 Terrain 이 비어 있지 않으면 지형 단계를 건너뛴다(`Config.MapBuild.Run.SkipTerrainIfHashMatches`).
+- **구운 지형이 없거나 맞지 않으면**(예: 일반 `rojo build` 로 만든 빈 장소 파일, 맵을 바꾸고 안 구운 파일) 서버가 예전처럼 **실시간으로 지형을 만든다**(대비 경로, 약 2분, 로그에 경고). 그래서 구운 파일이 없어도 게임은 열린다.
+- **manifest**(`baked/terrain.manifest.json`, git 에 넣는다): 구운 때의 맵 계획 해시·열쇠·복셀 전체 요약(SHA-256)·규모. 구운 장소 파일 자체는 `build/` 에 있어 git 에 넣지 않는다.
+
 ## 한계
 
 - 그림은 **계획**(Plan)을 그린 것이고 실제 Terrain 은 4 studs 복셀이라 가장자리가 조금 다를 수 있습니다. 눈 재질(눈선 위 육지)은 그림에 따로 그려지지 않고 높은 곳의 흰 색조로만 보입니다.

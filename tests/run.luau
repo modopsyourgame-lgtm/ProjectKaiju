@@ -37,6 +37,7 @@ local COST_HINTS = {
 	["map/map_invariants.spec"] = 57, -- 맵 개편 불변식(시드 20개, D-377)
 	["map/terrain_mutation.spec"] = 45, -- 지형 변이 시험(높이 지형 새 변이체 포함)
 	["map/terrainplan_voxelsim.spec"] = 35,
+	["map/terrain_bake.spec"] = 30, -- 구운 지형 manifest 비교(계획 + 연산 + chunkData 전체, D-407)
 	["map/terrainplan.spec"] = 27,
 	["map/plan_mutation.spec"] = 27, -- 맵 계획 변이 시험
 	["radio/radio_client_mutation.spec"] = 22,

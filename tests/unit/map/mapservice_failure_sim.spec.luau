@@ -122,6 +122,14 @@ return function(t)
 		for section, mutate in opts.config or {} do
 			config[section] = mutate
 		end
+		-- D-407: 배포 기본은 "구운 지형이 맞으면 건너뛴다"(true)지만, 이 스펙의 기본은 "항상 다시 만든다"다(멱등·재시작 시험이 그렇게 센다). 켜는 시험은 skipWorld 가 직접 켠다.
+		local userMapBuild = config.MapBuild
+		config.MapBuild = function(section)
+			section.Run.SkipTerrainIfHashMatches = false
+			if userMapBuild ~= nil then
+				userMapBuild(section)
+			end
+		end
 		local userDebug = config.Debug
 		config.Debug = function(section)
 			section.MapSkipInstances = opts.instances ~= true
@@ -660,6 +668,40 @@ return function(t)
 			expect(world.map.getReport().Phases.Terrain.Ops).toBe(#world.stubOps)
 		end)
 
+		t.test(
+			"지형 만들기가 끝나면 구운 지형 열쇠(TerrainBakeKey)가 속성으로 남는다",
+			function()
+				local world = skipWorld(true)
+				run(world)
+				local key = world.workspace:GetAttribute("TerrainBakeKey")
+				expect(type(key)).toBe("string")
+				expect(#key).toBe(16)
+			end
+		)
+
+		t.test(
+			"계획 해시가 같아도 구운 지형 열쇠(지형 설정 몫)가 다르면 다시 만든다",
+			function()
+				local world = skipWorld(true)
+				run(world)
+				world.workspace:SetAttribute("TerrainBakeKey", "다른 지형 설정의 열쇠")
+				startAgain(world)
+				advanceUntilFired(world, 2)
+				expect(world.terrain.ClearCount).toBe(2)
+				expect(world.map.getReport().Phases.Terrain.Ops).toBe(#world.stubOps)
+				expect(logHas(world, "구운 지형이 없거나")).toBe(true)
+			end
+		)
+
+		t.test("열쇠가 비어 있어도(구운 적 없는 장소 파일) 다시 만든다", function()
+			local world = skipWorld(true)
+			run(world)
+			world.workspace:SetAttribute("TerrainBakeKey", nil)
+			startAgain(world)
+			advanceUntilFired(world, 2)
+			expect(world.terrain.ClearCount).toBe(2)
+		end)
+
 		t.test("Terrain 이 비어 있으면 해시가 같아도 다시 만든다", function()
 			local world = skipWorld(true)
 			run(world)
@@ -680,14 +722,18 @@ return function(t)
 		end)
 
 		t.test(
-			"Init 은 낡은 MapPlanHash 를 지우되, 이 옵션을 켠 경우만 장소 파일의 해시를 남겨 둔다",
+			"Init 은 낡은 MapPlanHash·TerrainBakeKey 를 지우되, 이 옵션을 켠 경우만 장소 파일의 값을 남겨 둔다",
 			function()
 				for _, enabled in { false, true } do
 					local world = skipWorld(enabled)
 					world.workspace:SetAttribute("MapPlanHash", "구워 둔 해시")
+					world.workspace:SetAttribute("TerrainBakeKey", "구워 둔 열쇠")
 					expect(world.init()).toBeNil()
 					expect(world.workspace:GetAttribute("MapPlanHash")).toBe(
 						if enabled then "구워 둔 해시" else nil
+					)
+					expect(world.workspace:GetAttribute("TerrainBakeKey")).toBe(
+						if enabled then "구워 둔 열쇠" else nil
 					)
 				end
 			end

@@ -31,6 +31,7 @@ return {
 		ClanName = "ClanName", -- Player: 활성 클랜 이름(string, 필터 통과본). ClanId 와 함께 설정·삭제된다(2b, 공개 정보)
 		MapReady = "MapReady", -- Workspace: 맵 생성이 끝났고 스폰 공급자가 등록되었는가(boolean). 3b 가 서버 시작 시 설정(준비 완료 게이트)
 		MapPlanHash = "MapPlanHash", -- Workspace: 사용한 맵 계획의 Hash(string, 3a MapPlan). 3b 가 설정
+		TerrainBakeKey = "TerrainBakeKey", -- Workspace: 지형을 만들 때 쓴 계획 Hash + 지형 설정의 열쇠(string, D-406). 구운 지형이 든 장소 파일에 저장되고, 서버가 이번 열쇠와 같으면 지형 쓰기를 건너뛴다
 		BuildingId = "BuildingId", -- 맵 건물 인스턴스: 계획의 Building.Id(string). 9단계 manifest 의 건물 이름과 연결(3b 가 설정)
 		BaseId = "BaseId", -- 기지 구조물·패드 인스턴스: 계획의 Base.Id(string). 8단계가 기지별 HP·방공을 묶는 키(3b 가 설정)
 		PadId = "PadId", -- 기지 패드 인스턴스: 계획의 패드 Id(string)(3b 가 설정)

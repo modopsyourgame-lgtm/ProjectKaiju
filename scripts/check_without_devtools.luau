@@ -35,7 +35,7 @@ local ok, err = pcall(function()
 	end
 	fs.writeDir(root)
 	copyWithoutDevTools("src", root .. "/src")
-	for _, path in { "tests", "assets", "models", "tools", "scripts", "docs" } do
+	for _, path in { "tests", "assets", "models", "tools", "scripts", "docs", "baked" } do
 		fs.copy(path, root .. "/" .. path)
 	end
 	for _, path in { "default.project.json", "README.md", "AGENTS.md", "roblox.yml", "PROGRESS.md" } do

@@ -33,7 +33,6 @@ local MapKinds = require(Shared:WaitForChild("Data"):WaitForChild("MapKinds"))
 local MapAssets = require(Shared:WaitForChild("Assets"):WaitForChild("Map"))
 local Logic = Shared:WaitForChild("Logic")
 local MapPlan = require(Logic:WaitForChild("MapPlan"))
-local TerrainPlan = require(Logic:WaitForChild("TerrainPlan"))
 local MapBuildPlan = require(Logic:WaitForChild("MapBuildPlan"))
 local SpawnRules = require(Logic:WaitForChild("SpawnRules"))
 local SpawnPlan = require(Logic:WaitForChild("SpawnPlan"))
@@ -51,7 +50,7 @@ local TableUtil = require(Util:WaitForChild("TableUtil"))
 -- 서비스가 아닌 도우미 모듈(src/server/Map). 서버 폴더(Services 의 부모) 아래에 있다.
 local MapFolder = script.Parent.Parent:WaitForChild("Map")
 local MapBuilder = require(MapFolder:WaitForChild("MapBuilder"))
-local TerrainWriter = require(MapFolder:WaitForChild("TerrainWriter"))
+local TerrainPhase = require(MapFolder:WaitForChild("TerrainPhase"))
 
 type Context = {
 	Config: any,
@@ -361,53 +360,39 @@ local function runPipeline(run: number, setPhase: (string) -> ())
 	----- Terrain -----
 	setPhase("Terrain")
 	phaseStart = os.clock()
-	local terrainEnv = {
-		workspace = workspace,
-		Config = Config,
-		Log = Log,
-		Slicer = slicer,
-		Verbose = verbose,
-		RoleMaterials = {
-			[TerrainPlan.Role.Air] = "Air",
-			[TerrainPlan.Role.Land] = buildConfig.Terrain.LandMaterial,
-			[TerrainPlan.Role.Bed] = buildConfig.Terrain.BedMaterial,
-			[TerrainPlan.Role.Water] = "Water",
-			[TerrainPlan.Role.Snow] = buildConfig.Terrain.SnowMaterial or buildConfig.Terrain.LandMaterial, -- D-405: 눈선 위 육지
-		},
-		Progress = function(done: number, total: number)
-			setProgress("Terrain", done, total)
-		end,
-		ChunkData = function(op: any)
-			return TerrainPlan.chunkData(
-				buildConfig.Terrain,
-				plan,
-				{ Coast = MapKit.Coast, River = MapKit.River, MapHeight = MapHeight },
-				op
-			)
-		end,
-	}
 	if debugConfig.MapSkipTerrain then
 		Log.info(LOG_TAG, "지형 단계 건너뜀(Config.Debug.MapSkipTerrain)")
 	elseif
 		runConfig.SkipTerrainIfHashMatches
-		and workspace:GetAttribute(Names.Attr.MapPlanHash) == plan.Hash
-		and not TerrainWriter.isEmpty(terrainEnv)
+		and TerrainPhase.bakedMatches({ workspace = workspace, Names = Names, Config = Config, plan = plan })
 	then
+		-- D-406: 구운 지형(장소 파일에 저장된 Terrain + 열쇠)이 이번 계획·지형 설정과 맞으면 생성하지 않는다. 구운 지형이 없거나 맞지 않을 때만 아래 대비 경로가 지형을 만든다.
 		Log.info(
 			LOG_TAG,
-			"지형 단계 건너뜀(계획 해시 %s 가 같고 Terrain 이 비어 있지 않다)",
-			plan.Hash
+			"지형 단계 건너뜀: 구운 지형 사용(계획 해시 %s, 열쇠 %s)",
+			plan.Hash,
+			tostring(workspace:GetAttribute(Names.Attr.TerrainBakeKey))
 		)
 	else
-		workspace:SetAttribute(Names.Attr.MapPlanHash, nil) -- 도중에 실패한 지형을 "맞는 지형"으로 오인하지 않게 먼저 지운다
-		local terrainResult = TerrainPlan.build(
-			buildConfig.Terrain,
-			plan,
-			{ Coast = MapKit.Coast, River = MapKit.River, MapHeight = MapHeight },
-			step
-		)
-		checkRun(run)
-		local stats = TerrainWriter.apply(terrainEnv, terrainResult)
+		if runConfig.SkipTerrainIfHashMatches then
+			Log.warn(
+				LOG_TAG,
+				"구운 지형이 없거나 이번 계획·지형 설정과 맞지 않아 실시간으로 지형을 만든다(느리다: tools/map/bake 로 다시 굽는다)"
+			)
+		end
+		local stats = TerrainPhase.run({
+			workspace = workspace,
+			Config = Config,
+			Names = Names,
+			Log = Log,
+			Slicer = slicer,
+			Verbose = verbose,
+			plan = plan,
+			Step = step,
+			Progress = function(done: number, total: number)
+				setProgress("Terrain", done, total)
+			end,
+		})
 		checkRun(run)
 		local terrainReport = phaseReport.Terrain
 		terrainReport.Ops = stats.Ops
@@ -525,8 +510,9 @@ function MapService.Init(ctx: Context)
 	workspace:SetAttribute(Names.Attr.MapProgress, 0)
 	workspace:SetAttribute(Names.Attr.MapFailed, nil)
 	if not Config.MapBuild.Run.SkipTerrainIfHashMatches then
-		-- 지우지 않으면 낡은 해시가 남는다. 굽기 대비(SkipTerrainIfHashMatches)일 때만 장소 파일에 들어 있는 해시를 Start 가 비교하도록 남겨 둔다.
+		-- 지우지 않으면 낡은 해시가 남는다. 구운 지형 사용(SkipTerrainIfHashMatches)일 때만 장소 파일에 들어 있는 해시·열쇠를 Start 가 비교하도록 남겨 둔다.
 		workspace:SetAttribute(Names.Attr.MapPlanHash, nil)
+		workspace:SetAttribute(Names.Attr.TerrainBakeKey, nil)
 	end
 end
 

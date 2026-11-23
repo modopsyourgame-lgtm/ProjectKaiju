@@ -1,0 +1,12 @@
+{
+  "BakeKey": "8b3218106599690f",
+  "BakedOn": "2026-11-23",
+  "Blocks": 7245,
+  "Format": 1,
+  "Note": "scripts/bake_map 이 쓴다. tests/unit/map/terrain_bake.spec 이 지금 소스와 맞는지 검사한다. 맵 설정·지형 규칙을 바꿨으면 lune run scripts/bake_map 으로 다시 굽는다.",
+  "Ops": 13434,
+  "PlanHash": "da71545e885a4e09",
+  "VoxelCells": 73808288,
+  "VoxelChunks": 6189,
+  "VoxelDigest": "51e44d7c4215d8fc37a46d8e86a6599938a0c180880db44466aeab7c3756ada2"
+}

@@ -12,7 +12,7 @@ return {
 		ProgressPublishInterval = 0.5, -- 임시값: Workspace Attr.MapProgress 를 갱신하는 최소 간격(복제 부하 제한)
 		TimeoutSeconds = 900, -- 임시값: 이 시간 안에 못 끝내면 실패로 보고 게이트를 연다(Terrain 호출이 멈추는 경우의 안전장치)
 		ValidatePlan = false, -- 임시값(불리언): true 면 MapPlan.build 에 Validate 를 켠다(불변식 위반 시 error — 느리다, 시드·설정을 바꿀 때만)
-		SkipTerrainIfHashMatches = false, -- 임시값(불리언): true 면 Workspace Attr.MapPlanHash 가 이번 계획 Hash 와 같고 Terrain 이 비어 있지 않을 때 지형 단계를 건너뛴다(미리 구운 장소 파일용)
+		SkipTerrainIfHashMatches = true, -- 임시값(불리언, D-407: false → true): true 면 Workspace Attr.MapPlanHash 가 이번 계획 Hash 와 같고 Attr.TerrainBakeKey 가 이번 열쇠(계획 Hash + 지형 설정)와 같고 Terrain 이 비어 있지 않을 때 지형 단계를 건너뛴다(scripts/bake_map 으로 미리 구운 장소 파일). 구운 지형이 없거나 맞지 않으면 예전처럼 실시간으로 만든다(대비 경로, 약 2분)
 		LogPhaseTimes = true, -- 임시값(불리언): 단계별 소요 시간·연산 수·파트 수를 [Kaiju][Map] 로그로 남긴다(13단계 성능 보고의 입력)
 	},
 

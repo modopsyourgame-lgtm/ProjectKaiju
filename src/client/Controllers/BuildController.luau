@@ -266,7 +266,7 @@ local function computeMenu(s: State, now: number): BuildUiState.MenuViewModel
 		Registry = BuildKinds,
 		Cfg = s.buildCfg,
 		Strings = s.config.Strings,
-		Costs = { [Names.BuildKind.Refinery] = s.config.Refinery.Build.Cost },
+		Costs = BuildUiState.costsFromConfig(s.config), -- D-409: 종류별 건설비를 Config.Build.CostSource 에서 자동으로 읽는다
 		Snapshot = s.snapshot,
 		Selected = s.selected,
 		Demolish = s.demolish,

@@ -688,7 +688,7 @@ return {
 		Padding = 14, -- 임시값 (px)
 		TitleHeight = 56, -- 임시값 (px)
 		MessageHeight = 36, -- 임시값 (px): 결과 메시지 줄
-		RowHeight = 88, -- 임시값 (px): 종류 한 줄(터치 친화적)
+		RowHeight = 100, -- 임시값 (px): 종류 한 줄(터치 친화적). D-409: 이름·설명·건설비 세 줄이라 88 → 100
 		RowGap = 10, -- 임시값 (px)
 		SelectButtonSize = { 150, 56 }, -- 임시값 (px): 줄 오른쪽 '선택' 버튼
 		CloseButtonSize = { 140, 56 }, -- 임시값 (px): 닫기 버튼
@@ -709,6 +709,7 @@ return {
 		TextColor = { 240, 240, 240 }, -- 임시값
 		TextDisabledColor = { 130, 130, 135 }, -- 임시값
 		ErrorTextColor = { 235, 110, 100 }, -- 임시값
+		PriceColor = { 255, 226, 120 }, -- 임시값: 건설비 줄 글자 색(상점 가격 색 Config.Ui.Shop.PriceColor 와 같다)
 		BackdropTransparency = 0.35, -- 임시값 (0~1)
 		TitleTextSize = 30, -- 임시값
 		NameTextSize = 26, -- 임시값

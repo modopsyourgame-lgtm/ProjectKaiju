@@ -14,10 +14,11 @@
 --     순서 = At 내림차순(같으면 입력 뒤쪽이 위). ToastRow = { Key, Text, Alpha }(남은 시간 >= FadeSeconds 면 1, 아니면 남은 시간 / FadeSeconds).
 -- ■ openButtonRect(ui, garageRect) → Rect: 건설 열기 버튼 영역. ui = Config.Ui.BuildMenu, garageRect = 차고 열기 버튼 영역(연결부가 VehicleUiState.openButtonRect(Config.Ui, screen) 로 구해 넘긴다 — 이 모듈이 다시 계산하지 않는다).
 --     x = garageRect 와 가운데 정렬, y = garageRect.y + garageRect.h + ui.OpenButtonGap, w·h = ui.OpenButtonSize. (군인의 '스폰 위치' 버튼과 같은 자리 규칙 — 민간인에게는 비어 있다.)
+-- ■ costsFromConfig(config) → { [종류]: 포인트 }: 집계 Config 의 Config.Build.CostSource(종류 → 경로)가 가리키는 숫자를 모은다(D-409). menuCompute 의 input.Costs 로 넘긴다.
 -- ■ menuCompute(input) → MenuViewModel. input = { Faction: string?, CivilianFaction: string, Phase: string?, AlivePhase: string, Registry, Cfg, Strings, Snapshot: Snapshot?, Selected: string?(선택된 종류), Demolish: boolean, Now: number(서버 시각),
 --       Result: { Code: string, Ok: boolean, At: number, Removed: boolean? }?, ResultClearSeconds: number, IsTouch: boolean, Keys: { Open, Place, Rotate, Demolish }(PC 키 이름) }.
 --     ButtonVisible = Faction == CivilianFaction ∧ Phase == AlivePhase(아니면 Rows 빈 목록). ButtonText = Strings.Build.OpenButton.
---     Rows = registry.List 순서마다 MenuRow { Kind, Name(Strings.Build.Kinds[kind].Name), Desc, CountText = format(Strings.Build.Count, 개수, Cfg.Limits.PerPlayerKind[kind]), Selected = (Selected == kind ∧ not Demolish), CanSelect = Snapshot == nil 이거나 개수 < 상한 }.
+--     Rows = registry.List 순서마다 MenuRow { Kind, Name(Strings.Build.Kinds[kind].Name), Desc, CostText(D-409: input.Costs[kind] 가 양수면 format(Strings.Build.Cost, 천 단위 쉼표 값), 아니면 Strings.Build.CostFree), CountText = format(Strings.Build.Count, 개수, Cfg.Limits.PerPlayerKind[kind]), Selected = (Selected == kind ∧ not Demolish), CanSelect = Snapshot == nil 이거나 개수 < 상한 }.
 --     개수 = Snapshot.Counts[kind](Snapshot nil 이면 0). HintText = IsTouch 면 Strings.Build.HintTouch, 아니면 format(Strings.Build.HintPc, 키 표시 이름들 — Strings.Build.KeyNames[키] 없으면 키 이름 그대로, 순서 Place·Rotate·Demolish·Open), Demolish 이면 Strings.Build.DemolishHint.
 --     MessageText/MessageIsError = Result 가 있고 0 <= Now - Result.At < ResultClearSeconds 일 때: Ok 면 (Removed 면 OkRemoved 아니면 OkPlaced, false), 아니면 (Strings.Build.Results[Code] 없으면 .Error, true). 아니면 nil/false.
 -- ■ ghostPoint(cfg, origin, look, aimPoint, isTouch) → { x, z }: 고스트가 놓일 수평 위치. origin = 플레이어 루트 { x, y, z }, look = 수평 시선 { x, z }(길이 0 이면 (0, -1)), aimPoint = PC 마우스 조준 지면 점 { x, z }?(nil 가능).
@@ -43,6 +44,7 @@ export type MenuRow = {
 	Kind: string,
 	Name: string,
 	Desc: string,
+	CostText: string, -- D-409: 건설비 한 줄("건설비 20,000P" 또는 "건설비 없음")
 	CountText: string,
 	Selected: boolean,
 	CanSelect: boolean,
@@ -258,13 +260,39 @@ local function withCommas(value: number): string
 	return text
 end
 
--- D-403: 건설비가 있는 종류(정제소)는 설명 끝에 " · 건설비 40,000P" 를 붙인다. costs = { [종류] = 포인트 }? (연결부가 Config.Refinery.Build.Cost 를 넘긴다)
-local function costSuffix(build: any, costs: any, kind: string): string
+-- D-409: 종류 줄의 건설비 한 줄. 건설비가 있으면 "건설비 20,000P", 없거나 올바르지 않으면 "건설비 없음".
+-- (D-403 에서는 설명 끝에 붙였는데, 정제소 설명이 길어 줄임표에 잘려 건설비가 안 보였다 → 별도 줄.)
+-- costs = { [종류] = 포인트 }? — 연결부가 BuildUiState.costsFromConfig 로 만든다.
+local function costText(build: any, costs: any, kind: string): string
 	local cost = if type(costs) == "table" then costs[kind] else nil
 	if type(cost) ~= "number" or cost ~= cost or cost <= 0 or cost == math.huge then
-		return ""
+		return stringOf(build, "CostFree", "Strings.Build")
 	end
-	return string.format(stringOf(build, "CostSuffix", "Strings.Build"), withCommas(cost))
+	return string.format(stringOf(build, "Cost", "Strings.Build"), withCommas(cost))
+end
+
+-- D-409: 건설비를 Config 에서 자동으로 읽는다. config = 집계 Config. Config.Build.CostSource = { [종류] = { 경로... } } 가 가리키는 자리의 숫자를 모은다
+-- (종류를 더하거나 건설비를 바꿔도 이 함수·화면 코드는 그대로다). 경로가 끊겼거나 숫자가 아니면 그 종류는 뺀다(= "건설비 없음").
+function BuildUiState.costsFromConfig(config: any): { [string]: number }
+	local out: { [string]: number } = {}
+	local source = if type(config) == "table" and type(config.Build) == "table" then config.Build.CostSource else nil
+	if type(source) ~= "table" then
+		return out
+	end
+	for kind, path in source do
+		local node: any = config
+		if type(path) == "table" then
+			for _, key in path do
+				node = if type(node) == "table" then node[key] else nil
+			end
+		else
+			node = nil
+		end
+		if type(node) == "number" then
+			out[kind] = node
+		end
+	end
+	return out
 end
 
 function BuildUiState.menuCompute(input: any): MenuViewModel
@@ -288,7 +316,8 @@ function BuildUiState.menuCompute(input: any): MenuViewModel
 			table.insert(rows, {
 				Kind = kind,
 				Name = stringOf(text, "Name", "Strings.Build.Kinds." .. kind),
-				Desc = stringOf(text, "Desc", "Strings.Build.Kinds." .. kind) .. costSuffix(build, input.Costs, kind),
+				Desc = stringOf(text, "Desc", "Strings.Build.Kinds." .. kind),
+				CostText = costText(build, input.Costs, kind),
 				CountText = string.format(countFormat, count, limit),
 				Selected = input.Selected == kind and not input.Demolish,
 				CanSelect = snapshot == nil or count < limit,

@@ -285,6 +285,33 @@ return function(t)
 			noProblems(world)
 		end)
 
+		-- D-409: 정제소 건설비(20,000P)가 건설 목록에 안 보이던 버그(긴 설명 끝에 붙여 줄임표에 잘렸다). 건설비는 별도 줄이고 Config 에서 읽는다.
+		t.test(
+			"종류 줄마다 건설비 줄이 있고 정제소는 실제 Config 건설비가 보인다(나머지는 건설비 없음)",
+			function()
+				local world = buildWorld()
+				world.setBuildSnapshot(world.buildSnapshot({ Seq = 5, Counts = {} }))
+				open(world)
+				local cost = world.config.Refinery.Build.Cost
+				expect(cost).toBe(20000)
+				expect(world.get(GUI, "Row_Refinery.Cost").Text).toBe("건설비 20,000P")
+				expect(world.get(GUI, "Row_Refinery.Cost").Visible).toBe(true)
+				expect(string.find(world.get(GUI, "Row_Refinery.Desc").Text, "20,000", 1, true)).toBeNil()
+				for _, kind in { "Wall", "PressurePlate", "Tripwire" } do
+					expect(world.get(GUI, "Row_" .. kind .. ".Cost").Text).toBe(TEXT.CostFree)
+				end
+				-- 건설비 줄은 이름·설명 아래에서 줄 안에 들어가고, 선택 버튼 칸을 침범하지 않는다
+				local row, label = world.get(GUI, "Row_Refinery"), world.get(GUI, "Row_Refinery.Cost")
+				expect(label.Position.YOffset + label.Size.YOffset <= row.Size.YOffset).toBe(true)
+				expect(
+					label.Position.YOffset
+						>= world.get(GUI, "Row_Refinery.Desc").Position.YOffset
+							+ world.get(GUI, "Row_Refinery.Desc").Size.YOffset
+				).toBe(true)
+				noProblems(world)
+			end
+		)
+
 		t.test("낡은 Seq·형식 불량 스냅샷은 채택하지 않는다", function()
 			local world = buildWorld()
 			world.setBuildSnapshot(world.buildSnapshot({ Seq = 10, Counts = { Wall = 2 } }))

@@ -9,7 +9,7 @@
 --     Backdrop                   창이 열려 있을 때만 보이는 어두운 막(뒤쪽 3D 화면으로 입력이 새지 않게 막고, 바깥을 누르면 닫는다)
 --       Panel                    화면 가운데 패널. 위치·크기 = BuildUiState.panelRect
 --         Content                세로 목록(제목 · 결과 메시지 · 종류 줄 스크롤 · 안내 · 닫기)
---           Scroll > Row_<종류>  Name · Desc · Select 버튼(글자 = 개수 "n/상한", 선택됨이면 줄 색 = RowSelectedColor)
+--           Scroll > Row_<종류>  Name · Desc · Cost(건설비 한 줄, D-409) · Select 버튼(글자 = 개수 "n/상한", 선택됨이면 줄 색 = RowSelectedColor)
 --   ScreenGui "BuildMenuOpen"    (ResetOnSpawn=false, ScreenInsets=CoreUISafeInsets, DisplayOrder = Config.Ui.BuildMenu.OpenButtonDisplayOrder)
 --     Hud                        화면 크기에 정확히 맞춘 투명한 틀(입력을 막지 않는다)
 --       OpenButton               차고 열기 버튼 바로 아래 '건설'(자리 = BuildUiState.openButtonRect)
@@ -54,6 +54,7 @@ type RowView = {
 	Frame: Frame,
 	Name: TextLabel,
 	Desc: TextLabel,
+	Cost: TextLabel, -- D-409: 건설비 한 줄(설명이 길어도 안 잘리게 별도 줄)
 	Button: TextButton,
 	CanSelect: boolean,
 }
@@ -393,6 +394,13 @@ local function createRow(self: View, kind: string): RowView
 	desc.Size = UDim2.new(textWidth.Scale, textWidth.Offset, 0, descRow)
 	desc.Parent = frame
 
+	local cost = newLabel("Cost", FONT_BOLD, descSize, palette.Price)
+	cost.TextXAlignment = Enum.TextXAlignment.Left
+	cost.TextTruncate = Enum.TextTruncate.AtEnd
+	cost.Position = UDim2.fromOffset(ROW_INNER, ROW_INNER + nameRow + descRow)
+	cost.Size = UDim2.new(textWidth.Scale, textWidth.Offset, 0, descRow)
+	cost.Parent = frame
+
 	local button = newTextButton("Select", FONT_BOLD, numberOf(ui, "ButtonTextSize"), palette.Button, palette.Text)
 	button.AnchorPoint = Vector2.new(1, 0.5)
 	button.Position = UDim2.new(1, -ROW_INNER, 0.5, 0)
@@ -400,7 +408,8 @@ local function createRow(self: View, kind: string): RowView
 	addCorner(button, numberOf(ui, "CornerRadius"))
 	button.Parent = frame
 
-	local view: RowView = { Kind = kind, Frame = frame, Name = name, Desc = desc, Button = button, CanSelect = false }
+	local view: RowView =
+		{ Kind = kind, Frame = frame, Name = name, Desc = desc, Cost = cost, Button = button, CanSelect = false }
 	self._janitor:Add(button.Activated:Connect(function()
 		-- 상한에 찬 종류면 아무 일도 없다. 서버가 어차피 다시 검증하므로 이 검사는 편의다.
 		if view.CanSelect and not self._destroyed then
@@ -416,11 +425,13 @@ local function applyRow(self: View, view: RowView, row: MenuRow)
 	view.CanSelect = row.CanSelect
 	setText(view.Name, row.Name)
 	setText(view.Desc, row.Desc)
+	setText(view.Cost, row.CostText)
 	setText(view.Button, row.CountText)
 	setColor(view.Frame, if row.Selected then palette.RowSelected else palette.Row)
 	local textColor = if row.CanSelect then palette.Text else palette.TextDisabled
 	setTextColor(view.Name, textColor)
 	setTextColor(view.Desc, textColor)
+	setTextColor(view.Cost, if row.CanSelect then palette.Price else palette.TextDisabled)
 	setColor(view.Button, if row.CanSelect then palette.Button else palette.ButtonDisabled)
 	setTextColor(view.Button, textColor)
 	if view.Button.AutoButtonColor ~= row.CanSelect then
@@ -501,6 +512,7 @@ function BuildMenuView.new(options: Options): View
 		Text = colorOf(ui, "TextColor"),
 		TextDisabled = colorOf(ui, "TextDisabledColor"),
 		Error = colorOf(ui, "ErrorTextColor"),
+		Price = colorOf(ui, "PriceColor"),
 	}
 	local padding = numberOf(ui, "Padding")
 	local cornerRadius = numberOf(ui, "CornerRadius")

@@ -28,7 +28,7 @@ end
 function TerrainBakeData.compute(cfg: any?): any
 	local mapConfig = cfg or TestConfig.shipped()
 	local plan = MapPlan.build(mapConfig, { Kit = Kit })
-	local kit = { Coast = Kit.Coast, River = Kit.River, MapHeight = Kit.MapHeight }
+	local kit = TerrainBake.kit({ Coast = Kit.Coast, River = Kit.River, MapHeight = Kit.MapHeight }, mapConfig)
 	local tcfg = MapBuild.Terrain
 	local result = TerrainPlan.build(tcfg, plan, kit)
 
@@ -56,7 +56,7 @@ function TerrainBakeData.compute(cfg: any?): any
 
 	return {
 		PlanHash = plan.Hash,
-		BakeKey = TerrainBake.key(PlanHash, plan.Hash, tcfg),
+		BakeKey = TerrainBake.key(PlanHash, plan.Hash, tcfg, TerrainBake.deepSeaX(mapConfig)),
 		VoxelDigest = hex("sha256", table.concat(parts, "\n")),
 		Ops = result.Stats.Ops,
 		Blocks = result.Stats.Blocks,

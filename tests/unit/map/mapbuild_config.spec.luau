@@ -12,8 +12,16 @@ return function(t)
 	local MapProgress = t.load("shared/Logic/MapProgress")
 	local TerrainPlan = t.load("shared/Logic/TerrainPlan")
 
-	local KNOWN_MATERIALS =
-		{ Grass = true, Sand = true, Mud = true, Ground = true, Rock = true, Slate = true, LeafyGrass = true }
+	local KNOWN_MATERIALS = {
+		Grass = true,
+		Sand = true,
+		Mud = true,
+		Ground = true,
+		Rock = true,
+		Slate = true,
+		LeafyGrass = true,
+		Basalt = true,
+	}
 
 	local function readProject()
 		local serde = require("@lune/serde")
@@ -67,6 +75,18 @@ return function(t)
 			t.expect(KNOWN_MATERIALS[MapBuild.Terrain.BedMaterial]).toBe(true)
 			t.expect(MapBuild.Terrain.LandMaterial).never.toBe(MapBuild.Terrain.BedMaterial)
 		end)
+
+		t.test(
+			"심해 바닥(D-408): 어두운 암석 재질은 얕은 바다 바닥·육지와 다르고, 섞는 띠 폭은 양수 복셀 배수다",
+			function()
+				local terrain = MapBuild.Terrain
+				t.expect(KNOWN_MATERIALS[terrain.DeepSeaBedMaterial]).toBe(true)
+				t.expect(terrain.DeepSeaBedMaterial).never.toBe(terrain.BedMaterial)
+				t.expect(terrain.DeepSeaBedMaterial).never.toBe(terrain.LandMaterial)
+				t.expect(terrain.DeepSeaBlendWidth).toBeGreaterThan(0)
+				t.expect(isMultiple(terrain.DeepSeaBlendWidth, terrain.VoxelSize)).toBe(true)
+			end
+		)
 
 		t.test("상한·간격 수치가 양수다", function()
 			for _, value in
@@ -149,7 +169,7 @@ return function(t)
 		end)
 
 		t.test(
-			"TerrainPlan 역할 코드는 0~4(공기·육지·바닥·물·눈)이고 서로 다르다(D-405: 눈 = 4)",
+			"TerrainPlan 역할 코드는 0~5(공기·육지·바닥·물·눈·심해 바닥)이고 서로 다르다(D-405: 눈 = 4, D-408: 심해 바닥 = 5)",
 			function()
 				local seen = {}
 				local count = 0
@@ -158,10 +178,11 @@ return function(t)
 					seen[code] = true
 					count += 1
 					t.expect(code).toBeGreaterThanOrEqual(0)
-					t.expect(code).toBeLessThanOrEqual(4)
+					t.expect(code).toBeLessThanOrEqual(5)
 				end
-				t.expect(count).toBe(5)
+				t.expect(count).toBe(6)
 				t.expect(TerrainPlan.Role.Snow).toBe(4)
+				t.expect(TerrainPlan.Role.DeepBed).toBe(5)
 			end
 		)
 	end)

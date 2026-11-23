@@ -32,7 +32,7 @@ export type Stats = {
 
 -- 이 계획·이 지형 설정의 구운 지형 열쇠(16자리 16진 문자열).
 function TerrainPhase.bakeKey(config: any, plan: any): string
-	return TerrainBake.key(MapKit.PlanHash, plan.Hash, config.MapBuild.Terrain)
+	return TerrainBake.key(MapKit.PlanHash, plan.Hash, config.MapBuild.Terrain, TerrainBake.deepSeaX(config.Map))
 end
 
 -- 구운 지형이 이번 계획·설정과 맞고 Terrain 이 비어 있지 않은가. env 는 { workspace, Names, Config, plan }.
@@ -53,7 +53,7 @@ function TerrainPhase.run(env: any): Stats
 	local plan = env.plan
 	local workspace = env.workspace
 	local names = env.Names
-	local kit = { Coast = MapKit.Coast, River = MapKit.River, MapHeight = MapHeight }
+	local kit = TerrainBake.kit({ Coast = MapKit.Coast, River = MapKit.River, MapHeight = MapHeight }, config.Map)
 
 	workspace:SetAttribute(names.Attr.MapPlanHash, nil) -- 도중에 실패한 지형을 "맞는 지형"으로 오인하지 않게 먼저 지운다
 	workspace:SetAttribute(names.Attr.TerrainBakeKey, nil)
@@ -75,6 +75,7 @@ function TerrainPhase.run(env: any): Stats
 			[TerrainPlan.Role.Bed] = buildConfig.Terrain.BedMaterial,
 			[TerrainPlan.Role.Water] = "Water",
 			[TerrainPlan.Role.Snow] = buildConfig.Terrain.SnowMaterial or buildConfig.Terrain.LandMaterial, -- D-405: 눈선 위 육지
+			[TerrainPlan.Role.DeepBed] = buildConfig.Terrain.DeepSeaBedMaterial or buildConfig.Terrain.BedMaterial, -- D-408: 심해 바닥
 		},
 		Progress = env.Progress,
 		ChunkData = function(op: any)

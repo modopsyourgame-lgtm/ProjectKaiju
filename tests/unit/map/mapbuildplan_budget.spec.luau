@@ -75,7 +75,10 @@ return function(t)
 	-- D-405: 배포 계획의 지형 연산은 MapService 가 쓰는 한도(Config.MapBuild.Terrain.MaxOps·MaxVoxelCells)를 실제로 지킨다 — 어기면 TerrainPlan.build 가 error 라 맵이 안 만들어진다.
 	t.describe("지형 연산 예산(배포 계획, Config.MapBuild.Terrain 한도 그대로)", function()
 		local TerrainPlan = t.load("shared/Logic/TerrainPlan")
-		local terrainKit = { Coast = Kit.Coast, River = Kit.River, MapHeight = Kit.MapHeight }
+		local terrainKit = t.load("shared/Logic/TerrainBake").kit(
+			{ Coast = Kit.Coast, River = Kit.River, MapHeight = Kit.MapHeight },
+			TestConfig.shipped() -- D-408: 심해 바닥(섞는 띠 Voxels)까지 포함한 배포 연산으로 한도를 본다
+		)
 		local terrain = nil
 		local function getTerrain()
 			if terrain == nil then

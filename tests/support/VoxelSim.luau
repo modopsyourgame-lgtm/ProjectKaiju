@@ -30,13 +30,13 @@ local VoxelSim = {}
 VoxelSim.__index = VoxelSim
 
 -- 역할 코드. src/shared/Logic/TerrainPlan.luau 의 Role 과 같아야 한다(voxelsim.spec 이 일치를 검사한다).
-VoxelSim.Role = { Air = 0, Land = 1, Bed = 2, Water = 3, Snow = 4 }
-VoxelSim.ClassOfRole = { [0] = "Empty", [1] = "Land", [2] = "Bed", [3] = "Water", [4] = "Land" } -- D-405: 눈(Snow)도 육지 열이다
+VoxelSim.Role = { Air = 0, Land = 1, Bed = 2, Water = 3, Snow = 4, DeepBed = 5 }
+VoxelSim.ClassOfRole = { [0] = "Empty", [1] = "Land", [2] = "Bed", [3] = "Water", [4] = "Land", [5] = "Bed" } -- D-408: 심해 바닥(DeepBed)도 물 바닥 열이다 -- D-405: 눈(Snow)도 육지 열이다
 
 local ALIGN_EPSILON = 1e-6
 local DEFAULT_MAX_BYTES = 256 * 1024 * 1024 -- 기본 메모리 한도(시험 안전장치)
 local OCC_FULL = 255
-local DEFAULT_MATERIAL_ROLES = { Air = 0, Grass = 1, Sand = 2, Water = 3, Snow = 4 } -- 재질 이름 → 역할(FakeTerrain 호출 재생용 기본값)
+local DEFAULT_MATERIAL_ROLES = { Air = 0, Grass = 1, Sand = 2, Water = 3, Snow = 4, Basalt = 5 } -- 재질 이름 → 역할(FakeTerrain 호출 재생용 기본값)
 
 local function toCell(value, voxel, what)
 	local cell = value / voxel
@@ -336,16 +336,24 @@ function VoxelSim.column(self, x, z)
 	if role == VoxelSim.Role.Land or role == VoxelSim.Role.Snow then
 		info.LandY = surface
 		info.Snow = role == VoxelSim.Role.Snow
-	elseif role == VoxelSim.Role.Bed then
+	elseif role == VoxelSim.Role.Bed or role == VoxelSim.Role.DeepBed then
 		info.BedY = surface
+		info.DeepBed = role == VoxelSim.Role.DeepBed
 	else
 		info.WaterY = surface
 		local mat, occ = self._mat, self._occ
 		for below = layer - 1, 0, -1 do
 			local belowRole = buffer.readu8(mat, column + below)
 			local belowOcc = buffer.readu8(occ, column + below)
-			if (belowRole == VoxelSim.Role.Bed or belowRole == VoxelSim.Role.Land) and belowOcc > 0 then
+			if
+				(
+					belowRole == VoxelSim.Role.Bed
+					or belowRole == VoxelSim.Role.DeepBed
+					or belowRole == VoxelSim.Role.Land
+				) and belowOcc > 0
+			then
 				info.BedY = (self._bottomCell + below + belowOcc / OCC_FULL) * voxel
+				info.DeepBed = belowRole == VoxelSim.Role.DeepBed
 				break
 			end
 		end

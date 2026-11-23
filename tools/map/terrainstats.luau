@@ -21,7 +21,8 @@ local t0 = now()
 local plan = MapPlan.build(cfg, { Kit = Kit })
 local planSeconds = now() - t0
 
-local kit = { Coast = Kit.Coast, River = Kit.River, MapHeight = Kit.MapHeight }
+local TerrainBake = require("../../src/shared/Logic/TerrainBake")
+local kit = TerrainBake.kit({ Coast = Kit.Coast, River = Kit.River, MapHeight = Kit.MapHeight }, cfg)
 local tcfg = table.clone(MapBuild.Terrain)
 tcfg.MaxVoxelCells = 1e12 -- 측정이라 상한에 걸리지 않게(실제 상한과의 비교는 아래에 출력)
 tcfg.MaxOps = 1e9

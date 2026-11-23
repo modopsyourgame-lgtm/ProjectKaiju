@@ -46,7 +46,9 @@ local TerrainPlan = {}
 export type Vec3 = { x: number, y: number, z: number }
 
 -- 역할 코드(Mat 바이트 값). 재질 이름은 Config.MapBuild.Terrain(LandMaterial·BedMaterial·SnowMaterial)과 "Air"/"Water" 로 MapService 가 Enum.Material 로 바꾼다.
-TerrainPlan.Role = { Air = 0, Land = 1, Bed = 2, Water = 3, Snow = 4 } -- D-405: Snow = 눈선(Config.MapBuild.Terrain.SnowLine) 위의 육지 고체. 눈선 설정이 없으면 쓰이지 않는다
+-- D-405: Snow = 눈선(Config.MapBuild.Terrain.SnowLine) 위의 육지 고체. 눈선 설정이 없으면 쓰이지 않는다.
+-- D-408: DeepBed = 심해(x >= 심해 시작 x)의 바다 바닥 층(어두운 암석 재질, Config.MapBuild.Terrain.DeepSeaBedMaterial). kit.DeepSeaX 와 그 설정이 없으면 쓰이지 않는다.
+TerrainPlan.Role = { Air = 0, Land = 1, Bed = 2, Water = 3, Snow = 4, DeepBed = 5 }
 TerrainPlan.Phase = { Base = "Base", Surface = "Surface", Edge = "Edge" }
 
 -- FillBlock 한 번. 영역 = [Min, Max) 축 정렬 상자(Max > Min, 전부 VoxelSize 배수). CFrame 중심 = (Min + Max) / 2, 크기 = Max - Min.
@@ -67,6 +69,7 @@ export type Stats = {
 	BandCells: number, -- 그 Voxels 칸 수 합계
 	EdgeCells: number, -- 경계(물가) 타일 Voxels 칸 수 합계
 	EdgeTiles: number, -- 경계(Voxels 연산)로 끝난 타일 수
+	DeepBlendCells: number, -- D-408: 심해 바닥 섞는 띠 Voxels 칸 수 합계(VoxelCells 에 포함)
 }
 export type Result = {
 	PlanHash: string, -- 입력 계획의 Hash(같은 계획 → 같은 연산)
@@ -98,6 +101,8 @@ type Settings = {
 	BedStep: number?,
 	BedThick: number, -- 물 바닥 아래 Bed 층 두께(그 아래는 Land)
 	SnowY: number?, -- D-405: 눈선 y(= GroundY + Config.MapBuild.Terrain.SnowLine, 복셀 배수). 칸 아랫면이 이 값 이상인 육지 고체는 Snow 다. nil = 눈 없음
+	DeepX: number?, -- D-408: 심해 시작 x(월드, 복셀 배수로 내림). 이 x 이상의 최대 깊이 바다 바닥은 DeepBed 다. nil = 심해 바닥 없음
+	DeepBandStart: number?, -- D-408: DeepBed 가 섞이기 시작하는 x(= DeepX - DeepSeaBlendWidth). 이 x 에서 DeepX 까지 DeepBed 비율이 0 에서 1 로 올라간다
 	Height: any?, -- Plan.Terrain.Height(MapHeight 격자). nil 이면 평지
 	MapHeight: any?, -- kit.MapHeight(Height 가 있을 때만)
 	MinX: number, -- 지도 범위(복셀 격자에 맞춰 바깥으로 올림)
@@ -216,6 +221,19 @@ local function derive(tcfg: any, plan: any, kit: any?): Settings
 		end
 		snowY = groundY + snowLine
 	end
+	-- D-408 심해 바닥: kit.DeepSeaX(심해 시작 월드 x, Config.Map.Coast.DeepSea.X 에서 유도)와 DeepSeaBedMaterial 이 둘 다 있으면 켜진다. 섞는 띠 폭은 DeepSeaBlendWidth(복셀 배수, 0 보다 큼).
+	local deepX: number? = nil
+	local deepBandStart: number? = nil
+	local kitDeepX: any = if kit ~= nil then kit.DeepSeaX else nil
+	if kitDeepX ~= nil and tcfg.DeepSeaBedMaterial ~= nil then
+		local blend: any = tcfg.DeepSeaBlendWidth
+		requireMultiple(blend, v, "Config.MapBuild.Terrain.DeepSeaBlendWidth")
+		if not (blend > 0) then
+			error("Config.MapBuild.Terrain.DeepSeaBlendWidth (" .. tostring(blend) .. ") 는 0 보다 커야 한다", 0)
+		end
+		deepX = floorTo(kitDeepX, v)
+		deepBandStart = deepX - blend
+	end
 	local thickness = tcfg.LandThickness
 	requireMultiple(thickness, v, "Config.MapBuild.Terrain.LandThickness")
 	if thickness < maxDepth + bedThick + 2 * v then
@@ -280,6 +298,8 @@ local function derive(tcfg: any, plan: any, kit: any?): Settings
 		BedStep = bedStep,
 		BedThick = bedThick,
 		SnowY = snowY,
+		DeepX = deepX,
+		DeepBandStart = deepBandStart,
 		Height = height,
 		MapHeight = mapHeight,
 		MinX = math.floor(-half / v + ALIGN_EPSILON) * v,
@@ -310,6 +330,29 @@ local function landTop(s: Settings, x: number, z: number): number
 		return s.GroundY
 	end
 	return s.GroundY + (s.MapHeight :: any).at(s.Height, x, z)
+end
+
+-- D-408: 열 (x, z) 의 물 바닥(Bed) 층 역할. 최대 깊이(해안 램프를 지난) 바다 열만 대상이다(얕은 바다·강 바닥은 그대로 Bed).
+--   x < 섞는 띠 시작 → Bed · x >= 심해 시작 → DeepBed · 그 사이는 DeepBed 비율이 x 에 따라 0 → 1 로 선형으로 올라가는 "흩뿌리기"(열마다 고정된 정수 해시 < 비율).
+--   복셀 칸 열 번호로만 정해지므로 어떤 연산이 이 열을 쓰든 같은 결과다(Block 과 Voxels, Lune 과 Roblox 모두).
+local function bedRoleAt(s: Settings, depth: number, x: number, z: number): number
+	local deepX, bandStart = s.DeepX, s.DeepBandStart
+	if deepX == nil or bandStart == nil or depth < s.SeaDepth or x < bandStart then
+		return ROLE.Bed
+	end
+	if x >= deepX then
+		return ROLE.DeepBed
+	end
+	local fraction = (x - bandStart) / (deepX - bandStart)
+	local ix, iz = math.floor(x / s.V), math.floor(z / s.V)
+	local hash = bit32.band(bit32.bxor(ix * 73856093, iz * 19349663), 65535) / 65536
+	return if hash < fraction then ROLE.DeepBed else ROLE.Bed
+end
+
+-- D-408: 최대 깊이 바다 열 (x, z) 의 바닥 층 역할(정답 질의 — 테스트가 쓴다). 심해 바닥이 꺼져 있으면(kit.DeepSeaX·재질 설정 없음) 늘 Bed.
+function TerrainPlan.bedRoleAt(tcfg: any, plan: any, kit: any, x: number, z: number): number
+	local s = derive(tcfg, plan, kit)
+	return bedRoleAt(s, s.SeaDepth, x, z)
 end
 
 -- 열 (x, z) 의 물 깊이(0 = 육지 열). 정답 질의(VoxelSim 스펙이 쓴다)
@@ -517,6 +560,7 @@ function TerrainPlan.build(tcfg: any, plan: any, kit: any, step: (() -> ())?): R
 		BandCells = 0,
 		EdgeCells = 0,
 		EdgeTiles = 0,
+		DeepBlendCells = 0,
 	}
 
 	-- 상자 하나를 MaxBlockSize 이하 조각으로 나눠 낸다
@@ -596,6 +640,44 @@ function TerrainPlan.build(tcfg: any, plan: any, kit: any, step: (() -> ())?): R
 		})
 	end
 
+	-- D-408: 균일 바다 타일의 바닥(Bed) 층 한 장. 심해 바닥이 꺼져 있거나 타일이 섞는 띠 앞이면 Bed Block 하나,
+	--   타일이 심해 안이면 DeepBed Block 하나, 띠·경계에 걸치면 [Bed Block] + 띠 안은 칸 단위(Voxels, 열마다 Bed/DeepBed 흩뿌리기) + [DeepBed Block] 으로 낸다.
+	--   Voxels 는 바닥 층(deepTop ~ bedTop) 한 장이고 위(물)·아래(육지 고체)는 다른 Block 이라 서로 겹치지 않는다. 칸 내용은 chunkData 의 같은 규칙(bedRoleAt)이다.
+	local function emitSeaBed(minX: number, minZ: number, maxX: number, maxZ: number, deepTop: number, bedTop: number)
+		local deepX, bandStart = s.DeepX, s.DeepBandStart
+		if deepX == nil or bandStart == nil or maxX <= bandStart then
+			emitBlock(PHASE.Surface, ROLE.Bed, minX, deepTop, minZ, maxX, bedTop, maxZ)
+			return
+		end
+		if minX >= deepX then
+			emitBlock(PHASE.Surface, ROLE.DeepBed, minX, deepTop, minZ, maxX, bedTop, maxZ)
+			return
+		end
+		if minX < bandStart then
+			emitBlock(PHASE.Surface, ROLE.Bed, minX, deepTop, minZ, bandStart, bedTop, maxZ)
+		end
+		local blendMinX, blendMaxX = math.max(minX, bandStart), math.min(maxX, deepX)
+		local chunk = s.ChunkColumns * v
+		for _, pz in pieces(minZ, maxZ, chunk) do
+			for _, px in pieces(blendMinX, blendMaxX, chunk) do
+				local nx, nz = (px[2] - px[1]) / v, (pz[2] - pz[1]) / v
+				local ny = (bedTop - deepTop) / v
+				stats.VoxelChunks += 1
+				stats.VoxelCells += nx * ny * nz
+				stats.DeepBlendCells += nx * ny * nz
+				table.insert(ops, {
+					Kind = "Voxels",
+					Phase = PHASE.Surface,
+					Min = { x = px[1], y = deepTop, z = pz[1] },
+					Dims = { nx = nx, ny = ny, nz = nz },
+				})
+			end
+		end
+		if maxX > deepX then
+			emitBlock(PHASE.Surface, ROLE.DeepBed, deepX, deepTop, minZ, maxX, bedTop, maxZ)
+		end
+	end
+
 	-- Base: 지도 전체 바닥 슬래브
 	if s.SurfaceBottom > s.Bottom then
 		emitBlock(PHASE.Base, ROLE.Land, s.MinX, s.Bottom, s.MinZ, s.MaxX, s.SurfaceBottom, s.MaxZ)
@@ -647,7 +729,7 @@ function TerrainPlan.build(tcfg: any, plan: any, kit: any, step: (() -> ())?): R
 					if deepTop > s.SurfaceBottom then
 						emitBlock(PHASE.Surface, ROLE.Land, minX, s.SurfaceBottom, minZ, maxX, deepTop, maxZ)
 					end
-					emitBlock(PHASE.Surface, ROLE.Bed, minX, deepTop, minZ, maxX, bedTop, maxZ)
+					emitSeaBed(minX, minZ, maxX, maxZ, deepTop, bedTop)
 					emitBlock(PHASE.Surface, ROLE.Water, minX, bedTop, minZ, maxX, s.WaterY, maxZ)
 				end
 		elseif info.Kind == "Land" then
@@ -812,6 +894,7 @@ function TerrainPlan.chunkData(tcfg: any, plan: any, kit: any, op: any): ChunkDa
 			local depth = if waterFree(x, z) then 0 else depthAtColumn(plan, kit, s.BedStep, x, z)
 			local bedTop = groundY - depth
 			local top = if depth <= 0 then landTop(s, x, z) else 0
+			local bedRole = if depth > 0 then bedRoleAt(s, depth, x, z) else ROLE.Bed -- D-408: 심해의 최대 깊이 바다 열은 DeepBed
 			for iy = 0, ny - 1 do
 				local y0 = op.Min.y + iy * v
 				local role, byte = ROLE.Air, 0
@@ -829,7 +912,7 @@ function TerrainPlan.chunkData(tcfg: any, plan: any, kit: any, op: any): ChunkDa
 				elseif y0 + v <= bedTop - bedThick then
 					role, byte = ROLE.Land, OCC_FULL
 				elseif y0 + v <= bedTop then
-					role, byte = ROLE.Bed, OCC_FULL
+					role, byte = bedRole, OCC_FULL
 				elseif y0 < bedTop then
 					if y0 + v == waterY then
 						-- 수면 바로 아래 층이 바닥을 가로지른다: 위에 물 층이 없으니 이 층이 물(머리말 예외)
@@ -837,7 +920,7 @@ function TerrainPlan.chunkData(tcfg: any, plan: any, kit: any, op: any): ChunkDa
 					else
 						byte = occupancyByte((bedTop - y0) / v)
 						if byte > 0 then
-							role = ROLE.Bed
+							role = bedRole
 						end
 					end
 				elseif y0 + v <= waterY then

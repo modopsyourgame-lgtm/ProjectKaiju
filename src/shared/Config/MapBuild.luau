@@ -38,6 +38,8 @@ return {
 		ClassifyMargin = 8, -- 임시값: 타일이 "전부 육지/전부 깊은 바다"인지 판정할 때 더하는 안전 여유(studs)
 		LandMaterial = "Grass", -- 임시값: 육지 재질(Enum.Material 항목 이름). 색은 바꾸지 않는다(SetMaterialColor 쓰지 않음)
 		BedMaterial = "Sand", -- 임시값: 바다·강 바닥 재질(Enum.Material 항목 이름)
+		DeepSeaBedMaterial = "Basalt", -- 임시값(D-408, Enum.Material 항목 이름): 심해(Config.Map.Coast.DeepSea.X 이상)의 바다 바닥 층 재질 — 어두운 암석. 로블록스 물 색은 맵 전체에 하나뿐이라 구역별로 못 바꾸므로, 위에서 볼 때 심해가 짙어 보이게 바닥을 어둡게 깐다. 색은 바꾸지 않는다. 없으면(nil) 심해 바닥은 BedMaterial 그대로
+		DeepSeaBlendWidth = 400, -- 임시값(D-408, studs, VoxelSize 의 배수, 0 보다 큼): 심해 시작 x 앞쪽으로 이 폭의 띠에서 어두운 바닥이 흩뿌려져 0 에서 100% 로 섞인다(얕은 바다 바닥과의 경계를 부드럽게)
 		SnowLine = 240, -- 임시값(D-405, studs, GroundY 위 높이, VoxelSize 의 배수): 이 높이 이상의 육지 고체는 눈 재질이다(서쪽 산맥의 눈 덮인 봉우리). 숲 수목한계선(Config.Map.Forest.MaxHeight 230)보다 조금 위. 없으면 눈이 없다
 		SnowMaterial = "Snow", -- 임시값: 눈 재질(Enum.Material 항목 이름). 색은 바꾸지 않는다
 		BedThickness = 8, -- 임시값(D-377): 물 바닥 아래 Bed(모래) 층 두께. 그 아래는 Land 고체다(VoxelSize 의 배수). Voxels 연산이 깊은 고체 부분을 Block 으로 덜어 내는 데 쓴다

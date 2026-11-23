@@ -48,6 +48,17 @@ return function(t)
 		end)
 
 		t.test(
+			"심해 시작 x(D-408)가 다르면 열쇠가 다르고, 계산식은 정규화 x × 한 변 - 절반이다",
+			function()
+				local a = TerrainBake.key(PlanHash, "da71545e885a4e09", terrain, 5700)
+				expect(a ~= TerrainBake.key(PlanHash, "da71545e885a4e09", terrain, 5704)).toBe(true)
+				expect(a ~= TerrainBake.key(PlanHash, "da71545e885a4e09", terrain, nil)).toBe(true)
+				expect(TerrainBake.deepSeaX({ Size = 15000, Coast = { DeepSea = { X = 0.88 } } })).toBe(5700)
+				expect(TerrainBake.deepSeaX({ Size = 15000, Coast = {} })).toBeNil()
+			end
+		)
+
+		t.test(
 			"계획이 같아도 지형 설정(눈선·재질·타일 크기 …)이 다르면 열쇠가 다르다",
 			function()
 				local base = TerrainBake.key(PlanHash, "da71545e885a4e09", terrain)

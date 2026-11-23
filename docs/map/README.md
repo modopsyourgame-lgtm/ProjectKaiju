@@ -81,7 +81,7 @@ lune run scripts/bake_map --from 파일.rbxl    Studio 없이, 이미 구운 장
 
 - **언제 다시 굽나**: 맵 계획(`Config.Map` — 시드·해안·강·산·섬·도시·기지·높이), 지형 설정(`Config.MapBuild.Terrain` — 눈선·재질·타일 크기·심해 바닥 …), 지형 규칙 코드(`Logic/TerrainPlan` 등)를 바꿨을 때. 안 구우면 **`lune run scripts/check` 가 실패**하고(`tests/unit/map/terrain_bake.spec`) 무엇이 다른지·어떻게 고치는지 알려 준다.
 - **어떻게 동작하나**: `scripts/bake_map` 이 `rojo build` 한 파일에 굽기 요청(Workspace 속성)을 넣고 Studio 를 열면, 임시로 설치한 플러그인(`tools/map/bake/KaijuTerrainBake.plugin.luau`)이 편집 모드에서 서버와 **같은 코드**(`src/server/Map/TerrainPhase`)로 지형을 만들고 `MapPlanHash`·`TerrainBakeKey` 속성을 남긴다. 스크립트가 Ctrl+S 로 저장하고 Studio 를 닫은 뒤, 저장된 Terrain 데이터와 열쇠를 읽어 검사하고 지금 소스의 지형 지문과 맞는지 확인해 manifest 를 쓴다.
-- **게시**: `build/ProjectKaiju.baked.rbxl` 을 Studio 에서 열고(평소처럼 Rojo 로 연결해도 지형은 남는다) 게시(Publish)한다. 서버는 시작할 때 장소 파일의 `TerrainBakeKey` 가 이번 계획 해시 + 지형 설정의 열쇠와 같고 Terrain 이 비어 있지 않으면 지형 단계를 건너뛴다(`Config.MapBuild.Run.SkipTerrainIfHashMatches`).
+- **게시**(D-412): 구운 파일은 굽던 때의 옛 스크립트를 담고 있어 **직접 열어 게시하지 않는다**. `lune run scripts/build_release` 가 지금 소스로 새로 만든 장소 파일에 구운 지형(데이터·열쇠)만 옮겨 `build/ProjectKaiju.publish.rbxl` 을 만든다(약 1분, 지형은 다시 굽지 않는다) → 그 파일을 Studio 에서 열고 → 게시(Publish). 구운 지형이 지금 소스와 맞지 않으면 실패하고 다시 굽는 방법을 알려 준다. 서버는 시작할 때 장소 파일의 `TerrainBakeKey` 가 이번 계획 해시 + 지형 설정의 열쇠와 같고 Terrain 이 비어 있지 않으면 지형 단계를 건너뛴다(`Config.MapBuild.Run.SkipTerrainIfHashMatches`).
 - **구운 지형이 없거나 맞지 않으면**(예: 일반 `rojo build` 로 만든 빈 장소 파일, 맵을 바꾸고 안 구운 파일) 서버가 예전처럼 **실시간으로 지형을 만든다**(대비 경로, 약 2분, 로그에 경고). 그래서 구운 파일이 없어도 게임은 열린다.
 - **manifest**(`baked/terrain.manifest.json`, git 에 넣는다): 구운 때의 맵 계획 해시·열쇠·복셀 전체 요약(SHA-256)·규모. 구운 장소 파일 자체는 `build/` 에 있어 git 에 넣지 않는다.
 

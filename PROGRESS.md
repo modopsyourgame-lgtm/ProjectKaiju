@@ -9,14 +9,14 @@
 
 **0. 게시 서버에서 나온 버그 3개 수정 (D-409·D-410·D-411, 2026-11-23) — 먼저 확인**
 
-- [ ] **다시 게시**: 코드 수정이 모두 들어간 장소를 게시해야 반영된다. `build/ProjectKaiju.baked.rbxl` 을 Studio 에서 열고 **Rojo 를 연결해 동기화한 뒤(수정된 스크립트와 새 `SignalBehavior = Deferred` 설정이 들어온다) 게시(Publish)** 한다. (지형은 안 바뀌어서 다시 굽지 않았다.)
+- [ ] **다시 게시(3단계, D-412)**: ① `lune run scripts/build_release`(약 1분) → ② `build/ProjectKaiju.publish.rbxl` 을 Studio 에서 열기(Rojo 연결 필요 없음) → ③ 게시(Publish). 서버 Output 에 `지형 단계 건너뜀: 구운 지형 사용` 이 나오는지. 구운 파일(`build/ProjectKaiju.baked.rbxl`)을 직접 열어 게시하지 않는다(옛 스크립트). 위 세 수정과 새 `SignalBehavior = Deferred` 설정이 이 파일에 들어 있다.
 - [ ] **상점 상세(D-409)**: 게시한 서버에서 PC 로 상점 → 민간 차량·전차·무기·자주포 등 **모든 탭**의 줄 이름 칸을 눌러 상세가 열리고 `← 목록` 으로 돌아오는지. (원인: 게시된 게임은 이벤트가 Deferred 로 도는데 Studio 는 Immediate 라 안 보였다. 수정 뒤 Studio 를 Deferred 로 맞춰 재현·확인했다.) 모바일 터치도 같은 경로.
 - [ ] **정제소 건설비(D-410)**: 민간인 건설 메뉴(F)에서 정제소 줄에 `건설비 20,000P`, 벽·감압판·트립와이어는 `건설비 없음` 이 별도 줄로 보이는지(휴대폰 화면에서 줄이 잘리지 않는지 포함). 건설비를 바꾸려면 `Config.Refinery.Build.Cost` 한 곳(건설 목록은 `Config.Build.CostSource` 경로로 자동으로 읽는다).
 - [ ] **먼 지형 지연(D-411)**: 공군기지에서 처음 스폰할 때(재접속 포함)와 다른 기지 스폰·원격 이동(F8) 직후, 먼 건물·나무가 지형 없이 떠 보이지 않는지. 안 떠 보이는 대신 **먼 건물·나무가 잠깐 늦게 나타나는 것**이 거슬리지 않는지(`Config.StreamGuard.RetrySeconds`·`GiveUpSeconds`), 휴대폰에서 끊김이 없는지(`RaysPerFrame`).
 
 **A. 맵 v3 — 서쪽 산맥·강 평야·동쪽 해안과 군도·심해 (D-405, 2026-11-23)**
 
-- [ ] **구운 지형 게시(D-407)**: `build/ProjectKaiju.baked.rbxl` 을 Studio 에서 열어 평소처럼 Rojo 로 연결하고 **게시(Publish)** 한다. 게시한 서버(또는 Studio 의 F5·서버/클라이언트 시작) Output 에 `지형 단계 건너뜀: 구운 지형 사용` 이 나오고 `맵 준비 완료: 총 약 19초` 인지, 지형 모양이 예전 실시간 생성과 같은지(해안·산·강·섬) 본다. `구운 지형이 없거나 맞지 않아 …` 경고가 나오면 파일이 낡은 것이다(Claude 에게 다시 굽게 한다). (실측은 Claude 가 이미 했다: 시작 121.9초 → 18.9초.)
+- [ ] **구운 지형 게시(D-407)**: **`lune run scripts/build_release` 로 만든 `build/ProjectKaiju.publish.rbxl`**(D-412; 구운 파일을 직접 열지 않는다)을 Studio 에서 열어 **게시(Publish)** 한다. 게시한 서버(또는 Studio 의 F5·서버/클라이언트 시작) Output 에 `지형 단계 건너뜀: 구운 지형 사용` 이 나오고 `맵 준비 완료: 총 약 19초` 인지, 지형 모양이 예전 실시간 생성과 같은지(해안·산·강·섬) 본다. `구운 지형이 없거나 맞지 않아 …` 경고가 나오면 파일이 낡은 것이다(Claude 에게 다시 굽게 한다). (실측은 Claude 가 이미 했다: 시작 121.9초 → 18.9초.)
 - [x] **맵 준비 시간·메모리**(D-406 에서 Studio 로 쟀다): 실시간 생성 지형 104~116초·맵 준비 총 122~134초·맵 파트 15,725개·서버 메모리 약 3.56 GB — 2분 경계는 넘지 않았다. 구운 지형으로는 약 19초.
 - [ ] **새 맵 모습**: `docs/map/map-preview.png` 와 비교한다 — 서쪽 산맥(흰 눈 덮인 봉우리 5개)·산록 구릉 능선·중앙 평야·동쪽 해안(피오르 2·큰 강 A 동쪽 만)·남쪽 만·섬 12개·심해. 걷거나 차·헬기로 둘러보며 도시 4곳의 넓이, 마을 25곳 사이 거리, 숲 밀도(`Forest.ClusterCount` 990)가 괜찮은지 본다.
 - [ ] **눈 재질**: 눈선(GroundY 위 260 studs) 위 봉우리가 눈(Snow)으로 보이고 눈선 경계가 자연스러운지(`Config.MapBuild.Terrain.SnowLine` 240·`SnowMaterial`). 서쪽 산맥 높이(160~372)와 산록 완만함이 "벽"으로 읽히는지.
@@ -99,6 +99,12 @@
 - [ ] **Roblox 업로드**: 경고 소리 wav 4개와 `LockOn.wav`(위 D 항목), 조각난 괴수 GLB(이미 등록됨), 필요하면 새 장비 모델.
 
 ## 현재 상태
+
+### 2026-11-23 게시용 파일 한 번에 만들기 (D-412)
+- **무엇**: `lune run scripts/build_release`(약 1분)가 **지금 소스로 새로 rojo build 한 장소 파일 + 구운 파일의 지형(Terrain 데이터·`MapPlanHash`·`TerrainBakeKey`)** 을 합쳐 `build/ProjectKaiju.publish.rbxl` 을 만든다. 사람이 "구운 파일 열기 → Rojo 동기화"를 빠뜨려 옛 스크립트가 게시되는 사고를 막는다. 지형은 다시 굽지 않고 Studio 도 쓰지 않는다(Lune `roblox` 라이브러리). `--release` 는 DevTools 를 뺀 출시용 `build/ProjectKaiju.release.rbxl`.
+- **안전장치**: 구운 파일의 계획 해시·열쇠·지형 데이터 지문(SHA-256)이 지금 소스와 `baked/terrain.manifest.json`(이제 `SmoothGridSha256`·`PhysicsGridSha256` 포함)에 맞아야 하고(안 맞으면 실패 + 다시 굽는 방법), `release_check` 를 DevTools 뺀 복사본에서 돌리며, 결과 파일을 저장한 뒤 다시 읽어 스크립트 440개가 소스와 글자까지 같은지·남는/빠진 스크립트·프로젝트 설정(`SignalBehavior`·스트리밍)·지형 지문·굽기 요청 속성 없음을 검사한다(`tools/release/lib/ReleasePlace`).
+- **확인**: 실제 실행(1분) · 열쇠를 바꾼 가짜 구운 파일로 실패 확인(출력 파일 안 만들어짐) · 만든 파일을 Rojo 없이 Studio 에서 열어 F5 → `지형 단계 건너뜀: 구운 지형 사용`·`맵 준비 완료: 총 15.70초`. 시험 `tests/unit/tools/release_place.spec`(14).
+- **게시 절차**(README "게시하는 법"): 명령 실행 → 그 파일 열기 → 게시.
 
 ### 2026-11-23 게시 서버 버그 3개 수정 (D-409 상점 상세 · D-410 정제소 건설비 · D-411 먼 지형 지연)
 - **상점 상세가 안 열림(D-409)**: 원인은 게시된 게임의 이벤트 처리 방식(`Workspace.SignalBehavior`)이 Deferred 인데 Studio 는 Immediate 라서였다 — `ItemDetailView` 가 목록 칸 숨김 신호를 "내가 바꾸는 중" 깃발로 걸렀는데 Deferred 에서는 신호가 깃발을 내린 뒤 도착해 상세를 닫고 목록을 숨긴 채 남겼다. Studio 를 Deferred 로 바꿔 재현·수정·재확인했다. `_slotVisible` 비교로 바꾸고 `default.project.json` 에 `SignalBehavior = "Deferred"` 를 명시했다(Studio·게시가 같은 방식). 시험: `ClientWorld` 의 `deferPropertySignals` 옵션 + `client_itemdetail_sim` 3개(옛 코드에서 모두 실패).

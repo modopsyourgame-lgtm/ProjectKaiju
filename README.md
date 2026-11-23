@@ -113,6 +113,15 @@ Studio에서 **F8**을 누르거나 모바일 화면의 **테스트** 버튼을 
 
 출시 전 `Config.Debug.DevTools.Enabled`를 `false`로 바꾸면 공용 테스트 스폰도 꺼집니다. `src` 아래의 `DevTools` 폴더를 모두 제거한 뒤 `lune run scripts/release_check`를 실행합니다. `lune run scripts/check`는 별도 복사본에서 폴더가 빠진 빌드와 게임 테스트도 실행합니다.
 
+## 게시하는 법 (3단계)
+
+1. **명령 실행**: 프로젝트 폴더에서 `lune run scripts/build_release` 를 실행합니다(약 1분). 최신 소스의 스크립트·설정에 구워 둔 지형을 합쳐 `build/ProjectKaiju.publish.rbxl` 을 만들고, 결과 파일을 다시 읽어 스크립트가 소스와 글자까지 같은지 검사합니다. 출시용(DevTools 제거 + 스위치 끔)은 `lune run scripts/build_release --release` → `build/ProjectKaiju.release.rbxl`.
+2. **그 파일 열기**: `build/ProjectKaiju.publish.rbxl` 을 Roblox Studio 에서 엽니다. Rojo 연결·동기화는 필요 없습니다.
+3. **게시(Publish)**: 평소처럼 게시합니다. 서버 Output 에 `지형 단계 건너뜀: 구운 지형 사용` 이 나오면 정상입니다.
+
+- 구운 지형이 지금 맵·지형 설정과 맞지 않으면 1단계가 실패하고 다시 굽는 방법(`lune run scripts/bake_map`)을 알려 줍니다. 지형을 구운 파일(`build/ProjectKaiju.baked.rbxl`)은 지형 보관용이며 **직접 열어 게시하지 않습니다**(스크립트가 굽던 때의 옛 것입니다).
+- 소스(스크립트·Config)만 바꿨다면 다시 굽지 않고 1단계만 다시 실행하면 됩니다.
+
 ## 개발자용 명령 (Claude 가 사용)
 
 노트북에서 검사 중 시간 초과가 반복되면 PowerShell에서 `$env:PROJECTKAIJU_TEST_WORKERS = '4'`로 동시 검사 수를 낮춥니다. 검사 항목과 제한 시간은 바뀌지 않습니다.

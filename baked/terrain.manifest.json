@@ -5,7 +5,9 @@
   "Format": 1,
   "Note": "scripts/bake_map 이 쓴다. tests/unit/map/terrain_bake.spec 이 지금 소스와 맞는지 검사한다. 맵 설정·지형 규칙을 바꿨으면 lune run scripts/bake_map 으로 다시 굽는다.",
   "Ops": 13672,
+  "PhysicsGridSha256": "c4c71245ef797e154d3c104699b9a2217472f50a7ed2624c8af4c2790358683f",
   "PlanHash": "da71545e885a4e09",
+  "SmoothGridSha256": "6aa19596ac22ee77e4a17ff8a602ce41bd06b90cfca0432909e1d956db5704ef",
   "VoxelCells": 74241208,
   "VoxelChunks": 6472,
   "VoxelDigest": "d886778dbad0d64e98087ec486baf2acb24cd47916fc49cd520ed63dd3f9f642"

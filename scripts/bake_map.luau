@@ -13,7 +13,7 @@
 --   3. Studio 로 그 파일을 열면 플러그인이 편집 모드에서 계획 → 지형을 만들고(서버와 같은 코드) `[BAKE] DONE` 을 출력한다.
 --   4. 이 스크립트가 Studio 창에 Ctrl+S 를 보내 저장하고 Studio 를 닫는다.
 --   5. 저장된 파일을 읽어 Terrain 데이터와 열쇠를 검사하고, 지금 소스의 지형 지문(tools/map/lib/TerrainBakeData)과 맞는지 확인한 뒤 manifest 를 쓴다.
--- 결과 장소 파일: build/ProjectKaiju.baked.rbxl (git 에 넣지 않는다). 이 파일을 Studio 에서 열어 평소처럼 Rojo 로 연결하고 게시(Publish)하면 된다.
+-- 결과 장소 파일: build/ProjectKaiju.baked.rbxl (git 에 넣지 않는다). 지형 보관용이다 — 스크립트는 굽던 때의 옛 것이라, 게시용 파일은 `lune run scripts/build_release` 로 만든다(D-412).
 -- 맵 계획·시드·지형 설정(Config.Map, Config.MapBuild.Terrain)이나 지형 규칙 코드를 바꾸면 다시 구워야 하고, 안 구우면 `lune run scripts/check` 가 실패한다.
 --
 -- 조건: Roblox Studio 가 열려 있으면 안 된다(플러그인은 Studio 시작 때 읽힌다. 열려 있는 창을 닫지 않으려고 중단한다).
@@ -91,6 +91,8 @@ local function inspectBaked(path: string): any
 		Request = workspace:GetAttribute("KaijuBakeRequest"),
 		SmoothGridBytes = #grid,
 		PhysicsGridBytes = if type(physicsGrid) == "string" then #physicsGrid else 0,
+		SmoothGridSha256 = serde.hash("sha256", grid),
+		PhysicsGridSha256 = if type(physicsGrid) == "string" then serde.hash("sha256", physicsGrid) else "",
 	}
 end
 
@@ -124,6 +126,8 @@ local function writeManifest(placePath: string)
 		PlanHash = current.PlanHash,
 		BakeKey = current.BakeKey,
 		VoxelDigest = current.VoxelDigest,
+		SmoothGridSha256 = info.SmoothGridSha256, -- 구운 장소 파일의 Terrain 데이터 지문(scripts/build_release 가 "이 파일이 이 manifest 가 가리키는 구운 파일인가"를 확인한다)
+		PhysicsGridSha256 = info.PhysicsGridSha256,
 		Ops = current.Ops,
 		Blocks = current.Blocks,
 		VoxelChunks = current.VoxelChunks,
@@ -358,5 +362,5 @@ writeManifest(BAKED_PLACE)
 print("")
 print("완료. 구운 장소 파일: " .. BAKED_PLACE)
 print(
-	"이 파일을 Studio 에서 열고(Rojo 로 평소처럼 연결해도 지형은 남는다) 게시하면 서버가 지형을 만들지 않는다."
+	"게시하려면 이 파일을 직접 열지 말고 `lune run scripts/build_release` 로 게시용 파일(최신 스크립트 + 이 지형)을 만들어 그 파일을 Studio 에서 열고 게시한다(이 구운 파일의 스크립트는 굽던 때의 옛 것이다)."
 )

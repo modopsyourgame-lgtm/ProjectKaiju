@@ -677,7 +677,19 @@ function ClientWorld.new(opts)
 			world.writeHook(self, key, value) -- 5b: 속성 쓰기 기록(opts.detectflight 일 때만 있다)
 		end
 		if old ~= value and info.propSignals[key] ~= nil then
-			info.propSignals[key]:Fire()
+			if opts.deferPropertySignals then
+				-- 게시된 게임의 기본 SignalBehavior(Deferred): 속성 변경 신호는 쓰는 줄이 아니라 나중에(world.flush) 핸들러를 실행한다.
+				-- 그때의 속성 값은 "신호를 낸 시점"이 아니라 "핸들러가 도는 시점"의 값이다(핸들러는 값을 다시 읽는다).
+				local signal = info.propSignals[key]
+				table.insert(deferred, {
+					fn = function()
+						signal:Fire()
+					end,
+					args = { n = 0 },
+				})
+			else
+				info.propSignals[key]:Fire()
+			end
 		end
 	end
 

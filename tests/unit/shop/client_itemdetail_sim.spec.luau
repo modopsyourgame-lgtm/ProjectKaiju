@@ -141,6 +141,7 @@ return function(t)
 			controllers = { "DataController", "ShopController" },
 			screen = opts.screen,
 			touchOnly = opts.touchOnly,
+			deferPropertySignals = opts.deferPropertySignals,
 			overrides = function(w)
 				local overrides = { UnlockCatalog = catalogOverride(w, true) }
 				if opts.fake then
@@ -710,6 +711,75 @@ return function(t)
 	----------------------------------------------------------------------
 	-- 5) 모든 화면이 같은 패널
 	----------------------------------------------------------------------
+	-- 게시된 게임의 기본 SignalBehavior 는 Deferred 다(Studio 에 연 로컬 파일은 Immediate 라서 몰랐다): 속성 변경 신호의 핸들러가 값을 바꾼 줄이 아니라 나중에 돈다.
+	-- 예전에는 상세를 열 때 목록 칸의 Visible 신호가 깃발을 내린 뒤에 도착해 상세를 곧바로 닫고 목록 칸을 숨긴 채 남겼다(상점 상세가 안 열리고 빈 창만 보임).
+	t.describe(
+		"속성 변경 신호가 뒤늦게(Deferred) 와도 상세는 열린 채로 있고 목록은 되돌아온다",
+		function()
+			for _, case in
+				{
+					{ Name = "군(전차)", Faction = "Military", Tab = "Tank", Id = "Eq_Tank_04" },
+					{ Name = "민간(차량)", Faction = "Civilian", Tab = "CivilVehicle", Id = nil },
+				}
+			do
+				t.test(
+					case.Name
+						.. ": 정보 칸을 누르면 상세가 보이고 목록 칸은 숨는다 → ← 목록 → 다시 누르면 또 열린다",
+					function()
+						local world = shopWorld({ faction = case.Faction, deferPropertySignals = true })
+						local list = world.get(SHOP, "Scroll")
+						local detail = world.get(SHOP, "ItemDetail")
+						local tabs = world.get(SHOP, "EquipmentTabs")
+						local tab = tabs:FindFirstChild(case.Tab)
+						if tab ~= nil then
+							world.click(tab)
+						end
+						local row = nil
+						if case.Id ~= nil then
+							row = shopRow(world, case.Id)
+						else
+							for _, child in list:GetChildren() do
+								if string.sub(child.Name, 1, 4) == "Row_" then
+									row = child
+									break
+								end
+							end
+						end
+						expect(row ~= nil).toBe(true)
+						for _ = 1, 2 do
+							world.click(row:FindFirstChild("Info"))
+							world.flush() -- 뒤늦게 온 속성 변경 신호를 모두 돌린다
+							expect(detail.Visible).toBe(true)
+							expect(list.Visible).toBe(false)
+							expect(world.get(SHOP, "Backdrop").Visible).toBe(true) -- 상점은 그대로 열려 있다
+							world.click(world.get(SHOP, "ItemDetail.Header.Back"))
+							world.flush()
+							expect(detail.Visible).toBe(false)
+							expect(list.Visible).toBe(true)
+						end
+						noProblems(world)
+					end
+				)
+			end
+
+			t.test(
+				"호스트가 목록 칸을 다시 보이게 하면(탭 전환 등) 뒤늦은 신호로도 상세가 닫힌다",
+				function()
+					local world = shopWorld({ deferPropertySignals = true })
+					local list = world.get(SHOP, "Scroll")
+					local detail = world.get(SHOP, "ItemDetail")
+					world.click(world.get(SHOP, "EquipmentTabs"):FindFirstChild("Tank"))
+					world.click(shopRow(world, "Eq_Tank_04"):FindFirstChild("Info"))
+					expect(detail.Visible).toBe(true)
+					list.Visible = true -- 호스트가 직접 바꿨다
+					world.flush()
+					expect(detail.Visible).toBe(false)
+					expect(list.Visible).toBe(true)
+				end
+			)
+		end
+	)
+
 	t.describe("모든 화면이 같은 상세 패널 컴포넌트를 쓴다", function()
 		t.test(
 			"상점·소환·차고(차고 탭·개조 탭)·괴수 선택의 패널은 같은 구조(Header: Back·Title·Action + 스크롤)다",

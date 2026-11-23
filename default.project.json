@@ -54,6 +54,7 @@
     "Workspace": {
       "$className": "Workspace",
       "$properties": {
+        "SignalBehavior": "Deferred",
         "StreamingEnabled": true,
         "StreamingMinRadius": 128,
         "StreamingTargetRadius": 1024,

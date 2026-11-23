@@ -53,7 +53,7 @@ type ViewFields = {
 	_id: string?,
 	_action: Action?,
 	_hidSlot: boolean, -- 이 View 가 목록 칸을 숨겼다(닫을 때 되돌린다)
-	_internal: boolean, -- 이 View 가 스스로 Visible 을 바꾸는 중(그 변경 신호는 무시한다)
+	_slotVisible: boolean?, -- 이 View 가 마지막으로 정해 둔(또는 열 때 본) 목록 칸의 Visible. 신호가 이 값과 다르면 호스트가 바꾼 것이다
 	_destroyed: boolean,
 }
 
@@ -330,10 +330,12 @@ local function applyAction(self: View)
 	self._title.Size = UDim2.new(1, -used, 1, 0)
 end
 
+-- 목록 칸의 Visible 을 우리가 바꾼다. 바꾼 값을 기억해 두면 그 변경 신호(Deferred 로 뒤늦게 와도)를 호스트의 변경과 구별할 수 있다.
+-- (예전에는 "지금 우리가 바꾸는 중" 깃발을 썼는데, 게시된 게임의 기본 SignalBehavior 는 Deferred 라서 신호가 깃발을 내린 뒤에 도착해
+--  상세를 열자마자 닫고 목록 칸을 숨긴 채 남겼다 — 상점 상세가 안 열리던 버그.)
 local function setSlotVisible(self: View, visible: boolean)
-	self._internal = true
+	self._slotVisible = visible
 	self._slot.Visible = visible
-	self._internal = false
 end
 
 ----------------------------------------------------------------------
@@ -439,7 +441,7 @@ function ItemDetailView.new(options: Options): View
 		_id = nil,
 		_action = nil,
 		_hidSlot = false,
-		_internal = false,
+		_slotVisible = nil,
 		_destroyed = false,
 	}, ItemDetailView)
 
@@ -458,8 +460,9 @@ function ItemDetailView.new(options: Options): View
 		end))
 	end
 	janitor:Add(slot:GetPropertyChangedSignal("Visible"):Connect(function()
-		-- 호스트가 목록 칸을 다시 보이거나 숨겼다(탭 전환 등): 상세는 닫는다. 우리가 한 변경은 무시한다.
-		if not self._internal and self._open then
+		-- 호스트가 목록 칸을 다시 보이거나 숨겼다(탭 전환 등): 상세는 닫는다. 우리가 정한 값과 같으면 우리가 한 변경(또는 이미 반영된 값)이라 무시한다.
+		-- 신호가 즉시(Immediate)든 뒤늦게(Deferred)든 같은 결과여야 하므로, 깃발이 아니라 "우리가 정한 값과 지금 값이 다른가"로 판단한다.
+		if self._open and slot.Visible ~= self._slotVisible then
 			self._hidSlot = false
 			self:Hide()
 		end
@@ -498,6 +501,7 @@ function ItemDetailView.Show(self: View, kind: string?, id: string, action: Acti
 	if not self._open then
 		self._open = true
 		self._frame.Visible = true
+		self._slotVisible = self._slot.Visible
 		if self._slot.Visible then
 			self._hidSlot = true
 			setSlotVisible(self, false)

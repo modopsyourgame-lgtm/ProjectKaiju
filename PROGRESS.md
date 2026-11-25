@@ -104,6 +104,7 @@
 
 - [HANDOFF](docs/HANDOFF.md)를 교대 작업의 유일한 기준으로 정리했다. `CLAUDE.md`와 `AGENTS.md`의 인수인계 규칙을 동일하게 맞췄다.
 - 함선 기준축 등 기존 Codex 미커밋 변경은 [HANDOFF 8절](docs/HANDOFF.md#8-작업-중)에 기록했다. 후속 처리는 사용자 선택 대기이며 이번 변경은 문서만 포함한다.
+- 문서 커밋 `9595a4a`. `lune run scripts/check`는 7단계 중 6단계 통과, DevTools 제외 복사본의 맵 시험은 시간 초과였다. 시험 동시 실행 4개와 스펙당 제한 1,800초로 `lune run scripts/check only no-devtools`를 재실행해 통과했다. 두 실행을 합쳐 7단계 통과를 확인했고, 두 규칙 파일의 공통 절과 HANDOFF의 링크·커밋 번호도 대조했다.
 
 ### 2026-11-23 게시용 파일 한 번에 만들기 (D-412)
 - **무엇**: `lune run scripts/build_release`(약 1분)가 **지금 소스로 새로 rojo build 한 장소 파일 + 구운 파일의 지형(Terrain 데이터·`MapPlanHash`·`TerrainBakeKey`)** 을 합쳐 `build/ProjectKaiju.publish.rbxl` 을 만든다. 사람이 "구운 파일 열기 → Rojo 동기화"를 빠뜨려 옛 스크립트가 게시되는 사고를 막는다. 지형은 다시 굽지 않고 Studio 도 쓰지 않는다(Lune `roblox` 라이브러리). `--release` 는 DevTools 를 뺀 출시용 `build/ProjectKaiju.release.rbxl`.

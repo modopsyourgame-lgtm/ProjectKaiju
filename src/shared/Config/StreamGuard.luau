@@ -17,9 +17,10 @@ return {
 	RayStartUp = 4, -- 임시값 (studs)
 	RayLength = 2500, -- 임시값 (studs)
 
-	-- 지형이 아직 없어 숨겨 둔 파트를 다시 확인하는 간격과, 그래도 지형이 없을 때 포기하고 그냥 보이는 시간.
+	-- 오래 숨겨 둔 파트는 확인 횟수를 줄이고 지형이 도착하면 표시한다.
 	RetrySeconds = 0.4, -- 임시값 (초)
-	GiveUpSeconds = 15, -- 임시값 (초): 지형이 끝내 안 와도(스트리밍 실패 등) 건물이 영영 안 보이는 것보다 떠 보이는 편이 낫다
+	SlowAfterSeconds = 15, -- 임시값 (초): 빠른 확인을 유지하는 시간
+	SlowRetrySeconds = 2, -- 임시값 (초): 이후에 다시 확인하는 간격
 
 	HiddenModifier = 1, -- 임시값 (0~1): 숨길 때의 LocalTransparencyModifier(1 = 완전히 투명)
 }

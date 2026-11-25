@@ -3,11 +3,11 @@
 -- 문제: StreamingEnabled 에서 지형(Terrain)은 건물·나무·도로 파트보다 늦게 들어온다(Studio 로컬에서도 스폰 직후 0.6초, 게시 서버는 더 길다).
 --       그 사이 먼 건물·나무가 아래 지형 없이 공중에 떠 보인다(공군기지 스폰·다른 기지 스폰·빠른 이동 모두).
 -- 하는 일: Workspace.Map 의 보호 폴더(Config.StreamGuard.Folders: Buildings·Trees·Roads·Bases) 아래로 새 파트가 들어오면 그 아래로 레이를 쏴서(지형만 대상) 확인한다.
---          지형이 있으면 그대로 보이고, 없으면 LocalTransparencyModifier = 1 로 숨긴 채 RetrySeconds 마다 다시 확인한다. 지형이 오면 보이고,
---          GiveUpSeconds 가 지나도 안 오면 포기하고 그냥 보인다(영영 안 보이는 것보다 낫다). 충돌·서버 판정은 건드리지 않는다(보이는 것만 바꾼다).
+--          지형이 있으면 그대로 보이고, 없으면 LocalTransparencyModifier = 1 로 숨긴 채 확인한다. 오래 대기한 파트는 확인 간격을 늘린다.
+--          충돌·서버 판정에는 영향이 없다.
 -- 비용: 한 프레임에 Config.StreamGuard.RaysPerFrame 개까지만 쏘고, 넘치는 파트는 숨긴 채 대기열로 간다. 대기열이 비면 Heartbeat 는 바로 돌아온다.
--- 순수 규칙: Logic/StreamGuard(보일지·기다릴지·포기할지). 이 컨트롤러는 레이와 속성 쓰기만 한다. 서버로 보내는 요청·서버가 확정하는 값은 없다.
--- 공개: getStats()(시험·측정용 카운터 — Hidden 숨긴 수·Shown 지형이 와서 보인 수·Immediate 처음부터 지형이 있어 숨기지 않은 수·GaveUp 포기한 수·Pending 지금 대기 중인 수).
+-- 순수 규칙: Logic/StreamGuard(표시 여부와 대기 간격). 이 컨트롤러는 레이와 속성 쓰기만 한다. 서버로 보내는 요청·서버가 확정하는 값은 없다.
+-- 공개: getStats()(시험·측정용 카운터 — Hidden 숨긴 수·Shown 지형이 와서 보인 수·Immediate 처음부터 지형이 있어 숨기지 않은 수·Pending 지금 대기 중인 수).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -30,7 +30,7 @@ type Entry = {
 	Hidden: boolean, -- 지금 우리가 숨겨 두었다
 }
 
-type Stats = { Hidden: number, Shown: number, Immediate: number, GaveUp: number, Pending: number }
+type Stats = { Hidden: number, Shown: number, Immediate: number, Pending: number }
 
 type State = {
 	janitor: Janitor.Janitor,
@@ -43,7 +43,6 @@ type State = {
 	hidden: number,
 	shown: number,
 	immediate: number,
-	gaveUp: number,
 	destroyed: boolean,
 }
 
@@ -76,23 +75,20 @@ local function restore(part: BasePart, entry: Entry)
 	end
 end
 
--- 파트 하나를 확인한다. 끝났으면(보임·포기) true, 계속 기다려야 하면 false.
+-- 파트 하나를 확인한다. 지형이 준비됐으면 true, 계속 기다려야 하면 false.
 local function evaluate(s: State, part: BasePart, entry: Entry, now: number): boolean
 	local grounded = hasTerrainBelow(s, part)
-	local decision = StreamGuard.decide(grounded, entry.Since, now, s.cfg.GiveUpSeconds)
-	if decision == "Wait" then
+	local decision = StreamGuard.decide(grounded, entry.Since, now, s.cfg.SlowAfterSeconds)
+	if decision ~= "Show" then
 		hide(s, part, entry)
-		entry.NextAt = StreamGuard.nextCheck(now, s.cfg.RetrySeconds)
+		local interval = if decision == "WaitSlow" then s.cfg.SlowRetrySeconds else s.cfg.RetrySeconds
+		entry.NextAt = StreamGuard.nextCheck(now, interval)
 		return false
 	end
-	if decision == "Show" then
-		if entry.Hidden then
-			s.shown += 1
-		else
-			s.immediate += 1
-		end
+	if entry.Hidden then
+		s.shown += 1
 	else
-		s.gaveUp += 1
+		s.immediate += 1
 	end
 	restore(part, entry)
 	return true
@@ -119,6 +115,9 @@ local function onAdded(s: State, map: Instance, instance: Instance)
 		return
 	end
 	local part = instance :: BasePart
+	if s.pending[part] ~= nil then
+		return
+	end
 	local now = os.clock()
 	local entry: Entry = { Since = now, NextAt = now, Original = part.LocalTransparencyModifier, Hidden = false }
 	if s.used < s.cfg.RaysPerFrame then
@@ -145,7 +144,7 @@ local function onHeartbeat(s: State)
 		if entry == nil then
 			continue
 		end
-		-- 끝난 항목: 스트리밍으로 나갔거나(낡음), 이번에 확인해서 보이게 됐다/포기했다
+		-- 끝난 항목: 스트리밍으로 나갔거나, 지형을 확인해 보이게 됐다.
 		local done = part.Parent == nil
 		if not done and entry.NextAt <= now and s.used < s.cfg.RaysPerFrame then
 			done = evaluate(s, part, entry, now)
@@ -203,7 +202,6 @@ function TerrainGuardController.Init(ctx: Context)
 		hidden = 0,
 		shown = 0,
 		immediate = 0,
-		gaveUp = 0,
 		destroyed = false,
 	}
 	state = s
@@ -228,13 +226,13 @@ end
 function TerrainGuardController.getStats(): Stats
 	local s = state
 	if s == nil then
-		return { Hidden = 0, Shown = 0, Immediate = 0, GaveUp = 0, Pending = 0 }
+		return { Hidden = 0, Shown = 0, Immediate = 0, Pending = 0 }
 	end
 	local pending = 0
 	for _ in s.pending do
 		pending += 1
 	end
-	return { Hidden = s.hidden, Shown = s.shown, Immediate = s.immediate, GaveUp = s.gaveUp, Pending = pending }
+	return { Hidden = s.hidden, Shown = s.shown, Immediate = s.immediate, Pending = pending }
 end
 
 return TerrainGuardController

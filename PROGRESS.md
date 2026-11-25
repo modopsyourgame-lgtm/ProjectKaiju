@@ -1,6 +1,6 @@
 # PROGRESS — ProjectKaiju
 
-> **"이어서 진행"** 이라고 하면: 이 파일의 [현재 상태]와 [다음 할 일]을 읽고 이어서 진행한다.
+> **"이어서 진행"** 이라고 하면: [docs/HANDOFF.md](docs/HANDOFF.md)와 `git status --short`를 먼저 확인한다. 이 파일은 장기 작업 이력과 상세 확인 목록으로 활용한다.
 > 함께 읽을 것: `AGENTS.md`, `docs/ARCHITECTURE.md`, `docs/SPEC.md`(사양 원문), `docs/DECISIONS.md`, 관련 `docs/stages/stage-N.md`.
 
 ## 사용자 직접 확인 목록 (통합본 — 2026-11-23 맨 위로 옮김, 로그/테스트로 확인 가능한 것은 넣지 않는다)
@@ -99,6 +99,11 @@
 - [ ] **Roblox 업로드**: 경고 소리 wav 4개와 `LockOn.wav`(위 D 항목), 조각난 괴수 GLB(이미 등록됨), 필요하면 새 장비 모델.
 
 ## 현재 상태
+
+### 2026-11-25 Claude Code·Codex 인수인계
+
+- [HANDOFF](docs/HANDOFF.md)를 교대 작업의 유일한 기준으로 정리했다. `CLAUDE.md`와 `AGENTS.md`의 인수인계 규칙을 동일하게 맞췄다.
+- 함선 기준축 등 기존 Codex 미커밋 변경은 [HANDOFF 8절](docs/HANDOFF.md#8-작업-중)에 기록했다. 후속 처리는 사용자 선택 대기이며 이번 변경은 문서만 포함한다.
 
 ### 2026-11-23 게시용 파일 한 번에 만들기 (D-412)
 - **무엇**: `lune run scripts/build_release`(약 1분)가 **지금 소스로 새로 rojo build 한 장소 파일 + 구운 파일의 지형(Terrain 데이터·`MapPlanHash`·`TerrainBakeKey`)** 을 합쳐 `build/ProjectKaiju.publish.rbxl` 을 만든다. 사람이 "구운 파일 열기 → Rojo 동기화"를 빠뜨려 옛 스크립트가 게시되는 사고를 막는다. 지형은 다시 굽지 않고 Studio 도 쓰지 않는다(Lune `roblox` 라이브러리). `--release` 는 DevTools 를 뺀 출시용 `build/ProjectKaiju.release.rbxl`.

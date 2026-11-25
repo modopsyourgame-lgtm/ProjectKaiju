@@ -14,8 +14,12 @@ return {
 	RaysPerFrame = 100, -- 임시값 (개): Studio 실측 레이 1개 약 4.5us → 프레임당 최대 약 0.5ms
 
 	-- 레이 시작 높이(파트 중심 위 studs)와 길이. 시작점이 지형 표면 안쪽이어도 맞도록 조금 위에서 쏘고, 높은 산 위의 파트도 닿도록 길게 쏜다.
-	RayStartUp = 4, -- 임시값 (studs)
+	RayStartUp = 512, -- 임시값 (studs): 주변 경사면 위에서 아래로 검사한다
 	RayLength = 2500, -- 임시값 (studs)
+	TreeProbeRadius = 32, -- 임시값 (studs): 나무 주변 네 방향의 지형 도착 확인
+	TreeGroundTolerance = 4, -- 임시값 (studs): 나무 밑면과 지면 사이에 허용하는 높이 차이
+	RoadEndFraction = 0.48, -- 임시값: 중심에서 양 끝 쪽 검사점까지의 거리 / 도로 조각 길이
+	RoadSampleSpacing = 96, -- 임시값 (studs): 긴 도로의 검사점 사이 최대 거리
 
 	-- 오래 숨겨 둔 파트는 확인 횟수를 줄이고 지형이 도착하면 표시한다.
 	RetrySeconds = 0.4, -- 임시값 (초)

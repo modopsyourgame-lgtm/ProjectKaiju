@@ -71,6 +71,83 @@ return function(t)
 		end)
 	end)
 
+	t.describe("게시 버전 48 공군기지의 부분 스트리밍", function()
+		local function check(kind, length, probe)
+			return StreamGuard.checkFootprint(kind, length, Cfg, 1, Cfg.RaysPerFrame, probe)
+		end
+
+		t.test("맵 가장자리 나무는 맵 안쪽만 검사한다", function()
+			local half = 7500
+			expect(StreamGuard.treeProbeAxis(-7473.97, -32, half)).toBe(-7473.97)
+			expect(StreamGuard.treeProbeAxis(7468, 32, half)).toBe(7468)
+			expect(StreamGuard.treeProbeAxis(7475, -32, half)).toBe(7443)
+		end)
+
+		t.test("Tree08359 밑면보다 낮은 임시 지면과 주변 누락을 각각 구분한다", function()
+			local bottom = 87.869
+			local function supports(centerHeight, edgeLoaded)
+				return check("Tree", 0, function(x, z, center)
+					if center then
+						return StreamGuard.hasGround(centerHeight, bottom - Cfg.TreeGroundTolerance)
+					end
+					return (x ~= 0 or z ~= -32) or edgeLoaded
+				end)
+			end
+			expect(supports(81.67, true)).toBe(false)
+			expect(supports(89.87, false)).toBe(false)
+			expect(supports(89.87, true)).toBe(true)
+		end)
+
+		t.test("RA00085#3·RA00114는 중심과 한 끝만 준비되면 가려 둔다", function()
+			for _, road in { { 160, 1 }, { 120, -1 } } do
+				local length, missingSide = road[1], road[2]
+				expect(check("Road", length, function(_, z)
+					return math.abs(z - missingSide * length * 0.48) > 0.01
+				end)).toBe(false)
+			end
+			expect(check("Road", 160, function()
+				return StreamGuard.hasGround(25.50, nil)
+			end)).toBe(true)
+		end)
+
+		t.test("긴 다리는 끝과 중간을 확인하며 수면 위 상판도 표시한다", function()
+			local points = {}
+			expect(check("Road", 1000, function(_, z)
+				table.insert(points, z)
+				return StreamGuard.hasGround(0, nil)
+			end)).toBe(true)
+			table.sort(points)
+			expect(points[1]).toBe(-480)
+			expect(points[#points]).toBe(480)
+			for i = 2, #points do
+				expect(points[i] - points[i - 1] <= Cfg.RoadSampleSpacing).toBe(true)
+			end
+		end)
+
+		t.test(
+			"한 프레임에 한 지점씩 이어가고 누락 이후에는 중심부터 다시 확인한다",
+			function()
+				local function yes()
+					return true
+				end
+				local ready, cursor, used = StreamGuard.checkFootprint("Tree", 0, Cfg, 1, 0, yes)
+				expect(ready == nil and cursor == 1 and used == 0).toBe(true)
+				for _ = 1, 4 do
+					ready, cursor, used = StreamGuard.checkFootprint("Tree", 0, Cfg, cursor, 1, yes)
+					expect(ready == nil and used == 1).toBe(true)
+				end
+				ready, cursor, used = StreamGuard.checkFootprint("Tree", 0, Cfg, cursor, 1, function()
+					return false
+				end)
+				expect(ready == false and cursor == 1 and used == 1).toBe(true)
+				ready, cursor, used = StreamGuard.checkFootprint("Tree", 0, Cfg, cursor, 5, yes)
+				expect(ready == true and used == 5).toBe(true)
+				ready, cursor, used = StreamGuard.checkFootprint("Center", 1000, Cfg, 1, 1, yes)
+				expect(ready == true and used == 1).toBe(true)
+			end
+		)
+	end)
+
 	t.describe("nextCheck", function()
 		t.test("지금 + 재확인 간격(음수면 0)", function()
 			expect(StreamGuard.nextCheck(5, 0.4)).toBe(5.4)

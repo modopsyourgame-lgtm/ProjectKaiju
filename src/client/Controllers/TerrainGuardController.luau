@@ -24,6 +24,8 @@ type Context = {
 }
 
 type Entry = {
+	Kind: StreamGuard.Footprint,
+	Sample: number,
 	Since: number, -- 처음 본 시각(os.clock)
 	NextAt: number, -- 다음 확인 시각
 	Original: number, -- 숨기기 전 LocalTransparencyModifier
@@ -35,6 +37,7 @@ type Stats = { Hidden: number, Shown: number, Immediate: number, Pending: number
 type State = {
 	janitor: Janitor.Janitor,
 	cfg: any, -- Config.StreamGuard
+	mapHalf: number,
 	map: Instance?, -- Workspace.Map
 	params: RaycastParams, -- 지형만 맞히는 레이 설정
 	pending: { [BasePart]: Entry },
@@ -52,12 +55,37 @@ local state: State? = nil
 -- 레이·숨김
 ----------------------------------------------------------------------
 
--- 파트 아래에 지형이 있는가(레이 한 번)
-local function hasTerrainBelow(s: State, part: BasePart): boolean
-	s.used += 1
-	local cfg = s.cfg
-	local origin = part.Position + Vector3.new(0, cfg.RayStartUp, 0)
-	return Workspace:Raycast(origin, Vector3.new(0, -cfg.RayLength, 0), s.params) ~= nil
+local function probeTerrain(
+	s: State,
+	part: BasePart,
+	kind: StreamGuard.Footprint,
+	x: number,
+	z: number,
+	center: boolean
+): boolean
+	local cf = part.CFrame
+	local position = cf.Position
+	if kind == "Road" then
+		position += cf.LookVector * z
+	elseif kind == "Tree" and not center then
+		position = Vector3.new(
+			StreamGuard.treeProbeAxis(position.X, x, s.mapHalf),
+			position.Y,
+			StreamGuard.treeProbeAxis(position.Z, z, s.mapHalf)
+		)
+	end
+	local hit =
+		Workspace:Raycast(position + Vector3.yAxis * s.cfg.RayStartUp, -Vector3.yAxis * s.cfg.RayLength, s.params)
+	local minimumY = nil
+	if kind == "Tree" and center then
+		-- 원기둥 줄기의 길이 축이 회전돼 있으므로 월드 Y에 투영한 실제 밑면을 쓴다.
+		local size = part.Size
+		local height = math.abs(cf.RightVector.Y) * size.X
+			+ math.abs(cf.UpVector.Y) * size.Y
+			+ math.abs(cf.LookVector.Y) * size.Z
+		minimumY = position.Y - height / 2 - s.cfg.TreeGroundTolerance
+	end
+	return StreamGuard.hasGround(if hit then hit.Position.Y else nil, minimumY)
 end
 
 local function hide(s: State, part: BasePart, entry: Entry)
@@ -77,7 +105,22 @@ end
 
 -- 파트 하나를 확인한다. 지형이 준비됐으면 true, 계속 기다려야 하면 false.
 local function evaluate(s: State, part: BasePart, entry: Entry, now: number): boolean
-	local grounded = hasTerrainBelow(s, part)
+	local grounded, nextSample, used = StreamGuard.checkFootprint(
+		entry.Kind,
+		part.Size.Z,
+		s.cfg,
+		entry.Sample,
+		s.cfg.RaysPerFrame - s.used,
+		function(x, z, center)
+			return probeTerrain(s, part, entry.Kind, x, z, center)
+		end
+	)
+	entry.Sample = nextSample
+	s.used += used
+	if grounded == nil then
+		hide(s, part, entry)
+		return false -- 다음 프레임에 나머지 검사점을 확인한다
+	end
 	local decision = StreamGuard.decide(grounded, entry.Since, now, s.cfg.SlowAfterSeconds)
 	if decision ~= "Show" then
 		hide(s, part, entry)
@@ -99,27 +142,40 @@ end
 ----------------------------------------------------------------------
 
 -- Workspace.Map 의 바로 아래 자식(폴더) 이름이 보호 대상인가
-local function isGuardedPart(s: State, map: Instance, part: Instance): boolean
+local function footprint(s: State, map: Instance, part: Instance): StreamGuard.Footprint?
 	local node: Instance = part
 	while node.Parent ~= nil and node.Parent ~= map do
 		node = node.Parent
 	end
-	if node.Parent ~= map then
-		return false
+	if node.Parent ~= map or not StreamGuard.isGuarded(s.cfg.Folders, node.Name) then
+		return nil
 	end
-	return StreamGuard.isGuarded(s.cfg.Folders, node.Name)
+	if node.Name == Names.Folder.MapTrees then
+		return "Tree"
+	elseif node.Name == Names.Folder.MapRoads and part.Parent and part.Parent.Name ~= "Piers" then
+		return "Road"
+	end
+	return "Center"
 end
 
 local function onAdded(s: State, map: Instance, instance: Instance)
-	if s.destroyed or not instance:IsA("BasePart") or not isGuardedPart(s, map, instance) then
+	if s.destroyed or not instance:IsA("BasePart") then
 		return
 	end
 	local part = instance :: BasePart
-	if s.pending[part] ~= nil then
+	local kind = footprint(s, map, part)
+	if not kind or s.pending[part] ~= nil then
 		return
 	end
 	local now = os.clock()
-	local entry: Entry = { Since = now, NextAt = now, Original = part.LocalTransparencyModifier, Hidden = false }
+	local entry: Entry = {
+		Kind = kind,
+		Sample = 1,
+		Since = now,
+		NextAt = now,
+		Original = part.LocalTransparencyModifier,
+		Hidden = false,
+	}
 	if s.used < s.cfg.RaysPerFrame then
 		if evaluate(s, part, entry, now) then
 			return -- 처음부터 아래에 지형이 있었다: 한 번도 숨기지 않았다
@@ -145,8 +201,10 @@ local function onHeartbeat(s: State)
 			continue
 		end
 		-- 끝난 항목: 스트리밍으로 나갔거나, 지형을 확인해 보이게 됐다.
-		local done = part.Parent == nil
-		if not done and entry.NextAt <= now and s.used < s.cfg.RaysPerFrame then
+		local done = not part:IsDescendantOf(s.map :: Instance)
+		if done then
+			restore(part, entry)
+		elseif entry.NextAt <= now and s.used < s.cfg.RaysPerFrame then
 			done = evaluate(s, part, entry, now)
 		end
 		if done then
@@ -194,6 +252,7 @@ function TerrainGuardController.Init(ctx: Context)
 	local s: State = {
 		janitor = Janitor.new(),
 		cfg = cfg,
+		mapHalf = ctx.Config.Map.Size / 2,
 		map = nil,
 		params = params,
 		pending = {},

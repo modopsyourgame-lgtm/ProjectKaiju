@@ -457,18 +457,11 @@ end
 -- 막히면 회전축을 원점으로 쓴다: 거기서 쏜 탄은 바로 그 장애물에 맞아 그 자리에서 폭발한다(4단계 CombatService.muzzleOriginChecked 와 같은 규칙).
 -- 포구가 회전축과 같은 점이면 쏘지 않는다.
 local function muzzleOriginChecked(pivot: Vector3, muzzle: Vector3, ignore: { Instance }): Vector3
-	local offset = muzzle - pivot
-	if offset.Magnitude <= 0 then
-		return muzzle
-	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.IgnoreWater = Config.Projectile.Collision.IgnoreWater
 	params.FilterDescendantsInstances = ignore
-	if workspace:Raycast(pivot, offset, params) ~= nil then
-		return pivot
-	end
-	return muzzle
+	return VehicleGeometry.clearMuzzle(pivot, muzzle, params)
 end
 
 ----------------------------------------------------------------------
@@ -499,13 +492,19 @@ local function targetOf(mode: string, first: number?, second: number?, height: n
 	return if height ~= nil then Vector3.new(x, height, z) else coordinateGround(x, z), nil
 end
 
-local function coordinateAim(vehicle: Model, cfg: any, target: Vector3): VehicleWeapon.Aim?
+local function coordinateAim(
+	vehicle: Model,
+	cfg: any,
+	target: Vector3,
+	allowShortShot: boolean?
+): (VehicleWeapon.Aim?, boolean?)
 	local root = vehicle.PrimaryPart
 	if not root then
 		return nil
 	end
 	local origin = root.CFrame:PointToWorldSpace(VehicleGeometry.point(vehicle, pivotLocal(cfg.Mount)))
 	local result: any = nil
+	local shortShot = false
 	for _ = 1, 2 do
 		local direction, reachable = Projectile.launchDirection(
 			cfg.Projectile.Speed,
@@ -514,10 +513,22 @@ local function coordinateAim(vehicle: Model, cfg: any, target: Vector3): Vehicle
 			toVec(target),
 			cfg.Targeting.HighArc
 		)
-		if not reachable or not direction then
-			return nil
+		result = if reachable and direction
+			then VehicleWeapon.clamp(true, cfg.Mount, toVec(root.CFrame:VectorToObjectSpace(fromVec(direction))))
+			else nil
+		shortShot = allowShortShot == true and (not result or result.Clamped)
+		if shortShot then
+			local adjusted = Projectile.chargeAtPitch(
+				cfg.Projectile.Gravity,
+				toVec(origin),
+				toVec(target),
+				cfg.Targeting.ShortShotPitch,
+				cfg.Projectile.Speed
+			)
+			result = if adjusted
+				then VehicleWeapon.clamp(true, cfg.Mount, toVec(root.CFrame:VectorToObjectSpace(fromVec(adjusted))))
+				else nil
 		end
-		result = VehicleWeapon.clamp(true, cfg.Mount, toVec(root.CFrame:VectorToObjectSpace(fromVec(direction))))
 		if not result or result.Clamped then
 			return nil
 		end
@@ -525,7 +536,7 @@ local function coordinateAim(vehicle: Model, cfg: any, target: Vector3): Vehicle
 			VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(cfg.Mount, result.Dir)))
 		)
 	end
-	return result
+	return result, shortShot
 end
 
 local function onFire(
@@ -535,10 +546,11 @@ local function onFire(
 	clientTime: number,
 	seq: number,
 	mode: string?,
-	first: number?,
+	first: any,
 	second: number?,
 	height: number?,
-	fromQueue: boolean?
+	fromQueue: boolean?,
+	viewOrigin: Vector3?
 )
 	-- ① 접속 중·record
 	if player.Parent ~= Players then
@@ -616,6 +628,13 @@ local function onFire(
 	-- ⑥ WeaponRules.tryFire(간격·탄창·재장전). 실패해도 시간 경과(재장전 완료)는 반영한다.
 	local wcfg = weaponCfg(weaponId)
 	local targeting = wcfg.Targeting
+	local prep = services.VehiclePreparationService
+	local launchProfile = if prep then prep.profile(vehicle) else nil
+	if prep and not prep.canFire(vehicle) then
+		vehicleRecord.Dirty = true
+		reject(player, "LauncherNotReady", now)
+		return
+	end
 	local target: Vector3? = nil
 	local homingTarget: Model? = nil
 	if mode ~= nil and mode ~= "Direct" then
@@ -629,20 +648,21 @@ local function onFire(
 			reject(player, "UnsupportedMode", now)
 			return
 		end
-		target, homingTarget = targetOf(mode, first, second, height)
+		if mode == "Pointer" then
+			if not targeting.HighArc and launchProfile == nil then
+				reject(player, "UnsupportedMode", now)
+				return
+			end
+			target = first
+		else
+			target, homingTarget = targetOf(mode, first, second, height)
+		end
 		if target == nil or (target - primary.Position).Magnitude > targeting.Range then
 			reject(player, "InvalidTarget", now)
 			return
 		end
 	end
-	local prep = services.VehiclePreparationService
-	if prep and not prep.canFire(vehicle) then
-		vehicleRecord.Dirty = true
-		reject(player, "LauncherNotReady", now)
-		return
-	end
-	local launchProfile = if prep then prep.profile(vehicle) else nil
-	if launchProfile and launchProfile.Mode == "Vertical" and not target then
+	if launchProfile and not target and targeting then
 		local params = RaycastParams.new()
 		params.FilterType = Enum.RaycastFilterType.Exclude
 		params.FilterDescendantsInstances = { vehicle, operator.Character }
@@ -650,11 +670,28 @@ local function onFire(
 		local hit = workspace:Raycast(primary.Position, offset, params)
 		target = if hit then hit.Position else primary.Position + offset
 	end
-	if target and mode == "Coordinate" and launchProfile and launchProfile.Mode == "Angled" then
-		local offset = primary.CFrame:VectorToObjectSpace(target - primary.Position)
-		if not Preparation.facing(offset.X, offset.Z, Config.FirePreparation.FacingTolerance) then
-			reject(player, "FaceTarget", now)
+	if target and mode == "Coordinate" and not fromQueue then
+		local prepConfig = Config.FirePreparation
+		local angled = launchProfile and launchProfile.Mode == "Angled"
+		local info = (VehiclesData.Info :: any)[vehicleRecord.Id]
+		local needsAim = angled or targeting.HighArc or (info and info.Class == "Air")
+		local origin = viewOrigin or primary.Position
+		if
+			needsAim
+			and (
+				(origin - primary.Position).Magnitude > prepConfig.MaxAimCameraOffset
+				or not Preparation.inView(unit, toVec(target - origin), prepConfig.FacingTolerance)
+			)
+		then
+			reject(player, "CenterTarget", now)
 			return
+		end
+		if angled then
+			local offset = primary.CFrame:VectorToObjectSpace(target - primary.Position)
+			if not Preparation.facing(offset.X, offset.Z, prepConfig.FacingTolerance) then
+				reject(player, "FaceTarget", now)
+				return
+			end
 		end
 	end
 	if mode == "Coordinate" and targeting and targeting.HighArc and target and not fromQueue then
@@ -697,16 +734,23 @@ local function onFire(
 		else toVec(bodyFrame:VectorToObjectSpace(fromVec(unit)))
 	local turret = isTurretWeapon(weaponId)
 	local aim = VehicleWeapon.clamp(turret, wcfg.Mount, localDirection)
+	local shortShot = false
 	if target and targeting and targeting.HighArc then
-		aim = coordinateAim(vehicle, wcfg, target)
+		local targetAim, limitedCharge = coordinateAim(vehicle, wcfg, target, mode == "Pointer")
+		aim = targetAim
+		shortShot = limitedCharge == true
 	end
 	if aim == nil then
 		vehicleRecord.Slots[slot] = settledBefore
-		reject(player, REJECT_BAD_DIRECTION, now)
+		reject(player, if target ~= nil then "OutOfRange" else REJECT_BAD_DIRECTION, now)
 		return
 	end
 
-	if turret then
+	if launchProfile then
+		local angles = Config.FirePreparation
+		local pitch = if launchProfile.Mode == "Vertical" then angles.VerticalPitch else angles.AngledPitch
+		aim = { Dir = VehicleWeapon.dirOf(0, pitch), Yaw = 0, Pitch = pitch, Clamped = false }
+	elseif turret then
 		aim = turnTurret(vehicle, vehicleRecord, wcfg.Mount, aim, now)
 	end
 
@@ -728,12 +772,20 @@ local function onFire(
 	local spread = Ballistics.currentSpread(wcfg, WeaponRules.currentBloom(wcfg, settledBefore, now), false)
 	local shotDir = Ballistics.sampleCone(worldDir, spread, rng:NextNumber(), rng:NextNumber())
 	local targetedLifetime: number? = nil
+	local launchSpeed = wcfg.Projectile.Speed
 	local guidedPosition = if target and targeting and targeting.TurnRate and not homingTarget then target else nil
 	if target ~= nil then
 		local gravity = if homingTarget or guidedPosition then 0 else wcfg.Projectile.Gravity
-		local targeted, reachable =
-			Projectile.launchDirection(wcfg.Projectile.Speed, gravity, toVec(origin), toVec(target), targeting.HighArc)
-		if not reachable or targeted == nil then
+		local targeted
+		if shortShot then
+			local adjusted, charge =
+				Projectile.chargeAtPitch(gravity, toVec(origin), toVec(target), targeting.ShortShotPitch, launchSpeed)
+			targeted = adjusted
+			launchSpeed = charge or launchSpeed
+		else
+			targeted = Projectile.launchDirection(launchSpeed, gravity, toVec(origin), toVec(target), targeting.HighArc)
+		end
+		if targeted == nil then
 			vehicleRecord.Slots[slot] = settledBefore
 			vehicleRecord.Dirty = true
 			reject(player, "OutOfRange", now)
@@ -743,8 +795,7 @@ local function onFire(
 		if homingTarget or guidedPosition then
 			targetedLifetime = targeting.Lifetime
 		else
-			local flight =
-				Projectile.timeToTarget(wcfg.Projectile.Speed, gravity, toVec(origin), toVec(target), targeted)
+			local flight = Projectile.timeToTarget(launchSpeed, gravity, toVec(origin), toVec(target), targeted)
 			if flight == nil or flight <= 0 or flight > targeting.Lifetime then
 				vehicleRecord.Slots[slot] = settledBefore
 				vehicleRecord.Dirty = true
@@ -754,16 +805,20 @@ local function onFire(
 			targetedLifetime = flight
 		end
 	end
-	if launchProfile and launchProfile.Mode == "Vertical" then
-		shotDir = toVec(primary.CFrame.UpVector)
+	if launchProfile then
+		shotDir = worldDir
 	end
 
 	-- ⑨ 투사체 spawn(실패하면 ⑥ 의 소비를 되돌리고 그 코드로 거절)
-	local spec = VehicleWeapon.projectileSpec(wcfg, toVec(origin), shotDir)
+	local inheritedVelocity = if release == "Drop" then toVec(primary.AssemblyLinearVelocity) else nil
+	local spec = VehicleWeapon.projectileSpec(wcfg, toVec(origin), shotDir, inheritedVelocity)
 	if spec == nil then
 		vehicleRecord.Slots[slot] = settledBefore
 		reject(player, REJECT_BAD_DIRECTION, now)
 		return
+	end
+	if shortShot then
+		spec.Velocity = toVec(fromVec(shotDir) * launchSpeed)
 	end
 	local pelletVelocities: { Vector3 }? = nil
 	if weaponId == Config.Mod.WeaponMount.Allowed.Wpn_Shotgun_T1 then
@@ -779,16 +834,16 @@ local function onFire(
 		WeaponId = weaponId,
 		Kind = wcfg.Kind,
 		Origin = origin,
-		Velocity = if release == "Drop"
-			then fromVec(spec.Velocity) + primary.AssemblyLinearVelocity
-			else fromVec(spec.Velocity),
+		Velocity = fromVec(spec.Velocity),
 		Gravity = if homingTarget or guidedPosition then 0 else spec.Gravity,
 		Lifetime = targetedLifetime or spec.Lifetime,
 		MaxRange = if target then targeting.PathRange else spec.MaxRange,
-		ServerVisual = target ~= nil or release == "Drop",
+		ServerVisual = target ~= nil or launchProfile ~= nil or release == "Drop",
 		HomingTarget = homingTarget,
 		HomingPosition = guidedPosition,
 		HomingTurnRate = if homingTarget or guidedPosition then targeting.TurnRate else nil,
+		LaunchPath = if launchProfile then launchProfile.Path else nil,
+		VerticalLaunch = if launchProfile then launchProfile.Mode == "Vertical" else nil,
 		Explosion = spec.Explosion,
 		IgnoreInstances = ignore,
 		FireSeq = seq,
@@ -1004,29 +1059,37 @@ function VehicleWeaponService.Init(ctx: Context)
 	tickElapsed = 0
 	local slotMax = maxSlotCount()
 	-- 내부 자동 발사 표시를 RemoteEvent의 추가 인자로 위조할 수 없게 인자를 제한한다.
-	janitor:Add(Net.onServerEvent(Names.Remote.VehicleFire, function(player, slot, direction, time, seq, mode, x, z, y)
-		onFire(player, slot, direction, time, seq, mode, x, z, y)
-	end, function(...: any): boolean
-		local slot, direction, clientTime, seq, mode, first, second, height = ...
-		return Validate.integer(slot, 1, slotMax)
-			and Validate.vector3(direction)
-			and Validate.finite(clientTime)
-			and Validate.integer(seq, 1)
-			and (
-				mode == nil
-				or mode == "Direct"
-				or (mode == "Radar" and Validate.integer(first))
-				or (
-					mode == "Coordinate"
-					and Validate.integer(first, 0, Config.Radar.GridScale - 1)
-					and Validate.integer(second, 0, Config.Radar.GridScale - 1)
+	janitor:Add(
+		Net.onServerEvent(
+			Names.Remote.VehicleFire,
+			function(player, slot, direction, time, seq, mode, x, z, y, viewOrigin)
+				onFire(player, slot, direction, time, seq, mode, x, z, y, nil, viewOrigin)
+			end,
+			function(...: any): boolean
+				local slot, direction, clientTime, seq, mode, first, second, height, viewOrigin = ...
+				return Validate.integer(slot, 1, slotMax)
+					and Validate.vector3(direction)
+					and Validate.finite(clientTime)
+					and Validate.integer(seq, 1)
 					and (
-						height == nil
-						or Validate.integer(height, Config.ClanCoordination.MinY, Config.ClanCoordination.MaxY)
+						mode == nil
+						or mode == "Direct"
+						or (mode == "Pointer" and Validate.vector3(first))
+						or (mode == "Radar" and Validate.integer(first))
+						or (
+							mode == "Coordinate"
+							and (viewOrigin == nil or Validate.vector3(viewOrigin))
+							and Validate.integer(first, 0, Config.Radar.GridScale - 1)
+							and Validate.integer(second, 0, Config.Radar.GridScale - 1)
+							and (
+								height == nil
+								or Validate.integer(height, Config.ClanCoordination.MinY, Config.ClanCoordination.MaxY)
+							)
+						)
 					)
-				)
-			)
-	end))
+			end
+		)
+	)
 	janitor:Add(Net.onServerEvent(Names.Remote.VehicleReload, onReload, function(...: any): boolean
 		local slot = ...
 		return Validate.integer(slot, 1, slotMax)

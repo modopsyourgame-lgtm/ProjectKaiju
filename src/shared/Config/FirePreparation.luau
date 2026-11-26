@@ -5,7 +5,25 @@ return {
 	DeploySeconds = 3, -- 임시값 (초)
 	RetractSeconds = 3, -- 임시값 (초)
 	MaxDeploySpeed = 2, -- 임시값 (studs/초)
-	FacingTolerance = 12, -- 임시값 (도): 경사 발사차량의 차체 앞 방향
+	FacingTolerance = 15, -- 고정값(사양): 경사 발사차량의 차체 앞 방향과 화면 중앙 기준
+	MaxAimCameraOffset = 240, -- 임시값 (studs): 차량에서 조준 카메라까지 허용 거리
+	VerticalPitch = 90, -- 고정값(사양)
+	AngledPitch = 45, -- 고정값(사양)
+	LaunchPaths = {
+		Cruise = {
+			BoostHeight = 50, -- 임시값 (studs)
+			Clearance = 45, -- 임시값 (studs)
+			ProbeAhead = 105, -- 임시값 (studs)
+			TerminalDistance = 190, -- 임시값 (studs)
+		},
+		Ballistic = {
+			BoostFraction = 0.15, -- 임시값 (비율)
+			ArcHeightFraction = 0.36, -- 임시값 (비율)
+			MinArcHeight = 70, -- 임시값 (studs)
+			MaxArcHeight = 550, -- 임시값 (studs)
+			DurationFactor = 1.35, -- 임시값 (비율)
+		},
+	},
 	AimTolerance = 0.5, -- 임시값 (도)
 	QueueTimeout = 25, -- 임시값 (초)
 	NoticeSeconds = 3, -- 임시값 (초)
@@ -13,13 +31,13 @@ return {
 		Eq_Launcher_10 = { Launcher = { "p006" }, Pitch = 90 }, -- 고정값: Studio에서 발사관 묶음 확인. 차체/바퀴 제외
 	},
 	Vehicles = {
-		Mil_MissileLauncher_T1 = { Mode = "Vertical", Outriggers = true }, -- 기본 S-400 외형
-		Eq_Launcher_01 = { Mode = "Angled", Outriggers = false }, -- BM-13: 발사 레일 각도 변경
-		Eq_Launcher_02 = { Mode = "Angled", Outriggers = false }, -- BM-21: 발사관 묶음 각도 변경
-		Eq_Launcher_06 = { Mode = "Angled", Outriggers = true }, -- BM-30: 지지대가 확인된 모델만 이동
-		Eq_Launcher_07 = { Mode = "Angled", Outriggers = true }, -- Patriot
-		Eq_Launcher_08 = { Mode = "Angled", Outriggers = false }, -- HIMARS: 별도 다리를 만들지 않는다
-		Eq_Launcher_10 = { Mode = "Vertical", Outriggers = true }, -- S-400
+		Mil_MissileLauncher_T1 = { Mode = "Vertical", Path = "Cruise", Outriggers = true }, -- 기본 S-400 외형
+		Eq_Launcher_01 = { Mode = "Angled", Path = "Ballistic", Outriggers = false }, -- BM-13: 발사 레일 각도 변경
+		Eq_Launcher_02 = { Mode = "Angled", Path = "Ballistic", Outriggers = false }, -- BM-21: 발사관 묶음 각도 변경
+		Eq_Launcher_06 = { Mode = "Angled", Path = "Ballistic", Outriggers = true }, -- BM-30: 지지대가 확인된 모델만 이동
+		Eq_Launcher_07 = { Mode = "Angled", Path = "Cruise", Outriggers = true }, -- Patriot
+		Eq_Launcher_08 = { Mode = "Angled", Path = "Ballistic", Outriggers = false }, -- HIMARS: 별도 다리를 만들지 않는다
+		Eq_Launcher_10 = { Mode = "Vertical", Path = "Cruise", Outriggers = true }, -- S-400
 	},
 	Ui = {
 		TouchWidth = 64, -- 임시값
@@ -45,6 +63,7 @@ return {
 		Retracting = "발사대 접는 중",
 		Holding = "H 계속 누르기",
 		FaceTarget = "차체를 목표 좌표 방향으로 돌리세요",
+		CenterTarget = "목표를 화면 중앙 ±15° 안에 맞추세요",
 		LauncherNotReady = "H를 길게 눌러 발사 준비를 하세요",
 		Moving = "정지한 뒤 발사 준비를 하세요",
 		AutoAim = "좌표 자동 조준 중",

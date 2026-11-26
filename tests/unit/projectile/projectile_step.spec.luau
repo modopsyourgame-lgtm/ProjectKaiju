@@ -37,6 +37,46 @@ return function(t)
 		return math.sqrt((a.x - b.x) ^ 2 + (a.y - b.y) ^ 2 + (a.z - b.z) ^ 2)
 	end
 
+	t.test("탄도 미사일은 발사대 방향으로 상승하고 목표에 가파르게 떨어진다", function()
+		local config = t.load("shared/Config/FirePreparation").LaunchPaths.Ballistic
+		local origin, target = { x = 0, y = 0, z = 0 }, { x = 0, y = 0, z = -500 }
+		local upward = { x = 0, y = 1, z = 0 }
+		local function at(time)
+			return Projectile.loftedPosition(origin, upward, target, 500, time, config)
+		end
+		expect(at(0)).toEqual(origin)
+		expect(at(1)).toEqual(target)
+		expect(at(0.5).y).toBeGreaterThan(100)
+		expect(at(0.01).y).toBeGreaterThan(math.abs(at(0.01).z))
+		expect(at(0.99).y).toBeGreaterThan(math.abs(at(0.99).z - target.z))
+	end)
+
+	t.test("폭탄 예상 착탄은 기체 전진 속도, 중력, 첫 지면 접촉을 반영한다", function()
+		local VehicleWeapon = t.load("shared/Logic/VehicleWeapon")
+		local cfg = { Projectile = { Speed = 30, Gravity = 100, Lifetime = 6, MaxRange = 1300 } }
+		local spec = VehicleWeapon.projectileSpec(
+			cfg,
+			{ x = 0, y = 80, z = 0 },
+			{ x = 0, y = -1, z = 0 },
+			{ x = 120, y = 0, z = 0 }
+		)
+		local function ground(start, finish)
+			if finish.y > 0 then
+				return nil
+			end
+			local fraction = start.y / (start.y - finish.y)
+			return { x = start.x + (finish.x - start.x) * fraction, y = 0, z = 0 }
+		end
+		local hit = Projectile.firstContact(spec, MAX_STEP, ground)
+		expect(hit.y).toBe(0)
+		expect(near(hit.x, 120, 1e-6)).toBe(true)
+		spec.MaxRange = 10
+		expect(Projectile.firstContact(spec, MAX_STEP, ground)).toBeNil()
+		spec.MaxRange = 1300
+		spec.Lifetime = 0.25
+		expect(Projectile.firstContact(spec, MAX_STEP, ground)).toBeNil()
+	end)
+
 	t.describe("궤적: 위치(t) = 원점 + 속도 × t + ½(0, -중력, 0)t²", function()
 		t.test("중력 0 이면 직진한다(t 초 뒤 = 원점 + 속도 × t)", function()
 			local spec = specOf()

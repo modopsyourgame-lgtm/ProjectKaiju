@@ -74,7 +74,13 @@ return {
 	},
 
 	VWpn_Artillery_T1 = {
-		Targeting = { Range = 1200, Lifetime = 13, PathRange = 1900, HighArc = true }, -- 임시값 (studs, 초, 도/초)
+		Targeting = {
+			Range = 1200, -- 임시값 (studs)
+			Lifetime = 13, -- 임시값 (초)
+			PathRange = 1900, -- 임시값 (studs)
+			HighArc = true,
+			ShortShotPitch = 50, -- 임시값 (도): 가까운 직접 조준의 장약 계산 각도
+		},
 		FireMode = "Semi",
 		Kind = "Heavy",
 		RoundsPerMinute = 12, -- 임시값
@@ -289,6 +295,7 @@ return {
 		VisualColor = { 215, 215, 220 }, -- 임시값
 	},
 	VWpn_RocketPod_T1 = {
+		Targeting = { Range = 800, Lifetime = 4, PathRange = 800 }, -- 임시값 (studs, 초): 좌표 사격만
 		FireMode = "Auto",
 		RoundsPerMinute = 100, -- 임시값 (0.6초 간격)
 		MagazineSize = 14, -- 임시값

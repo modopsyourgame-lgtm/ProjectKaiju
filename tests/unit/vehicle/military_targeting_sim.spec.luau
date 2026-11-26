@@ -51,6 +51,20 @@ return function(t)
 		return world, radar, awards, driven, human, snapshot
 	end
 
+	t.test("자주포 직접 조준은 가까운 지점에도 필요한 장약으로 정확히 도착한다", function()
+		local world, _, _, driven = scene()
+		local artillery = driven("Mil_Artillery_T1", 0, 22, 0)
+		world.advance(1)
+		local target = V.new(0, 22, -120)
+		world.fireEvent(artillery.Player, "VehicleFire", 1, forward, world.serverTime, 1, "Pointer", target)
+		local shot = world.firedTo(artillery.Player, "ProjectileSpawned")[1].args[1]
+		local expected = shot.Origin
+			+ shot.Velocity * shot.Lifetime
+			+ V.new(0, -shot.Gravity * shot.Lifetime ^ 2 / 2, 0)
+		expect((expected - target).Magnitude).toBeNear(0, 1e-4)
+		expect(shot.Velocity.Magnitude).toBeLessThan(world.Config.VehicleWeapons.VWpn_Artillery_T1.Projectile.Speed)
+	end)
+
 	t.test("지상과 항공 레이더는 괴수만 포착하고 포인트와 락온을 갱신한다", function()
 		local world, radar, awards, driven, human, snapshot = scene()
 		local ground = driven("Mil_RadarTruck_T1", 0, 22, 0)

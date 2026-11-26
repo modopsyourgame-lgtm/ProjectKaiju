@@ -238,7 +238,7 @@ function VehicleWeapon.muzzleLocal(mount: Mount, localDir: Vec3): Vec3
 end
 
 -- 투사체 정의(머리말). 반환 Logic/Projectile.Spec 모양의 표 또는 nil
-function VehicleWeapon.projectileSpec(wcfg: any, origin: Vec3, dir: Vec3): any?
+function VehicleWeapon.projectileSpec(wcfg: any, origin: Vec3, dir: Vec3, inheritedVelocity: Vec3?): any?
 	if type(wcfg) ~= "table" or type(wcfg.Projectile) ~= "table" then
 		error("VehicleWeapon.projectileSpec: 무기 설정에 Projectile 표가 없다")
 	end
@@ -251,9 +251,15 @@ function VehicleWeapon.projectileSpec(wcfg: any, origin: Vec3, dir: Vec3): any?
 	end
 	local p = wcfg.Projectile
 	local speed = p.Speed
+	local velocity = { x = dir.x / length * speed, y = dir.y / length * speed, z = dir.z / length * speed }
+	if inheritedVelocity ~= nil then
+		velocity.x += inheritedVelocity.x
+		velocity.y += inheritedVelocity.y
+		velocity.z += inheritedVelocity.z
+	end
 	return {
 		Origin = { x = origin.x, y = origin.y, z = origin.z },
-		Velocity = { x = dir.x / length * speed, y = dir.y / length * speed, z = dir.z / length * speed },
+		Velocity = velocity,
 		Gravity = p.Gravity,
 		Lifetime = p.Lifetime,
 		MaxRange = p.MaxRange,

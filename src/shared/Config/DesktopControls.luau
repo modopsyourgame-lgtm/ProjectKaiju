@@ -13,6 +13,10 @@ return {
 	CameraMinDistance = 22, -- 임시값 (studs)
 	CameraHeightRatio = 0.2, -- 임시값
 	ScopeFov = 24, -- 임시값 (도)
+	AircraftScopeFov = 42, -- 임시값 (도)
+	ScopeArm = 26, -- 임시값 (px)
+	ScopeGap = 3, -- 임시값 (px)
 	ScopeKey = "LeftShift",
+	ScopeAlternateKey = "RightShift",
 	CursorKey = "LeftAlt",
 }

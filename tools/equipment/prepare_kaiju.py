@@ -9,7 +9,7 @@ import bpy
 from mathutils import Vector
 
 ROOT = Path("assets_raw/meshy/kaiju").resolve()
-NAME = re.compile(r"^(Body|Head|(Leg|Arm|Wing)_[LR]\d*|(Tail|Tendril|Ring|Cloth)_\d+)$")
+NAME = re.compile(r"^(Body|Neck|Head|Jaw|(Leg|Arm|Wing)_[LR]\d*(_\d+)?|(Tail|Tendril|Ring|Cloth)_\d+)$")
 
 
 def bounds(objects):

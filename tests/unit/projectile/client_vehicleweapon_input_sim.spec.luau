@@ -35,7 +35,14 @@ return function(t)
 			projectile = true,
 			screen = o.screen or { 1280, 720 },
 			touchOnly = o.touchOnly,
-			config = o.config,
+			config = function(config)
+				if not o.withPreparation then
+					config.FirePreparation.Vehicles[LAUNCHER_ID] = nil
+				end
+				if o.config then
+					o.config(config)
+				end
+			end,
 		})
 		world.player.UserId = 7
 		world.addLocalHuman({ faction = "Military", position = Vector3.new(0, 4, 0) })
@@ -89,6 +96,23 @@ return function(t)
 		world.mouse1Down()
 		world.mouse1Up()
 	end
+
+	t.test(
+		"준비 전에는 발사 요청이 없고 준비 후에도 로컬 직진 탄은 만들지 않는다",
+		function()
+			local world = newWorld({ withProjectile = true, withPreparation = true })
+			local launcher = board(world, LAUNCHER_ID)
+			world.step(EQUIP_WAIT)
+			click(world)
+			expect(#fires(world)).toBe(0)
+			launcher:SetAttribute("DeploymentState", "Deployed")
+			click(world)
+			expect(#fires(world)).toBe(1)
+			expect(fires(world)[1].args[5]).toBe("Pointer")
+			expect(world.controllers.ProjectileController.getLiveCount()).toBe(0)
+			noProblems(world)
+		end
+	)
 
 	t.describe("활성 조건: 운전석 + 무기 있는 차량일 때만", function()
 		t.test(

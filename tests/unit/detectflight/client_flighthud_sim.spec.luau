@@ -172,7 +172,7 @@ return function(t)
 				local text = element(world, "Hint").Text
 				expect(text).toBe(
 					string.format(
-						Strings.HintPc,
+						Strings.HintCursorPc,
 						Strings.KeyNames[FlightConfig.Keys.Toggle] or FlightConfig.Keys.Toggle,
 						Strings.KeyNames[FlightConfig.Keys.Ascend] or FlightConfig.Keys.Ascend,
 						Strings.KeyNames[FlightConfig.Keys.Descend] or FlightConfig.Keys.Descend

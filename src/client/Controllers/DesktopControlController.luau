@@ -26,11 +26,13 @@ function Controller.Init(ctx: { Config: any })
 	local previousMouse = Input.MouseBehavior
 	local previousIcon = Input.MouseIconEnabled
 	local yaw, pitch, distance = 0, 0, 0
+	local cursorWasFree = false
 	local fovCamera: Camera? = nil
 	local fov: number? = nil
 	local function restoreScope()
 		if fovCamera and fov then
 			fovCamera.FieldOfView = fov
+			player:SetAttribute(Names.Attr.DesktopScoped, nil)
 		end
 		fovCamera, fov = nil, nil
 	end
@@ -42,6 +44,7 @@ function Controller.Init(ctx: { Config: any })
 			Input.MouseBehavior, Input.MouseIconEnabled = previousMouse, previousIcon
 		end
 		camera, body, previousType = nil, nil, nil
+		cursorWasFree = false
 	end
 	reset = function()
 		RunService:UnbindFromRenderStep("DesktopCombatCamera")
@@ -59,13 +62,23 @@ function Controller.Init(ctx: { Config: any })
 			or player:GetAttribute(Names.Attr.DevToolsInputActive) == true
 			or Input:IsKeyDown(Enum.KeyCode[cfg.CursorKey])
 		local vehicle: Instance? = if human then human.SeatPart else nil
+		local seated = vehicle ~= nil
 		local driver = vehicle and vehicle:GetAttribute(Names.Attr.VehicleSeatRole) == "Driver"
 		while vehicle and vehicle ~= workspace and not vehicle:GetAttribute(Names.Attr.VehicleId) do
 			vehicle = vehicle.Parent
 		end
 		local id = if vehicle then vehicle:GetAttribute(Names.Attr.VehicleId) else nil
 		local info = if type(id) == "string" then Vehicles.Info[id] else nil
-		local fighter = driver and info and cfg.FighterKeys and (info.EquipmentBase or id) == Names.Item.Mil_Fighter_T1
+		local fighter = driver
+			and info
+			and cfg.FighterKeys
+			and ctx.Config.Aircraft.Fighter.Bases[info.EquipmentBase or id] == true
+		local cursor = ctx.Config.Monster.Flight.CursorRelease
+		local monsterId = if character then character:GetAttribute(Names.Attr.MonsterId) else nil
+		local freeCursor = not driver
+			and type(monsterId) == "string"
+			and cursor.Monsters[monsterId]
+			and (Input:IsKeyDown(Enum.KeyCode[cursor.Key]) or Input:IsKeyDown(Enum.KeyCode[cursor.AlternateKey]))
 		local flying = fighter
 			or cfg.MouseFlight
 				and ((driver and info and info.FlightModel == "FixedWing") or (character and character:GetAttribute(
@@ -97,15 +110,20 @@ function Controller.Init(ctx: { Config: any })
 				end
 				distance = math.max(cfg.CameraMinDistance, size.Magnitude * cfg.CameraDistanceRatio)
 			end
-			local orbiting = not fighter or Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-			Input.MouseBehavior = if orbiting then Enum.MouseBehavior.LockCenter else previousMouse
-			Input.MouseIconEnabled = not orbiting and previousIcon
-			if orbiting then
+			local orbiting = not freeCursor
+				and (not fighter or Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2))
+			Input.MouseBehavior = if freeCursor
+				then Enum.MouseBehavior.Default
+				elseif orbiting then Enum.MouseBehavior.LockCenter
+				else previousMouse
+			Input.MouseIconEnabled = freeCursor == true or (not orbiting and previousIcon)
+			if orbiting and not cursorWasFree then
 				local delta = Input:GetMouseDelta()
 				yaw, pitch = Flight.orbit(yaw, pitch, delta.X, delta.Y, cfg.Sensitivity, cfg.PitchLimit)
-			else
+			elseif fighter and not orbiting then
 				yaw, pitch = 0, 0
 			end
+			cursorWasFree = freeCursor == true
 			local heading, elevation = yaw, pitch
 			if fighter then
 				local look = root.CFrame.LookVector
@@ -125,20 +143,25 @@ function Controller.Init(ctx: { Config: any })
 			current.CFrame = CFrame.new(follow) * rotation
 			current.Focus = CFrame.new(target)
 		end
-		local scope = not blocked
-			and human
-			and human.Health > 0
-			and driver
-			and info
-			and info.Class == "Ground"
-			and info.TurretPart ~= nil
-			and Input:IsKeyDown(Enum.KeyCode[cfg.ScopeKey])
+		local held = if character then character:GetAttribute(Names.Attr.EquippedWeapon) else nil
+		local armed = driver
+			and vehicle
+			and ((info and info.Weapons ~= nil) or vehicle:GetAttribute(Names.Attr.MountedWeapon) ~= nil)
+		local aircraft = armed and info and info.Class == "Air"
+		local gun = not seated and type(held) == "string" and ctx.Config.Weapons[held] ~= nil
+		local aimPressed = if aircraft
+			then Input:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+			else Input:IsKeyDown(Enum.KeyCode[cfg.ScopeKey]) or Input:IsKeyDown(
+				Enum.KeyCode[cfg.ScopeAlternateKey]
+			)
+		local scope = not blocked and human and human.Health > 0 and (armed or gun) and aimPressed
 		if scope and current then
 			if fovCamera ~= current then
 				restoreScope()
 				fovCamera, fov = current, current.FieldOfView
+				player:SetAttribute(Names.Attr.DesktopScoped, true)
 			end
-			current.FieldOfView = cfg.ScopeFov
+			current.FieldOfView = math.min(fov :: number, if aircraft then cfg.AircraftScopeFov else cfg.ScopeFov)
 		else
 			restoreScope()
 		end

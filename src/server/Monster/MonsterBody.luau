@@ -12,16 +12,36 @@ local Config = require(Shared:WaitForChild("Config"))
 local ModelFactory = require(Shared:WaitForChild("ModelFactory"))
 local Names = require(Shared:WaitForChild("Names"))
 local MonsterStats = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterStats"))
+local Rig = require(Shared:WaitForChild("Logic"):WaitForChild("KaijuRig"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 
-local function connectSegments(model: Model, root: BasePart)
-	if model:GetAttribute("IsPlaceholder") ~= false then
+local function segmentPivot(root: BasePart, parent: BasePart, part: BasePart): CFrame
+	if part.PivotOffset ~= CFrame.identity then
+		return CFrame.new(part:GetPivot().Position) * root.CFrame.Rotation
+	end
+	if parent == root then
+		return root.CFrame
+	end
+	local offset = part.CFrame:PointToObjectSpace(parent.Position)
+	local reach = part.Size * Config.KaijuAbilities.Animation.HingeInset
+	local localPivot = Vector3.new(
+		math.clamp(offset.X, -reach.X, reach.X),
+		math.clamp(offset.Y, -reach.Y, reach.Y),
+		math.clamp(offset.Z, -reach.Z, reach.Z)
+	)
+	return CFrame.new(part.CFrame:PointToWorldSpace(localPivot)) * root.CFrame.Rotation
+end
+
+local function connectSegments(model: Model, root: BasePart, body: BasePart?)
+	if model:GetAttribute("IsPlaceholder") ~= false or body == nil or body == root then
 		return
 	end
-	local segments = {}
+	local segments: { [BasePart]: boolean } = {}
+	local byName: { [string]: BasePart } = {}
 	for _, part in model:GetDescendants() do
 		if part:IsA("BasePart") and part ~= root then
 			segments[part] = true
+			byName[part.Name] = part
 		end
 	end
 	for _, joint in model:GetDescendants() do
@@ -31,21 +51,25 @@ local function connectSegments(model: Model, root: BasePart)
 			end
 		end
 	end
-	for _, part in model:GetDescendants() do
-		if part:IsA("BasePart") and part ~= root then
-			if segments[part] then
-				local joint = Instance.new("Motor6D")
-				joint.Name = "KaijuSegment"
-				joint.Part0, joint.Part1 = root, part
-				joint.C0 = root.CFrame:ToObjectSpace(part:GetPivot())
-				joint.C1 = part.PivotOffset
-				joint.Parent = part
-			else
-				local weld = Instance.new("WeldConstraint")
-				weld.Part0, weld.Part1 = root, part
-				weld.Parent = part
-			end
+	for part in segments do
+		local kind = Rig.segment(part.Name)
+		if part ~= body and not kind then
+			local weld = Instance.new("WeldConstraint")
+			weld.Part0, weld.Part1 = body, part
+			weld.Parent = part
+			continue
 		end
+		local parentName = Rig.parentName(part.Name)
+		local parent = if part == body then root else (parentName and byName[parentName]) or body
+		local pivot = if part == body or kind == "Ring"
+			then CFrame.new(part:GetPivot().Position) * root.CFrame.Rotation
+			else segmentPivot(root, parent, part)
+		local joint = Instance.new("Motor6D")
+		joint.Name = "KaijuSegment"
+		joint.Part0, joint.Part1 = parent, part
+		joint.C0 = parent.CFrame:ToObjectSpace(pivot)
+		joint.C1 = part.CFrame:ToObjectSpace(pivot)
+		joint.Parent = part
 	end
 end
 
@@ -176,10 +200,14 @@ function MonsterBody.create(monsterId: string, stats: MonsterStats.Stats, info: 
 		if made:GetAttribute("IsPlaceholder") == false then
 			made:SetAttribute(Names.Attr.MonsterBodySize, made:GetExtentsSize())
 		end
+		local namedBody = made:FindFirstChild("Body", true)
+		local body = if namedBody and namedBody:IsA("BasePart")
+			then namedBody
+			else made.PrimaryPart or made:FindFirstChildWhichIsA("BasePart", true)
 		local root = ensureRoot(made)
 		made.PrimaryPart = root
 		configureParts(made, root)
-		connectSegments(made, root)
+		connectSegments(made, root, body)
 		local geometry = MonsterStats.geometry(Config.Monster, MonsterBody.measure(made))
 		configureHumanoid(made, stats, geometry)
 		configureAttributes(made, monsterId, stats, info)

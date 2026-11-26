@@ -54,6 +54,21 @@ return function(t)
 		return list
 	end
 
+	t.test("실제 외형은 몸통에 팔다리를 붙이고 끝 관절은 바로 앞 관절을 따른다", function()
+		local world = newWorld()
+		local source = world.addRealModel("Bio_Land_T1", 4)
+		for i, name in { "Body", "Leg_L1", "Leg_L1_2", "Unassigned_4" } do
+			source:FindFirstChild("RealPart" .. i).Name = name
+		end
+		local model = create(world, "Bio_Land_T1")
+		expect(model).never.toBeNil()
+		local body, leg, calf = model.Body, model.Leg_L1, model.Leg_L1_2
+		expect(body.KaijuSegment.Part0).toBe(model.PrimaryPart)
+		expect(leg.KaijuSegment.Part0).toBe(body)
+		expect(calf.KaijuSegment.Part0).toBe(leg)
+		expect(model.Unassigned_4:FindFirstChildOfClass("WeldConstraint").Part0).toBe(body)
+	end)
+
 	t.describe("create: 몸 구조(루트·Humanoid·태그·Attribute)", function()
 		for _, monsterId in MONSTERS do
 			t.test(

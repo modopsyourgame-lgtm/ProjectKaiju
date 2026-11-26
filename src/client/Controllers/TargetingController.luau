@@ -2,9 +2,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Input = game:GetService("UserInputService")
+local GuiService = game:GetService("GuiService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
+local Vehicles = require(Shared:WaitForChild("EquipmentData")).Vehicles
+local Prepare = require(Shared:WaitForChild("Logic"):WaitForChild("FirePreparation"))
 local Radar = require(Shared:WaitForChild("Logic"):WaitForChild("Radar"))
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 
@@ -39,6 +43,23 @@ local function numberFrom(box: TextBox?): number?
 	return if string.match(value, "^%d%d?%d?$") then tonumber(value) else nil
 end
 
+local function readGrid(): (number?, number?, number?, Vector3?)
+	local x, z = numberFrom(xBox), numberFrom(zBox)
+	local y = if yBox then tonumber(yBox.Text) else nil
+	local wx, wz = Radar.cellCenter(Config.Map.Size, Config.Radar.GridScale, x, z)
+	if
+		wx ~= nil
+		and wz ~= nil
+		and y
+		and y % 1 == 0
+		and y >= Config.ClanCoordination.MinY
+		and y <= Config.ClanCoordination.MaxY
+	then
+		return x, z, y, Vector3.new(wx, y, wz)
+	end
+	return nil, nil, nil, nil
+end
+
 function controller.getShot(id: string): (string, number?, number?, number?)
 	if id ~= weaponId or mode == "Direct" then
 		return "Direct", nil, nil
@@ -50,15 +71,8 @@ function controller.getShot(id: string): (string, number?, number?, number?)
 			end
 		end
 	else
-		local x, z = numberFrom(xBox), numberFrom(zBox)
-		local y = if yBox then tonumber(yBox.Text) else nil
-		if
-			Radar.cellCenter(Config.Map.Size, Config.Radar.GridScale, x, z) ~= nil
-			and y
-			and y % 1 == 0
-			and y >= Config.ClanCoordination.MinY
-			and y <= Config.ClanCoordination.MaxY
-		then
+		local x, z, y, target = readGrid()
+		if target ~= nil then
 			return "Coordinate", x, z, y
 		end
 	end
@@ -90,6 +104,7 @@ end
 
 function controller.Start(ctx: { Controllers: { [string]: any } })
 	janitor:Cleanup()
+	weaponId, mode, selected = nil, "Direct", nil
 	controllers = ctx.Controllers
 	local weapons = controllers.VehicleWeaponController
 	if weapons == nil then
@@ -109,86 +124,96 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 	gui.Enabled = false
 	gui.Parent = parent
 	janitor:Add(gui)
-	local open = Instance.new("TextButton")
-	open.Name = "Open"
-	open.AnchorPoint = Vector2.new(1, 0)
-	open.Position = UDim2.new(1, -cfg.Margin, 0, Config.Radar.Hud.ControlTop)
-	open.Size = UDim2.fromOffset(cfg.Width, cfg.ButtonHeight)
-	open.TextSize = Config.Radar.TextSize
-	open.Parent = gui
-
 	local panel = Instance.new("Frame")
 	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0.5)
-	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.fromOffset(cfg.Width, cfg.ButtonHeight * cfg.Rows + cfg.Gap * (cfg.Rows - 1))
+	panel.Size = UDim2.fromOffset(cfg.InlineWidth, cfg.InlineHeight * 3 + cfg.Gap * 2)
 	panel.BackgroundTransparency = 1
-	panel.Visible = false
 	panel.Parent = gui
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, cfg.Gap)
-	list.Parent = panel
-
-	local function makeButton(id: string, value: string, order: number): TextButton
+	local function row(name: string, value: string, index: number): TextButton
 		local button = Instance.new("TextButton")
-		button.Name = id
+		button.Name = name
 		button.Text = value
 		button.TextSize = Config.Radar.TextSize
 		button.TextTruncate = Enum.TextTruncate.AtEnd
-		button.LayoutOrder = order
-		button.Size = UDim2.new(1, 0, 0, cfg.ButtonHeight)
+		button.Position = UDim2.fromOffset(0, index * (cfg.InlineHeight + cfg.Gap))
+		button.Size = UDim2.new(1, 0, 0, cfg.InlineHeight)
 		button.Parent = panel
 		return button
 	end
-	local direct = makeButton("Direct", text.Direct, 1)
-	local guided = makeButton("Radar", text.Radar, 2)
-	local coordinate = makeButton("Coordinate", text.Coordinate, 3)
-	local target = makeButton("Target", text.NoLock, 4)
-	local inputs = Instance.new("Frame")
-	inputs.Name = "GridInputs"
-	inputs.LayoutOrder = 4
-	inputs.Size = UDim2.new(1, 0, 0, cfg.ButtonHeight)
-	inputs.BackgroundTransparency = 1
-	inputs.Parent = panel
-	local function input(name: string, index: number): TextBox
+	local toggle = row("AimMode", text.Direct, 0)
+	local fire = row("FireCoordinate", text.FireCoordinate, 2)
+	local function input(name: string, value: string, index: number): TextBox
 		local box = Instance.new("TextBox")
 		box.Name = name
 		box.PlaceholderText = name .. " 000"
-		box.Text = ""
+		box.Text = value
 		box.TextSize = Config.Radar.TextSize
 		box.ClearTextOnFocus = false
-		box.Size = UDim2.new(1 / 3, -cfg.Gap, 1, 0)
-		box.Position = UDim2.fromScale(index / 3, 0)
-		box.Parent = inputs
+		box.Size = UDim2.new(1 / 3, -cfg.Gap, 0, cfg.InlineHeight)
+		box.Position = UDim2.new(index / 3, 0, 0, cfg.InlineHeight + cfg.Gap)
+		box.Parent = panel
 		return box
 	end
-	xBox, yBox, zBox = input("X", 0), input("Y", 1), input("Z", 2)
-	yBox.Text = tostring(Config.Map.GroundY)
-	local function choose(value: string)
-		mode = value
-		panel.Visible = value ~= "Direct"
-	end
-	janitor:Add(direct.Activated:Connect(function()
-		choose("Direct")
+	xBox, yBox, zBox = input("X", "", 0), input("Y", "", 1), input("Z", "", 2)
+	local marker = Instance.new("TextLabel")
+	marker.Name = "CoordinateMarker"
+	marker.AutomaticSize = Enum.AutomaticSize.XY
+	marker.AnchorPoint = Vector2.new(0.5, 0.5)
+	marker.Text = text.CoordinateMarker
+	marker.TextSize = cfg.MarkerSize
+	marker.TextStrokeTransparency = 0
+	marker.BackgroundTransparency = 1
+	marker.Visible = false
+	marker.Parent = gui
+	local aligned = false
+	janitor:Add(fire.Activated:Connect(function()
+		if aligned and not GuiService.MenuIsOpen and not player:GetAttribute(Names.Attr.DevToolsInputActive) then
+			mode = "Coordinate"
+			weapons.setFiring(true)
+			weapons.setFiring(false)
+		end
 	end))
-	janitor:Add(guided.Activated:Connect(function()
-		choose("Radar")
+	janitor:Add(toggle.Activated:Connect(function()
+		if mode ~= "Direct" then
+			mode = "Direct"
+		else
+			controller.cycleTarget(1)
+		end
 	end))
-	janitor:Add(coordinate.Activated:Connect(function()
-		choose("Coordinate")
-	end))
-	janitor:Add(open.Activated:Connect(function()
-		panel.Visible = not panel.Visible
-	end))
-	janitor:Add(target.Activated:Connect(function()
+	local function cycleOnTab()
+		local current = weapons.getActiveWeaponId()
+		local weapon = if current then (Config.VehicleWeapons :: any)[current] else nil
+		if
+			not weapon
+			or not weapon.Targeting
+			or not weapon.Targeting.TurnRate
+			or player:GetAttribute(Names.Attr.Faction) ~= Names.Faction.Military
+			or player:GetAttribute(Names.Attr.DevToolsInputActive)
+			or Input:GetFocusedTextBox() ~= nil
+			or GuiService.MenuIsOpen
+			or #lockedContacts() == 0
+		then
+			return false
+		end
+		weaponId = current
 		controller.cycleTarget(1)
-	end))
+		return true
+	end
+	local actions = game:GetService("ContextActionService")
+	local actionName = "CycleGuidedTarget"
+	actions:BindActionAtPriority(actionName, function(_, inputState)
+		if inputState == Enum.UserInputState.Begin and cycleOnTab() then
+			return Enum.ContextActionResult.Sink
+		end
+		return Enum.ContextActionResult.Pass
+	end, false, cfg.CyclePriority, Enum.KeyCode[cfg.CycleKey])
+	janitor:Add(function()
+		actions:UnbindAction(actionName)
+	end)
 	janitor:Add(RunService.RenderStepped:Connect(function()
 		local current = weapons.getActiveWeaponId()
 		if weaponId ~= current then
 			weaponId, mode = current, "Direct"
-			panel.Visible = false
 		end
 		local weapon = if weaponId then (Config.VehicleWeapons :: any)[weaponId] else nil
 		local targeting = if weapon then weapon.Targeting else nil
@@ -196,36 +221,95 @@ function controller.Start(ctx: { Controllers: { [string]: any } })
 		if not gui.Enabled then
 			return
 		end
-		guided.Visible = targeting.TurnRate ~= nil
-		inputs.Visible = mode == "Coordinate"
-		target.Visible = mode == "Radar"
-		if target.Visible then
-			local options = lockedContacts()
-			local active = nil
-			for _, contact in options do
-				if contact.Id == selected then
-					active = contact
-					break
-				end
-			end
-			if active == nil then
-				active = options[1]
-				selected = if active then active.Id else nil
-			end
-			target.Text = if active then string.format(text.Target, active.Name) else text.NoLock
-		end
-		open.Text = (text :: any)[mode]
 		local character = player.Character
 		local human = if character then character:FindFirstChildOfClass("Humanoid") else nil
 		local seat = if human then human.SeatPart else nil
-		local vehicle = if seat then seat.Parent else nil
+		local vehicle: Instance? = if seat then seat.Parent else nil
+		while vehicle ~= nil and not vehicle:GetAttribute(Names.Attr.VehicleId) do
+			vehicle = vehicle.Parent
+		end
+		local prep = if vehicle
+			then (Config.FirePreparation.Vehicles :: any)[vehicle:GetAttribute(Names.Attr.VehicleId)]
+			else nil
+		local _, _, _, target = readGrid()
+		local camera = workspace.CurrentCamera
+		aligned = false
+		marker.Visible = camera ~= nil and target ~= nil
+		if camera and target then
+			local cf = camera.CFrame
+			local delta, direction = target - cf.Position, cf.LookVector
+			local id = if vehicle then vehicle:GetAttribute(Names.Attr.VehicleId) else nil
+			local info = if type(id) == "string" then Vehicles.Info[id] else nil
+			local needsAim = (prep ~= nil and prep.Mode == "Angled")
+				or targeting.HighArc
+				or (info and info.Class == "Air")
+			aligned = not needsAim
+				or Prepare.inView(
+					{ x = direction.X, y = direction.Y, z = direction.Z },
+					{ x = delta.X, y = delta.Y, z = delta.Z },
+					Config.FirePreparation.FacingTolerance
+				)
+			local screen = camera:WorldToViewportPoint(target)
+			local bounds, origin = gui.AbsoluteSize, gui.AbsolutePosition
+			local edge = cfg.MarkerEdge
+			if screen.Z < 0 then
+				screen = Vector3.new(
+					if delta:Dot(cf.RightVector) < 0 then 0 else camera.ViewportSize.X,
+					camera.ViewportSize.Y * 0.5,
+					0
+				)
+			end
+			marker.Position = UDim2.fromOffset(
+				math.clamp(screen.X - origin.X, edge, math.max(edge, bounds.X - edge)),
+				math.clamp(screen.Y - origin.Y, edge, math.max(edge, bounds.Y - edge))
+			)
+			marker.TextColor3 =
+				Color3.fromRGB(table.unpack(if aligned then Config.Radar.TextColor else Config.Radar.WarningColor))
+		end
+		fire.Active = aligned
+		fire.AutoButtonColor = aligned
+		fire.Text = if target == nil or aligned then text.FireCoordinate else Config.FirePreparation.Text.CenterTarget
+		toggle.Text = (text :: any)[mode]
+		if mode == "Radar" then
+			local options = lockedContacts()
+			local contactChoice = options[1]
+			for _, contact in options do
+				if contact.Id == selected then
+					contactChoice = contact
+					break
+				end
+			end
+			selected = if contactChoice then contactChoice.Id else nil
+			toggle.Text = if contactChoice then string.format(text.Target, contactChoice.Name) else text.NoLock
+		end
 		if vehicle and vehicle:GetAttribute("CoordinateFirePending") then
-			open.Text = Config.FirePreparation.Text.AutoAim
+			toggle.Text = Config.FirePreparation.Text.AutoAim
 		end
 		local notice = player:GetAttribute("VehicleFireNotice")
 		if notice and (player:GetAttribute("VehicleFireNoticeUntil") or 0) > workspace:GetServerTimeNow() then
-			open.Text = Config.FirePreparation.Text[notice] or open.Text
+			toggle.Text = Config.FirePreparation.Text[notice] or toggle.Text
 		end
+		local origin = gui.AbsolutePosition
+		local x, y = gui.AbsoluteSize.X - cfg.InlineWidth - cfg.Margin, Config.Radar.Hud.ControlTop
+		for _, name in { "AircraftHud", "ShipHud", "VehicleHud" } do
+			local other = parent:FindFirstChild(name)
+			local status = if other
+					and other:IsA("ScreenGui")
+					and other.Enabled
+				then other:FindFirstChild("Status", true)
+				else nil
+			if status and status:IsA("GuiObject") and status.Visible and status.AbsoluteSize.X > 0 then
+				local left = status.AbsolutePosition.X - origin.X - cfg.InlineWidth - cfg.Margin
+				if left >= cfg.Margin then
+					x, y = left, status.AbsolutePosition.Y - origin.Y
+				end
+				break
+			end
+		end
+		panel.Position = UDim2.fromOffset(
+			x,
+			math.clamp(y, cfg.Margin, math.max(cfg.Margin, gui.AbsoluteSize.Y - panel.AbsoluteSize.Y - cfg.Margin))
+		)
 	end))
 end
 

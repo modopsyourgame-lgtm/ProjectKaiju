@@ -30,6 +30,7 @@ local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("Vehicl
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
 local WeaponRegistry = require(Shared:WaitForChild("EquipmentData")).Rifles
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
+local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Validate = require(Shared:WaitForChild("Util"):WaitForChild("Validate"))
 
@@ -247,7 +248,11 @@ local function adopt(s: State, raw: any): boolean
 	-- 서버가 아직 모르는 내 장착 요청이면(스냅샷이 요청보다 먼저 만들어졌다) 내 선택을 유지한다.
 	local equipped = snap.Equipped
 	local askedAt = s.equipAskedAt
-	if askedAt ~= nil and askedAt > snap.ServerTime and previousEquipped ~= nil and previousEquipped <= #snap.Slots then
+	if
+		askedAt ~= nil
+		and askedAt > snap.ServerTime
+		and (previousEquipped == nil or previousEquipped <= #snap.Slots)
+	then
 		equipped = previousEquipped
 	else
 		s.equipAskedAt = nil
@@ -475,8 +480,7 @@ local function computeAim(s: State, cfg: any): Aim?
 	if camera == nil or character == nil then
 		return nil
 	end
-	local viewport = camera.ViewportSize
-	local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
+	local ray = AimPointer.ray(camera, s.config.DesktopControls, s.mobile)
 	local rayDirection = ray.Direction.Unit
 	local base, kicked = s.recoilBase, s.recoilFrame
 	if camera == s.recoilCamera and base and kicked and camera.CFrame == kicked then
@@ -595,25 +599,32 @@ local function requestReload(s: State)
 	end
 end
 
-local function requestEquip(s: State, index: number)
+local function requestEquip(s: State, index: number, toggle: boolean?)
 	local snapshot = s.snapshot
-	if snapshot == nil or not Validate.integer(index, 1, #snapshot.Slots) or index == s.equipped then
+	if snapshot == nil or not Validate.integer(index, 1, #snapshot.Slots) then
 		return
 	end
-	local now = serverNow()
 	local old = s.equipped
+	if index == old and not toggle then
+		return
+	end
+	local nextSlot = if index == old then nil else index
+	local now = serverNow()
 	if old ~= nil and s.slots[old] ~= nil then
 		s.slots[old] = WeaponRules.cancelReload(s.slots[old]) -- 장전 도중 교체하면 취소
 	end
-	local slot = s.slots[index]
-	local cfg = if slot ~= nil then s.weapons[slot.WeaponId] else nil
-	if slot ~= nil and cfg ~= nil then
-		s.slots[index] = WeaponRules.onEquip(cfg, slot, now)
+	if nextSlot ~= nil then
+		local slot = s.slots[nextSlot]
+		local cfg = if slot ~= nil then s.weapons[slot.WeaponId] else nil
+		if slot ~= nil and cfg ~= nil then
+			s.slots[nextSlot] = WeaponRules.onEquip(cfg, slot, now)
+		end
 	end
-	s.equipped = index
+	s.equipped = nextSlot
+	s.firing = false
 	s.equipAskedAt = now
 	s.dirty = true
-	Net.fireServer(Names.Remote.CombatEquip, index)
+	Net.fireServer(Names.Remote.CombatEquip, nextSlot or 0)
 end
 
 -- 휠·교체 버튼: direction(+1 다음, -1 이전) 방향으로 steps 칸 옮긴 슬롯을 장착한다.
@@ -658,7 +669,7 @@ local function onInputBegan(s: State, input: InputObject, gameProcessed: boolean
 		else
 			local slot = s.keySlots[input.KeyCode]
 			if slot ~= nil then
-				requestEquip(s, slot)
+				requestEquip(s, slot, true)
 			end
 		end
 	end
@@ -809,6 +820,8 @@ local function onHeartbeat(s: State)
 	end
 	if s.dirty or s.animating then
 		render(s, now)
+	elseif s.alive and s.view then
+		s.view:UpdateAim()
 	end
 end
 
@@ -841,7 +854,7 @@ local function setupViews(s: State, playerGui: Instance)
 	end))
 	s.janitor:Add(view.SlotPressed:Connect(function(index: any)
 		if canAct(s, false) and type(index) == "number" then
-			requestEquip(s, index)
+			requestEquip(s, index, true)
 		end
 	end))
 	watchCamera(s)

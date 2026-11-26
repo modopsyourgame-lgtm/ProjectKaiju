@@ -6,6 +6,7 @@ return function(t)
 		function()
 			local world = World.new({
 				controllers = {},
+				aircraft = true,
 				overrides = function(w)
 					return { Config = w.config }
 				end,
@@ -13,6 +14,7 @@ return function(t)
 			local names = world.loadShared("Names")
 			world.player:SetAttribute(names.Attr.Faction, names.Faction.Military)
 			local target = world.loadClient("Controllers/TargetingController")
+			local activeWeapon = names.VehicleWeapon.RocketPod
 			local contacts = {
 				{ Id = 10, Name = "B", Locked = true },
 				{ Id = 2, Name = "A", Locked = true },
@@ -22,7 +24,7 @@ return function(t)
 				Controllers = {
 					VehicleWeaponController = {
 						getActiveWeaponId = function()
-							return names.VehicleWeapon.RocketPod
+							return activeWeapon
 						end,
 					},
 					RadarController = {
@@ -42,6 +44,15 @@ return function(t)
 			target.cycleTarget(-1)
 			t.expect(target.selectedTarget()).toBe(10)
 			t.expect(target.getShot(names.VehicleWeapon.RocketPod)).toBe("Direct")
+			t.expect(world.pressSunk("Tab")).toBe(false)
+			activeWeapon = "VWpn_AirMissile_T1"
+			t.expect(world.pressSunk("Tab")).toBe(true)
+			t.expect(target.selectedTarget()).toBe(2)
+			t.expect(target.getShot(activeWeapon)).toBe("Radar")
+			t.expect(world.pressSunk("Tab")).toBe(true)
+			t.expect(target.selectedTarget()).toBe(10)
+			world.input.focusTextBox({ Name = "Chat" })
+			t.expect(world.pressSunk("Tab")).toBe(false)
 			contacts = {}
 			target.cycleTarget(-1)
 			t.expect(target.selectedTarget()).toBeNil()

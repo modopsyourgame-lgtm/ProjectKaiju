@@ -121,8 +121,8 @@ local function vehicleOf(seat: Instance): Model?
 end
 
 -- 내가 앉은 좌석이 항공기(Data/Vehicles 의 Class "Air")의 것이면 그 정보, 아니면 nil.
-local function seatedAircraft(player: Player): SeatInfo?
-	local character = player.Character
+local function seatedAircraft(s: State): SeatInfo?
+	local character = s.player.Character
 	local humanoid = if character ~= nil then character:FindFirstChildOfClass("Humanoid") else nil
 	local seat: any = if humanoid ~= nil then humanoid.SeatPart else nil
 	if seat == nil or not seat:IsA("BasePart") then
@@ -146,7 +146,7 @@ local function seatedAircraft(player: Player): SeatInfo?
 		Seat = seat,
 		Vehicle = vehicle,
 		VehicleId = vehicleId,
-		Fighter = (info.EquipmentBase or vehicleId) == Names.Item.Mil_Fighter_T1,
+		Fighter = s.aircraft.Fighter.Bases[info.EquipmentBase or vehicleId] == true,
 		Role = role,
 		FlightModel = if type(flightModel) == "string" then flightModel else nil,
 	}
@@ -186,7 +186,7 @@ end
 
 -- 지금 HUD 상태(AircraftHudState.compute). 내 좌석(역할)·Data(기종·무기 슬롯 수)·운전 컨트롤러의 계산값(고도·속도·지상)으로 만든다.
 local function computeHud(s: State): AircraftHudState.ViewModel
-	local info = seatedAircraft(s.player)
+	local info = seatedAircraft(s)
 	local flight: any = if info ~= nil and info.Role == "Driver"
 		then callController(s, "AircraftDriveController", "getFlightInfo")
 		else nil
@@ -229,7 +229,7 @@ local function onHeartbeat(s: State, dt: number)
 		stopTicking(s)
 		return
 	end
-	local info = seatedAircraft(s.player)
+	local info = seatedAircraft(s)
 	if info == nil or info.Role ~= "Driver" then
 		onSeatChanged(s) -- 이벤트를 놓쳤을 때의 안전장치
 		return
@@ -250,7 +250,7 @@ function onSeatChanged(s: State)
 	if s.destroyed then
 		return
 	end
-	local info = seatedAircraft(s.player)
+	local info = seatedAircraft(s)
 	local driving = info ~= nil and info.Role == "Driver"
 	if driving then
 		if s.heartbeat == nil then
@@ -353,7 +353,7 @@ local function onInputBegan(s: State, input: InputObject, gameProcessed: boolean
 	then
 		return
 	end
-	local info = seatedAircraft(s.player)
+	local info = seatedAircraft(s)
 	if info == nil then
 		return
 	end
@@ -512,7 +512,7 @@ function AircraftController.Init(ctx: Context)
 		then
 			return
 		end
-		local info = seatedAircraft(s.player)
+		local info = seatedAircraft(s)
 		local step = math.sign(input.Position.Z)
 		if info and info.Role == "Driver" and slotCountOf(info.VehicleId) > 1 and step ~= 0 then
 			callController(s, "VehicleWeaponController", "cycleSlot", step)

@@ -38,6 +38,7 @@ local VehiclesData = require(Shared:WaitForChild("EquipmentData")).Vehicles
 local VehicleWeaponsData = require(Shared:WaitForChild("EquipmentData")).Weapons
 local Projectile = require(Shared:WaitForChild("Logic"):WaitForChild("Projectile"))
 local VehicleGeometry = require(Shared:WaitForChild("Util"):WaitForChild("VehicleGeometry"))
+local AimPointer = require(Shared:WaitForChild("Util"):WaitForChild("AimPointer"))
 local VehicleWeapon = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeapon"))
 local VehicleWeaponHudState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleWeaponHudState"))
 local WeaponRules = require(Shared:WaitForChild("Logic"):WaitForChild("WeaponRules"))
@@ -118,6 +119,8 @@ type State = {
 	aimSentYaw: number?,
 	aimSentPitch: number?,
 	rayParams: RaycastParams,
+	bombImpact: Vector3?,
+	bombPredictionAt: number,
 	-- 반동
 	recoil: number,
 	recoilBound: boolean,
@@ -703,25 +706,15 @@ local function computeAim(s: State): Aim?
 	if camera == nil or vehicle == nil or body == nil or cfg == nil then
 		return nil
 	end
-	local viewport = camera.ViewportSize
-	local ray = camera:ViewportPointToRay(viewport.X / 2, viewport.Y / 2)
-	local desktop = s.config.DesktopControls
-	if
-		desktop
-		and desktop.Enabled
-		and desktop.MouseAim
-		and not s.mobile
-		and camera.CameraType ~= Enum.CameraType.Scriptable
-	then
-		local pointer = UserInputService:GetMouseLocation()
-		ray = camera:ScreenPointToRay(pointer.X, pointer.Y)
-	end
+	local ray = AimPointer.ray(camera, s.config.DesktopControls, s.mobile)
 	local rayDirection = ray.Direction.Unit
 
 	s.rayParams.FilterType = Enum.RaycastFilterType.Exclude
 	s.rayParams.FilterDescendantsInstances = aimExclusions(s, vehicle)
 	s.rayParams.IgnoreWater = s.projectile.Collision.IgnoreWater == true
-	local maxDistance = s.client.AimMaxDistance
+	local maxDistance = if cfg.Targeting
+		then math.max(cfg.Targeting.Range, s.client.AimMaxDistance)
+		else s.client.AimMaxDistance
 	local result = workspace:Raycast(ray.Origin, rayDirection * maxDistance, s.rayParams)
 	local target = if result ~= nil then result.Position else ray.Origin + rayDirection * maxDistance
 
@@ -733,7 +726,8 @@ local function computeAim(s: State): Aim?
 	for _ = 1, AIM_REFINE_PASSES do
 		local direction = rayDirection
 		if gravity > 0 then
-			local lofted = Projectile.launchDirection(speed, gravity, toVec(muzzle), toVec(target))
+			local highArc = cfg.Targeting ~= nil and cfg.Targeting.HighArc == true
+			local lofted = Projectile.launchDirection(speed, gravity, toVec(muzzle), toVec(target), highArc)
 			if lofted ~= nil then
 				direction = fromVec(lofted)
 			end
@@ -762,6 +756,50 @@ local function computeAim(s: State): Aim?
 end
 
 -- 조준 결과를 반영한다. 포탑이 조준점에 닿을 때까지 Vehicle.Aim 을 정해진 간격으로 전송한다.
+local function updateBombImpact(s: State, now: number): boolean
+	local vehicle, cfg, view = s.vehicle, s.wcfg, s.view
+	local body = if vehicle then vehicle.PrimaryPart else nil
+	local info = if s.weaponId then (VehicleWeaponsData.Info :: any)[s.weaponId] else nil
+	local dropping = body ~= nil and cfg ~= nil and info ~= nil and info.Release == "Drop"
+	if not dropping then
+		if s.bombPredictionAt ~= -math.huge and view ~= nil then
+			view:ShowBombImpact(nil, false)
+		end
+		s.bombImpact = nil
+		s.bombPredictionAt = -math.huge
+		return false
+	end
+	if body and vehicle and now - s.bombPredictionAt >= s.client.BombPredictionInterval then
+		s.bombPredictionAt = now
+		local frame, mount = body.CFrame, cfg.Mount
+		local drop = VehicleWeapon.dirOf(0, mount.ConeAxisPitch)
+		local pivot = frame:PointToWorldSpace(VehicleGeometry.point(vehicle, pivotOf(mount)))
+		local muzzle =
+			frame:PointToWorldSpace(VehicleGeometry.point(vehicle, fromVec(VehicleWeapon.muzzleLocal(mount, drop))))
+		local params = s.rayParams
+		params.FilterType = Enum.RaycastFilterType.Exclude
+		params.FilterDescendantsInstances = aimExclusions(s, vehicle)
+		params.IgnoreWater = s.projectile.Collision.IgnoreWater == true
+		local origin = VehicleGeometry.clearMuzzle(pivot, muzzle, params)
+		local direction = frame:VectorToWorldSpace(fromVec(drop))
+		local spec =
+			VehicleWeapon.projectileSpec(cfg, toVec(origin), toVec(direction), toVec(body.AssemblyLinearVelocity))
+		if spec then
+			local hit = Projectile.firstContact(spec, s.projectile.Step.MaxStepSeconds, function(start, finish)
+				local from = fromVec(start)
+				local offset = fromVec(finish) - from
+				local result = if offset.Magnitude > 0 then workspace:Raycast(from, offset, params) else nil
+				return if result then toVec(result.Position) else nil
+			end)
+			s.bombImpact = if hit then fromVec(hit) else nil
+		end
+	end
+	if view then
+		view:ShowBombImpact(s.bombImpact, true)
+	end
+	return true
+end
+
 local function applyAim(s: State, aim: Aim, now: number)
 	if aim.Clamped ~= s.aimLimited then
 		s.aimLimited = aim.Clamped
@@ -818,6 +856,11 @@ local function tryShoot(s: State, now: number): boolean
 	if not s.active or slot == nil or cfg == nil then
 		return false
 	end
+	local prep = s.config.FirePreparation
+	local profile = if prep ~= nil and s.vehicleId ~= nil then prep.Vehicles[s.vehicleId] else nil
+	if profile ~= nil and s.vehicle ~= nil and s.vehicle:GetAttribute("DeploymentState") ~= "Deployed" then
+		return false
+	end
 	local targeting: any = s.controllers.TargetingController
 	local mode, first, second, height = nil, nil, nil, nil
 	if cfg.Targeting ~= nil and targeting ~= nil then
@@ -841,8 +884,26 @@ local function tryShoot(s: State, now: number): boolean
 
 	s.fireSeq += 1
 	s.fireSlots[s.fireSeq] = s.activeSlot
-	if mode == nil or mode == "Direct" then
+	local direct = mode == nil or mode == "Direct"
+	local pointerShot = direct and cfg.Targeting ~= nil and (cfg.Targeting.HighArc or profile ~= nil)
+	if pointerShot then
+		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq, "Pointer", aim.Target)
+	elseif direct then
 		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq)
+	elseif mode == "Coordinate" and workspace.CurrentCamera ~= nil then
+		local frame = workspace.CurrentCamera.CFrame
+		Net.fireServer(
+			Names.Remote.VehicleFire,
+			s.activeSlot,
+			frame.LookVector,
+			now,
+			s.fireSeq,
+			mode,
+			first,
+			second,
+			height,
+			frame.Position
+		)
 	else
 		Net.fireServer(Names.Remote.VehicleFire, s.activeSlot, aim.Dir, now, s.fireSeq, mode, first, second, height)
 	end
@@ -851,7 +912,9 @@ local function tryShoot(s: State, now: number): boolean
 	local projectileController: any = s.controllers.ProjectileController
 	local release = (VehicleWeaponsData.Info :: any)[s.weaponId].Release
 	if
-		(mode == nil or mode == "Direct")
+		direct
+		and not pointerShot
+		and profile == nil
 		and release ~= "Drop"
 		and projectileController ~= nil
 		and type(projectileController.spawnLocal) == "function"
@@ -1026,6 +1089,11 @@ local function deactivate(s: State)
 	if not s.active then
 		return
 	end
+	if s.view and s.bombPredictionAt ~= -math.huge then
+		s.view:ShowBombImpact(nil, false)
+	end
+	s.bombImpact = nil
+	s.bombPredictionAt = -math.huge
 	local vehicle = s.vehicle
 	s.active = false
 	s.token += 1
@@ -1163,7 +1231,7 @@ function onHeartbeat(s: State, dt: number)
 		end
 
 		-- 매 프레임 조준한다(HUD 한계 표시. 포탑 무기는 Vehicle.Aim 도 — applyAim 이 포탑 무기만 처리한다)
-		if s.active then
+		if s.active and not updateBombImpact(s, now) then
 			local aim = computeAim(s)
 			if aim ~= nil then
 				applyAim(s, aim, now)
@@ -1175,6 +1243,8 @@ function onHeartbeat(s: State, dt: number)
 		end
 		if s.dirty or s.animating then
 			render(s, now)
+		elseif s.active and s.view then
+			s.view:UpdateAim()
 		end
 	end
 
@@ -1334,6 +1404,8 @@ function VehicleWeaponController.Init(ctx: Context)
 		aimSentYaw = nil,
 		aimSentPitch = nil,
 		rayParams = RaycastParams.new(),
+		bombImpact = nil,
+		bombPredictionAt = -math.huge,
 		recoil = 0,
 		recoilBound = false,
 		mobile = isMobile(),

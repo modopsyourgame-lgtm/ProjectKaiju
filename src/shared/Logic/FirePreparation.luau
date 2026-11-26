@@ -9,6 +9,15 @@ function Prepare.facing(x: number, z: number, tolerance: number): boolean
 	end
 	return math.abs(math.deg(math.atan2(x, -z))) <= tolerance
 end
+function Prepare.inView(
+	view: { x: number, y: number, z: number },
+	offset: { x: number, y: number, z: number },
+	degrees: number
+): boolean
+	local distance = math.sqrt(offset.x ^ 2 + offset.y ^ 2 + offset.z ^ 2)
+	local dot = view.x * offset.x + view.y * offset.y + view.z * offset.z
+	return distance > 0 and dot / distance >= math.cos(math.rad(degrees))
+end
 function Prepare.transition(state: string, held: number, speed: number, cfg: any): (string?, string?)
 	if held < cfg.HoldSeconds then
 		return nil, nil

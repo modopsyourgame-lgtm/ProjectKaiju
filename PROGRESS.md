@@ -104,6 +104,7 @@
 
 - Arleigh Burke급과 USS Nimitz의 외형 모델에 기준축을 저장하고, 가져오기와 방향 정렬 도구에서도 같은 속성을 쓴다.
 - Rojo 직렬화 시험과 Studio 미리보기에서 두 함선을 확인했다. X·Y·Z 경계 크기는 두 모델 모두 Config 값과 0.003 studs 이내로 일치했다. `lune run scripts/check` 전체 7단계 통과(1,656.8초). 다음은 Tu-160 GLB 확인이다.
+- 함선 수정 커밋 `a023d63`. Tu-160 보정 GLB에서 새 준비본을 만들고 전방 -Z, 바닥 Y=0, 전체 14,938 삼각형, 한 프리미티브 최대 10,442 삼각형을 확인했다. `assets_raw/meshy/prepared/Eq_Bomber_14.glb`의 Roblox 업로드 결과를 기다린다.
 
 ### 2026-11-26 다음 작업 보고 규칙
 

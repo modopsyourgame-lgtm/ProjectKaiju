@@ -7,7 +7,7 @@
 ## 1. 준비물
 
 - **Blender 5.3** — 이미 이 PC 에 설치돼 있습니다(`C:\Program Files\Blender Foundation\Blender 5.3\blender.exe`). 다시 설치할 필요 없습니다.
-- 프로젝트 루트(`C:\roblox\ProjectKaiju`)에서 명령을 실행합니다.
+- 프로젝트 루트(`D:\roblox\ProjectKaiju`)에서 명령을 실행합니다.
 - 상태 확인(아무것도 설치·변경하지 않음):
   ```
   lune run scripts/fracture check

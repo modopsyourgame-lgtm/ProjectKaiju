@@ -6,7 +6,7 @@
 
 ## 만드는 법 (Claude 가 실행)
 
-프로젝트 폴더(`C:\roblox\ProjectKaiju`)에서:
+프로젝트 폴더(`D:\roblox\ProjectKaiju`)에서:
 
 ```
 lune run tools/map/preview                       Config.Map 기본값으로 docs/map/map-preview.png 를 만든다(높이 음영·등고선 포함)

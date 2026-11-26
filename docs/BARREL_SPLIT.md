@@ -15,7 +15,7 @@ BTR-80(`Eq_Apc_09`)과 LAV-25(`Eq_Apc_11`, 같은 외형을 쓰는 Stryker `Eq_A
 1. Studio 에서 이 프로젝트를 연다(Rojo 로 접속). Explorer 에서 `ReplicatedStorage › EquipmentVisuals › Apc › Eq_Apc_09` 를 펼친다.
 2. 안의 MeshPart 중 **Properties 맨 아래 Attributes 의 `EquipmentPartId` 가 `p006`** 인 것을 찾는다(Size 가 3.69, 1.47, 5.60 인 것).
 3. 그 부품을 **Ctrl+C / Ctrl+V 로 복사**해 `Workspace` 에 붙이고, 복사본의 **Position 을 0, 0, 0, Orientation 을 0, 0, 0** 으로 바꾼다(원본은 건드리지 않는다).
-4. 복사본만 선택하고 우클릭 → **Export Selection…** → 형식 **OBJ** → 파일 이름 `Eq_Apc_09_p006.obj`, 저장 위치 `C:\roblox\ProjectKaiju\assets_raw\meshy\obj\` (폴더가 없으면 만든다).
+4. 복사본만 선택하고 우클릭 → **Export Selection…** → 형식 **OBJ** → 파일 이름 `Eq_Apc_09_p006.obj`, 저장 위치 `D:\roblox\ProjectKaiju\assets_raw\meshy\obj\` (폴더가 없으면 만든다).
 5. 같은 방식으로 `Eq_Apc_11` 의 `p002`(Size 4.98, 2.48, 12.08)를 `Eq_Apc_11_p002.obj` 로 저장한다.
 6. Claude 에게 "OBJ 받았어"라고 알린다. (Studio 의 복사본은 저장하지 말고 지워도 된다.)
 

@@ -25,7 +25,7 @@ Roblox 게임 "ProjectKaiju" (Luau + Rojo + Rokit 툴체인). 사용자는 **코
 - StreamingEnabled ON. PC·모바일 모두 지원.
 - git: user.name = SUL. 커밋 메시지 끝에 시스템이 지정한 Co-Authored-By 줄을 붙인다.
 
-## 검증 (프로젝트 루트 C:\roblox\ProjectKaiju 에서)
+## 검증 (프로젝트 루트 D:\roblox\ProjectKaiju 에서)
 ```
 lune run scripts/check          # 7단계: StyLua → Selene → Lune 테스트 → requires → apinames → DevTools 제거 빌드·시험 → rojo build (모두 통과해야 단계 완료, 9~17분 걸림)
 lune run scripts/check fix      # StyLua 자동 포맷 후 검사

@@ -122,7 +122,7 @@ lune run scripts/check only selene
 - 도구 경로(PATH): Rokit 이 `~/.rokit/bin` 에 설치한다. 새 터미널에는 PATH 가 자동 적용되지만, 이미 열려 있던 셸에는 없을 수 있다.
   - Bash: `export PATH="$PATH:/c/Users/jongh/.rokit/bin"`
   - PowerShell: `$env:PATH = "$env:USERPROFILE\.rokit\bin;$env:PATH"`
-  - 도구는 프로젝트 폴더(rokit.toml 이 있는 곳) 안에서만 실행된다. 항상 프로젝트 루트(`C:\roblox\ProjectKaiju`)에서 실행.
+  - 도구는 프로젝트 폴더(rokit.toml 이 있는 곳) 안에서만 실행된다. 항상 프로젝트 루트(`D:\roblox\ProjectKaiju`)에서 실행.
 - Selene 은 `roblox.yml`(생성물, git 무시)이 필요하다: 없으면 `scripts/check` 가 자동 생성한다.
 
 ## 11. 코딩 스타일

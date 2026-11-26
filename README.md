@@ -6,7 +6,7 @@ Roblox 게임 프로젝트입니다(코드는 Luau, Rojo 로 Studio 와 동기�
 
 1. 터미널(PowerShell)을 **새로** 열고 프로젝트 폴더로 이동합니다.
    ```
-   cd C:\roblox\ProjectKaiju
+   cd D:\roblox\ProjectKaiju
    ```
 2. Rojo 서버를 켭니다(이 창은 켜 둡니다).
    ```

@@ -100,6 +100,11 @@
 
 ## 현재 상태
 
+### 2026-11-26 함선 2종 외형 기준축
+
+- Arleigh Burke급과 USS Nimitz의 외형 모델에 기준축을 저장하고, 가져오기와 방향 정렬 도구에서도 같은 속성을 쓴다.
+- Rojo 직렬화 시험과 Studio 미리보기에서 두 함선을 확인했다. X·Y·Z 경계 크기는 두 모델 모두 Config 값과 0.003 studs 이내로 일치했다. `lune run scripts/check` 전체 7단계 통과(1,656.8초). 다음은 Tu-160 GLB 확인이다.
+
 ### 2026-11-26 다음 작업 보고 규칙
 
 - 매 작업 보고 끝에 다음 작업을 순서대로 적고 담당과 사용자 입력 필요 여부를 표시한다. 남은 작업이 없으면 “다음 작업 없음”으로 알린다. Codex·Claude Code 작업 규칙과 인수인계에 반영했다.
@@ -912,3 +917,7 @@ Lune에서 세 품질 프리셋에 지형 장식 항목이 없고, 시작과 전
 - 12·13단계(통합·리뷰 포함): 12 — 4개 화면×9개 장면의 모든 HUD 를 한 곳에 모아 겹침 0·버튼 44px·화면 안을 검사하는 `HudAudit`·`HudLayout`(+`TouchParity`·`Data/TouchActions` 로 PC 조작↔터치 요소 정적 점검)을 만들고, 기존 `KNOWN_*OVERLAP` 허용 표를 전부 없애도록 HUD 배치(Core 고정 버튼 왼쪽 아래 한 열 등, D-313·D-314)를 고쳤다. 모바일 품질 설정은 `QualityController`·`QualitySettingsView`(Low/Medium/High, 모바일 기본 Low·PC High, 그림자·지형 장식·안개·잔해·이펙트 상한 배율, 세션 한정).
 - 13 — `PerfService`·`PerfController` 가 켜질 때만(라이브 기본 꺼짐) `[PERF]` 한 줄 로그를 남기고, `lune run tools/perf/budget` 이 `docs/PERF_REPORT.md`(정적 파트 예산·스크립트 부하·상위 병목 순위·권고·Studio 실측 붙여넣기 칸)를 쓴다. 결정 D-303~D-317.
 - 12·13단계 검증·최종 마무리: 게이트 `lune run scripts/check fix` 첫 실행에 전부 통과(테스트 11273개·스펙 446개, 11단계 이후 +290개·+16 스펙, 약 130초). `docs/stages/stage-12-13.md` §12 "결과" 추가, 마지막 구현 단계라 PROGRESS 를 '사용자 직접 확인 단계'로 갱신하고 커밋했다. 리뷰 보류 항목 없음.
+
+### 인수인계 보관 기록
+
+2026-11-25 · Codex · D-412 테스트 게시용과 DevTools 제거 출시용 파일을 다시 생성해 검증. · 실제 게시와 게시 서버 확인.

@@ -2,6 +2,7 @@
 local fs = require("@lune/fs")
 local process = require("@lune/process")
 local rbx = require("@lune/roblox")
+local Geometry = require("../../../tools/equipment/lib/Geometry")
 
 return function(t)
 	t.test("Rojo 빌드는 보관 외형의 모든 직렬화 속성과 메시 데이터를 보존한다", function()
@@ -10,6 +11,20 @@ return function(t)
 		assert(result.ok, result.stderr)
 		local place = rbx.deserializePlace(fs.readFile("build/AssetRoundTrip.rbxl"))
 		local root = place:GetService("ReplicatedStorage").EquipmentVisuals
+		local expectedBounds = t.load("shared/Config/EquipmentCollisionModels")
+		-- 이 두 함선의 주요 메시에는 선체를 정렬하는 자체 회전이 있다. 모델의 기준축을 명시해
+		-- 폭·길이 계산이 부품의 축이 아닌 보정용 축을 따르게 한다.
+		for _, id in { "Eq_Ship_05", "Eq_Ship_15" } do
+			local model = root.Ship[id]
+			local pivot = model.WorldPivotData
+			assert(pivot == rbx.CFrame.identity, id .. ": 보정용 기준축이 빌드에 없음")
+			local low, high = Geometry.bounds(Geometry.parts(model), pivot:Inverse())
+			local size = high - low
+			local expected = expectedBounds[id].SourceSize
+			t.expect(size.X).toBeNear(expected[1], 1e-3)
+			t.expect(size.Y).toBeNear(expected[2], 1e-3)
+			t.expect(size.Z).toBeNear(expected[3], 1e-3)
+		end
 		local count = 0
 		for _, entry in t.load("shared/Data/EquipmentRoster") do
 			local path = "assets/equipment/" .. entry.Group .. "/" .. entry.Id .. ".rbxm"

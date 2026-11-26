@@ -123,7 +123,7 @@ for _, entry in require("../../src/shared/Data/EquipmentRoster") do
 				end
 			end
 		end
-		model.WorldPivot = r.CFrame.identity
+		model.WorldPivotData = r.CFrame.identity
 		low, high = G.bounds(parts, r.CFrame.identity)
 		local size = high - low
 		row.Size = vec(size)

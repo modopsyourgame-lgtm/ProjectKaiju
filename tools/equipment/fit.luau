@@ -330,7 +330,7 @@ for _, entry in roster do
 			end
 		end
 	end
-	model.WorldPivot = CFrame.identity
+	model.WorldPivotData = CFrame.identity
 	model:SetAttribute("EquipmentPartCount", #parts)
 	local low, high = Geometry.bounds(parts, CFrame.identity)
 	local size = high - low

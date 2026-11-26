@@ -11,6 +11,7 @@ return {
 	-- 가격(포인트, 양의 정수). 기본 해금 상품은 가격이 없다. 키는 Names.Item.
 	Prices = {
 		Mil_Binoculars_T1 = 2500, -- 임시값
+		Wpn_Rocket_T1 = 3200, -- 임시값: D-398 휴대용 로켓 발사기. 장갑차(3000)보다 비싸고 전차(4200)보다 싸다 — 한 번의 생에 전차 한 대를 겨우 잡는 5발짜리라 전차값보다 낮게 둔다(docs/BALANCE_TTK.md)
 		Mil_Apc_T1 = 3000, -- 임시값
 		Mil_Artillery_T1 = 4200, -- 임시값
 		Mil_RadarTruck_T1 = 7000, -- 임시값

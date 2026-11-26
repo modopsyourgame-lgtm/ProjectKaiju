@@ -1,8 +1,9 @@
 --!strict
 -- [서버 서비스 · Priority 60] CombatService: 발사 검증·서버 히트스캔·applyDamage 단일 경로·킬 크레딧·포인트 연결·인간 자동 회복·Fx.
 -- 계약: docs/stages/stage-4.md §3.7, §6, §7, §8 (D-082~D-084, D-086~D-089).
+-- (D-398) 휴대 무기 설정에 Projectile 표가 있으면(휴대용 로켓 발사기) 같은 검증(1~5)을 거친 뒤 히트스캔 대신 ProjectileService.spawn 으로 투사체를 날린다. 원점·방향·피해·속도·사거리·중력은 서버가 정한다.
 --
--- 이 파일은 얇은 연결부다. 규칙은 순수 모듈이 한다: 탄도 = Logic/Ballistics, 데미지·킬 크레딧·회복 = Logic/DamageRules.
+-- 이 파일은 얇은 연결부다. 규칙은 순수 모듈이 한다: 탄도 = Logic/Ballistics·Logic/InfantryRocket·Logic/BallisticRules, 데미지·킬 크레딧·회복 = Logic/DamageRules.
 -- 여기서는 Roblox 사실(Player·Humanoid·태그·Raycast·RelationService 결과)을 순수 규칙의 입력으로 바꾸고, 결과를 적용(TakeDamage·시그널·리모트)한다.
 --
 -- [핵심 불변식]
@@ -22,8 +23,11 @@ local Config = require(Shared:WaitForChild("Config"))
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local Ballistics = require(Shared:WaitForChild("Logic"):WaitForChild("Ballistics"))
+local BallisticRules = require(Shared:WaitForChild("Logic"):WaitForChild("BallisticRules"))
 local DamageRules = require(Shared:WaitForChild("Logic"):WaitForChild("DamageRules"))
+local InfantryRocket = require(Shared:WaitForChild("Logic"):WaitForChild("InfantryRocket"))
 local VehicleDamage = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleDamage"))
+local WeaponData = require(Shared:WaitForChild("EquipmentData")).Rifles
 local Janitor = require(Shared:WaitForChild("Util"):WaitForChild("Janitor"))
 local Log = require(Shared:WaitForChild("Util"):WaitForChild("Log"))
 local Signal = require(Shared:WaitForChild("Util"):WaitForChild("Signal"))
@@ -86,6 +90,7 @@ local REJECT_NOT_ALIVE = "NotAlive"
 local REJECT_BAD_TIME = "BadTime"
 local REJECT_BAD_DIRECTION = "BadDirection"
 local REJECT_SEATED = "Seated" -- 6a: 차량 좌석에 앉아 있으면 소지품 무기 사격 금지(D-137)
+local REJECT_NOT_READY = "NotReady" -- D-398: 투사체 서비스가 없거나 발사 정의가 이상해 로켓을 날리지 못했다(동시 상한은 ProjectileService 가 돌려준 코드 그대로 센다)
 
 local DEFAULT_KILL_KIND = Names.DamageKind.Environment
 local PHASE_ALIVE = "Alive"
@@ -821,6 +826,79 @@ local function firePellet(
 	end
 end
 
+-- D-398 휴대용 로켓 발사기: 탄은 이미 tryConsumeShot 으로 확정했다. 서버가 정한 원점·방향·중력(탄도 규칙의 단 하나의 입구 BallisticRules.gravityFor)으로 ProjectileService.spawn 을 부른다.
+-- 사격자 본인의 캐릭터는 투사체가 맞지 않는 대상(IgnoreInstances)이다. 폭발 피해는 ProjectileService 가 CombatService.applyDamage(종류 Heavy)로만 넣는다 — 같은 진영·같은 클랜·죽은 대상은 기존 규칙대로 통과한다.
+-- 투사체를 못 만들면(동시 투사체 상한·서비스 없음) 쓴 탄을 되돌리고 거절로 센다. 반환: 날렸는가.
+local function launchRocket(
+	player: Player,
+	character: Model,
+	slot: number,
+	shot: any,
+	origin: Vector3,
+	direction: Ballistics.Vec3,
+	seq: number,
+	now: number
+): boolean
+	local projectileService = services.ProjectileService
+	local info = WeaponData.Info[shot.WeaponId]
+	local gravity = BallisticRules.gravityFor(Config.Ballistics, info, shot.Cfg.Projectile.Gravity)
+	local spec = InfantryRocket.projectileSpec(shot.Cfg, Config.Combat, toVec(origin), direction, gravity)
+	local code = REJECT_NOT_READY
+	if projectileService ~= nil and spec ~= nil then
+		local id, spawnCode = projectileService.spawn({
+			Attacker = player,
+			WeaponId = shot.WeaponId,
+			Kind = Names.DamageKind.Heavy,
+			Origin = origin,
+			Velocity = fromVec(spec.Velocity),
+			Gravity = spec.Gravity,
+			Lifetime = spec.Lifetime,
+			MaxRange = spec.MaxRange,
+			Explosion = spec.Explosion,
+			IgnoreInstances = { character },
+			FireSeq = seq,
+		})
+		if id ~= nil then
+			return true
+		end
+		code = spawnCode
+	end
+	if services.WeaponService ~= nil then
+		services.WeaponService.refundShot(player, slot, shot)
+	end
+	stats.Shots -= 1
+	reject(player, code, now)
+	return false
+end
+
+-- 로켓이 피해를 주면 사격자 본인에게 히트 마커를 보낸다(투사체는 발사 순간에 맞고 안 맞고를 모르므로 Combat.Hit 을 폭발 피해 쪽에서 보낸다). 즉시 명중 무기는 onFire 가 보낸다.
+local function onRocketDamage(
+	attacker: Player?,
+	victim: any,
+	_amount: number,
+	effective: number,
+	_kind: string,
+	info: any
+)
+	local source = if type(info) == "table" then info.Source else nil
+	if attacker == nil or type(source) ~= "string" or not InfantryRocket.isProjectile(Config.Weapons[source]) then
+		return
+	end
+	local model: Instance? = if isPlayer(victim) then (victim :: Player).Character else victim
+	local dead = false
+	if model ~= nil then
+		local humanoid = humanoidOf(model)
+		if humanoid ~= nil then
+			dead = humanoid.Health <= 0
+		else
+			local health = model:GetAttribute(Names.Attr.VehicleHealth)
+			dead = type(health) == "number" and health <= 0
+		end
+	end
+	stats.Hits += 1
+	Net.fireClient(Names.Remote.CombatHit, attacker, { Seq = 0, Effective = effective, Killed = dead, Head = false })
+end
+
 -- 사격자 외 플레이어 중 사격자 루트에서 Fx.Radius 안에 있는 사람에게 총구 섬광·탄도 선 정보를 보낸다.
 local function broadcastFx(shooter: Player, root: BasePart, weaponId: string, origin: Vector3, ends: { Vector3 })
 	local fx = Config.Combat.Fx
@@ -911,6 +989,15 @@ local function onFire(player: Player, slot: number, direction: Vector3, clientTi
 	local speed = math.sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z)
 	local moving = Ballistics.isMoving(Config.Combat, speed)
 	local spread = Ballistics.currentSpread(cfg, shot.Bloom, moving)
+	if InfantryRocket.isProjectile(cfg) then
+		-- D-398: 투사체 무기(휴대용 로켓 발사기)는 즉시 명중 판정·탄도 선 Fx 가 없다. 퍼짐이 0 이면 난수를 쓰지 않고 조준 방향 그대로 날린다(다른 사람에게는 ProjectileService 가 Projectile.Spawned 를 보낸다).
+		local flightDirection = unit
+		if spread > 0 then
+			flightDirection = Ballistics.sampleCone(unit, spread, rng:NextNumber(), rng:NextNumber())
+		end
+		launchRocket(player, character, slot, shot, origin, flightDirection, seq, now)
+		return
+	end
 	local pellets = Ballistics.pelletDirections(unit, spread, cfg.Pellets, function(): number
 		return rng:NextNumber()
 	end)
@@ -1081,6 +1168,7 @@ function CombatService.Init(ctx: Context)
 	serviceJanitor:Add(Players.PlayerAdded:Connect(onPlayerAdded))
 	serviceJanitor:Add(Players.PlayerRemoving:Connect(onPlayerRemoving))
 	serviceJanitor:Add(RunService.Heartbeat:Connect(onHeartbeat))
+	serviceJanitor:Add(CombatService.Damaged:Connect(onRocketDamage)) -- D-398: 로켓 폭발 피해 → 사격자 히트 마커
 
 	for _, player in Players:GetPlayers() do
 		ensureRecord(player)

@@ -22,7 +22,7 @@ return {
 		TankGun = { Rule = "Straight", Label = "전차포" },
 		InfantryRocket = {
 			Rule = "Straight",
-			Label = "보병 로켓(D-398 에서 무기가 추가된다 — 지금은 규칙 칸만)",
+			Label = "보병 로켓(휴대용 로켓 발사기, 직선 투사체 — D-398)",
 		},
 		Missile = { Rule = "Arc", Label = "미사일(유도·좌표 사격 포함)" },
 		Artillery = { Rule = "Arc", Label = "자주포(좌표 사격 곡사)" },

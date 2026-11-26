@@ -11,7 +11,8 @@
 --   (무기마다 Config.VehicleWeapons[무기].Projectile.Gravity 를 gravity 로 넘긴다). 군을 모르는 무기(info 없음·군 없음)는 설정 중력 그대로 — 시험이 모든 무기가 군을 가졌는지 잡는다.
 -- ■ checkGravity(cfg, rule, gravity) → (true, nil) | (false, 이유): Straight 는 정확히 0, Arc 는 cfg.MinArcGravity 이상, Unruled 는 0 이상 유한. rule 이 nil 이면 (false, ...).
 -- ■ rows(env) → 모든 발사체의 표 행(열거형). 하드코딩 목록이 없다: 차량 무기(env.Vehicle.List + MountList)·휴대 총기(env.Infantry.List)·그 밖의 투사체(cfg.Others)를 데이터에서 읽는다.
---   그 군에 속한 무기가 없는 군(예: 아직 무기가 없는 InfantryRocket)은 emptyFamilies(env) 로 따로 돌려준다.
+--   휴대 총기 중 Config.Weapons[무기].Projectile 표가 있는 것(D-398 휴대용 로켓 발사기)은 즉시 명중(Hitscan)이 아니라 투사체(Projectile, Aim = "Camera")이고 중력은 그 표의 Gravity 를 탄도 규칙 입구(gravityFor)에 넣어 얻는다.
+--   그 군에 속한 무기가 없는 군은 emptyFamilies(env) 로 따로 돌려준다(지금은 없다).
 
 local BallisticRules = {}
 
@@ -165,6 +166,32 @@ local function infantryRow(env: Env, id: string): Row
 	local info = env.Infantry.Info[id]
 	local wcfg = env.InfantryConfig[id]
 	local rule = BallisticRules.ruleOf(env.Cfg, info)
+	-- D-398: 휴대 무기 설정에 Projectile 표가 있으면(휴대용 로켓 발사기) 즉시 명중이 아니라 투사체다. 중력·속도는 그 표에서, 탄 종류는 탄 모양 표(Config.Projectile.Look.Others)에서 읽는다.
+	local projectile = if type(wcfg) == "table" and type(wcfg.Projectile) == "table" then wcfg.Projectile else nil
+	if projectile ~= nil then
+		local gravity = if isFinite(projectile.Gravity) then projectile.Gravity else 0
+		local ammo = readPath(env.Config, { "Projectile", "Look", "Others", id, "Ammo" })
+		return {
+			Id = id,
+			Source = "Infantry",
+			Family = info.Family,
+			Rule = rule,
+			Ammo = if type(ammo) == "string" then ammo else info.Class,
+			Gravity = gravity,
+			GravityField = "Config.Weapons." .. id .. ".Projectile.Gravity",
+			Effective = BallisticRules.gravityFor(env.Cfg, info, gravity),
+			Delivery = "Projectile",
+			Aim = "Camera",
+			PitchMin = nil,
+			PitchMax = nil,
+			TurnRate = nil,
+			Targeted = false,
+			HighArc = nil,
+			StraightRange = nil,
+			Speed = projectile.Speed,
+			Range = wcfg.Range,
+		}
+	end
 	return {
 		Id = id,
 		Source = "Infantry",
@@ -251,7 +278,7 @@ function BallisticRules.rows(env: Env): { Row }
 	return rows
 end
 
--- 군(Families)이 정해졌는데 속한 무기가 하나도 없는 군 이름(이름순). 예: 보병 로켓(D-398 에서 무기가 추가되면 사라진다).
+-- 군(Families)이 정해졌는데 속한 무기가 하나도 없는 군 이름(이름순). 지금은 모든 군에 무기가 있다(보병 로켓은 D-398 에서 휴대용 로켓 발사기가 생겼다) — 새 군만 만들고 무기를 안 더하면 여기에 나온다.
 function BallisticRules.emptyFamilies(env: Env, rows: { Row }): { string }
 	local used: { [string]: boolean } = {}
 	for _, row in rows do

@@ -32,6 +32,21 @@ return {
 		Size = { 0.4, 0.8, 3.2 }, -- 임시값
 		Parts = { { Name = "Muzzle", Kind = "Attachment", Offset = { 0, 0.2, -1.6 } } }, -- 임시값
 	},
+	-- D-398 휴대용 로켓 발사기: 기본 파트만 — 가로로 누운 원통(발사관) + 손잡이 + 조준기. 앞(발사 방향)이 -Z, Muzzle 은 발사관 앞 끝.
+	-- 이 항목이 이 무기의 모델 ID 칸이다(Data/Weapons.Info.Wpn_Rocket_T1.AssetId = 이 ID). 나중에 Meshy 모델로 바꾸려면 모델 이름을 이 ID 로 하고 models/Wpn_Rocket_T1.rbxm 으로 넣는다(docs/ASSET_GUIDE.md) —
+	-- 게임 코드는 그대로이고, 실제 모델도 아래 Muzzle Attachment 를 가지면 된다(없으면 클라이언트가 섬광 위치 찾기를 건너뛴다).
+	Wpn_Rocket_T1 = {
+		Label = "Wpn_Rocket_T1 (휴대용 로켓 발사기)",
+		ShowLabel = false,
+		Shape = "Cylinder",
+		Axis = "Z",
+		Size = { 0.7, 0.7, 4 }, -- 임시값: { 지름, 지름, 길이 }
+		Parts = {
+			{ Name = "Muzzle", Kind = "Attachment", Offset = { 0, 0, -2 } }, -- 임시값
+			{ Name = "Grip", Kind = "Part", Offset = { 0, -0.7, 0.3 }, Size = { 0.25, 0.7, 0.3 } }, -- 임시값: 손잡이
+			{ Name = "Sight", Kind = "Part", Offset = { 0, 0.5, -0.9 }, Size = { 0.2, 0.3, 0.6 } }, -- 임시값: 조준기
+		},
+	},
 
 	-- Studio 확인용 더미 표적(Config.Debug.CombatDummies). 몸통 Body 와 머리 Head(머리 배율 확인용). Humanoid 는 CombatDummyService 가 붙인다.
 	Combat_Dummy = {

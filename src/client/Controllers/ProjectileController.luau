@@ -112,11 +112,22 @@ local function validShape(s: State, weaponId: any, origin: any, velocity: any, g
 		and (lifetime :: number) > 0
 end
 
--- 무기 설정에서 사거리를 읽는다(모르는 무기는 서버 상한)
+-- 무기 설정에서 사거리를 읽는다(차량 무기 Projectile.MaxRange, 투사체로 쏘는 휴대 무기 min(Range, Config.Combat.MaxRange) — D-398 휴대용 로켓 발사기. 모르는 무기는 서버 상한)
 local function rangeOf(s: State, weaponId: string): number
 	local cfg: any = s.weapons[weaponId]
 	if type(cfg) == "table" and type(cfg.Projectile) == "table" and Validate.number(cfg.Projectile.MaxRange, 0) then
 		return cfg.Projectile.MaxRange
+	end
+	local handheld: any = if type(s.config.Weapons) == "table" then s.config.Weapons[weaponId] else nil
+	local combat: any = s.config.Combat
+	if
+		type(handheld) == "table"
+		and type(handheld.Projectile) == "table"
+		and Validate.number(handheld.Range, 0)
+		and type(combat) == "table"
+		and Validate.number(combat.MaxRange, 0)
+	then
+		return math.min(handheld.Range, combat.MaxRange)
 	end
 	return s.limits.MaxRange
 end

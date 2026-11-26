@@ -378,17 +378,32 @@ return function(t)
 					expect(slot.Mag).toBe(0)
 				end)
 
-				t.test(
-					id .. ": 간격 × (1 − 허용 오차) 보다 빠르면 두 번째 발사는 TooSoon",
-					function()
-						local slot = WeaponRules.newSlot(weapon, id, 0)
-						local interval = WeaponRules.interval(weapon)
-						local _, after = WeaponRules.tryFire(weapon, slot, 1, tolerance)
-						expect((WeaponRules.tryFire(weapon, after, 1 + interval * (1 - tolerance) * 0.99, tolerance))).toBe(
-							Code.TooSoon
-						)
-					end
-				)
+				if weapon.MagazineSize < 2 then
+					-- D-398: 단발 장전 무기(휴대용 로켓 발사기)는 한 발을 쏘면 탄창이 비어 두 번째 발사가 간격 검사에 닿기 전에 NoAmmo 다(다음 발은 재장전 뒤)
+					t.test(
+						id .. ": 단발 장전 — 한 발 쏘면 탄창이 비어 두 번째 발사는 NoAmmo",
+						function()
+							local slot = WeaponRules.newSlot(weapon, id, 0)
+							local _, after = WeaponRules.tryFire(weapon, slot, 1, tolerance)
+							expect(after.Mag).toBe(0)
+							expect((WeaponRules.tryFire(weapon, after, 1 + WeaponRules.interval(weapon), tolerance))).toBe(
+								Code.NoAmmo
+							)
+						end
+					)
+				else
+					t.test(
+						id .. ": 간격 × (1 − 허용 오차) 보다 빠르면 두 번째 발사는 TooSoon",
+						function()
+							local slot = WeaponRules.newSlot(weapon, id, 0)
+							local interval = WeaponRules.interval(weapon)
+							local _, after = WeaponRules.tryFire(weapon, slot, 1, tolerance)
+							expect(
+								(WeaponRules.tryFire(weapon, after, 1 + interval * (1 - tolerance) * 0.99, tolerance))
+							).toBe(Code.TooSoon)
+						end
+					)
+				end
 			end
 		end
 	)

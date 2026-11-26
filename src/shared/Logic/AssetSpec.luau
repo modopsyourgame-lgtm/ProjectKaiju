@@ -21,6 +21,7 @@ export type Spec = {
 	Label: string, -- 이름표(BillboardGui)에 표시할 글자
 	ShowLabel: boolean?, -- false 면 이름표(BillboardGui)를 만들지 않는다(건물·나무처럼 수가 많은 것). 생략하면 true(3a단계 추가)
 	Shape: "Box" | "Cylinder", -- 몸체 모양. Cylinder 는 Size = {지름, 높이, 지름} 으로 세워서 만든다
+	Axis: ("Y" | "Z")?, -- (D-398) Cylinder 만: 길이 축. 생략·"Y" = 세운 원기둥(위 규칙), "Z" = 가로로 누운 원통(휴대 무기 발사관): Size = {지름, 지름, 길이}, 길이는 Z 축(앞 = -Z)
 	Size: { number }, -- {x, y, z} 몸체 크기(studs)
 	Color: { number }?, -- {r, g, b} 0~255. 생략하면 회색
 	Parts: { PartSpec }?, -- 몸체 외 필수 하위 파트
@@ -28,6 +29,7 @@ export type Spec = {
 }
 
 local VALID_SHAPES = { Box = true, Cylinder = true }
+local VALID_AXES = { Y = true, Z = true }
 local VALID_KINDS = { Part = true, Attachment = true, Seat = true, VehicleSeat = true }
 
 local function isVec3(v: any, positive: boolean): boolean
@@ -75,6 +77,9 @@ function AssetSpec.validate(id: string, spec: any): (boolean, string?)
 	end
 	if VALID_SHAPES[spec.Shape] == nil then
 		return false, id .. ": Shape 는 Box 또는 Cylinder 여야 한다"
+	end
+	if spec.Axis ~= nil and (spec.Shape ~= "Cylinder" or VALID_AXES[spec.Axis] == nil) then
+		return false, id .. ': Axis 는 Cylinder 몸체에만 있고 "Y" 또는 "Z" 여야 한다'
 	end
 	if not isVec3(spec.Size, true) then
 		return false, id .. ": Size 는 양수 3개 {x, y, z} 여야 한다"

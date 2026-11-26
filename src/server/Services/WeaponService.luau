@@ -60,6 +60,7 @@ export type ShotInfo = {
 	WeaponId: string,
 	Cfg: WeaponRules.WeaponCfg,
 	Bloom: number,
+	Before: WeaponRules.Slot, -- 이 발사 직전의 슬롯(재장전 완료 반영 뒤). 투사체를 못 만들 때 refundShot 이 되돌린다(D-398)
 }
 
 type Record = {
@@ -485,7 +486,23 @@ function WeaponService.tryConsumeShot(player: Player, slot: number, now: number)
 		entry.Slot = reloading
 	end
 	record.Dirty = true
-	return WeaponRules.Code.Ok, { WeaponId = entry.WeaponId, Cfg = cfg, Bloom = bloom }
+	return WeaponRules.Code.Ok, { WeaponId = entry.WeaponId, Cfg = cfg, Bloom = bloom, Before = before }
+end
+
+-- CombatService 전용(D-398): tryConsumeShot 으로 탄을 쓴 뒤 투사체를 만들지 못했을 때(동시 투사체 상한 등) 그 발사를 없던 일로 되돌린다 — 탄창·재장전·발사 간격이 발사 직전 상태가 된다.
+-- 같은 슬롯에 같은 무기를 아직 장착 중일 때만 되돌리고(그 사이 무기를 바꿨거나 죽었으면 아무것도 하지 않는다), 되돌렸는지 돌려준다.
+function WeaponService.refundShot(player: Player, slot: number, shot: ShotInfo): boolean
+	local record = records[player]
+	if record == nil or not record.Alive or type(slot) ~= "number" or type(shot) ~= "table" then
+		return false
+	end
+	local entry = record.State.Entries[slot]
+	if entry == nil or entry.WeaponId ~= shot.WeaponId or record.State.Equipped ~= slot then
+		return false
+	end
+	entry.Slot = shot.Before
+	record.Dirty = true
+	return true
 end
 
 -- 리모트로 보내는 것과 같은 값. 살아 있지 않으면 nil.
@@ -523,6 +540,25 @@ local function savedMilitaryRifle(player: Player): string?
 	return nil
 end
 
+-- 군대의 휴대 무기 상품 중 소총(Class "Rifle")은 기본 지급 슬롯을 바꿔 끼우고(selectMilitaryRifle), 그 밖의 무기(휴대용 로켓 발사기, D-398)는 상점에서 해금하면 별도 슬롯으로 받는다.
+local function isMilitaryExtraWeapon(info: any): boolean
+	return type(info) == "table"
+		and info.Faction == Names.Faction.Military
+		and info.ItemId ~= nil
+		and info.Class ~= "Rifle"
+end
+
+-- 상품 ID 가 군대의 '별도 슬롯' 무기 상품인가
+local function isMilitaryExtraItem(itemId: any): boolean
+	for _, weaponId in WeaponData.List do
+		local info = WeaponData.Info[weaponId]
+		if info.ItemId == itemId then
+			return isMilitaryExtraWeapon(info)
+		end
+	end
+	return false
+end
+
 local function onCharacterSpawned(player: Player, character: Model, faction: string)
 	-- 낡은 호출(그 사이 다른 캐릭터로 바뀌었거나 플레이어가 나갔다)은 무시한다
 	if player.Parent ~= Players or typeof(character) ~= "Instance" or player.Character ~= character then
@@ -544,7 +580,8 @@ local function onCharacterSpawned(player: Player, character: Model, faction: str
 		if disguised then
 			return true
 		end
-		if shopService == nil or faction == Names.Faction.Military then
+		-- 군대는 장비 소총(바꿔 끼우는 슬롯)을 여기서 받지 않고, 해금한 별도 슬롯 무기(로켓 발사기 D-398)만 받는다
+		if shopService == nil or (faction == Names.Faction.Military and not isMilitaryExtraItem(itemId)) then
 			return false
 		end
 		local ok, unlocked = pcall(shopService.isUnlocked, player, itemId)
@@ -668,7 +705,8 @@ local function onUnlockChanged(player: Player, itemId: any)
 	if weaponId == nil or WeaponData.Info[weaponId].Faction ~= currentFactionOf(player, record) then
 		return
 	end
-	if WeaponData.Info[weaponId].Faction == Names.Faction.Military then
+	local info = WeaponData.Info[weaponId]
+	if info.Faction == Names.Faction.Military and not isMilitaryExtraWeapon(info) then
 		selectMilitaryRifle(player, weaponId)
 		return
 	end
@@ -686,6 +724,16 @@ local function onProfileLoaded(player: Player, _info: any)
 		record.MilitaryRifle = savedMilitaryRifle(player)
 		if record.MilitaryRifle ~= nil then
 			selectMilitaryRifle(player, record.MilitaryRifle)
+		end
+		-- 해금한 별도 슬롯 무기(로켓 발사기 D-398)도 보충한다(이미 가진 것은 giveWeapon 이 건너뛴다)
+		for _, weaponId in WeaponData.List do
+			local info = WeaponData.Info[weaponId]
+			if isMilitaryExtraWeapon(info) then
+				local ok, unlocked = pcall(shopService.isUnlocked, player, info.ItemId)
+				if ok and unlocked == true then
+					WeaponService.giveWeapon(player, weaponId, Names.WeaponSource.Unlocked)
+				end
+			end
 		end
 		return
 	end

@@ -23,7 +23,9 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Names = require(Shared:WaitForChild("Names"))
 local Net = require(Shared:WaitForChild("Net"))
 local Ballistics = require(Shared:WaitForChild("Logic"):WaitForChild("Ballistics"))
+local BallisticRules = require(Shared:WaitForChild("Logic"):WaitForChild("BallisticRules"))
 local CombatUiState = require(Shared:WaitForChild("Logic"):WaitForChild("CombatUiState"))
+local InfantryRocket = require(Shared:WaitForChild("Logic"):WaitForChild("InfantryRocket"))
 local MonsterHudState = require(Shared:WaitForChild("Logic"):WaitForChild("MonsterHudState"))
 local SpawnFlow = require(Shared:WaitForChild("Logic"):WaitForChild("SpawnFlow"))
 local VehicleUiState = require(Shared:WaitForChild("Logic"):WaitForChild("VehicleUiState"))
@@ -59,6 +61,7 @@ type State = {
 	combat: any, -- Config.Combat
 	client: any, -- Config.Combat.Client
 	weapons: any, -- Config.Weapons
+	controllers: { [string]: any }, -- ctx.Controllers(ProjectileController.spawnLocal 로 로켓 로컬 탄을 보여 준다, D-398)
 	view: CombatHudView.View?,
 	fx: CombatFx.Fx?,
 	snapshot: Snap?, -- 마지막으로 채택한 서버 스냅샷
@@ -535,6 +538,29 @@ local function startReloadLocal(s: State, index: number, now: number): boolean
 	return true
 end
 
+-- D-398: 투사체로 쏘는 휴대 무기(휴대용 로켓 발사기)의 로컬 표시. 서버(CombatService.launchRocket)와 같은 순수 규칙(InfantryRocket.projectileSpec)·같은 중력 입구(BallisticRules.gravityFor)로
+-- 발사 정의를 만들어 ProjectileController.spawnLocal 로 즉시 보여 준다. 그 탄은 서버 Projectile.Ended 의 FireSeq 로 짝을 지어 지워진다(발사자는 Projectile.Spawned 를 받지 않는다).
+local function showRocket(s: State, weaponId: string, cfg: any, aim: Aim)
+	local info = (WeaponRegistry.Info :: any)[weaponId]
+	local gravity = BallisticRules.gravityFor(s.config.Ballistics, info, cfg.Projectile.Gravity)
+	local spec = InfantryRocket.projectileSpec(cfg, s.combat, toVec(aim.Muzzle), toVec(aim.Direction), gravity)
+	local projectileController: any = s.controllers.ProjectileController
+	if spec ~= nil and projectileController ~= nil and type(projectileController.spawnLocal) == "function" then
+		projectileController.spawnLocal({
+			Seq = s.fireSeq,
+			WeaponId = weaponId,
+			Origin = aim.Muzzle,
+			Velocity = fromVec(spec.Velocity),
+			Gravity = spec.Gravity,
+			Lifetime = spec.Lifetime,
+		})
+	end
+	local fx = s.fx
+	if fx ~= nil then
+		fx:Flash(aim.Muzzle)
+	end
+end
+
 -- 발사 한 번(예측 + 서버에 의도 전송 + 로컬 이펙트). 쏘지 못하면 false.
 local function tryShoot(s: State, now: number): boolean
 	local index = s.equipped
@@ -559,7 +585,9 @@ local function tryShoot(s: State, now: number): boolean
 
 	-- 로컬 이펙트: 총구 섬광 + 탄도 선(목표가 사거리 안이면 목표까지, 아니면 사거리 끝까지)
 	local fx = s.fx
-	if fx ~= nil then
+	if InfantryRocket.isProjectile(cfg) then
+		showRocket(s, slot.WeaponId, cfg, aim) -- D-398: 투사체 무기는 탄도 선 대신 로컬 탄(서버가 같은 규칙으로 날린다)
+	elseif fx ~= nil then
 		local range = Ballistics.effectiveRange(cfg, s.combat)
 		local toTarget = (aim.Target - aim.Muzzle).Magnitude
 		local finish = if toTarget <= range then aim.Target else aim.Muzzle + aim.Direction * range
@@ -909,6 +937,7 @@ function CombatController.Init(ctx: Context)
 		combat = combat,
 		client = client,
 		weapons = config.Weapons,
+		controllers = ctx.Controllers,
 		view = nil,
 		fx = nil,
 		snapshot = nil,

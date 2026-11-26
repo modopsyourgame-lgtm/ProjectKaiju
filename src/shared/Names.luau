@@ -298,6 +298,7 @@ return {
 		Wpn_Smg_T1 = "Wpn_Smg_T1", -- 무기: 기관단총
 		Wpn_Shotgun_T1 = "Wpn_Shotgun_T1", -- 무기: 산탄총
 		Wpn_Rifle_T1 = "Wpn_Rifle_T1", -- 무기: 소총(군대 기본 지급. 민간인은 포인트로 해금)
+		Wpn_Rocket_T1 = "Wpn_Rocket_T1", -- 무기(D-398, 군대 상품 Kind=Weapon): 휴대용 로켓 발사기. 한 발 장전 뒤 직선으로 날아가 폭발하는 대전차·대괴수용
 	},
 
 	-- 괴수 업그레이드 3종의 식별자(종류·최대 레벨·비용 곡선은 Config.Shop.Upgrades)

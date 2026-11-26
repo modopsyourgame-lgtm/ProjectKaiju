@@ -22,6 +22,15 @@
 --   MuzzleOffset           서버가 총구(탄 시작점)를 정하는 눈 위치 기준 오프셋 { 오른쪽, 위, 앞 } (studs, 앞 성분 ≤ Config.Combat.MaxMuzzleForward)
 --   RecoilPitch            발사 때 카메라가 위로 튀는 시각 반동(도, 클라이언트 표시 전용)
 --   RecoilRecoverPerSecond 시각 반동이 돌아오는 속도(도/초)
+--   Projectile             (선택, D-398) 있으면 즉시 명중이 아니라 투사체로 쏜다(휴대용 로켓 발사기). 서버 CombatService 가 ProjectileService.spawn 으로 날리고 클라이언트 CombatController 가 같은 순수 규칙
+--                          (Logic/InfantryRocket.projectileSpec)으로 로컬 탄을 보여 준다. 피해량은 위 Damage 한 곳이다(폭발 중심 = 전량 피해 반경 안의 1발 피해, 종류 Heavy). 필드:
+--     Speed                  발사 속도(studs/초). 방향 단위벡터 × Speed
+--     Gravity                중력(studs/초²). 0 이면 직진. 탄도 군 InfantryRocket 은 직선이라 실제 발사에는 항상 0 을 쓴다(Logic/BallisticRules.gravityFor — 서버·클라이언트 공통 입구)
+--     Lifetime               수명(초). 사거리(Range)에 먼저 닿도록 Speed × Lifetime >= Range 여야 한다
+--     ExplosionRadius        폭발 반경(studs). 이 안의 대상만 피해
+--     ExplosionFullRadius    전량 피해 반경(studs, ExplosionRadius 이하)
+--     ExplosionEdgeRatio     폭발 반경 가장자리에서의 피해 비율(0~1). FullRadius~Radius 사이는 1 → 이 값으로 선형 감쇠
+--   즉시 명중 무기에만 쓰는 필드(Pellets·Spread·Falloff*)는 투사체 무기에서 퍼짐(Spread)만 서버가 방향에 적용하고, 거리 감쇠는 쓰지 않는다(폭발 반경 감쇠가 대신한다).
 
 return {
 	Wpn_Pistol_T1 = {
@@ -111,5 +120,39 @@ return {
 		MuzzleOffset = { 0.4, -0.3, 1.0 }, -- 임시값 (studs)
 		RecoilPitch = 0.14, -- 임시값 (도)
 		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
+	},
+	-- D-398 휴대용 로켓 발사기(군대 상품). 단발 장전: 탄창 1발을 쏘면 서버가 곧바로 재장전을 시작한다(Config.Combat.Loadout.AutoReloadWhenEmpty). 근거는 docs/BALANCE_TTK.md "휴대용 로켓 발사기" 절의 발수 표:
+	-- 1발 1000 = 전차·장갑차·자주포 3발, 전투기·헬기·초계기·미사일 수송차량·폭격기 2발, 민간 차량 1~2발로 파괴되는 대전차 피해(헬기 로켓 포드 700 보다 크고 전차포 2400 의 약 0.4배).
+	-- 총 5발(탄창 1 + 예비 4)이라 한 사람이 한 번의 생에 전차 한 대를 겨우 잡고, 괴수는 한 발이 최대 체력(60000)의 약 1.7%·5발이 약 8% 다(생물형 기준, 비생물형 39000 은 2.6%·13%).
+	-- 직선 탄도(Family InfantryRocket)라 중력은 0 이다.
+	Wpn_Rocket_T1 = {
+		FireMode = "Semi",
+		Damage = 1000, -- 임시값 (폭발 전량 피해 반경 안의 1발 피해, 종류 Heavy)
+		Pellets = 1, -- 임시값
+		RoundsPerMinute = 30, -- 임시값 (발사 간격 2초 — 실제 간격은 아래 ReloadTime 이 정한다)
+		MagazineSize = 1, -- 임시값 (단발 장전)
+		ReserveAmmo = 4, -- 임시값 (총 5발)
+		ReloadTime = 4.5, -- 임시값 (초)
+		EquipTime = 0.9, -- 임시값 (초)
+		Range = 450, -- 임시값 (studs)
+		Spread = 0, -- 임시값 (도): 서 있으면 조준한 곳으로 곧장 간다(퍼짐 없음)
+		MovingSpreadAdd = 1, -- 임시값 (도): 뛰면서 쏘면 조금 흔들린다(다른 휴대 무기와 같은 규칙, 서 있을 때 < 이동 중)
+		SpreadPerShot = 0, -- 임시값 (도)
+		SpreadRecoverPerSecond = 3, -- 임시값 (도/초)
+		MaxSpread = 1, -- 임시값 (도)
+		FalloffStart = 0, -- 임시값 (studs): 투사체 무기는 거리 감쇠를 쓰지 않는다(폭발 반경 감쇠가 대신한다)
+		FalloffEnd = 1000, -- 임시값 (studs)
+		MinDamageRatio = 1, -- 임시값
+		MuzzleOffset = { 0.4, -0.3, 0.9 }, -- 임시값 (studs)
+		RecoilPitch = 0.8, -- 임시값 (도)
+		RecoilRecoverPerSecond = 4, -- 임시값 (도/초)
+		Projectile = {
+			Speed = 180, -- 임시값 (studs/초): 전차포 300·헬기 로켓 230 보다 느린 보병 로켓
+			Gravity = 0, -- 임시값 (studs/초²): 직선(D-397 탄도 규칙 — 군 InfantryRocket = Straight). 설정이 0 이 아니어도 발사에는 0 이 쓰인다
+			Lifetime = 3, -- 임시값 (초): 사거리 450 에 먼저 닿는다(180 × 3 = 540 >= 450)
+			ExplosionRadius = 6, -- 임시값 (studs)
+			ExplosionFullRadius = 2, -- 임시값 (studs)
+			ExplosionEdgeRatio = 0.2, -- 임시값
+		},
 	},
 }

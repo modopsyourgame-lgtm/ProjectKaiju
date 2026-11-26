@@ -815,6 +815,29 @@ ItemDetail.Features = {
 			return { { Args = { text }, Source = "Config.Weapons." .. ctx.Id .. ".FireMode" } }
 		end,
 	},
+	-- 투사체로 쏘는 휴대 무기(D-398 휴대용 로켓 발사기): 서버 ProjectileService 가 쓰는 폭발 반경(Config.Weapons[무기].Projectile). 즉시 명중 총기에는 없다
+	{
+		Id = "BlastRadius",
+		Kind = "Weapon",
+		Test = function(ctx: Context): { FeatureResult }?
+			local cfg = ctx.Env.Config.Weapons[ctx.Id]
+			local projectile = if type(cfg) == "table" then cfg.Projectile else nil
+			if type(projectile) ~= "table" or not isPositive(projectile.ExplosionRadius) then
+				return nil
+			end
+			local full = projectile.ExplosionFullRadius
+			return {
+				{
+					Args = {
+						meterText(ctx.Env, projectile.ExplosionRadius),
+						meterText(ctx.Env, if isFinite(full) then full else 0),
+					},
+					Source = "Config.Weapons." .. ctx.Id .. ".Projectile.ExplosionRadius",
+					Raw = projectile.ExplosionRadius,
+				},
+			}
+		end,
+	},
 	-- ■ 도구(망원경)
 	{
 		Id = "Zoom",

@@ -57,11 +57,17 @@ end
 
 -- 몸체. 원기둥은 Roblox 원기둥(X축이 길이)을 세워서 만들고, PivotOffset 으로 "세워진 좌표계"가 모델 기준이 되게 한다.
 -- (그래서 model:PivotTo(CFrame.new(위치)) 만 해도 원기둥이 똑바로 선다.)
+-- Axis = "Z"(D-398 휴대 무기 발사관)이면 세우지 않고 길이를 Z 축으로 눕힌다: Size = {지름, 지름, 길이}. 같은 방식으로 PivotOffset 이 모델 기준을 원래 좌표계로 되돌린다.
 local function makeBody(spec: Spec): Part
 	local body = Instance.new("Part")
 	body.Name = "Body"
 	styleBase(body, toColor3(spec.Color))
-	if spec.Shape == "Cylinder" then
+	if spec.Shape == "Cylinder" and spec.Axis == "Z" then
+		body.Shape = Enum.PartType.Cylinder
+		body.Size = Vector3.new(spec.Size[3], spec.Size[2], spec.Size[1])
+		body.CFrame = CFrame.Angles(0, math.rad(90), 0)
+		body.PivotOffset = CFrame.Angles(0, -math.rad(90), 0)
+	elseif spec.Shape == "Cylinder" then
 		body.Shape = Enum.PartType.Cylinder
 		body.Size = Vector3.new(spec.Size[2], spec.Size[1], spec.Size[3])
 		body.CFrame = CFrame.Angles(0, 0, math.rad(90))

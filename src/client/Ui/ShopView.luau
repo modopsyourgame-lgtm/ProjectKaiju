@@ -573,8 +573,12 @@ local function setMeta(row: RowView, textA: string, textB: string)
 	setVisible(row.Meta, textA ~= "" or textB ~= "")
 end
 
+-- '장착'(군 소총 바꿔 끼우기, Equipment.SelectRifle)은 장비 소총(장비 단계가 있는 항목)만 한다. 같은 '총' 탭의 다른 군 무기(휴대용 로켓 발사기 D-398)는 구매하면 별도 슬롯으로 자동 지급되어 장착 버튼이 없다.
 local function canEquip(item: ItemRow): boolean
-	return item.EquipmentGroup == "Rifle" and item.Kind == "Weapon" and item.State == "Owned"
+	return item.EquipmentGroup == "Rifle"
+		and item.Kind == "Weapon"
+		and item.State == "Owned"
+		and item.EquipmentTier ~= nil
 end
 
 local function applyItemRow(self: View, row: RowView, item: ItemRow)

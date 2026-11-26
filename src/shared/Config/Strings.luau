@@ -137,6 +137,10 @@ return {
 		Wpn_Smg_T1 = { Name = "기관단총", Desc = "가까운 거리에서 빠른 연사" },
 		Wpn_Shotgun_T1 = { Name = "산탄총", Desc = "근거리에서 강하다. 멀수록 약해진다" },
 		Wpn_Rifle_T1 = { Name = "소총", Desc = "군대 기본 지급. 중거리 연사" },
+		Wpn_Rocket_T1 = {
+			Name = "휴대용 로켓 발사기",
+			Desc = "한 발씩 장전해 직선으로 쏘는 대전차·대괴수용 로켓",
+		},
 	},
 
 	-- 괴수 업그레이드 표시 이름. 키는 Names.Upgrade 전부.
@@ -808,6 +812,7 @@ return {
 			WaterBound = { Label = "수생", Value = "육지에서 %s초마다 최대 체력의 %s%% 감소" },
 			Ability = { Label = "특수 능력", Value = "%s · 재사용 %s초" },
 			FireMode = { Label = "발사 방식", Value = "%s" },
+			BlastRadius = { Label = "폭발 반경", Value = "%s m (전량 피해 %s m 안)" },
 			Zoom = { Label = "확대 조준", Value = "최대 %s배" },
 			CoordinateShare = { Label = "좌표 공유", Value = "XYZ 좌표 확인 · 클랜 공유" },
 			Camo = { Label = "위장막", Value = "있음" },

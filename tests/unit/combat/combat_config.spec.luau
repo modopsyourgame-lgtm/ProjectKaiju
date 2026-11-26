@@ -1,12 +1,14 @@
 --!nonstrict
 -- 4단계 스캐폴딩 정합 시험(설계자 작성, 통과 중·읽기 전용): 무기 ID·Data·Config·Assets·상점·문자열·리모트 제한이 서로 맞는지 본다.
 -- 구현자는 이 스펙을 깨지 않는다(값은 자기 구역만 조정, 키 추가·삭제는 요청). 계약: docs/stages/stage-4.md §4.
+-- (D-398 사용자 요청으로 무기가 5종이 됐다: 민간 4종 + 군대 상품 휴대용 로켓 발사기. 이 스펙의 '4종' 가정을 5종·진영별 상품으로 고쳤다.)
 return function(t)
 	local Names = t.load("shared/Names")
 	local Combat = t.load("shared/Config/Combat")
 	local Weapons = t.load("shared/Config/Weapons")
 	local Registry = t.load("shared/Data/Weapons")
 	local Civilian = t.load("shared/Data/Unlocks/Civilian")
+	local Military = t.load("shared/Data/Unlocks/Military")
 	local AssetsCombat = t.load("shared/Assets/Combat")
 	local Shop = t.load("shared/Config/Shop")
 	local Strings = t.load("shared/Config/Strings")
@@ -45,6 +47,19 @@ return function(t)
 		return ids
 	end
 
+	-- 무기 상품(Kind = "Weapon"): 민간 4종(권총~소총) + 군대 1종(휴대용 로켓 발사기, D-398)
+	local function weaponProducts()
+		local products = {}
+		for _, section in { Civilian, Military } do
+			for id, def in section do
+				if def.Kind == "Weapon" then
+					products[id] = def
+				end
+			end
+		end
+		return products
+	end
+
 	local function isPositive(value)
 		return type(value) == "number" and value == value and value > 0 and value < math.huge
 	end
@@ -55,10 +70,10 @@ return function(t)
 
 	t.describe("무기 식별자가 한 벌로 맞는다", function()
 		t.test(
-			"Names.Item 의 Wpn_* == Data/Weapons == Config.Weapons == Assets/Combat 무기 == 민간 상품 Kind=Weapon (총 4종)",
+			"Names.Item 의 Wpn_* == Data/Weapons == Config.Weapons == Assets/Combat 무기 == 민간·군대 상품 Kind=Weapon (총 5종: 민간 4 + 군대 로켓 발사기 1)",
 			function()
 				local expected = weaponItemIds()
-				t.expect(#expected).toBe(4)
+				t.expect(#expected).toBe(5)
 				t.expect(sortedKeys(Registry.Info)).toEqual(expected)
 				local listed = table.clone(Registry.List)
 				table.sort(listed)
@@ -73,10 +88,8 @@ return function(t)
 				table.sort(assetIds)
 				t.expect(assetIds).toEqual(expected)
 				local products = {}
-				for id, def in Civilian do
-					if def.Kind == "Weapon" then
-						table.insert(products, id)
-					end
+				for id in weaponProducts() do
+					table.insert(products, id)
 				end
 				table.sort(products)
 				t.expect(products).toEqual(expected)
@@ -84,9 +97,10 @@ return function(t)
 		)
 
 		t.test("무기 상품은 기본 해금이 아니고 가격·문자열이 있다(D-034 규약)", function()
+			local products = weaponProducts()
 			for _, id in weaponItemIds() do
-				local def = Civilian[id]
-				t.expect({ id, def.Faction, def.DefaultUnlocked }).toEqual({ id, "Civilian", false })
+				local def = products[id]
+				t.expect({ id, def.Faction, def.DefaultUnlocked }).toEqual({ id, Registry.Info[id].Faction, false })
 				t.expect({ id, def.PriceKey }).toEqual({ id, id })
 				t.expect({ id, isPositive(Shop.Prices[id]) }).toEqual({ id, true })
 				t.expect({ id, type(Strings.Items[id]) }).toEqual({ id, "table" })
@@ -95,15 +109,16 @@ return function(t)
 		end)
 
 		t.test("Data/Weapons 항목: 종류·에셋·상품 연결·진영이 맞고 Sort 가 유일하다", function()
-			local classes = { Pistol = true, Smg = true, Shotgun = true, Rifle = true }
+			local classes = { Pistol = true, Smg = true, Shotgun = true, Rifle = true, Launcher = true }
+			local products = weaponProducts()
 			local sorts = {}
 			for id, info in Registry.Info do
 				t.expect({ id, classes[info.Class] }).toEqual({ id, true })
 				t.expect({ id, info.AssetId }).toEqual({ id, id })
 				t.expect({ id, AssetsCombat[info.AssetId] ~= nil }).toEqual({ id, true })
 				t.expect({ id, info.ItemId }).toEqual({ id, id })
-				t.expect({ id, info.Faction }).toEqual({ id, Civilian[info.ItemId].Faction })
-				t.expect({ id, info.StringKey }).toEqual({ id, Civilian[info.ItemId].StringKey })
+				t.expect({ id, info.Faction }).toEqual({ id, products[info.ItemId].Faction })
+				t.expect({ id, info.StringKey }).toEqual({ id, products[info.ItemId].StringKey })
 				t.expect({ id, sorts[info.Sort] }).toEqual({ id, nil })
 				sorts[info.Sort] = id
 			end
@@ -228,7 +243,7 @@ return function(t)
 		end)
 
 		t.test(
-			"로드아웃: 진영 키가 Names.Faction, 군대 기본 지급 = 소총, 슬롯 상한 >= 민간 무기 수",
+			"로드아웃: 진영 키가 Names.Faction, 군대 기본 지급 = 소총, 슬롯 상한 >= 진영별 (기본 지급 + 해금 무기) 수",
 			function()
 				local factions = sortedValues(Names.Faction)
 				t.expect(sortedKeys(Combat.Loadout.Defaults)).toEqual(factions)
@@ -242,7 +257,23 @@ return function(t)
 						t.expect({ faction, id, Weapons[id] ~= nil }).toEqual({ faction, id, true })
 					end
 				end
-				t.expect(Combat.MaxSlots >= #weaponItemIds()).toBe(true)
+				-- 진영마다 받을 수 있는 무기 수(기본 지급 + 그 진영 상품 무기): 민간 4, 군대 2(소총 + 로켓 발사기, D-398)
+				for faction, list in Combat.Loadout.Defaults do
+					local carried = {}
+					for _, id in list do
+						carried[id] = true
+					end
+					for id, info in Registry.Info do
+						if info.Faction == faction then
+							carried[id] = true
+						end
+					end
+					local count = 0
+					for _ in carried do
+						count += 1
+					end
+					t.expect({ faction, count <= Combat.MaxSlots }).toEqual({ faction, true })
+				end
 				t.expect(Combat.RegenFactions.Monster).toBe(false)
 			end
 		)
